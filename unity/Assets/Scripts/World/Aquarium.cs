@@ -217,6 +217,14 @@ public class Aquarium
         slope.position.set(0, BASE + SAND - 0.03, -D / 2 + 0.006);
         slope.receiveShadow = true;
         still.add(slope);
+        // the bank's flat back, facing the back glass: seen from behind the tank it would otherwise be open and hollow.
+        // A half disc with 12 segments meets the dome's 6+6 rows on its cut edge exactly.
+        var bankBack = new THREE.Mesh(new THREE.CircleGeometry(1, 12, 0, Math.PI), bank);
+        bankBack.scale.set(W / 2 - 0.02, 0.1, 1);
+        bankBack.rotation.y = Math.PI;
+        bankBack.position.copy(slope.position);
+        bankBack.receiveShadow = true;
+        still.add(bankBack);
         for (int i = 0; i < 46; i++)
         {
             double px = (hash(i) - 0.5) * (W - 0.08), pz = (hash(i + 100) - 0.5) * (D - 0.06);
