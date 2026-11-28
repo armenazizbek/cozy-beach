@@ -39,6 +39,10 @@
                     </El>
                 </El>
             </El>
+            <El name="mailStat" class="stat letters hidden">
+                <El tag="span" class="ico" text="✉" />
+                <El tag="span" name="mailText" class="val" />
+            </El>
         </El>
         <El class="right-chips">
             <El name="clock" class="chip clock" tooltip="Time of day and the day count" />

@@ -517,6 +517,7 @@
   "hint.underground_cam": "[[Click]] Levantar la cámara · sube los peldaños y la escalera de mano, y pulsa [[{0}]] arriba para salir",
   "hint.underground_cam.pad": "[[RT]] Levantar la cámara · sube los peldaños y la escalera de mano, y pulsa [[A]] arriba para salir",
   "hud.day": "Día {0}",
+  "hud.letters_unread": "{0} sin leer",
   "hud.pad_next": "siguiente: {0}",
   "inspect.encrusted": "Algo cubierto de arena…",
   "inspect.help": "Arrastra con el botón izquierdo para cepillar · Clic derecho, Q / E o flechas para girar",

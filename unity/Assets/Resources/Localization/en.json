@@ -517,6 +517,7 @@
   "hint.underground_cam": "[[Click]] Raise the camera · climb the stairs and the ladder, then press [[{0}]] at the top to go back out",
   "hint.underground_cam.pad": "[[RT]] Raise the camera · climb the stairs and the ladder, then press [[A]] at the top to go back out",
   "hud.day": "Day {0}",
+  "hud.letters_unread": "{0} unread",
   "hud.pad_next": "next: {0}",
   "inspect.encrusted": "Something encrusted in sand…",
   "inspect.help": "Drag with the left mouse to scrub · Right-drag or Q / E / arrows to rotate",

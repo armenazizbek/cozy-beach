@@ -130,6 +130,7 @@ public class UIManager
     private UiNode root;
     // the HUD and its cards are UXML (Resources/UI/Screens/Hud.uxml), found by name in the constructor
     private UiNode coins;
+    private UiNode mailStat, mailText;
     private UiNode warmFill;
     private UiNode warmText;
     private UiNode mugName;
@@ -242,6 +243,8 @@ public class UIManager
         this.prompt2Text = find("prompt2Text");
         this.hud = find("hud");
         this.coins = find("coins");
+        this.mailStat = find("mailStat");
+        this.mailText = find("mailText");
         this.mugName = find("mugName");
         this.warmText = find("warmText");
         this.warmFill = find("warmFill");
@@ -310,6 +313,10 @@ public class UIManager
         this.updatePadTools();
         var d = this.state.data;
         this.coins.Text = $"{d.coins}g";
+        // letters waiting at the camp post; counts down as each one is opened, and hides when all are read
+        int unread = d.unreadLetters?.Count ?? 0;
+        this.mailStat.Toggle("hidden", unread <= 0);
+        if (unread > 0) this.mailText.Text = Loc.F("hud.letters_unread", unread);
         var max = this.state.maxWarmth;
         this.warmFill.ve.style.width = UnityEngine.UIElements.Length.Percent((float)((d.warmth / max) * 100));
         this.warmFill.Toggle("low", d.warmth / max < 0.25);
@@ -1076,7 +1083,8 @@ public class UIManager
     public void showBook(IList<BookPageView> pages, Action onClose) => this.showBook(pages.Cast<BookPage>().ToList(), onClose);
 
     /// <summary>The camp post: one letter at a time on cream notepaper, newest first.</summary>
-    public void showMail(IList<MailLetter> letters, Action onClose)
+    /// <summary>The camp post's letters, newest first. `onRead` is told each new letter's id as it is shown, so the unread count can go down one letter at a time.</summary>
+    public void showMail(IList<MailLetter> letters, Action onClose, Action<string> onRead = null)
     {
         this.hideBook();
         // the layout is UXML (Letters.uxml); the letter is filled in here
@@ -1109,6 +1117,8 @@ public class UIManager
                 head.Add(node("span", "mail-stamp", "✉"));
                 sheet.Add(head, node("p", "mail-greeting", l.greeting), node("p", "mail-body", l.text), node("p", "mail-sign", l.sign));
                 count.Text = Loc.F("mail.count", i + 1, list.Count);
+                // seen now: it counts as read (its "New" tag stays while the post is open)
+                if (l.isNew) onRead?.Invoke(l.id);
             }
             prev.Disabled = i <= 0;
             next.Disabled = i >= list.Count - 1;
@@ -1134,7 +1144,7 @@ public class UIManager
         wrap.MountIn(this.root.ve);
     }
 
-    public void showMail(IList<MailLetterView> letters, Action onClose) => this.showMail(letters.Cast<MailLetter>().ToList(), onClose);
+    public void showMail(IList<MailLetterView> letters, Action onClose, Action<string> onRead = null) => this.showMail(letters.Cast<MailLetter>().ToList(), onClose, onRead);
 
     /// <summary>The end of the story. Closing it returns to the game, which carries on.</summary>
     public void showEnding(IList<string[]> stats, Action onClose)

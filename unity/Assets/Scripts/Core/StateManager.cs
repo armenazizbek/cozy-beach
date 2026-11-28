@@ -475,10 +475,10 @@ public class StateManager
         return arrived;
     }
 
-    public void markLettersRead()
+    /// <summary>One letter has been opened at the post: it no longer counts as unread.</summary>
+    public void markLetterRead(string id)
     {
-        if (data.unreadLetters == null || data.unreadLetters.Count == 0) return;
-        data.unreadLetters = new List<string>();
+        if (data.unreadLetters == null || !data.unreadLetters.Remove(id)) return;
         emit();
     }
 

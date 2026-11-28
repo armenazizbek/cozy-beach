@@ -517,6 +517,7 @@
   "hint.underground_cam": "[[Click]] 举起相机 · 爬上石阶与梯子，在顶部按 [[{0}]] 回到地面",
   "hint.underground_cam.pad": "[[RT]] 举起相机 · 爬上石阶与梯子，在顶部按 [[A]] 回到地面",
   "hud.day": "第 {0} 天",
+  "hud.letters_unread": "{0} 封未读",
   "hud.pad_next": "下一个：{0}",
   "inspect.encrusted": "裹满海沙的神秘物件……",
   "inspect.help": "按住鼠标左键拖动刷洗 · 按住右键拖动或用 Q / E / 方向键旋转",

@@ -465,6 +465,13 @@
   text-shadow: 0 2px 0 rgba(20, 12, 8, 0.6);
 }
 
+/* unread letters at the camp post: only shown while there are some (not ".mail": that is the post's letter screen) */
+.stat.letters .val {
+  font-size: 22px;
+  color: #fbf2de;
+  text-shadow: 0 2px 0 rgba(20, 12, 8, 0.6);
+}
+
 .warm-col {
   display: flex;
   flex-direction: column;

@@ -517,6 +517,7 @@
   "hint.underground_cam": "[[Click]] Lever l’appareil photo · monte les marches puis l’échelle, et appuie sur [[{0}]] en haut pour sortir",
   "hint.underground_cam.pad": "[[RT]] Lever l’appareil photo · monte les marches puis l’échelle, et appuie sur [[A]] en haut pour sortir",
   "hud.day": "Jour {0}",
+  "hud.letters_unread": "{0} non lu(s)",
   "hud.pad_next": "suivant : {0}",
   "inspect.encrusted": "Quelque chose d’encroûté de sable…",
   "inspect.help": "Maintiens le clic gauche et glisse pour frotter · Clic droit ou Q / E / flèches pour pivoter",

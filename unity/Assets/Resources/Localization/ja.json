@@ -517,6 +517,7 @@
   "hint.underground_cam": "[[Click]] カメラを構える · 階段とはしごを登り、一番上で [[{0}]] を押すと外へ戻れます",
   "hint.underground_cam.pad": "[[RT]] カメラを構える · 階段とはしごを登り、一番上で [[A]] を押すと外へ戻れます",
   "hud.day": "{0}日目",
+  "hud.letters_unread": "未読 {0}",
   "hud.pad_next": "次：{0}",
   "inspect.encrusted": "砂に覆われた何か……",
   "inspect.help": "左ドラッグでこすって磨く · 右ドラッグまたは Q / E / 矢印キーで回転",

@@ -517,6 +517,7 @@
   "hint.underground_cam": "[[Click]] Ergue a câmera · suba a escadaria e a escada de mão, depois aperte [[{0}]] no topo para sair",
   "hint.underground_cam.pad": "[[RT]] Ergue a câmera · suba a escadaria e a escada de mão, depois aperte [[A]] no topo para sair",
   "hud.day": "Dia {0}",
+  "hud.letters_unread": "{0} não lida(s)",
   "hud.pad_next": "próximo: {0}",
   "inspect.encrusted": "Algo incrustado de areia…",
   "inspect.help": "Arraste com o botão esquerdo para esfregar · Arraste com o direito ou use Q / E / setas para girar",

@@ -517,6 +517,7 @@
   "hint.underground_cam": "[[Click]] 카메라 들기 · 계단과 사다리를 올라 꼭대기에서 [[{0}]] 눌러 나가기",
   "hint.underground_cam.pad": "[[RT]] 카메라 들기 · 계단과 사다리를 올라 꼭대기에서 [[A]] 눌러 나가기",
   "hud.day": "{0}일 차",
+  "hud.letters_unread": "읽지 않음 {0}",
   "hud.pad_next": "다음: {0}",
   "inspect.encrusted": "모래가 두껍게 덮인 무언가…",
   "inspect.help": "마우스 왼쪽 드래그로 문질러 닦기 · 우클릭 드래그 또는 Q / E / 방향키로 회전",

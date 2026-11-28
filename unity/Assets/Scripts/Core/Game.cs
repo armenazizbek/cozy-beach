@@ -661,6 +661,29 @@ public class Game
         return $"post y={y:0.00}: camera y={camera.position.y:0.00}, hovered={hoveredCamp ?? "nothing"}, prompt={interaction?.label ?? "none"}";
     }
 
+    /// <summary>For the -autoshot-mail test: `n` letters arrive at the post, all unread (only in the test's own save).</summary>
+    internal void smokeTestLettersArrive(int n)
+    {
+        state.data.letters ??= new List<string>();
+        state.data.unreadLetters ??= new List<string>();
+        foreach (var l in LETTERS.Where(l => !state.data.letters.Contains(l.id)).Take(n))
+        {
+            state.data.letters.Add(l.id);
+            state.data.unreadLetters.Add(l.id);
+        }
+        state.emit();
+    }
+
+    internal int smokeTestUnreadLetters => state.data.unreadLetters?.Count ?? 0;
+
+    /// <summary>For the -autoshot-mail test: the post opened, a page turned (1: an older letter) or closed.</summary>
+    internal void smokeTestMail(int turn)
+    {
+        if (turn == 0) openMail();
+        else if (turn > 0) ui.bookTurn(1);
+        else closeBook();
+    }
+
     /// <summary>For the -autoshot-binoc test: the binoculars held in the hands (lowered), or the detector back.</summary>
     internal void smokeTestHoldBinoculars(bool on) => selectSlot(on ? 5 : 1);
 
@@ -5726,7 +5749,8 @@ public class Game
                 sign = Loc.MailSign(l.id, l.sign),
                 isNew = unread.Contains(l.id),
             }).ToList(),
-            () => closeBook()
+            () => closeBook(),
+            id => state.markLetterRead(id)
         );
     }
 
@@ -5844,8 +5868,8 @@ public class Game
         bookOpen = false;
         paused = false;
         ui.hideBook();
-        if (readerKind == "mail") state.markLettersRead();
-        else if (readerKind == "book") state.markPagesRead();
+        // letters are marked read one by one as they are shown (openMail); the journal's pages all at once on closing
+        if (readerKind == "book") state.markPagesRead();
         audio.ui();
         audio.setOceanLevel(underground ? 0.006 : 0.06);
         input.clearKeys();

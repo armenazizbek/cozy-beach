@@ -517,6 +517,7 @@
   "hint.underground_cam": "[[Click]] Kamera heben · steige Treppe und Leiter hinauf und drücke oben [[{0}]], um hinauszugehen",
   "hint.underground_cam.pad": "[[RT]] Kamera heben · steige Treppe und Leiter hinauf und drücke oben [[A]], um hinauszugehen",
   "hud.day": "Tag {0}",
+  "hud.letters_unread": "{0} ungelesen",
   "hud.pad_next": "Nächstes: {0}",
   "inspect.encrusted": "Etwas, von Sand verkrustet…",
   "inspect.help": "Mit linker Maustaste ziehen zum Schrubben · Rechtsklick ziehen oder Q / E / Pfeiltasten zum Drehen",

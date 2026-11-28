@@ -1606,6 +1606,32 @@ public class AutoShot : MonoBehaviour
             yield return Wait(0.5f);
         }
 
+        // -autoshot-mail: three letters arrive; the HUD counts them, and the count goes down as each letter is opened
+        if (Array.IndexOf(Environment.GetCommandLineArgs(), "-autoshot-mail") >= 0)
+        {
+            game.smokeTestLettersArrive(3);
+            yield return Wait(0.6f);
+            Debug.Log($"[AutoShot] mail: {game.smokeTestUnreadLetters} unread after arriving");
+            yield return Shot("10-mail-hud-3.png");
+            game.smokeTestMail(0);
+            yield return Wait(0.8f);
+            Debug.Log($"[AutoShot] mail: {game.smokeTestUnreadLetters} unread with the first letter open");
+            yield return Shot("10-mail-open-1.png");
+            game.smokeTestMail(1);
+            yield return Wait(0.6f);
+            Debug.Log($"[AutoShot] mail: {game.smokeTestUnreadLetters} unread after turning to the second");
+            game.smokeTestMail(-1);
+            yield return Wait(0.6f);
+            Debug.Log($"[AutoShot] mail: {game.smokeTestUnreadLetters} unread after closing the post");
+            yield return Shot("10-mail-hud-1.png");
+            game.smokeTestMail(0);
+            yield return Wait(0.6f);
+            game.smokeTestMail(-1);
+            yield return Wait(0.6f);
+            Debug.Log($"[AutoShot] mail: {game.smokeTestUnreadLetters} unread after reopening the post");
+            yield return Shot("10-mail-hud-0.png");
+        }
+
         // -autoshot-post: looking at the camp's post box, at its stick and at the box on top: both must offer the post
         if (Array.IndexOf(Environment.GetCommandLineArgs(), "-autoshot-post") >= 0)
         {
