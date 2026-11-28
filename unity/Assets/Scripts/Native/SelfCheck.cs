@@ -18,6 +18,7 @@ internal static class SelfCheck
         ("ColorUtil.Linear matches Color(hex)", ColorCheck),
         ("World root keeps game numbers", WorldCheck),
         ("DetectorTool.ComputeVibration scales with proximity and sensitivity", VibrationCheck),
+        ("Loc loads all 10 languages with complete keys and bundled fonts", LocCheck),
     };
 
     /// <summary>Adds a check (MeshKit and later blocks register theirs from a static constructor or here).</summary>
@@ -179,6 +180,40 @@ internal static class SelfCheck
             gp.stopRumble();
         }
         return null;
+    }
+
+    private static string LocCheck()
+    {
+        if (Loc.Normalize(null) != "en" || Loc.Normalize("unknown") != "en") return "default fallback not en";
+        if (Loc.Normalize("russian") != "ru" || Loc.Normalize("armenian") != "hy" || Loc.Normalize("schinese") != "zh-CN" || Loc.Normalize("brazilian") != "pt-BR" || Loc.Normalize("koreana") != "ko")
+            return "steam language normalization failed";
+
+        var en = Loc.LoadTable("en");
+        if (en == null || en.Count < 600) return $"en table missing or tiny ({en?.Count ?? 0})";
+        string saved = Loc.Current;
+        try
+        {
+            foreach (var lang in Loc.LANGUAGES)
+            {
+                var tab = Loc.LoadTable(lang.code);
+                if (tab == null) return $"missing Resources/Localization/{lang.code}.json";
+                foreach (var kv in en)
+                {
+                    if (!tab.TryGetValue(kv.Key, out var val) || string.IsNullOrEmpty(val))
+                        return $"{lang.code} missing key '{kv.Key}'";
+                }
+                Loc.SetLanguage(lang.code);
+                if (Loc.Current != lang.code) return $"SetLanguage({lang.code}) stayed at {Loc.Current}";
+                if (string.IsNullOrEmpty(Loc.T("menu.new_game"))) return $"{lang.code} menu.new_game empty";
+                if (string.IsNullOrEmpty(Loc.F("hud.day", 3))) return $"{lang.code} hud.day format empty";
+            }
+            if (!UiRoot.LocaleFontsReady) return "bundled Armenian/CJK fallback fonts not all loaded";
+            return null;
+        }
+        finally
+        {
+            Loc.SetLanguage(saved);
+        }
     }
 
     private static Vector3 V(THREE.Vector3 v) => new Vector3((float)v.x, (float)v.y, (float)v.z);

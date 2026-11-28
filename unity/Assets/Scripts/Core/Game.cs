@@ -462,7 +462,7 @@ public class Game
             var d = state.data;
             var decorList = d.decor ?? new List<string>();
             int signIdx = d.signText >= 0 && d.signText < SIGN_TEXTS.Length ? d.signText : 0;
-            camp.setDecor(decorList, SIGN_TEXTS[signIdx]);
+            camp.setDecor(decorList, Loc.SignText(signIdx, SIGN_TEXTS[signIdx]));
             if (decorList.Count > 0) discover("camp_decor");
         }
         state.subscribe(showDecor);
@@ -483,7 +483,7 @@ public class Game
         achievements.onUnlock = a =>
         {
             audio.discover();
-            ui.toast($"🏆 Achievement: {a.name}");
+            ui.toast("🏆 " + Loc.F("toast.achievement", Loc.AchName(a.id, a.name)));
         };
         yield return null;
         spawner.populate();
@@ -505,7 +505,7 @@ public class Game
         {
             ui.skipIntro();
             started = true;
-            ui.toast("A fresh start. Sweep the sand with your detector.");
+            ui.toast(Loc.T("toast.fresh_start"));
         }
         else if (AUTOSTART)
         {
@@ -519,7 +519,7 @@ public class Game
         {
             enterMenu();
             // a save that could not be read used to drop you on the title screen with no word of why
-            if (lastLoadFailed) ui.toast("That save could not be opened.");
+            if (lastLoadFailed) ui.toast(Loc.T("toast.load_failed"));
         }
 
         yield return null;
@@ -1705,7 +1705,7 @@ public class Game
         if (state.data.flags <= 0)
         {
             audio.error();
-            ui.toast("Out of flags. Pick one up with F, or buy more at the camper shop.");
+            ui.toast(Loc.Hint("toast.flags_empty", Controls.KeyName(Act.Use)));
             return;
         }
         var at = toolHit;
@@ -1713,7 +1713,7 @@ public class Game
         if (beach.heightAt(at.x, at.z) < ocean.surfaceY + 0.1)
         {
             audio.error();
-            ui.toast("Flags need dry sand.");
+            ui.toast(Loc.T("toast.flags_dry"));
             return;
         }
         state.useFlag();
@@ -1728,7 +1728,7 @@ public class Game
         discover("flag_first");
         audio.thud();
         dig.particles.burst(at.clone().setY(at.y + 0.05), 8, 1, 1.2, 0.5, new THREE.Color(0xe6ccb2));
-        ui.toast($"Flag planted ({state.data.flags} left). It is on your maps.");
+        ui.toast(Loc.F("toast.flag_planted", state.data.flags));
     }
 
     private bool canUseBow() =>
@@ -1898,7 +1898,7 @@ public class Game
         var others = ui.padOtherTools();
         if (others.Count == 0)
         {
-            ui.toast(lookOnly ? "Only the binoculars and the camera here." : "No other tools yet. The camper shop sells flags, a bow and a toy pistol.");
+            ui.toast(lookOnly ? Loc.T("toast.only_binoc_cam") : Loc.T("toast.no_other_tools"));
             return;
         }
         int i = others.IndexOf(tool);
@@ -1994,7 +1994,7 @@ public class Game
         {
             alts.Add(new MapAlt
             {
-                name = "Treasure map",
+                name = Loc.T("map.treasure_title"),
                 draw = (ctx, size) => mapView.drawTreasure(ctx, size, new MapPlayer { x = player.x, z = player.z, yaw = player.yaw }, time, waypoint, new Waypoint { x = cart.x, z = cart.z }, new Waypoint { x = boat.x, z = boat.z }, mapView.treasures),
             });
         }
@@ -2002,7 +2002,7 @@ public class Game
         {
             alts.Add(new MapAlt
             {
-                name = "Bottle map",
+                name = Loc.T("map.bottle_title"),
                 draw = (ctx, size) => mapView.drawTreasure(ctx, size, new MapPlayer { x = player.x, z = player.z, yaw = player.yaw }, time, waypoint, new Waypoint { x = cart.x, z = cart.z }, new Waypoint { x = boat.x, z = boat.z }, mapView.captain, true),
             });
         }
@@ -2022,11 +2022,11 @@ public class Game
         if (waypoint != null && JS.Hypot(waypoint.x - x, waypoint.z - z) < 6)
         {
             setWaypoint(null);
-            ui.toast("Destination removed.");
+            ui.toast(Loc.T("toast.dest_removed"));
             return;
         }
         setWaypoint(new Waypoint { x = x, z = z });
-        ui.toast("Destination marked. Follow the dashed line or the glowing beam.");
+        ui.toast(Loc.T("toast.dest_marked"));
     }
 
     private void setWaypoint(Waypoint w)
@@ -2127,7 +2127,7 @@ public class Game
         {
             if (p.Is(Act.Use)) interaction?.run?.Invoke();
             else if (p.Is(Act.Slot3)) setAltCamera(!altCamera);
-            else if (p.IsSlot) ui.toast("There is nothing to dig or shoot down here. Only the camera (3) works.");
+            else if (p.IsSlot) ui.toast(Loc.T("toast.underground_tools"));
             return;
         }
         if (diving)
@@ -2138,7 +2138,7 @@ public class Game
             else if (p.Is(Act.Slot1)) setAltTool(0);
             else if (p.Is(Act.Slot2)) setAltTool(altTool == 11 ? 0 : 11);
             else if (p.Is(Act.Slot3)) setAltCamera(!altCamera);
-            else if (p.IsSlot) ui.toast("Down here you have the harpoon (1), the net (2) and the camera (3).");
+            else if (p.IsSlot) ui.toast(Loc.T("toast.dive_tools"));
             return;
         }
         if (seated)
@@ -2159,7 +2159,7 @@ public class Game
             else if (vehicle == "boat")
             {
                 audio.error();
-                ui.toast("You cannot leave the boat out here. Park it right at the beach first, so you can climb back aboard.");
+                ui.toast(Loc.T("toast.boat_park_beach"));
             }
         }
         else if (p.Is(Act.Slot1)) selectSlot(1);
@@ -2233,7 +2233,7 @@ public class Game
         if (n == 11 && !state.data.ownsNet)
         {
             audio.error();
-            ui.toast("You do not have a hand net yet. The camper shop sells one.");
+            ui.toast(Loc.T("toast.no_net"));
             return;
         }
         setBinocView(false);
@@ -2241,12 +2241,12 @@ public class Game
         if (n == 3)
         {
             view.setTool(3);
-            ui.setBadgeText("📷", "Camera");
+            ui.setBadgeText("📷", Loc.T("tool.camera"));
         }
         else if (n == 11)
         {
             view.setTool(11);
-            ui.setBadgeText("🐠", "Net");
+            ui.setBadgeText("🐠", Loc.T("tool.net"));
         }
         else if (diving) applyDiveHands();
         else
@@ -2283,17 +2283,17 @@ public class Game
         if (got.id == "goldfish" && state.addToAquarium(got.id))
         {
             audio.discover();
-            ui.toast("🐠 You caught the Golden Fish! The only one in the whole sea.");
+            ui.toast("🐠 " + Loc.T("toast.caught_goldfish"));
         }
         else if (state.addToAquarium(got.id))
         {
             audio.discover();
-            ui.toast($"🐠 New for the aquarium: {got.name}");
+            ui.toast("🐠 " + Loc.F("toast.new_aquarium", Loc.CatchName(got.id, got.name)));
         }
         else
         {
             audio.ui();
-            ui.toast($"You already have a {got.name}, so you let it go.");
+            ui.toast(Loc.F("toast.already_aquarium", Loc.CatchName(got.id, got.name)));
         }
     }
 
@@ -2316,7 +2316,7 @@ public class Game
         view.proxy.visible = false;
         view.setTool(10);
         ui.setTool(0);
-        ui.setBadgeText("🎣", "Fishing rod");
+        ui.setBadgeText("🎣", Loc.T("tool.rod"));
         fishing.sit();
         audio.ui();
     }
@@ -2384,12 +2384,12 @@ public class Game
         if (state.addToAquarium(s.id))
         {
             audio.discover();
-            ui.toast($"🎣 New for the aquarium: {s.name}");
+            ui.toast("🎣 " + Loc.F("toast.new_aquarium", Loc.CatchName(s.id, s.name)));
         }
         else
         {
             audio.coin();
-            ui.toast($"🎣 {s.name}");
+            ui.toast($"🎣 {Loc.CatchName(s.id, s.name)}");
         }
     }
 
@@ -2414,34 +2414,34 @@ public class Game
             if (n == 3) setAltCamera(!altCamera);
             else if (diving && n == 1) setAltTool(0);
             else if (diving && n == 2) setAltTool(altTool == 11 ? 0 : 11);
-            else ui.toast(underground ? "There is nothing to dig or shoot down here. Only the camera works." : "Down here you have the harpoon, the net and the camera.");
+            else ui.toast(underground ? Loc.T("toast.underground_only_cam") : Loc.T("toast.dive_only_tools"));
             return;
         }
         if (n == 8 && !state.data.ownsBucket)
         {
-            ui.toast("You do not have a bucket yet. The camper shop sells one.");
+            ui.toast(Loc.T("toast.no_bucket"));
             return;
         }
         if (n == 7 && state.data.flags <= 0)
         {
-            ui.toast("You have no marker flags. The camper shop sells packs of 5.");
+            ui.toast(Loc.T("toast.no_flags"));
             return;
         }
         if (n == 6 && !state.data.ownsBow)
         {
-            ui.toast("You do not own a bow yet. The camper shop sells one.");
+            ui.toast(Loc.T("toast.no_bow"));
             return;
         }
         if (n == 4 && !state.data.ownsGun)
         {
-            ui.toast("You do not own a gun yet. The camper shop sells a toy pistol.");
+            ui.toast(Loc.T("toast.no_gun"));
             return;
         }
         if (!toolAllowed(n))
         {
-            ui.toast(vehicle == "boat" ? "Out on the boat you only have the binoculars and the camera."
-                : onIsland ? "On the islands you only have the binoculars and the camera."
-                : "Outside the nets you only have the binoculars and the camera. The other tools work inside the treasure cove.");
+            ui.toast(vehicle == "boat" ? Loc.T("toast.boat_only_look")
+                : onIsland ? Loc.T("toast.island_only_look")
+                : Loc.T("toast.outside_nets_look"));
             return;
         }
         if (gameState == "INSPECT" || transitioning) return;
@@ -2465,7 +2465,7 @@ public class Game
         if (state.photos.Count >= Photos.MAX_PHOTOS)
         {
             audio.error();
-            ui.toast("Your album is full. Throw a few photos away at the photo board in camp.");
+            ui.toast(Loc.T("toast.album_full"));
             return;
         }
         lastPhoto = now;
@@ -2485,7 +2485,7 @@ public class Game
             if (id == null)
             {
                 audio.error();
-                ui.toast("The camera jammed. Try again.");
+                ui.toast(Loc.T("toast.camera_jammed"));
                 return;
             }
             audio.shutter();
@@ -2503,20 +2503,20 @@ public class Game
     private string photoCaption()
     {
         double t = dayTime;
-        string when = rain.amount > 0.4 ? "a rainy day"
-            : t < 0.08 || t > 0.94 ? "dawn"
-            : t < 0.2 ? "morning"
-            : t < 0.42 ? "midday"
-            : t < 0.5 ? "afternoon"
-            : t < 0.64 ? "sunset"
-            : "night";
-        if (underground) return $"Day {state.data.day} · under the dunes";
-        string where = diving ? "under the sea"
-            : onIsland ? (islandAt(player.x, player.z).kind == 1 ? "the lagoon cay" : islandAt(player.x, player.z).kind == 2 ? "the ember rock" : "the island")
-            : vehicle == "boat" ? "out at sea"
-            : JS.Hypot(player.x, player.z - CAMP_Z) < 16 ? "camp"
-            : "the beach";
-        return $"Day {state.data.day} · {when} · {where}";
+        string when = rain.amount > 0.4 ? Loc.T("photo.when.rain")
+            : t < 0.08 || t > 0.94 ? Loc.T("photo.when.dawn")
+            : t < 0.2 ? Loc.T("photo.when.morning")
+            : t < 0.42 ? Loc.T("photo.when.midday")
+            : t < 0.5 ? Loc.T("photo.when.afternoon")
+            : t < 0.64 ? Loc.T("photo.when.sunset")
+            : Loc.T("photo.when.night");
+        if (underground) return Loc.F("photo.caption_underground", state.data.day);
+        string where = diving ? Loc.T("photo.where.underwater")
+            : onIsland ? (islandAt(player.x, player.z).kind == 1 ? Loc.T("photo.where.lagoon") : islandAt(player.x, player.z).kind == 2 ? Loc.T("photo.where.ember") : Loc.T("photo.where.island"))
+            : vehicle == "boat" ? Loc.T("photo.where.sea")
+            : JS.Hypot(player.x, player.z - CAMP_Z) < 16 ? Loc.T("photo.where.camp")
+            : Loc.T("photo.where.beach");
+        return Loc.F("photo.caption", state.data.day, when, where);
     }
 
     /// <summary>Puts the pinned photos on the camp's photo board, oldest first, when they have changed.</summary>
@@ -2584,17 +2584,17 @@ public class Game
             {
                 state.addCoins(FISH_REWARD);
                 discover("fish_caught");
-                ui.toast($"Caught a fish! +{JS.Str(FISH_REWARD)}g");
+                ui.toast(Loc.F("toast.shot_fish", JS.Str(FISH_REWARD)));
             }
             else if (res.killed)
             {
                 state.addCoins(SHARK_REWARD);
                 discover("shark_shot");
-                ui.toast($"The shark is down! +{JS.Str(SHARK_REWARD)}g");
+                ui.toast(Loc.F("toast.shot_shark_down", JS.Str(SHARK_REWARD)));
             }
             else
             {
-                ui.toast("A hit! The shark bolts. One more shot should do it.");
+                ui.toast(Loc.T("toast.shot_shark_hit"));
             }
             return;
         }
@@ -2607,7 +2607,7 @@ public class Game
                 audio.splat();
                 state.addCoins(COCONUT_REWARD);
                 discover("coconut_shot");
-                ui.toast($"Coconut down! +{JS.Str(COCONUT_REWARD)}g");
+                ui.toast(Loc.F("toast.shot_coconut", JS.Str(COCONUT_REWARD)));
             }
             return;
         }
@@ -2623,7 +2623,7 @@ public class Game
                 double reward = birds.lastShotAirborne ? BIRD_AIR_REWARD : BIRD_REWARD;
                 state.addCoins(reward);
                 discover("bird_shot");
-                ui.toast($"Poof! A flurry of feathers. +{JS.Str(reward)}g");
+                ui.toast(Loc.F("toast.shot_gull", JS.Str(reward)));
             }
             return;
         }
@@ -2635,7 +2635,7 @@ public class Game
         crabsShot++;
         state.addCoins(CRAB_REWARD);
         discover("crab_shot");
-        ui.toast($"Got one! +{JS.Str(CRAB_REWARD)}g ({crabsShot})");
+        ui.toast(Loc.F("toast.shot_crab", JS.Str(CRAB_REWARD), crabsShot));
     }
 
     // ---------------------------------------------------------------- digging
@@ -2652,19 +2652,19 @@ public class Game
         }
         if (!beach.canDig(hit.x, hit.z))
         {
-            ui.toast("Leave the dunes in peace. Dig down on the open beach.");
+            ui.toast(Loc.T("toast.dig_dunes"));
             audio.error();
             return;
         }
         if (state.data.warmth <= 0)
         {
-            ui.toast("You are too chilly to dig. Drink some coffee at the campfire to warm up.");
+            ui.toast(Loc.T("toast.dig_chilly"));
             audio.error();
             return;
         }
         if (grate != null && JS.Hypot(hit.x - grate.x, hit.z - grate.z) < GRATE_R)
         {
-            ui.toast("The old stone grate is set firm in the sand. There is no digging under it.");
+            ui.toast(Loc.T("toast.dig_grate"));
             audio.error();
             return;
         }
@@ -2680,13 +2680,13 @@ public class Game
         {
             dig.particles.burst(new THREE.Vector3(it.x, beach.heightAt(it.x, it.z) + 0.2, it.z), 24, 1.6, 3.4, 1, new THREE.Color(0xf3e2b8));
             audio.coin();
-            ui.toast("Something is in the hole. Click it!");
+            ui.toast(Loc.Hint("toast.dig_found"));
         }
         double max = state.maxWarmth;
         if (!chillWarned && state.data.warmth / max < 0.25)
         {
             chillWarned = true;
-            ui.toast("Getting chilly… a warm drink awaits at camp.");
+            ui.toast(Loc.T("toast.getting_chilly"));
         }
         if (state.data.warmth / max > 0.6) chillWarned = false;
     }
@@ -2749,7 +2749,7 @@ public class Game
             gameState = "INSPECT";
             if (lh.crustCanvas == null) lh.crustCanvas = LootGenerator.newCrustCanvas();
             station.enterGroup(Lighthouse.buildCleanModel(), lh.crustCanvas, state.brushPx, new THREE.Euler(0.18, 0.4, 0, "YXZ"), 1.95);
-            ui.showInspect("The Lighthouse Lamp", "The lighthouse lamp, encrusted in sand…");
+            ui.showInspect(Loc.T("inspect.lighthouse_name"), Loc.T("inspect.lighthouse_title"));
             ui.setProgress(station.progress);
             ui.setMode("INSPECT");
             audio.setOceanLevel(0.02);
@@ -2775,7 +2775,7 @@ public class Game
             gameState = "INSPECT";
             if (ts.crustCanvas == null) ts.crustCanvas = LootGenerator.newCrustCanvas();
             station.enterGroup(Telescope.buildCleanModel(), ts.crustCanvas, state.brushPx, new THREE.Euler(0.35, 0.3, 0, "YXZ"), 2.1);
-            ui.showInspect("The Old Telescope", "The telescope, caked in sand and salt…");
+            ui.showInspect(Loc.T("inspect.telescope_name"), Loc.T("inspect.telescope_title"));
             ui.setProgress(station.progress);
             ui.setMode("INSPECT");
             audio.setOceanLevel(0.02);
@@ -2795,10 +2795,10 @@ public class Game
             state.data.telescopeCleaned = true;
             state.emit();
             islands[1].telescope?.setClean(true);
-            ui.showResult("The Old Telescope",
-                "Under the crust the brass still shines, and the lens is clear and unscratched. Someone looked after it once, and now it is yours to look through.",
-                scopeDark ? "Clean and clear. Look through it now: the stars are out." : "Clean and clear. Come back after dark to look through it.",
-                "Telescope", "Set it back on its stand");
+            ui.showResult(Loc.T("inspect.telescope_name"),
+                Loc.T("result.telescope_lore"),
+                scopeDark ? Loc.T("result.telescope_dark") : Loc.T("result.telescope_day"),
+                Loc.T("result.telescope_cat"), Loc.T("result.telescope_btn"));
             return;
         }
         if (cleaningLighthouse)
@@ -2816,13 +2816,15 @@ public class Game
         var item = inspectItem;
         if (item == null) return;
         var def = item.def;
+        string itemName = Loc.ItemName(def.id, def.name);
+        string itemLore = Loc.ItemLore(def.id, def.lore);
         audio.discover();
         if (def.id == "message_bottle")
         {
             // the bottle itself is not kept: what matters is the map rolled up inside
             spawner.markCollected(item);
             takeBottleMap();
-            ui.showResult(def.name, def.lore, Controls.Say("A map is tucked inside. Open the map (M) and press T to read it.", Act.Map), "Message in a bottle");
+            ui.showResult(itemName, itemLore, Loc.Hint("result.bottle_worth", Controls.KeyName(Act.Map)), Loc.T("result.bottle_cat"));
             return;
         }
         var res = state.addFound(def.id);
@@ -2837,13 +2839,14 @@ public class Game
         {
             int n = state.data.shards.TryGetValue(def.shardSet, out var shList) && shList != null ? shList.Count : 0;
             var set = SHARD_SETS.First(s => s.id == def.shardSet);
-            worth = $"{n}/3 shards of the {set.name}";
+            worth = Loc.F("result.shard_worth", n, Loc.ShardSetName(set.id, set.name));
         }
         else if (res.quest != null)
         {
+            string giver = Loc.QuestGiver(res.quest.id, res.quest.giver);
             worth = res.quest.reward > 0
-                ? $"Delivered to {res.quest.giver}: +{JS.Str(res.quest.reward)}g"
-                : $"{res.quest.progress}/{res.quest.need} found for {res.quest.giver}";
+                ? Loc.F("result.quest_done", giver, JS.Str(res.quest.reward))
+                : Loc.F("result.quest_progress", res.quest.progress, res.quest.need, giver);
             if (res.quest.reward > 0)
             {
                 audio.coin();
@@ -2852,10 +2855,10 @@ public class Game
         }
         else
         {
-            string bonus = state.tier("cleaning") >= 2 ? "  (+25% brush bonus)" : "";
-            worth = $"Worth {JS.Str(stored != null ? stored.value : def.value)}g{bonus}";
+            string val = JS.Str(stored != null ? stored.value : def.value);
+            worth = state.tier("cleaning") >= 2 ? Loc.F("result.worth_bonus", val) : Loc.F("result.worth", val);
         }
-        ui.showResult(def.name, def.lore, worth, CATEGORY_LABEL[def.category]);
+        ui.showResult(itemName, itemLore, worth, Loc.CategoryName(def.category));
     }
 
     private void exitInspect()
@@ -2914,7 +2917,7 @@ public class Game
             ocean.setNight(sky.starAmount);
             lighthouseIntroArmed = 0;
             input.clearKeys();
-            ui.setCaption(true, lh.introCaption, "Press any key to skip");
+            ui.setCaption(true, lh.introCaption, Loc.Hint("cine.skip"));
             audio.setOceanLevel(0.06);
             GameTimers.After(350, () => transitioning = false);
         });
@@ -2954,7 +2957,7 @@ public class Game
             view.setTool(tool);
             detector.setActive(tool == 1);
             dig.setActive(tool == 2);
-            ui.toast("The lighthouse shines out across the night sea, and ships sail the horizon.");
+            ui.toast(Loc.T("toast.lighthouse_shines"));
             autoSave();
             grabMouse();
         });
@@ -2976,7 +2979,7 @@ public class Game
         }
         if (!scopeDark)
         {
-            ui.toast("🔭 It is far too bright to see any stars. Come back after dusk.");
+            ui.toast("🔭 " + Loc.T("toast.scope_too_bright"));
             audio.ui();
             return;
         }
@@ -3160,7 +3163,7 @@ public class Game
             camp.setRadio(on);
             if (on) discover("radio_on");
             audio.ui();
-            ui.toast(on ? $"📻 {audio.trackName}" : "Radio off.");
+            ui.toast(on ? $"📻 {audio.trackName}" : Loc.T("toast.radio_off"));
             return;
         }
         if (tabs.TryGetValue(kind, out var tab) && tab != null)
@@ -3233,7 +3236,7 @@ public class Game
                 // a new morning
                 state.data.day++;
                 state.emit();
-                ui.toast($"A new day begins. Day {state.data.day}");
+                ui.toast(Loc.F("toast.new_day", state.data.day));
             }
             dayTime = next % 1;
         }
@@ -3272,7 +3275,7 @@ public class Game
         if (raining != wasRaining)
         {
             wasRaining = raining;
-            if (started) ui.toast(raining ? "Clouds roll in... it begins to rain." : "The rain eases off.");
+            if (started) ui.toast(raining ? Loc.T("toast.rain_start") : Loc.T("toast.rain_stop"));
             if (raining) discover("rain_first");
         }
         sky.rain = rain.amount;
@@ -3568,22 +3571,22 @@ public class Game
             {
                 ui.setMenuBar(new List<Glyphs.Prompt>
                 {
-                    new Glyphs.Prompt("Look around", new[] { "LS" }, new[] { "W", "A", "S", "D" }),
-                    new Glyphs.Prompt("Zoom", new[] { "LT", "RT" }, new[] { "Scroll" }),
-                    new Glyphs.Prompt("Light the star in the ring", new[] { "A" }, new[] { "Click" }),
-                    new Glyphs.Prompt("Hint", new[] { "Y" }, new[] { "H" }),
-                    new Glyphs.Prompt("Step back", new[] { "B" }, new[] { "Esc" }),
+                    new Glyphs.Prompt(Loc.T("bar.look_around"), new[] { "LS" }, new[] { "W", "A", "S", "D" }),
+                    new Glyphs.Prompt(Loc.T("bar.zoom"), new[] { "LT", "RT" }, new[] { "Scroll" }),
+                    new Glyphs.Prompt(Loc.T("bar.light_star"), new[] { "A" }, new[] { "Click" }),
+                    new Glyphs.Prompt(Loc.T("bar.hint"), new[] { "Y" }, new[] { "H" }),
+                    new Glyphs.Prompt(Loc.T("bar.step_back"), new[] { "B" }, new[] { "Esc" }),
                 });
             }
             else if (mapOpen)
             {
                 var keys = new List<Glyphs.Prompt>
                 {
-                    new Glyphs.Prompt("Move", new[] { "LS" }, new string[0]),
-                    new Glyphs.Prompt("Mark a place", new[] { "A" }, new[] { "Click" }),
+                    new Glyphs.Prompt(Loc.T("bar.move"), new[] { "LS" }, new string[0]),
+                    new Glyphs.Prompt(Loc.T("bar.mark_place"), new[] { "A" }, new[] { "Click" }),
                 };
-                if (ui.mapHasTabs) keys.Add(new Glyphs.Prompt("Other map", new[] { "LB", "RB" }, new[] { "T" }));
-                keys.Add(new Glyphs.Prompt("Close", new[] { "B" }, new[] { "Esc" }));
+                if (ui.mapHasTabs) keys.Add(new Glyphs.Prompt(Loc.T("bar.other_map"), new[] { "LB", "RB" }, new[] { "T" }));
+                keys.Add(new Glyphs.Prompt(Loc.T("ui.close"), new[] { "B" }, new[] { "Esc" }));
                 ui.setMenuBar(keys);
             }
             else ui.setMenuBar(null);
@@ -3607,16 +3610,16 @@ public class Game
         }
         bool camp = root.ClassListContains("camp");
         var list = new List<Glyphs.Prompt>();
-        if (camp) list.Add(new Glyphs.Prompt("Page", new[] { "LB", "RB" }, new[] { "Q", "E" }));
-        else if (root.ClassListContains("helpscreen")) list.Add(new Glyphs.Prompt("Topic", new[] { "LB", "RB" }, new[] { "Q", "E" }));
+        if (camp) list.Add(new Glyphs.Prompt(Loc.T("bar.page"), new[] { "LB", "RB" }, new[] { "Q", "E" }));
+        else if (root.ClassListContains("helpscreen")) list.Add(new Glyphs.Prompt(Loc.T("bar.topic"), new[] { "LB", "RB" }, new[] { "Q", "E" }));
         else if (bookOpen && root.ClassListContains("bookview") && !root.ClassListContains("teaser"))
-            list.Add(new Glyphs.Prompt("Turn the page", new[] { "LB", "RB" }, new[] { "A", "D" }));
-        if (!cur.IsNull && cur.OnStep != null) list.Add(new Glyphs.Prompt("Change", new[] { "D-pad left", "D-pad right" }, new[] { "A", "D" }));
-        if (!padScroller(root).IsNull) list.Add(new Glyphs.Prompt("Scroll", new[] { "RS" }, new[] { "Scroll" }));
-        if (items.Count > 0) list.Add(new Glyphs.Prompt("Select", new[] { "A" }, new[] { "Enter" }));
+            list.Add(new Glyphs.Prompt(Loc.T("bar.turn_page"), new[] { "LB", "RB" }, new[] { "A", "D" }));
+        if (!cur.IsNull && cur.OnStep != null) list.Add(new Glyphs.Prompt(Loc.T("bar.change"), new[] { "D-pad left", "D-pad right" }, new[] { "A", "D" }));
+        if (!padScroller(root).IsNull) list.Add(new Glyphs.Prompt(Loc.T("bar.scroll"), new[] { "RS" }, new[] { "Scroll" }));
+        if (items.Count > 0) list.Add(new Glyphs.Prompt(Loc.T("bar.select"), new[] { "A" }, new[] { "Enter" }));
         var back = backButton(root);
-        string leave = !back.IsNull ? (back.Text ?? "").Trim() : started ? "Close" : null;
-        if (leave != null) list.Add(new Glyphs.Prompt(leave.Length <= 10 ? leave : "Back", new[] { "B" }, new[] { "Esc" }));
+        string leave = !back.IsNull ? (back.Text ?? "").Trim() : started ? Loc.T("ui.close") : null;
+        if (leave != null) list.Add(new Glyphs.Prompt(leave.Length <= 14 ? leave : Loc.T("ui.back"), new[] { "B" }, new[] { "Esc" }));
         ui.setMenuBar(list, camp);
     }
 
@@ -3681,7 +3684,7 @@ public class Game
             else if (b == "b") padKey("Escape");
             else if (b == "y")
             {
-                var btn = MenuNav.Find(UiRoot.Root, v => v.ClassListContains("t-button") && !v.ClassListContains("hidden")).FirstOrDefault(x => x.Text == "Instant Clean");
+                var btn = MenuNav.Find(UiRoot.Root, v => v.ClassListContains("t-button") && !v.ClassListContains("hidden")).FirstOrDefault(x => x.ve != null && x.ve.name == "instant");
                 if (!btn.IsNull) btn.Click();
             }
             return;
@@ -3947,22 +3950,61 @@ public class Game
         return (w, h, hz);
     }
 
+    private void applyLanguage()
+    {
+        int signIdx = state.data.signText >= 0 && state.data.signText < SIGN_TEXTS.Length ? state.data.signText : 0;
+        camp?.refreshLocale(signIdx);
+        coveNets?.refreshLocale();
+        ui.refreshLocale();
+        campModal?.refreshLocale();
+        if (gameState == "MENU" && !started)
+        {
+            showMenu();
+        }
+        else if (paused)
+        {
+            ui.showPause(false);
+            ui.showPause(true, new PauseHooks
+            {
+                onResume = () => setPaused(false),
+                onNew = () => newGame(),
+                onSettings = () => openSettings(),
+                onAchievements = () => showAchievements(),
+                onMenu = () => backToMenu(),
+                saves = saveHooks(),
+            });
+        }
+    }
+
     private void openSettings(Action onClose = null)
     {
+        settings.language = Loc.Current;
         bool prevVib = settings.vibration;
         double prevSens = settings.vibrationSensitivity;
+        string prevLang = Loc.Current;
         ui.openSettings(
             settings,
             s =>
             {
                 bool vibTurnedOn = !prevVib && s.vibration;
                 bool sensChanged = Math.Abs(s.vibrationSensitivity - prevSens) > 1e-6;
+                string nextLang = Loc.Normalize(s.language);
+                bool langChanged = nextLang != prevLang;
                 prevVib = s.vibration;
                 prevSens = s.vibrationSensitivity;
+                prevLang = nextLang;
                 settings = s;
+                if (langChanged) Loc.SetLanguage(nextLang);
                 applySettings();
                 applyDisplay(false);
                 saveSettings(s);
+                if (langChanged)
+                {
+                    applyLanguage();
+                    openSettings(onClose);
+                    ui.focusLanguageRow();
+                    return;
+                }
                 if (!AutoShot.Active && s.vibration && (vibTurnedOn || sensChanged))
                 {
                     var (lo, hi) = DetectorTool.PreviewVibration(s.vibrationSensitivity);
@@ -4034,12 +4076,13 @@ public class Game
 
     private void startOpening()
     {
+        ui.setMode("MENU");
         opening = new Opening { volume = settings.master };
         openingLive = Tracked.PlaceAll(opening.group, World.Land);
         openingDayTime = dayTime;
         openingArmed = 0;
         input.clearKeys();
-        ui.setCaption(true, null, "Press any key to skip");
+        ui.setCaption(true, null, Loc.Hint("cine.skip"));
     }
 
     /// <summary>The opening is over, or was skipped: the world goes back to its own morning and the controls card comes up.</summary>
@@ -4095,7 +4138,7 @@ public class Game
             camera.fov = baseFov;
             camera.updateProjectionMatrix();
             selectSlot(1);
-            ui.toast("Sweep the sand with your detector. Listen for the beep.");
+            ui.toast(Loc.T("toast.begin_sweep"));
             // the click on Begin was a moment ago, so the game can take the mouse right away and the pointer never shows
             grabMouse();
         });
@@ -4267,8 +4310,8 @@ public class Game
     {
         ui.showAchievements(ACHIEVEMENTS.Select(x => new AchView
         {
-            name = x.name,
-            desc = x.desc,
+            name = Loc.AchName(x.id, x.name),
+            desc = Loc.AchDesc(x.id, x.desc),
             icon = x.icon,
             done = achievements.has(x.id),
             secret = x.secret,
@@ -4338,11 +4381,11 @@ public class Game
         var meta = writeSave(snapshot(), name, id);
         if (meta == null)
         {
-            ui.toast("Could not save. The browser storage is full or blocked.");
+            ui.toast(Loc.T("toast.save_failed"));
             return null;
         }
         audio.coin();
-        ui.toast(!string.IsNullOrEmpty(id) ? $"Saved over \"{meta.name}\"." : $"Saved as \"{meta.name}\".");
+        ui.toast(!string.IsNullOrEmpty(id) ? Loc.F("toast.saved_over", SaveGame.displayName(meta)) : Loc.F("toast.saved_as", SaveGame.displayName(meta)));
         return meta;
     }
 
@@ -4412,7 +4455,7 @@ public class Game
             audio.setRadio(true);
             camp.setRadio(true);
         }
-        ui.toast(sameMap ? "Game loaded. Welcome back." : "Game loaded. The map has grown, so the beach was laid out fresh.");
+        ui.toast(sameMap ? Loc.T("toast.loaded") : Loc.T("toast.loaded_fresh"));
     }
 
     // ---------------------------------------------------------------- coffee
@@ -4422,13 +4465,13 @@ public class Game
     {
         if (state.data.warmth >= state.maxWarmth)
         {
-            ui.toast("You are already warm and cozy.");
+            ui.toast(Loc.T("toast.already_warm"));
             return;
         }
         state.restoreWarmth();
         discover("coffee_first");
         audio.sip();
-        ui.toast("Ahh. Warm again.");
+        ui.toast(Loc.T("toast.warm_again"));
     }
 
     // ---------------------------------------------------------------- frame
@@ -4720,7 +4763,7 @@ public class Game
             walkTo = null;
             view.setTool(3);
             ui.setTool(0);
-            ui.setBadgeText("📷", "Camera");
+            ui.setBadgeText("📷", Loc.T("tool.camera"));
             detector.setActive(false);
             dig.setActive(false);
             ui.setUnderground(true);
@@ -4914,7 +4957,7 @@ public class Game
         view.setSwim(true);
         view.setTool(9);
         ui.setTool(0);
-        ui.setBadgeText("🔱", "Harpoon");
+        ui.setBadgeText("🔱", Loc.T("tool.harpoon"));
         detector.setActive(false);
         dig.setActive(false);
     }
@@ -4925,7 +4968,7 @@ public class Game
         if (!state.data.ownsDiveGear)
         {
             audio.error();
-            ui.toast("You need diving gear to go under. The camper shop sells a mask, snorkel, fins and a harpoon.");
+            ui.toast(Loc.T("toast.need_dive_gear"));
             return;
         }
         transitioning = true;
@@ -5058,7 +5101,8 @@ public class Game
         discover("harpoon_first");
         if (label != "fish") discover("sea_creature");
         audio.coin();
-        ui.toast($"Speared a {label}! +{JS.Str(reward)}g");
+        string key = "toast.speared." + (label ?? "fish").Replace(' ', '_');
+        ui.toast(Loc.F(key, JS.Str(reward)));
     }
 
     /// <summary>A print every stride while the player is on foot, pointing the way they are moving.</summary>
@@ -5141,7 +5185,7 @@ public class Game
             // you can only step out where it is shallow enough to wade to the beach
             if (!nearShore())
             {
-                ui.toast("Park the boat closer to the shore to step off, so you can climb back aboard.");
+                ui.toast(Loc.T("toast.boat_park_closer"));
                 audio.error();
                 return;
             }
@@ -5483,7 +5527,7 @@ public class Game
         if (dogRain)
         {
             audio.error();
-            ui.toast("The dog will not go out in the rain. Bring the bone once it has stopped.");
+            ui.toast(Loc.T("toast.dog_rain"));
             return;
         }
         var buried = spawner.items.Where(i => !i.collected && !i.revealed).ToList();
@@ -5494,7 +5538,7 @@ public class Game
         bool special = lost.Count > 0 && JS.Random() < DOG_LOST_CHANCE;
         if (cands.Count == 0 && !special)
         {
-            ui.toast("The dog sniffs around the beach, but there is nothing left to find. Keep your bone.");
+            ui.toast(Loc.T("toast.dog_nothing"));
             audio.error();
             return;
         }
@@ -5507,7 +5551,7 @@ public class Game
         if (item.def.category == "quest") discover("dog_lost");
         dog.startMission(item);
         audio.yip();
-        ui.toast(special ? "The dog gulps down the bone, sniffs the air... and bolts off, nose twitching. It has caught a very special scent!" : "The dog gulps down the bone, sniffs the air... and bolts off!");
+        ui.toast(special ? Loc.T("toast.dog_bolt_special") : Loc.T("toast.dog_bolt"));
     }
 
     /// <summary>Puts the stones down, well away from every buried find, so none can ever be hidden or blocked by one.</summary>
@@ -5574,7 +5618,7 @@ public class Game
         camera.updateProjectionMatrix();
         state.restoreWarmth();
         audio.ui();
-        ui.toast(morning ? $"Good morning! Day {state.data.day}. You feel warm and rested." : "You get up. A bit of rest never hurt.");
+        ui.toast(morning ? Loc.F("toast.good_morning", state.data.day) : Loc.T("toast.rest_up"));
     }
 
     /// <summary>The view from the hammock: looking up through the palms, swaying. Time races on until it is morning again.</summary>
@@ -5604,7 +5648,7 @@ public class Game
         if (!started || !state.unlockPage(id)) return;
         // the whole book is open from the start, so there is no announcement; the page just stops saying "to discover"
         if (BOOK_SHOW_ALL) return;
-        if (PAGE_BY_ID.TryGetValue(id, out var page) && page != null) ui.toast($"📖 New journal page: {page.title}");
+        if (PAGE_BY_ID.TryGetValue(id, out var page) && page != null) ui.toast("📖 " + Loc.F("toast.new_page", Loc.JournalTitle(page.id, page.title)));
     }
 
     private void openBook()
@@ -5625,8 +5669,8 @@ public class Game
                 id = p.id,
                 group = p.group,
                 icon = p.icon,
-                title = p.title,
-                text = p.text,
+                title = Loc.JournalTitle(p.id, p.title),
+                text = Loc.JournalText(p.id, p.text),
                 initial = p.initial,
                 isNew = unread.Contains(p.id),
                 found = state.data.pages.Contains(p.id),
@@ -5655,10 +5699,10 @@ public class Game
             got.Select(l => new MailLetter
             {
                 id = l.id,
-                from = l.from,
-                greeting = l.greeting,
-                text = l.text,
-                sign = l.sign,
+                from = Loc.MailFrom(l.id, l.from),
+                greeting = Loc.MailGreeting(l.id, l.greeting),
+                text = Loc.MailText(l.id, l.text),
+                sign = Loc.MailSign(l.id, l.sign),
                 isNew = unread.Contains(l.id),
             }).ToList(),
             () => closeBook()
@@ -5677,17 +5721,17 @@ public class Game
         if (!made.Contains("medallion"))
         {
             audio.thud();
-            ui.toast("It will not move. The lock is round and flat, the size of a large medallion.");
+            ui.toast(Loc.T("toast.door_need_medallion"));
         }
         else if (!made.Contains("astrolabe"))
         {
             audio.thud();
-            ui.toast("The medallion fits the lock, but it will not turn. Rings are cut around it, like the rings of an old brass astrolabe.");
+            ui.toast(Loc.T("toast.door_need_astrolabe"));
         }
         else if (!isMidday)
         {
             audio.thud();
-            ui.toast("The medallion and the astrolabe fit, but the lock stays dark. Your astrolabe needs the sun: come back around midday.");
+            ui.toast(Loc.T("toast.door_need_noon"));
         }
         else
         {
@@ -5697,7 +5741,7 @@ public class Game
             audio.discover();
             audio.thud();
             discover("door_open");
-            ui.toast("The sun catches the astrolabe, the medallion turns, and the great door opens. Cold sea air comes up the stairs.");
+            ui.toast(Loc.T("toast.door_opened"));
         }
     }
 
@@ -5721,16 +5765,16 @@ public class Game
         ui.showEnding(
             new List<string[]>
             {
-                new[] { d.day == 1 ? "day on the beach" : "days on the beach", d.day.ToString() },
-                new[] { "finds cleaned", finds.ToString() },
-                new[] { "gold found", $"{JS.Str(HOARD_VALUE)}g" },
+                new[] { d.day == 1 ? Loc.T("ending.day_one") : Loc.T("ending.day_many"), d.day.ToString() },
+                new[] { Loc.T("ending.finds_cleaned"), finds.ToString() },
+                new[] { Loc.T("ending.gold_found"), $"{JS.Str(HOARD_VALUE)}g" },
             },
             () =>
             {
                 audio.setEnding(false);
                 closeBook();
                 autoSave();
-                ui.toast("The camper has something new for you: a Luxury page in its shop.");
+                ui.toast(Loc.T("toast.luxury_unlocked"));
             }
         );
     }
@@ -5757,7 +5801,13 @@ public class Game
         audio.ui();
         audio.setOceanLevel(0.006);
         discover("captain_journal");
-        ui.showStory("The captain’s journal", CAPTAIN_PAGES, () => closeBook());
+        var localizedPages = CAPTAIN_PAGES.Select((p, idx) => new StoryPage
+        {
+            heading = Loc.StoryHeading(idx, p.heading),
+            text = Loc.StoryText(idx, p.text),
+            sign = Loc.StorySign(idx, p.sign),
+        }).ToList();
+        ui.showStory(Loc.T("story.title"), localizedPages, () => closeBook());
     }
 
     /// <summary>A letter has been written: it will reach the post after a short while.</summary>
@@ -5792,7 +5842,7 @@ public class Game
         }
         audio.ui();
         discover("radio_change");
-        ui.toast($"📻 {audio.trackName}  ({audio.trackNumber + 1} of {audio.trackCount})");
+        ui.toast("📻 " + Loc.F("toast.radio_station", audio.trackName, audio.trackNumber + 1, audio.trackCount));
     }
 
     private double mapPaintT = 0;
@@ -5826,10 +5876,10 @@ public class Game
             if (near.stage >= 3) discover("castle_grand");
             return;
         }
-        if (h < WATER_LEVEL + 0.35) { castleNote("Too close to the water. Build a little higher up the sand."); return; }
-        if (JS.Hypot(at.x, at.z - CAMP_Z) < 12) { castleNote("Too close to camp. Go out onto the open beach."); return; }
-        if (castles.nearest(at.x, at.z, 2.6) != null) { castleNote("That is too close to another castle."); return; }
-        if (castles.count >= MAX_CASTLES) { castleNote($"You have {MAX_CASTLES} castles already. Right-click one to knock it down."); return; }
+        if (h < WATER_LEVEL + 0.35) { castleNote(Loc.T("toast.castle_water")); return; }
+        if (JS.Hypot(at.x, at.z - CAMP_Z) < 12) { castleNote(Loc.T("toast.castle_camp")); return; }
+        if (castles.nearest(at.x, at.z, 2.6) != null) { castleNote(Loc.T("toast.castle_close")); return; }
+        if (castles.count >= MAX_CASTLES) { castleNote(Loc.Hint("toast.castle_max", MAX_CASTLES)); return; }
         castles.add(at.x, at.z);
         puff();
         audio.sandBuild();
@@ -5873,9 +5923,9 @@ public class Game
     private string noDigHint()
     {
         var isl = islandAt(player.x, player.z);
-        return isl != null && isl.kind == 1 ? "The sand here is only a skin over old coral: there is nothing to dig. The cay's treasures lie out in the open."
-            : isl != null && isl.kind == 2 ? "Black rock, all the way down. There is nothing to dig: the treasures here lie out in the open."
-            : "The island is too rocky to dig. Its treasures lie out in the open.";
+        return isl != null && isl.kind == 1 ? Loc.T("hint.no_dig_lagoon")
+            : isl != null && isl.kind == 2 ? Loc.T("hint.no_dig_ember")
+            : Loc.T("hint.no_dig_island");
     }
 
     /// <summary>
@@ -6012,7 +6062,7 @@ public class Game
         spawner.checkReveals();
         audio.discover();
         discover("map_taken");
-        ui.toast(Controls.Say("You take an old map from the altar. Open the map (M) and press T to read it.", Act.Map));
+        ui.toast(Loc.Hint("toast.map_taken", Controls.KeyName(Act.Map)));
     }
 
     /// <summary>The islands' own finds lie in the open from the start. Added once, and again for older saves that never had them.</summary>
@@ -6054,12 +6104,12 @@ public class Game
         hearts.burst(at, 6, 0.4, 0.7, 1.9, new THREE.Color(0xff4d6d));
         var lines = new[]
         {
-            "You scratch behind its ears. The dog shakes its head happily.",
-            "Good dog! It leans into your hand and wags its whole body.",
-            "The dog licks your hand and gives a happy little shake.",
+            Loc.T("toast.pet_0"),
+            Loc.T("toast.pet_1"),
+            Loc.T("toast.pet_2"),
         };
         ui.toast(lines[petCount++ % lines.Length]);
-        if (state.data.bones <= 0 && petCount % 3 == 1) ui.toast("A bone from the camper shop would get it fetching.");
+        if (state.data.bones <= 0 && petCount % 3 == 1) ui.toast(Loc.T("toast.pet_bone_hint"));
     }
 
     private DogEnv dogEnv;
@@ -6090,13 +6140,13 @@ public class Game
         if (dog.state == "find" && dogWas == "run")
         {
             discover("dog_found");
-            ui.toast("Woof! The dog has found something. Follow the paw on your map and dig there.");
+            ui.toast(Loc.T("toast.dog_found"));
         }
         if (dog.state == "find" && dog.item != null && dog.item.collected)
         {
             dog.recall();
             audio.yip();
-            ui.toast("Good dog! It trots back to camp.");
+            ui.toast(Loc.T("toast.dog_return"));
         }
         dogWas = dog.state;
         if (dog.away)
@@ -6153,16 +6203,16 @@ public class Game
         if (seated)
         {
             // no prompt in the middle of the view while fishing; the hint line says how to get up
-            interaction = new Interaction { label = "Stand up", run = () => standUp() };
+            interaction = new Interaction { label = Loc.T("prompt.stand_up"), run = () => standUp() };
             ui.setPrompt(null);
             return;
         }
         if (underground)
         {
-            if (ladderY >= cellar.ladderH - 0.15) interaction = new Interaction { label = "Climb out through the hatch", run = () => leaveUnderground() };
-            else if (cellar.nearDoor(player.x, player.z)) interaction = new Interaction { label = "Try the great door", run = () => tryGreatDoor() };
-            else if (!state.data.hoardTaken && cellar.nearGold(player.x, player.z)) interaction = new Interaction { label = "Take the gold", run = () => takeHoard() };
-            else if (cellar.nearBook(player.x, player.z)) interaction = new Interaction { label = "Read the captain’s journal", run = () => openStory() };
+            if (ladderY >= cellar.ladderH - 0.15) interaction = new Interaction { label = Loc.T("prompt.climb_out"), run = () => leaveUnderground() };
+            else if (cellar.nearDoor(player.x, player.z)) interaction = new Interaction { label = Loc.T("prompt.try_door"), run = () => tryGreatDoor() };
+            else if (!state.data.hoardTaken && cellar.nearGold(player.x, player.z)) interaction = new Interaction { label = Loc.T("prompt.take_gold"), run = () => takeHoard() };
+            else if (cellar.nearBook(player.x, player.z)) interaction = new Interaction { label = Loc.T("prompt.read_captain"), run = () => openStory() };
             ui.setPrompt(interaction?.label);
             ui.setPrompt2(null);
             return;
@@ -6186,7 +6236,7 @@ public class Game
             if (near != null)
             {
                 var found = near;
-                interaction = new Interaction { label = "Pick up and clean this find", run = () => enterInspect(found) };
+                interaction = new Interaction { label = Loc.T("prompt.clean_find"), run = () => enterInspect(found) };
             }
             ui.setPrompt(interaction?.label);
             ui.setPrompt2(null);
@@ -6195,10 +6245,10 @@ public class Game
         if (vehicle == "boat")
         {
             interaction = driving
-                ? new Interaction { label = "Leave the wheel and stand on deck", run = () => leaveHelm() }
-                : new Interaction { label = "Take the wheel", run = () => takeHelm() };
+                ? new Interaction { label = Loc.T("prompt.leave_helm"), run = () => leaveHelm() }
+                : new Interaction { label = Loc.T("prompt.take_helm"), run = () => takeHelm() };
             // you can only get off where the water is shallow enough to wade to the beach
-            if (nearShore()) interaction2 = new Interaction { label = landingSpot().island ? "Step off the boat onto the island" : "Step off the boat onto the beach", run = () => exitVehicle() };
+            if (nearShore()) interaction2 = new Interaction { label = landingSpot().island ? Loc.T("prompt.step_island") : Loc.T("prompt.step_beach"), run = () => exitVehicle() };
             // at the wheel the hint along the bottom already names both keys, so nothing is said twice in mid-view
             ui.setPrompt(driving ? null : interaction.label);
             ui.setPrompt2(driving ? null : interaction2?.label);
@@ -6206,7 +6256,7 @@ public class Game
         }
         if (driving)
         {
-            interaction = new Interaction { label = "Get out of the golf cart", run = () => exitVehicle() };
+            interaction = new Interaction { label = Loc.T("prompt.exit_cart"), run = () => exitVehicle() };
             ui.setPrompt(interaction.label);
             return;
         }
@@ -6228,7 +6278,7 @@ public class Game
                     best = rank;
                     string kCopy = kind;
                     interaction = new Interaction { label = campLabel(kCopy), run = () => useCampObject(kCopy) };
-                    interaction2 = kCopy == "radio" ? new Interaction { label = "Change the song", run = () => changeSong() } : null;
+                    interaction2 = kCopy == "radio" ? new Interaction { label = Loc.T("prompt.change_song"), run = () => changeSong() } : null;
                 }
             }
         }
@@ -6239,14 +6289,14 @@ public class Game
             {
                 best = score * 0.8 * aimVal.Value;
                 interaction = state.data.ownsCartKey
-                    ? new Interaction { label = "Drive the golf cart", run = () => enterVehicle("cart") }
+                    ? new Interaction { label = Loc.T("prompt.drive_cart"), run = () => enterVehicle("cart") }
                     : new Interaction
                     {
-                        label = "Golf cart (needs a key)",
+                        label = Loc.T("prompt.cart_needs_key"),
                         run = () =>
                         {
                             audio.error();
-                            ui.toast("The golf cart will not start without a key. The camper shop sells one.");
+                            ui.toast(Loc.T("toast.cart_needs_key"));
                         },
                     };
             }
@@ -6258,14 +6308,14 @@ public class Game
             {
                 best = score * 0.85 * aimVal.Value;
                 interaction = state.data.ownsBoatKey
-                    ? new Interaction { label = "Drive the boat", run = () => enterVehicle("boat") }
+                    ? new Interaction { label = Loc.T("prompt.drive_boat"), run = () => enterVehicle("boat") }
                     : new Interaction
                     {
-                        label = "Boat (needs a key)",
+                        label = Loc.T("prompt.boat_needs_key"),
                         run = () =>
                         {
                             audio.error();
-                            ui.toast("The boat will not start without a key. The camper shop sells one.");
+                            ui.toast(Loc.T("toast.boat_needs_key"));
                         },
                     };
             }
@@ -6277,13 +6327,13 @@ public class Game
                 best = 0.5;
                 interaction = new Interaction
                 {
-                    label = "Pick up this flag",
+                    label = Loc.T("prompt.pickup_flag"),
                     run = () =>
                     {
                         flags.remove(fi);
                         state.returnFlag();
                         audio.ui();
-                        ui.toast($"Flag picked up ({state.data.flags} in your bag).");
+                        ui.toast(Loc.F("toast.flag_picked", state.data.flags));
                     },
                 };
             }
@@ -6297,10 +6347,10 @@ public class Game
                 // no hunting for finds in the rain: the dog keeps to the old house until it stops
                 if (state.data.bones > 0)
                     interaction = dogRain || dog.sheltered
-                        ? new Interaction { label = "No bone hunts in the rain", run = () => { audio.error(); ui.toast("The dog will not go out in the rain. Bring the bone once it has stopped."); } }
-                        : new Interaction { label = "Give the dog a bone", run = () => giveBone() };
+                        ? new Interaction { label = Loc.T("prompt.no_bone_rain"), run = () => { audio.error(); ui.toast(Loc.T("toast.dog_rain")); } }
+                        : new Interaction { label = Loc.T("prompt.give_bone"), run = () => giveBone() };
                 // the second button (E, or X on a controller) is always for a little love
-                interaction2 = new Interaction { label = "Pet the dog", run = () => petDog() };
+                interaction2 = new Interaction { label = Loc.T("prompt.pet_dog"), run = () => petDog() };
             }
         }
         if (grate != null && JS.Hypot(player.x - grate.x, player.z - grate.z) < 2.6 && 0.5 < best)
@@ -6308,11 +6358,11 @@ public class Game
             best = 0.5;
             interaction = new Interaction
             {
-                label = "Look through the grate",
+                label = Loc.T("prompt.look_grate"),
                 run = () =>
                 {
                     audio.ui();
-                    ui.toast("An old iron grate, set in cut stone. Cold air rises through the bars. It seems there is something underground here.");
+                    ui.toast(Loc.T("toast.grate"));
                 },
             };
         }
@@ -6324,7 +6374,7 @@ public class Game
                 best = 0.3;
                 interaction = new Interaction
                 {
-                    label = tower.doorOpen ? "Close the lighthouse door" : "Open the lighthouse door",
+                    label = tower.doorOpen ? Loc.T("prompt.lh_door_close") : Loc.T("prompt.lh_door_open"),
                     run = () =>
                     {
                         tower.toggleDoor();
@@ -6337,7 +6387,7 @@ public class Game
                 best = 0.3;
                 interaction = new Interaction
                 {
-                    label = "Take and clean the lighthouse lamp",
+                    label = Loc.T("prompt.lh_clean"),
                     run = () => enterCleanLighthouse(),
                 };
             }
@@ -6346,7 +6396,7 @@ public class Game
                 best = 0.3;
                 interaction = new Interaction
                 {
-                    label = tower.lampOn ? "Switch the lighthouse lamp off" : "Switch the lighthouse lamp on",
+                    label = tower.lampOn ? Loc.T("prompt.lh_lamp_off") : Loc.T("prompt.lh_lamp_on"),
                     run = () => switchLighthouseLamp(!tower.lampOn),
                 };
             }
@@ -6356,13 +6406,13 @@ public class Game
         {
             best = 0.3;
             interaction = !glass.cleaned
-                ? new Interaction { label = "Take the telescope to clean it", run = () => enterCleanTelescope() }
-                : new Interaction { label = scopeDark ? "Look through the telescope" : "Look through the telescope (only after dark)", run = () => openScope() };
+                ? new Interaction { label = Loc.T("prompt.scope_clean"), run = () => enterCleanTelescope() }
+                : new Interaction { label = scopeDark ? Loc.T("prompt.scope_look") : Loc.T("prompt.scope_look_dark"), run = () => openScope() };
         }
         if (!state.data.hasTreasureMap && island.nearMap(player.x, player.z) && 0.3 < best)
         {
             best = 0.3;
-            interaction = new Interaction { label = "Take the old map from the altar", run = () => takeTreasureMap() };
+            interaction = new Interaction { label = Loc.T("prompt.take_map"), run = () => takeTreasureMap() };
         }
         foreach (var it in spawner.items)
         {
@@ -6374,28 +6424,28 @@ public class Game
                 best = score * aimVal.Value;
                 var itemCopy = it;
                 interaction = itemCopy.def.id == "captain_chest"
-                    ? new Interaction { label = itemCopy.opened ? "Climb down the ladder" : "Open the hatch", run = () => useFind(itemCopy) }
-                    : new Interaction { label = "Pick up and clean this find", run = () => enterInspect(itemCopy) };
+                    ? new Interaction { label = itemCopy.opened ? Loc.T("prompt.climb_ladder") : Loc.T("prompt.open_hatch"), run = () => useFind(itemCopy) }
+                    : new Interaction { label = Loc.T("prompt.clean_find"), run = () => enterInspect(itemCopy) };
             }
         }
         if (JS.Hypot(player.x - Pier.SEAT.x, player.z - Pier.SEAT.z) < 2.1 && 0.35 < best)
         {
             best = 0.35;
             interaction = state.data.ownsRod
-                ? new Interaction { label = "Sit down and fish", run = () => sitDown() }
+                ? new Interaction { label = Loc.T("prompt.sit_fish"), run = () => sitDown() }
                 : new Interaction
                 {
-                    label = "Fishing bench (needs a rod)",
+                    label = Loc.T("prompt.bench_needs_rod"),
                     run = () =>
                     {
                         audio.error();
-                        ui.toast("You need a fishing rod to fish here. The camper shop sells one.");
+                        ui.toast(Loc.T("toast.need_rod"));
                     },
                 };
         }
         if (interaction == null && canDive())
         {
-            interaction = new Interaction { label = state.data.ownsDiveGear ? "Dive in" : "Dive in (needs diving gear)", run = () => enterDive() };
+            interaction = new Interaction { label = state.data.ownsDiveGear ? Loc.T("prompt.dive") : Loc.T("prompt.dive_needs_gear"), run = () => enterDive() };
         }
         ui.setPrompt(interaction?.label);
         ui.setPrompt2(interaction2?.label);
@@ -6406,20 +6456,20 @@ public class Game
     {
         switch (kind)
         {
-            case "fire": return "Rest by the campfire";
-            case "bin": return "Recycle your trash";
-            case "board": return "Read the Lost & Found board";
-            case "aquarium": return state.aquarium.Count > 0 ? $"Look at the aquarium ({state.aquarium.Count} of {Catches.ALL.Length})" : "Look at the aquarium";
-            case "photos": return state.photos.Count > 0 ? $"Look at your photos ({state.photos.Count})" : "Look at the photo board";
-            case "bench": return "Use the workbench";
-            case "lantern": return lanternOn ? "Turn the lantern off" : "Turn the lantern on";
-            case "camper": return "Open the camper (upgrades)";
-            case "radio": return audio.radioOn ? $"Turn the radio off ({audio.trackName})" : "Turn the radio on";
-            case "coffee": return $"Drink the {drinkName} (rest and warm up)";
-            case "hammock": return "Lie in the hammock (sleep until morning)";
-            case "sign": return "Change the sign";
-            case "post": return (state.data.unreadLetters?.Count ?? 0) > 0 ? $"Check the post ({state.data.unreadLetters.Count} new)" : "Check the post";
-            case "book": return (state.data.unreadPages?.Count ?? 0) > 0 ? $"Read the journal ({state.data.unreadPages.Count} new)" : "Read the journal";
+            case "fire": return Loc.T("camp.prompt.fire");
+            case "bin": return Loc.T("camp.prompt.bin");
+            case "board": return Loc.T("camp.prompt.board");
+            case "aquarium": return state.aquarium.Count > 0 ? Loc.F("camp.prompt.aquarium_count", state.aquarium.Count, Catches.ALL.Length) : Loc.T("camp.prompt.aquarium");
+            case "photos": return state.photos.Count > 0 ? Loc.F("camp.prompt.photos_count", state.photos.Count) : Loc.T("camp.prompt.photos");
+            case "bench": return Loc.T("camp.prompt.bench");
+            case "lantern": return lanternOn ? Loc.T("camp.prompt.lantern_off") : Loc.T("camp.prompt.lantern_on");
+            case "camper": return Loc.T("camp.prompt.camper");
+            case "radio": return audio.radioOn ? Loc.F("camp.prompt.radio_off", audio.trackName) : Loc.T("camp.prompt.radio_on");
+            case "coffee": return Loc.T("camp.prompt." + drinkKey);
+            case "hammock": return Loc.T("camp.prompt.hammock");
+            case "sign": return Loc.T("camp.prompt.sign");
+            case "post": return (state.data.unreadLetters?.Count ?? 0) > 0 ? Loc.F("camp.prompt.post_new", state.data.unreadLetters.Count) : Loc.T("camp.prompt.post");
+            case "book": return (state.data.unreadPages?.Count ?? 0) > 0 ? Loc.F("camp.prompt.book_new", state.data.unreadPages.Count) : Loc.T("camp.prompt.book");
             default: return null;
         }
     }
@@ -6546,26 +6596,26 @@ public class Game
     }
 
     /// <summary>What is in the Thermos & Gear the player owns: coffee in the tin mug, chai in the thermos, espresso in the flask.</summary>
-    private string drinkName => state.tier("gear") >= 3 ? "espresso" : state.tier("gear") == 2 ? "chai" : "coffee";
+    private string drinkKey => state.tier("gear") >= 3 ? "espresso" : state.tier("gear") == 2 ? "chai" : "coffee";
 
     private string campHint(string kind)
     {
         switch (kind)
         {
-            case "fire": return "Click: rest at the campfire";
-            case "bin": return "Click: recycling bin";
-            case "board": return "Click: Lost & Found board";
-            case "bench": return "Click: workbench (sell & assemble)";
-            case "lantern": return lanternOn ? "Click: turn the lantern off" : "Click: turn the lantern on";
-            case "camper": return "Click: camper (upgrades)";
-            case "radio": return audio.radioOn ? "Click: turn the radio off" : "Click: turn the radio on";
-            case "coffee": return $"Click: drink the {drinkName}";
-            case "book": return "Click: read the journal";
-            case "post": return "Click: check the post";
-            case "hammock": return "Click: lie in the hammock";
-            case "sign": return "Click: change the sign";
-            case "photos": return "Click: photo board";
-            case "aquarium": return "Click: aquarium";
+            case "fire": return Loc.Hint("camp.hint.fire");
+            case "bin": return Loc.Hint("camp.hint.bin");
+            case "board": return Loc.Hint("camp.hint.board");
+            case "bench": return Loc.Hint("camp.hint.bench");
+            case "lantern": return lanternOn ? Loc.Hint("camp.hint.lantern_off") : Loc.Hint("camp.hint.lantern_on");
+            case "camper": return Loc.Hint("camp.hint.camper");
+            case "radio": return audio.radioOn ? Loc.Hint("camp.hint.radio_off") : Loc.Hint("camp.hint.radio_on");
+            case "coffee": return Loc.Hint("camp.hint." + drinkKey);
+            case "book": return Loc.Hint("camp.hint.book");
+            case "post": return Loc.Hint("camp.hint.post");
+            case "hammock": return Loc.Hint("camp.hint.hammock");
+            case "sign": return Loc.Hint("camp.hint.sign");
+            case "photos": return Loc.Hint("camp.hint.photos");
+            case "aquarium": return Loc.Hint("camp.hint.aquarium");
             default: return null;
         }
     }
@@ -6619,8 +6669,7 @@ public class Game
         state.data.lighthouseDark = !on;
         state.emit();
         audio.thud();
-        ui.toast(on ? "The lamp shines again. Ships will sail the horizon at night."
-            : "The lamp goes dark. No ships will pass in the night until you switch it back on.");
+        ui.toast(on ? Loc.T("toast.lh_lamp_on") : Loc.T("toast.lh_lamp_off"));
     }
 
     private void updateHint()
@@ -6636,21 +6685,24 @@ public class Game
         }
         if (hammock != null)
         {
-            ui.setHint("Resting... press any key to get up");
+            ui.setHint(Loc.Hint("hint.resting"));
             ui.setCrosshair(false);
             return;
         }
+        string kFwd = Controls.KeyName(Act.Forward), kBack = Controls.KeyName(Act.Backward);
+        string kLeft = Controls.KeyName(Act.Left), kRight = Controls.KeyName(Act.Right);
+        string kBrake = Controls.KeyName(Act.Brake), kUse = Controls.KeyName(Act.Use), kUse2 = Controls.KeyName(Act.Use2);
         if (driving)
         {
             if (vehicle == "boat")
             {
-                ui.setHint(Controls.Say("W / S throttle and reverse · A / D steer · Space slows · F leaves the wheel (to use a weapon) · E steps off when parked at the beach", Act.Forward, Act.Backward, Act.Left, Act.Right, Act.Brake, Act.Use, Act.Use2));
-                ui.setBadgeText("🚤", "Boat");
+                ui.setHint(Loc.Hint("hint.boat_drive", kFwd, kBack, kLeft, kRight, kBrake, kUse, kUse2));
+                ui.setBadgeText("🚤", Loc.T("tool.boat"));
             }
             else
             {
-                ui.setHint(Controls.Say("W / S drive and reverse · A / D steer · Space brakes · F gets out", Act.Forward, Act.Backward, Act.Left, Act.Right, Act.Brake, Act.Use));
-                ui.setBadgeText("🛺", "Golf cart");
+                ui.setHint(Loc.Hint("hint.cart_drive", kFwd, kBack, kLeft, kRight, kBrake, kUse));
+                ui.setBadgeText("🛺", Loc.T("tool.cart"));
             }
             ui.setCrosshair(false);
             return;
@@ -6671,12 +6723,9 @@ public class Game
                 ui.setCrosshair(false);
                 return;
             }
-            string camKey = usingPad ? "D-pad left" : "3";
-            // the keys as the player bound them (Core/Controls.cs)
-            ui.setHint(Controls.Say(gameState == "INSPECT" ? null
-                // the camera is all there is down here and is never put away (setAltTool), so nothing offers to
-                : altCamera ? "Click to raise the camera · climb the stairs and the ladder, then press F at the top to go back out"
-                : $"Climb the stairs and the ladder, then press F at the top to go back out · {camKey} takes out the camera", Act.Use));
+            ui.setHint(gameState == "INSPECT" ? null
+                : altCamera ? Loc.Hint("hint.underground_cam", kUse)
+                : Loc.Hint("hint.underground", kUse));
             ui.setCrosshair(gameState == "EXPLORE");
             return;
         }
@@ -6689,25 +6738,19 @@ public class Game
                 ui.setCrosshair(false);
                 return;
             }
-            if (altCamera) ui.setBadgeText("📷", "Camera");
-            else if (altTool == 11) ui.setBadgeText("🐠", "Net");
-            else ui.setBadgeText("🔱", "Harpoon");
-            string camKey = usingPad ? "D-pad left" : "3";
-            // the keys as the player bound them (Core/Controls.cs)
-            ui.setHint(Controls.Say(
+            if (altCamera) ui.setBadgeText("📷", Loc.T("tool.camera"));
+            else if (altTool == 11) ui.setBadgeText("🐠", Loc.T("tool.net"));
+            else ui.setBadgeText("🔱", Loc.T("tool.harpoon"));
+            string kSurf = Controls.KeyName(Act.Surface), kUp = Controls.KeyName(Act.Ascend), kDown = Controls.KeyName(Act.Descend);
+            string kWalk = kFwd == "W" && kLeft == "A" && kBack == "S" && kRight == "D" ? "WASD" : $"{kFwd} / {kLeft} / {kBack} / {kRight}";
+            ui.setHint(
                 gameState == "INSPECT" ? null
-                    : altTool == 11 ? (usingPad
-                        ? "Press RT to sweep the net at a creature close in front of you · D-pad left changes tool · X swims back up"
-                        : "Click to sweep the net at a creature close in front of you · 1 harpoon · 3 camera · Q swims back up")
-                    : altCamera ? (usingPad
-                        ? $"Press RT to raise the camera · {camKey} brings back the harpoon · X swims back up"
-                        : $"Click to raise the camera · {camKey} brings back the harpoon · Q swims back up")
-                    : hoveredItem != null ? "Click to pick it up"
-                    : under.reloading ? "Reloading..."
-                    : usingPad ? "RT fires the harpoon · A picks up a find · X swims back up · left stick swims · RB up · LB down · D-pad left changes tool"
-                    : state.data.ownsNet ? "Click to fire the harpoon · F picks up a find · Q swims back up · WASD swim · Space up · C down · 2 net · 3 camera"
-                    : "Click to fire the harpoon · F picks up a find · Q swims back up · WASD swim · Space up · C down · 3 camera",
-                Act.Use, Act.Surface, Act.Forward, Act.Left, Act.Backward, Act.Right, Act.Ascend, Act.Descend));
+                    : altTool == 11 ? Loc.Hint("hint.dive_net", kSurf)
+                    : altCamera ? Loc.Hint("hint.dive_cam", kSurf)
+                    : hoveredItem != null ? Loc.Hint("hint.dive_pickup")
+                    : under.reloading ? Loc.T("hint.reloading")
+                    : state.data.ownsNet ? Loc.Hint("hint.dive_harpoon_net", kUse, kSurf, kWalk, kUp, kDown)
+                    : Loc.Hint("hint.dive_harpoon", kUse, kSurf, kWalk, kUp, kDown));
             ui.setCrosshair(gameState == "EXPLORE");
             return;
         }
@@ -6721,17 +6764,17 @@ public class Game
             return;
         }
         string hint = null;
-        if (hoveredItem != null) hint = hoveredItem.def.id == "captain_chest" ? (hoveredItem.opened ? "Click to climb down the ladder" : "Click to open the hatch") : "Click to take it to the workbench";
-        else if (hoveredLighthouse) hint = Controls.Say("Click to take and clean the lighthouse lamp (or press F)", Act.Use);
-        else if (hoveredScope && islands[1].telescope?.cleaned != true) hint = Controls.Say("Click to take the telescope and clean it (or press F)", Act.Use);
-        else if (hoveredScope) hint = scopeDark ? Controls.Say("Click to look through the telescope (or press F)", Act.Use) : "The stars only come out after dark. Come back after dusk.";
+        if (hoveredItem != null) hint = hoveredItem.def.id == "captain_chest" ? (hoveredItem.opened ? Loc.Hint("hint.climb_ladder") : Loc.Hint("hint.open_hatch")) : Loc.Hint("hint.take_workbench");
+        else if (hoveredLighthouse) hint = Loc.Hint("hint.lh_clean", kUse);
+        else if (hoveredScope && islands[1].telescope?.cleaned != true) hint = Loc.Hint("hint.scope_clean", kUse);
+        else if (hoveredScope) hint = scopeDark ? Loc.Hint("hint.scope_look", kUse) : Loc.T("hint.scope_dark");
         else if (hoveredCamp != null)
         {
             hint = campHint(hoveredCamp);
         }
         else if ((tool == 1 || tool == 2) && nearCache() && !onIsland)
         {
-            hint = "A cross on your map is close. Sweep with the detector and dig where the beep is fastest.";
+            hint = Loc.T("hint.cache_near");
         }
         else if (onIsland && (tool == 1 || tool == 2))
         {
@@ -6740,51 +6783,51 @@ public class Game
         else if (gameState == "EXPLORE" && tool == 8)
         {
             var c = toolHit != null ? castles.nearest(toolHit.x, toolHit.z, 1.6) : null;
-            hint = c != null ? (c.stage >= 3 ? "A finished castle · right-click knocks it down" : "Click to add to this castle · right-click knocks it down") : "Click to start a sandcastle on the sand";
+            hint = c != null ? (c.stage >= 3 ? Loc.Hint("hint.castle_done") : Loc.Hint("hint.castle_add")) : Loc.Hint("hint.castle_start");
         }
         else if (gameState == "EXPLORE" && tool == 7)
         {
-            hint = Controls.Say($"Click to plant a flag ({state.data.flags} in your bag) · F beside a flag picks it up", Act.Use);
+            hint = Loc.Hint("hint.flag", state.data.flags, kUse);
         }
         else if (gameState == "EXPLORE" && tool == 6)
         {
-            hint = drawing ? "Release to shoot · right-click to let the string down" : "Hold click to draw the bow, release to shoot";
+            hint = drawing ? Loc.Hint("hint.bow_release") : Loc.Hint("hint.bow_draw");
         }
         else if (gameState == "EXPLORE" && tool == 5)
         {
-            hint = "Click to raise the binoculars and look through them";
+            hint = Loc.Hint("hint.binoc");
         }
         else if (gameState == "EXPLORE" && tool == 3)
         {
-            hint = "Click to raise the camera and look through the viewfinder";
+            hint = Loc.Hint("hint.camera");
         }
         else if (gameState == "EXPLORE" && tool == 4)
         {
-            hint = "Click to shoot · crabs scuttle away, so be quick";
+            hint = Loc.Hint("hint.gun");
         }
         else if (gameState == "EXPLORE" && toolHit != null && tool == 2)
         {
-            if (!beach.canDig(toolHit.x, toolHit.z)) hint = "Too close to the dunes";
-            else if (state.data.warmth <= 0) hint = "Too chilly to dig. Warm up at the campfire";
-            else hint = "Click to dig";
+            if (!beach.canDig(toolHit.x, toolHit.z)) hint = Loc.T("hint.too_close_dunes");
+            else if (state.data.warmth <= 0) hint = Loc.T("hint.too_chilly");
+            else hint = Loc.Hint("hint.dig");
         }
         if (hint == null && started && gameState == "EXPLORE" && !locked && !usingPad)
         {
-            hint = lockFailed ? "Move the mouse toward a screen edge to turn · click to use your tool" : "Click to take control of the mouse";
+            hint = lockFailed ? Loc.Hint("hint.nolock") : Loc.T("hint.click_mouse");
         }
         // out past the nets there is nothing buried: the detector and the trowel say so, and the first time a word pops up
         if (hint == null && gameState == "EXPLORE" && (tool == 1 || tool == 2) && vehicle == null && !onIsland && !diving && !underground && !oldHouse.contains(player.x, player.z) && !CoveNets.inCove(player.x, player.z) && !Pier.over(player.x, player.z) && player.z < SHORE_Z)
         {
-            hint = "Nothing to dig out here";
+            hint = Loc.T("hint.nothing_dig_here");
             if (!coveToldOnce)
             {
                 coveToldOnce = true;
-                ui.toast("You have left the treasure cove. Finds lie buried only inside the fishing nets.");
+                ui.toast(Loc.T("toast.left_cove"));
             }
         }
         bool indoors = oldHouse.contains(player.x, player.z);
-        if (hint == null && gameState == "EXPLORE" && tool == 2 && toolHit == null && !indoors) hint = "Look at the sand closer to dig";
-        if (hint == null && gameState == "EXPLORE" && tool == 1 && toolHit == null && !indoors) hint = "Aim at the sand near your feet to sweep";
+        if (hint == null && gameState == "EXPLORE" && tool == 2 && toolHit == null && !indoors) hint = Loc.T("hint.look_closer_dig");
+        if (hint == null && gameState == "EXPLORE" && tool == 1 && toolHit == null && !indoors) hint = Loc.T("hint.aim_feet_sweep");
         ui.setHint(gameState == "INSPECT" ? null : hint);
         ui.setCrosshair(gameState == "EXPLORE");
     }
@@ -6814,7 +6857,7 @@ public class Game
         {
             dig.particles.burst(new THREE.Vector3(x, beach.heightAt(x, z) + 0.2, z), 24, 1.6, 1.4, 0.9, new THREE.Color(0xdcc38f));
             audio.crumble();
-            ui.toast(byRain ? "The rain has washed away one of your sandcastles." : "The sea has taken one of your sandcastles.");
+            ui.toast(byRain ? Loc.T("toast.castle_rain") : Loc.T("toast.castle_sea"));
             discover("castle_washed");
         };
     }
@@ -6910,7 +6953,7 @@ public class Game
                 if (came)
                 {
                     // the first time, a word about it; after that they simply turn up
-                    if (!state.data.pages.Contains("dolphins")) ui.toast("Dolphins! A pod has come up to ride along beside the boat.");
+                    if (!state.data.pages.Contains("dolphins")) ui.toast(Loc.T("toast.dolphins"));
                     discover("dolphins");
                 }
             }
@@ -6924,7 +6967,7 @@ public class Game
                 audio.discover();
                 audio.splash(3);
                 int left = treasure.remaining;
-                ui.toast(left > 0 ? $"Treasure chest hauled aboard! +{JS.Str(CHEST_REWARD)}g. {left} more out at sea." : $"The last treasure chest! +{JS.Str(CHEST_REWARD)}g. You found them all.");
+                ui.toast(left > 0 ? Loc.F("toast.chest_more", JS.Str(CHEST_REWARD), left) : Loc.F("toast.chest_last", JS.Str(CHEST_REWARD)));
             }
             // when nobody is driving, the boat just bobs gently at its mooring
             if (!(vehicle == "boat" && driving))
@@ -6945,10 +6988,10 @@ public class Game
             var arrived = state.tickMail(dt * (hammock != null ? hammockSpeed : 1));
             foreach (var id in arrived)
             {
-                string from = LETTER_BY_ID.TryGetValue(id, out var l) && l != null ? l.from : "someone";
+                string from = LETTER_BY_ID.TryGetValue(id, out var l) && l != null ? Loc.MailFrom(l.id, l.from) : Loc.T("mail.someone");
                 discover("mail_first");
                 audio.discover();
-                ui.toast($"📬 A letter has arrived at the camp post, from {from}");
+                ui.toast("📬 " + Loc.F("toast.letter_arrived", from));
             }
         }
         if (!alt) using (NativeRender.FrameStats.Time("dog")) updateDog(dt, t);
@@ -7042,7 +7085,7 @@ public class Game
             {
                 setWaypoint(null);
                 audio.discover();
-                ui.toast("You have reached your destination.");
+                ui.toast(Loc.T("toast.dest_reached"));
             }
         }
         // the mini-map's markers are drawn on the CPU: thirty times a second is as smooth as the eye needs, and saves most of it

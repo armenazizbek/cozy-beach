@@ -44,6 +44,8 @@ public static class PadText
 
     private static readonly System.Collections.Generic.Dictionary<string, string> cache = new System.Collections.Generic.Dictionary<string, string>();
 
+    public static void ClearCache() => cache.Clear();
+
     /// <summary>Rewrites a keyboard-and-mouse sentence for a controller. Unchanged while the keyboard is in use.</summary>
     public static string padText(string t)
     {

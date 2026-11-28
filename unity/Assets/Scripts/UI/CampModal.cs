@@ -22,25 +22,15 @@ public class CampModal
 {
     private static readonly string[][] TABS = new string[][]
     {
-        new[] { "rest", "☕ Rest" },
-        new[] { "recycle", "♻️ Recycle" },
-        new[] { "sell", "🪙 Sell & Assemble" },
-        new[] { "board", "📌 Lost & Found" },
-        new[] { "upgrades", "🧰 Upgrades" },
-        new[] { "luxury", "👑 Luxury" },
-        new[] { "shelf", "🏺 Trophy Shelf" },
-        new[] { "photos", "📷 Photos" },
-        new[] { "aquarium", "🐟 Aquarium" },
-    };
-
-    private static readonly Dictionary<string, string> LIGHT_NAMES = new Dictionary<string, string>
-    {
-        ["cycle"] = "Day & night cycle",
-        ["golden"] = "Golden Morning",
-        ["day"] = "Bright Day",
-        ["rain"] = "Rainy Day",
-        ["sunset"] = "Sunset",
-        ["night"] = "Cozy Night",
+        new[] { "rest", "☕" },
+        new[] { "recycle", "♻️" },
+        new[] { "sell", "🪙" },
+        new[] { "board", "📌" },
+        new[] { "upgrades", "🧰" },
+        new[] { "luxury", "👑" },
+        new[] { "shelf", "🏺" },
+        new[] { "photos", "📷" },
+        new[] { "aquarium", "🐟" },
     };
 
     // the camp's shell is UXML (Resources/UI/Screens/Camp.uxml); its pages are built from templates and elements
@@ -93,6 +83,12 @@ public class CampModal
     {
         this._open = false;
         this.panel.AddClass("hidden");
+    }
+
+    public void refreshLocale()
+    {
+        Ux.RefreshLocale(this.panel.ve);
+        if (this._open) this.render();
     }
 
     private UiNode btn(string label, Action fn, string cls = "", bool disabled = false)
@@ -152,8 +148,9 @@ public class CampModal
         tabWrap.ClassName = "tabs-wrap";
         foreach (var entry in TABS)
         {
-            string id = entry[0], label = entry[1];
+            string id = entry[0], icon = entry[1];
             if (id == "luxury" && !this.state.data.hoardTaken) continue;
+            string label = $"{icon} {Loc.T("camp.tab." + id)}";
             var t = this.btn(label, () =>
             {
                 this.audio.ui();
@@ -187,28 +184,29 @@ public class CampModal
     {
         var p = new UiNode("p");
         p.ClassName = cls;
-        p.Text = padText(text);
+        p.Text = text;
         return p;
     }
 
     private void renderRest()
     {
-        var mug = TIER_INFO["gear"].names[this.state.tier("gear") - 1];
+        var gearIdx = this.state.tier("gear") - 1;
+        var mug = Loc.TierName("gear", gearIdx, TIER_INFO["gear"].names[gearIdx]);
         this.body.Add(
-            this.p($"Pour a warm cup from your {mug}. It restores your Warmth to full."),
-            this.btn("☕ Sip from Thermos", () => this.hooks.onSip(), "big")
+            this.p(Loc.F("camp.rest.pour", mug)),
+            this.btn("☕ " + Loc.T("camp.rest.sip"), () => this.hooks.onSip(), "big")
         );
         var lantern = new UiNode("div");
         lantern.ClassName = "section";
-        var lightLabel = LIGHT_NAMES.TryGetValue(this.state.data.lighting ?? "cycle", out var ln) ? ln : "";
-        lantern.Add(this.p($"Time of day: {lightLabel}"));
+        var lightLabel = Loc.LightName(this.state.data.lighting ?? "cycle");
+        lantern.Add(this.p(Loc.F("camp.rest.time_of_day", lightLabel)));
         if (this.state.lanternUnlocked)
         {
-            lantern.Add(this.btn("🏮 Switch lighting", () => this.hooks.onLighting()));
+            lantern.Add(this.btn("🏮 " + Loc.T("camp.rest.switch_lighting"), () => this.hooks.onLighting()));
         }
         else
         {
-            lantern.Add(this.p("Upgrade to the Brass Espresso Flask to change the lighting.", "faint"));
+            lantern.Add(this.p(Loc.T("camp.rest.upgrade_flask"), "faint"));
         }
         this.body.Add(lantern);
     }
@@ -216,24 +214,24 @@ public class CampModal
     private void renderRecycle()
     {
         var trash = this.state.data.inventory.Where(i => i.category == "trash").ToList();
-        this.body.Add(this.p($"Beach Ecology Score: {this.state.data.ecology}  (grass tufts and crabs return as it grows)"));
+        this.body.Add(this.p(Loc.F("camp.recycle.score", this.state.data.ecology)));
         if (trash.Count == 0)
         {
-            this.body.Add(this.p("No trash in your backpack. Pull-tabs, nails and cans you clean up will go here.", "faint"));
+            this.body.Add(this.p(Loc.T("camp.recycle.empty"), "faint"));
             return;
         }
         var list = new UiNode("div");
         list.ClassName = "list";
-        foreach (var t in trash) list.Add(this.row($"{t.name}", $"{t.value}g"));
+        foreach (var t in trash) list.Add(this.row(Loc.ItemName(t.defId, t.name), $"{t.value}g"));
         var total = trash.Sum(i => i.value);
         this.body.Add(
             list,
-            this.btn($"♻️ Recycle all ({trash.Count}) for {total}g", () =>
+            this.btn("♻️ " + Loc.F("camp.recycle.all", trash.Count, total), () =>
             {
                 var r = this.state.recycleAll();
                 this.audio.coin();
                 this.hooks.onRecycled(r.pieces);
-                this.hooks.toast($"Recycled {r.pieces} pieces for {r.coins}g. The beach thanks you!");
+                this.hooks.toast(Loc.F("camp.recycle.toast", r.pieces, r.coins));
             }, "big")
         );
     }
@@ -250,15 +248,15 @@ public class CampModal
     private void renderSell()
     {
         var sellable = this.state.data.inventory.Where(i => i.category == "coin" || i.category == "jewelry").ToList();
-        this.body.Add(this.p("Sell cleaned coins and jewelry. Collect all 3 shards of an antique and glue them together for a big payout."));
+        this.body.Add(this.p(Loc.T("camp.sell.intro")));
         var list = new UiNode("div");
         list.ClassName = "list";
-        if (sellable.Count == 0) list.Add(this.p("Nothing to sell yet.", "faint"));
+        if (sellable.Count == 0) list.Add(this.p(Loc.T("camp.sell.empty"), "faint"));
         foreach (var it in sellable)
         {
             var uid = it.uid;
             list.Add(
-                this.row(it.name, $"{it.value}g", this.btn("Sell", () =>
+                this.row(Loc.ItemName(it.defId, it.name), $"{it.value}g", this.btn(Loc.T("camp.sell.btn"), () =>
                 {
                     this.state.sell(uid);
                     this.audio.coin();
@@ -269,7 +267,7 @@ public class CampModal
         if (sellable.Count > 1)
         {
             var total = sellable.Sum(i => i.value);
-            this.body.Add(this.btn($"Sell all for {total}g", () =>
+            this.body.Add(this.btn(Loc.F("camp.sell.all", total), () =>
             {
                 this.state.sellCoinsAndRings();
                 this.audio.coin();
@@ -277,28 +275,28 @@ public class CampModal
         }
 
         var h = new UiNode("h3");
-        h.Text = "Workbench: antique shards";
+        h.Text = Loc.T("camp.sell.shards_heading");
         this.body.Add(h);
         foreach (var set in SHARD_SETS)
         {
             var setId = set.id;
-            var setName = set.name;
+            var setName = Loc.ShardSetName(setId, set.name);
             var owned = this.state.data.shards.TryGetValue(setId, out var sList) && sList != null ? sList : new List<int>();
             var done = this.state.data.assembled.Contains(setId);
             var row = new UiNode("div");
             row.ClassName = "shard-row";
             var pips = string.Join(" ", new[] { 0, 1, 2 }.Select(i => owned.Contains(i) || done ? "◆" : "◇"));
-            row.Add(this.p($"{setName}   {pips}   {(done ? "Assembled" : $"{owned.Count}/3")}"));
+            row.Add(this.p($"{setName}   {pips}   {(done ? Loc.T("camp.sell.assembled") : $"{owned.Count}/3")}"));
             if (!done)
             {
-                row.Add(this.btn($"🔧 Assemble for {set.payout}g", () =>
+                row.Add(this.btn("🔧 " + Loc.F("camp.sell.assemble_btn", set.payout), () =>
                 {
                     var pay = this.state.assemble(setId);
                     if (pay > 0)
                     {
                         this.audio.discover();
                         this.hooks.onAssembled(setId);
-                        this.hooks.toast($"The {setName} is whole again! +{JS.Str(pay)}g");
+                        this.hooks.toast(Loc.F("camp.sell.assembled_toast", setName, JS.Str(pay)));
                     }
                 }, "small", !this.state.canAssemble(setId)));
             }
@@ -308,7 +306,7 @@ public class CampModal
 
     private void renderBoard()
     {
-        this.body.Add(this.p("Sticky notes from the locals. Find and clean the item and it is delivered for you, with the reward paid at once."));
+        this.body.Add(this.p(Loc.T("camp.board.intro")));
         var tilts = new double[] { -5, 3.5, -2.5, 6, -4, 2 };
         for (int i = 0; i < QUEST_DEFS.Length; i++)
         {
@@ -327,14 +325,15 @@ public class CampModal
                 photo.ve.style.rotate = new UnityEngine.UIElements.StyleRotate(new UnityEngine.UIElements.Rotate(new UnityEngine.UIElements.Angle((float)tilts[i % 6], UnityEngine.UIElements.AngleUnit.Degree)));
                 var img = new UiNode("img").Image(src);
                 var name = new UiNode("span");
-                name.Text = DEF_BY_ID.TryGetValue(defId ?? "", out var def) ? def.name : "";
+                name.Text = DEF_BY_ID.TryGetValue(defId ?? "", out var def) ? Loc.ItemName(def.id, def.name) : "";
                 photo.Add(img, name);
                 note.Add(photo);
                 note.AddClass("has-photo");
             }
+            string status = done ? Loc.T("camp.board.done") : Loc.F("camp.board.progress", prog, q.need.count);
             note.Add(
-                this.p($"“{q.text}”"),
-                this.p($"— {q.giver}   ·   Reward: {q.reward}g   ·   {(done ? "Already found ✓ reward paid" : $"{prog}/{q.need.count} found")}", "faint")
+                this.p(Loc.F("camp.board.quote", Loc.QuestText(q.id, q.text))),
+                this.p(Loc.F("camp.board.meta", Loc.QuestGiver(q.id, q.giver), q.reward, status), "faint")
             );
             this.body.Add(note);
         }
@@ -344,7 +343,7 @@ public class CampModal
     private void renderAquarium()
     {
         var have = this.state.aquarium;
-        this.body.Add(this.p($"A small one of every sea creature you catch alive lives in the tank at camp. In the tank: {have.Count} of {Catches.ALL.Length}."));
+        this.body.Add(this.p(Loc.F("camp.aq.intro", have.Count, Catches.ALL.Length)));
         void section(string title, string how, SeaSpecies[] list)
         {
             var h = new UiNode("h3");
@@ -355,24 +354,24 @@ public class CampModal
             foreach (var s in list)
             {
                 bool got = have.Contains(s.id);
-                box.Add(this.row(got ? $"✓ {s.name}" : $"? · {s.hint}", got ? "in the tank" : ""));
+                box.Add(this.row(got ? $"✓ {Loc.CatchName(s.id, s.name)}" : $"? · {Loc.CatchHint(s.id, s.hint)}", got ? Loc.T("camp.aq.in_tank") : ""));
             }
             this.body.Add(box);
         }
-        section("From the pier", this.state.data.ownsRod ? "Caught with the fishing rod, from the bench at the end of the pier." : "Caught with a fishing rod, from the bench at the end of the pier. The camper shop sells one.", Catches.ROD);
-        section("From the reef", this.state.data.ownsNet ? "Caught with the hand net while diving." : "Caught with a hand net while diving. The camper shop sells one.", Catches.REEF);
-        section("The rarest", "One golden fish in the whole sea. Very fast: chase it in bursts and corner it.", new[] { Catches.GOLD });
-        section("From the sea floor", "Also caught with the hand net while diving.", Catches.ANIMALS);
+        section(Loc.T("camp.aq.pier_title"), this.state.data.ownsRod ? Loc.T("camp.aq.pier_owned") : Loc.T("camp.aq.pier_buy"), Catches.ROD);
+        section(Loc.T("camp.aq.reef_title"), this.state.data.ownsNet ? Loc.T("camp.aq.reef_owned") : Loc.T("camp.aq.reef_buy"), Catches.REEF);
+        section(Loc.T("camp.aq.gold_title"), Loc.T("camp.aq.gold_desc"), new[] { Catches.GOLD });
+        section(Loc.T("camp.aq.floor_title"), Loc.T("camp.aq.floor_desc"), Catches.ANIMALS);
     }
 
     /// <summary>The camera's album: every photo, newest first, to look at, pin to the board by the fire, or throw away.</summary>
     private void renderPhotos()
     {
         var photos = this.state.photos;
-        this.body.Add(this.p($"Your album holds {photos.Count} of {Photos.MAX_PHOTOS} photos. Pinned photos hang on the board by the fire ({this.state.pinnedCount} of {Photos.BOARD_SLOTS} places taken)."));
+        this.body.Add(this.p(Loc.F("camp.photos.intro", photos.Count, Photos.MAX_PHOTOS, this.state.pinnedCount, Photos.BOARD_SLOTS)));
         if (photos.Count == 0)
         {
-            this.body.Add(this.p("No photos yet. Pick up the camera with 3 (or the left of the d-pad), click to raise it, and click again to take a picture.", "faint"));
+            this.body.Add(this.p(Loc.Hint("camp.photos.empty"), "faint"));
             return;
         }
         UiNode picture(PhotoInfo ph)
@@ -382,7 +381,7 @@ public class CampModal
             {
                 var missing = new UiNode("div");
                 missing.ClassName = "photo-missing";
-                missing.Text = "This picture could not be found.";
+                missing.Text = Loc.T("camp.photos.missing");
                 return missing;
             }
             return new UiNode("img").Image(tex);
@@ -394,12 +393,12 @@ public class CampModal
             if (folder != null)
             {
                 this.audio.coin();
-                this.hooks.toast(Photos.lastToSteam ? "Saved to your Steam screenshots" : $"Saved to {folder}");
+                this.hooks.toast(Photos.lastToSteam ? Loc.T("camp.photos.saved_steam") : Loc.F("camp.photos.saved_folder", folder));
             }
             else
             {
                 this.audio.error();
-                this.hooks.toast("Could not save the photo to your Pictures folder.");
+                this.hooks.toast(Loc.T("camp.photos.save_failed"));
             }
         }
         var big = this.bigPhoto != null ? photos.FirstOrDefault(x => x.id == this.bigPhoto) : null;
@@ -414,8 +413,8 @@ public class CampModal
             var bigRow = new UiNode("div");
             bigRow.ClassName = "photo-btns";
             bigRow.Add(
-                this.btn("Save to Pictures", () => saveCopy(bigId), "small"),
-                this.btn("Close the photo", () =>
+                this.btn(Loc.T("camp.photos.save_btn"), () => saveCopy(bigId), "small"),
+                this.btn(Loc.T("camp.photos.close_btn"), () =>
                 {
                     this.audio.ui();
                     this.bigPhoto = null;
@@ -438,7 +437,7 @@ public class CampModal
             var row = new UiNode("div");
             row.ClassName = "photo-btns";
             row.Add(
-                this.btn("View", () =>
+                this.btn(Loc.T("camp.photos.view_btn"), () =>
                 {
                     this.audio.ui();
                     this.bigPhoto = id;
@@ -446,18 +445,18 @@ public class CampModal
                     this.render();
                     this.body.ScrollTop = 0;
                 }, "small"),
-                this.btn(ph.pinned ? "📌 Unpin" : "📌 Pin", () =>
+                this.btn(ph.pinned ? "📌 " + Loc.T("camp.photos.unpin_btn") : "📌 " + Loc.T("camp.photos.pin_btn"), () =>
                 {
                     this.confirmDrop = null;
                     if (this.state.togglePin(id)) this.audio.ui();
                     else
                     {
                         this.audio.error();
-                        this.hooks.toast($"The board is full. Unpin a photo first ({Photos.BOARD_SLOTS} fit).");
+                        this.hooks.toast(Loc.F("camp.photos.board_full", Photos.BOARD_SLOTS));
                     }
                 }, "small", !ph.pinned && boardFull),
-                this.btn("Save to Pictures", () => saveCopy(id), "small"),
-                this.btn(this.confirmDrop == id ? "Sure? Throw away" : "🗑️ Throw away", () =>
+                this.btn(Loc.T("camp.photos.save_btn"), () => saveCopy(id), "small"),
+                this.btn(this.confirmDrop == id ? Loc.T("camp.photos.confirm_drop") : "🗑️ " + Loc.T("camp.photos.drop_btn"), () =>
                 {
                     if (this.confirmDrop != id)
                     {
@@ -503,6 +502,8 @@ public class CampModal
         var keys = new string[] { "detector", "digging", "cleaning", "gear" };
         var grid = new UiNode("div");
         grid.ClassName = "upgrades";
+        string useKey = Controls.KeyName(Act.Use);
+        string surfKey = Controls.KeyName(Act.Surface);
         foreach (var k in keys)
         {
             var key = k;
@@ -511,7 +512,7 @@ public class CampModal
             var col = new UiNode("div");
             col.ClassName = "ucol";
             var h = new UiNode("h3");
-            h.Text = info.label;
+            h.Text = Loc.TierLabel(key, info.label);
             col.Add(h);
             for (int t = 1; t <= 3; t++)
             {
@@ -519,28 +520,29 @@ public class CampModal
                 var c = new UiNode("div");
                 c.ClassName = $"ucell {(t <= cur ? "owned" : "")} {(t == cur ? "current" : "")}";
                 var name = new UiNode("b");
-                name.Text = info.names[t - 1];
-                c.Add(name, this.p(info.desc[t - 1], "faint"));
+                string tName = Loc.TierName(key, t - 1, info.names[t - 1]);
+                name.Text = tName;
+                c.Add(name, this.p(Loc.TierDesc(key, t - 1, info.desc[t - 1]), "faint"));
                 if (t == cur + 1)
                 {
                     var cost = this.state.upgradeCost(key).Value;
-                    c.Add(this.btn($"Buy {cost}g", () =>
+                    c.Add(this.btn(Loc.F("shop.buy", cost), () =>
                     {
                         if (this.state.buyUpgrade(key))
                         {
                             this.audio.discover();
-                            this.hooks.toast($"Upgraded: {info.names[tierIdx - 1]}");
+                            this.hooks.toast(Loc.F("shop.upgraded", Loc.TierName(key, tierIdx - 1, info.names[tierIdx - 1])));
                         }
                         else
                         {
                             this.audio.error();
-                            this.hooks.toast($"You need {cost}g for that.");
+                            this.hooks.toast(Loc.F("shop.need_coins", cost));
                         }
                     }, "small", this.state.data.coins < cost));
                 }
                 else if (t <= cur)
                 {
-                    c.Add(this.p(t == cur ? "Equipped" : "Owned", "tag"));
+                    c.Add(this.p(t == cur ? Loc.T("shop.equipped") : Loc.T("shop.owned"), "tag"));
                 }
                 col.Add(this.pictured(c, $"{key}_{t}"));
             }
@@ -551,154 +553,154 @@ public class CampModal
         var fun = new UiNode("div");
         fun.ClassName = "section";
         var fh = new UiNode("h3");
-        fh.Text = "Shop extras";
+        fh.Text = Loc.T("shop.extras");
         var cell = new UiNode("div");
         cell.ClassName = $"ucell {(this.state.data.ownsGun ? "owned" : "")}";
         var gunName = new UiNode("b");
-        gunName.Text = "Toy Pistol";
-        cell.Add(gunName, this.p("Purely for fun: pop at crabs, seagulls and sharks. Pays nothing. Pick it with the scroll wheel once you own it.", "faint"));
+        gunName.Text = Loc.T("shop.gun.name");
+        cell.Add(gunName, this.p(Loc.Hint("shop.gun.desc"), "faint"));
         if (this.state.data.ownsGun)
         {
-            cell.Add(this.p("Owned", "tag"));
+            cell.Add(this.p(Loc.T("shop.owned"), "tag"));
         }
         else
         {
-            cell.Add(this.btn($"Buy {GUN_COST}g", () =>
+            cell.Add(this.btn(Loc.F("shop.buy", GUN_COST), () =>
             {
                 if (this.state.buyGun())
                 {
                     this.audio.discover();
-                    this.hooks.toast("You bought the Toy Pistol! Scroll to pick it up.");
+                    this.hooks.toast(Loc.Hint("shop.gun.bought"));
                 }
                 else
                 {
                     this.audio.error();
-                    this.hooks.toast($"You need {GUN_COST}g for that.");
+                    this.hooks.toast(Loc.F("shop.need_coins", GUN_COST));
                 }
             }, "small", this.state.data.coins < GUN_COST));
         }
         var keyCell = new UiNode("div");
         keyCell.ClassName = $"ucell {(this.state.data.ownsCartKey ? "owned" : "")}";
         var keyName = new UiNode("b");
-        keyName.Text = "Golf Cart Key";
-        keyCell.Add(keyName, this.p(Controls.Say("The golf cart will not start without it. Press F beside the cart to drive it.", Act.Use), "faint"));
+        keyName.Text = Loc.T("shop.cart_key.name");
+        keyCell.Add(keyName, this.p(Loc.Hint("shop.cart_key.desc", useKey), "faint"));
         if (this.state.data.ownsCartKey)
         {
-            keyCell.Add(this.p("Owned", "tag"));
+            keyCell.Add(this.p(Loc.T("shop.owned"), "tag"));
         }
         else
         {
-            keyCell.Add(this.btn($"Buy {CART_KEY_COST}g", () =>
+            keyCell.Add(this.btn(Loc.F("shop.buy", CART_KEY_COST), () =>
             {
                 if (this.state.buyCartKey())
                 {
                     this.audio.discover();
-                    this.hooks.toast(Controls.Say("You bought the golf cart key! Press F beside the cart.", Act.Use));
+                    this.hooks.toast(Loc.Hint("shop.cart_key.bought", useKey));
                 }
                 else
                 {
                     this.audio.error();
-                    this.hooks.toast($"You need {CART_KEY_COST}g for that.");
+                    this.hooks.toast(Loc.F("shop.need_coins", CART_KEY_COST));
                 }
             }, "small", this.state.data.coins < CART_KEY_COST));
         }
         var boatCell = new UiNode("div");
         boatCell.ClassName = $"ucell {(this.state.data.ownsBoatKey ? "owned" : "")}";
         var boatName = new UiNode("b");
-        boatName.Text = "Boat Key";
-        boatCell.Add(boatName, this.p(Controls.Say("The boat will not start without it. Press F beside the boat, down at the shore, to take the helm.", Act.Use), "faint"));
+        boatName.Text = Loc.T("shop.boat_key.name");
+        boatCell.Add(boatName, this.p(Loc.Hint("shop.boat_key.desc", useKey), "faint"));
         if (this.state.data.ownsBoatKey)
         {
-            boatCell.Add(this.p("Owned", "tag"));
+            boatCell.Add(this.p(Loc.T("shop.owned"), "tag"));
         }
         else
         {
-            boatCell.Add(this.btn($"Buy {BOAT_KEY_COST}g", () =>
+            boatCell.Add(this.btn(Loc.F("shop.buy", BOAT_KEY_COST), () =>
             {
                 if (this.state.buyBoatKey())
                 {
                     this.audio.discover();
-                    this.hooks.toast("You bought the boat key! Head down to the shore.");
+                    this.hooks.toast(Loc.T("shop.boat_key.bought"));
                 }
                 else
                 {
                     this.audio.error();
-                    this.hooks.toast($"You need {BOAT_KEY_COST}g for that.");
+                    this.hooks.toast(Loc.F("shop.need_coins", BOAT_KEY_COST));
                 }
             }, "small", this.state.data.coins < BOAT_KEY_COST));
         }
         var bowCell = new UiNode("div");
         bowCell.ClassName = $"ucell {(this.state.data.ownsBow ? "owned" : "")}";
         var bowName = new UiNode("b");
-        bowName.Text = "Hunting Bow";
-        bowCell.Add(bowName, this.p("Hold click to draw, release to shoot. Unlimited arrows. Pick it with the scroll wheel.", "faint"));
+        bowName.Text = Loc.T("shop.bow.name");
+        bowCell.Add(bowName, this.p(Loc.Hint("shop.bow.desc"), "faint"));
         if (this.state.data.ownsBow)
         {
-            bowCell.Add(this.p("Owned", "tag"));
+            bowCell.Add(this.p(Loc.T("shop.owned"), "tag"));
         }
         else
         {
-            bowCell.Add(this.btn($"Buy {BOW_COST}g", () =>
+            bowCell.Add(this.btn(Loc.F("shop.buy", BOW_COST), () =>
             {
                 if (this.state.buyBow())
                 {
                     this.audio.discover();
-                    this.hooks.toast("You bought the bow! Scroll to pick it up.");
+                    this.hooks.toast(Loc.Hint("shop.bow.bought"));
                 }
                 else
                 {
                     this.audio.error();
-                    this.hooks.toast($"You need {BOW_COST}g for that.");
+                    this.hooks.toast(Loc.F("shop.need_coins", BOW_COST));
                 }
             }, "small", this.state.data.coins < BOW_COST));
         }
         var flagCell = new UiNode("div");
         flagCell.ClassName = "ucell";
         var flagName = new UiNode("b");
-        flagName.Text = "Marker Flags";
+        flagName.Text = Loc.T("shop.flags.name");
         flagCell.Add(
             flagName,
-            this.p(Controls.Say($"A pack of {FLAG_PACK_SIZE} flags to plant wherever you like. They show on the mini-map and the island map. Press 7 or scroll to take them out; F beside a flag picks it up again.", Act.Use), "faint"),
-            this.p($"In your bag: {this.state.data.flags}", "tag")
+            this.p(Loc.Hint("shop.flags.desc", FLAG_PACK_SIZE, useKey), "faint"),
+            this.p(Loc.F("shop.in_bag", this.state.data.flags), "tag")
         );
-        flagCell.Add(this.btn($"Buy {FLAG_PACK_SIZE} flags · {FLAG_PACK_COST}g", () =>
+        flagCell.Add(this.btn(Loc.F("shop.flags.buy", FLAG_PACK_SIZE, FLAG_PACK_COST), () =>
         {
             if (this.state.buyFlags())
             {
                 this.audio.discover();
-                this.hooks.toast($"You bought {FLAG_PACK_SIZE} flags! Press 7 to take them out.");
+                this.hooks.toast(Loc.Hint("shop.flags.bought", FLAG_PACK_SIZE));
             }
             else
             {
                 this.audio.error();
-                this.hooks.toast($"You need {FLAG_PACK_COST}g for that.");
+                this.hooks.toast(Loc.F("shop.need_coins", FLAG_PACK_COST));
             }
         }, "small", this.state.data.coins < FLAG_PACK_COST));
         var diveCell = new UiNode("div");
         diveCell.ClassName = $"ucell {(this.state.data.ownsDiveGear ? "owned" : "")}";
         var diveName = new UiNode("b");
-        diveName.Text = "Diving Gear";
+        diveName.Text = Loc.T("shop.dive.name");
         diveCell.Add(
             diveName,
-            this.p(Controls.Say("A mask, snorkel and fins, and a harpoon gun. Stand near the water and press F to dive in, and Q to come up. Down there you can find starfish, shipwreck pieces and gold, and spear fish for 1g each. Only the harpoon works underwater.", Act.Use, Act.Surface), "faint")
+            this.p(Loc.Hint("shop.dive.desc", useKey, surfKey), "faint")
         );
         if (this.state.data.ownsDiveGear)
         {
-            diveCell.Add(this.p("Owned", "tag"));
+            diveCell.Add(this.p(Loc.T("shop.owned"), "tag"));
         }
         else
         {
-            diveCell.Add(this.btn($"Buy {DIVE_COST}g", () =>
+            diveCell.Add(this.btn(Loc.F("shop.buy", DIVE_COST), () =>
             {
                 if (this.state.buyDiveGear())
                 {
                     this.audio.discover();
-                    this.hooks.toast(Controls.Say("You bought the diving gear! Wade to the water\u2019s edge and press F to dive in.", Act.Use));
+                    this.hooks.toast(Loc.Hint("shop.dive.bought", useKey));
                 }
                 else
                 {
                     this.audio.error();
-                    this.hooks.toast($"You need {DIVE_COST}g for that.");
+                    this.hooks.toast(Loc.F("shop.need_coins", DIVE_COST));
                 }
             }, "small", this.state.data.coins < DIVE_COST));
         }
@@ -708,25 +710,25 @@ public class CampModal
             var c = new UiNode("div");
             c.ClassName = $"ucell {(owned ? "owned" : "")}";
             var nm = new UiNode("b");
-            nm.Text = d.name;
-            c.Add(nm, this.p(d.blurb, "faint"));
-            if (owned) c.Add(this.p("Placed in your camp", "tag"));
+            string dName = Loc.DecorName(d.id, d.name);
+            nm.Text = dName;
+            c.Add(nm, this.p(Loc.DecorBlurb(d.id, d.blurb), "faint"));
+            if (owned) c.Add(this.p(Loc.T("shop.decor.placed"), "tag"));
             else
             {
                 var dId = d.id;
-                var dName = d.name;
                 var dCost = d.cost;
-                c.Add(this.btn($"Buy {dCost}g", () =>
+                c.Add(this.btn(Loc.F("shop.buy", dCost), () =>
                 {
                     if (this.state.buyDecor(dId))
                     {
                         this.audio.discover();
-                        this.hooks.toast($"{dName} is up in your camp.");
+                        this.hooks.toast(Loc.F("shop.decor.bought", dName));
                     }
                     else
                     {
                         this.audio.error();
-                        this.hooks.toast($"You need {dCost}g for that.");
+                        this.hooks.toast(Loc.F("shop.need_coins", dCost));
                     }
                 }, "small", this.state.data.coins < dCost));
             }
@@ -735,28 +737,28 @@ public class CampModal
         var bucketCell = new UiNode("div");
         bucketCell.ClassName = $"ucell {(this.state.data.ownsBucket ? "owned" : "")}";
         var bucketName = new UiNode("b");
-        bucketName.Text = "Bucket and Spade";
+        bucketName.Text = Loc.T("shop.bucket.name");
         bucketCell.Add(
             bucketName,
-            this.p("Build sandcastles on the beach. Click the sand to start a mound and click it again to add walls, towers and a flag. Right-click knocks a castle down. Rain and the shore wear them away. Press 8 or scroll to take it out.", "faint")
+            this.p(Loc.Hint("shop.bucket.desc"), "faint")
         );
         if (this.state.data.ownsBucket)
         {
-            bucketCell.Add(this.p("Owned", "tag"));
+            bucketCell.Add(this.p(Loc.T("shop.owned"), "tag"));
         }
         else
         {
-            bucketCell.Add(this.btn($"Buy {BUCKET_COST}g", () =>
+            bucketCell.Add(this.btn(Loc.F("shop.buy", BUCKET_COST), () =>
             {
                 if (this.state.buyBucket())
                 {
                     this.audio.discover();
-                    this.hooks.toast("You bought the bucket! Press 8 to take it out and build.");
+                    this.hooks.toast(Loc.Hint("shop.bucket.bought"));
                 }
                 else
                 {
                     this.audio.error();
-                    this.hooks.toast($"You need {BUCKET_COST}g for that.");
+                    this.hooks.toast(Loc.F("shop.need_coins", BUCKET_COST));
                 }
             }, "small", this.state.data.coins < BUCKET_COST));
         }
@@ -768,10 +770,10 @@ public class CampModal
             var name = new UiNode("b");
             name.Text = title;
             c.Add(name, this.p(text, "faint"));
-            if (owned) c.Add(this.p("Owned", "tag"));
+            if (owned) c.Add(this.p(Loc.T("shop.owned"), "tag"));
             else
             {
-                c.Add(this.btn($"Buy {cost}g", () =>
+                c.Add(this.btn(Loc.F("shop.buy", cost), () =>
                 {
                     if (buy())
                     {
@@ -781,37 +783,37 @@ public class CampModal
                     else
                     {
                         this.audio.error();
-                        this.hooks.toast($"You need {cost}g for that.");
+                        this.hooks.toast(Loc.F("shop.need_coins", cost));
                     }
                 }, "small", this.state.data.coins < cost));
             }
             return this.pictured(c, art);
         }
-        var rodCell = gearCell("rod", "Fishing Rod", "Sit on the bench at the end of the pier and fish. Cast, wait for the float to go under, then reel it in. Every new kind of fish gets a place in your aquarium.",
-            this.state.data.ownsRod, Catches.ROD_COST, () => this.state.buyRod(), "You bought the fishing rod! The bench is at the end of the pier.");
-        var netCell = gearCell("net", "Hand Net", "Catches fish and other sea creatures alive while you dive, for the aquarium. Underwater, press 2 to take it out. Needs the diving gear.",
-            this.state.data.ownsNet, Catches.NET_COST, () => this.state.buyNet(), "You bought the hand net! Take it out underwater with 2.");
+        var rodCell = gearCell("rod", Loc.T("shop.rod.name"), Loc.T("shop.rod.desc"),
+            this.state.data.ownsRod, Catches.ROD_COST, () => this.state.buyRod(), Loc.T("shop.rod.bought"));
+        var netCell = gearCell("net", Loc.T("shop.net.name"), Loc.T("shop.net.desc"),
+            this.state.data.ownsNet, Catches.NET_COST, () => this.state.buyNet(), Loc.T("shop.net.bought"));
         var boneCell = new UiNode("div");
         boneCell.ClassName = "ucell";
         var boneName = new UiNode("b");
-        boneName.Text = "Dog Bone";
+        boneName.Text = Loc.T("shop.bone.name");
         boneCell.Add(
             boneName,
-            this.p(Controls.Say($"Give a bone to the camp dog (F beside it) and it runs off to sniff out a buried coin or piece of trash, then barks until you dig it up. Without a bone the dog will not go. One bone per trip. The shop only has {BONE_STOCK} bones to sell in a whole game, so use them wisely.", Act.Use), "faint"),
-            this.p($"In your bag: {this.state.data.bones} · Left in the shop: {this.state.bonesLeft} of {BONE_STOCK}", "tag")
+            this.p(Loc.Hint("shop.bone.desc", BONE_STOCK, useKey), "faint"),
+            this.p(Loc.F("shop.bone.stock", this.state.data.bones, this.state.bonesLeft, BONE_STOCK), "tag")
         );
         var soldOut = this.state.bonesLeft <= 0;
-        boneCell.Add(this.btn(soldOut ? "Sold out" : $"Buy a bone · {BONE_COST}g", () =>
+        boneCell.Add(this.btn(soldOut ? Loc.T("shop.sold_out") : Loc.F("shop.bone.buy", BONE_COST), () =>
         {
             if (this.state.buyBone())
             {
                 this.audio.discover();
-                this.hooks.toast("You bought a bone! Give it to the dog at camp.");
+                this.hooks.toast(Loc.T("shop.bone.bought"));
             }
             else
             {
                 this.audio.error();
-                this.hooks.toast($"You need {BONE_COST}g for that.");
+                this.hooks.toast(Loc.F("shop.need_coins", BONE_COST));
             }
         }, "small", soldOut || this.state.data.coins < BONE_COST));
         this.pictured(keyCell, "cart_key");
@@ -834,29 +836,29 @@ public class CampModal
         var grid = new UiNode("div");
         grid.ClassName = "section";
         var head = new UiNode("h4");
-        head.Text = "Things the Marigold\u2019s gold can buy";
+        head.Text = Loc.T("camp.luxury.heading");
         grid.Add(head);
         foreach (var l in LUXURY)
         {
             var lId = l.id;
-            var lName = l.name;
+            var lName = Loc.LuxuryName(lId, l.name);
             var lCost = l.cost;
             var owned = this.state.data.luxury.Contains(lId);
             var cell = new UiNode("div");
             cell.ClassName = $"ucell {(owned ? "owned" : "")}";
             var name = new UiNode("b");
             name.Text = lName;
-            cell.Add(name, this.p(l.desc));
-            if (owned) cell.Add(this.p("Yours", "tag"));
+            cell.Add(name, this.p(Loc.LuxuryDesc(lId, l.desc)));
+            if (owned) cell.Add(this.p(Loc.T("camp.luxury.yours"), "tag"));
             else
             {
-                cell.Add(this.btn($"Buy · {lCost}g", () =>
+                cell.Add(this.btn(Loc.F("camp.luxury.buy", lCost), () =>
                 {
                     if (this.state.buyLuxury(lId))
                     {
                         this.audio.discover();
                         this.hooks.onLuxury();
-                        this.hooks.toast($"{lName} is yours.");
+                        this.hooks.toast(Loc.F("camp.luxury.bought", lName));
                     }
                     else this.audio.error();
                     this.render();
@@ -870,20 +872,20 @@ public class CampModal
     private void renderShelf()
     {
         var d = this.state.data;
-        this.body.Add(this.p("Assembled antiques sit on the shelf at your workbench."));
+        this.body.Add(this.p(Loc.T("camp.shelf.intro")));
         foreach (var set in SHARD_SETS)
         {
             if (d.assembled.Contains(set.id))
             {
                 var n = new UiNode("div");
                 n.ClassName = "note";
-                n.Add(this.p($"🏺 {set.name}"), this.p(set.lore, "faint"));
+                n.Add(this.p($"🏺 {Loc.ShardSetName(set.id, set.name)}"), this.p(Loc.ShardSetLore(set.id, set.lore), "faint"));
                 this.body.Add(n);
             }
         }
-        if (d.assembled.Count == 0) this.body.Add(this.p("Empty so far.", "faint"));
+        if (d.assembled.Count == 0) this.body.Add(this.p(Loc.T("camp.shelf.empty"), "faint"));
         var h = new UiNode("h3");
-        h.Text = $"Discoveries: {d.found.Count} / {ITEM_DEFS.Length} kinds";
+        h.Text = Loc.F("camp.shelf.discoveries", d.found.Count, ITEM_DEFS.Length);
         this.body.Add(h);
         var list = new UiNode("div");
         list.ClassName = "list";
@@ -891,7 +893,7 @@ public class CampModal
         {
             if (DEF_BY_ID.TryGetValue(kv.Key, out var def) && def != null)
             {
-                list.Add(this.row(def.name, $"×{kv.Value}"));
+                list.Add(this.row(Loc.ItemName(def.id, def.name), $"×{kv.Value}"));
             }
         }
         this.body.Add(list);
@@ -899,11 +901,11 @@ public class CampModal
         if (inv.Count > 0)
         {
             var hh = new UiNode("h3");
-            hh.Text = "In your backpack";
+            hh.Text = Loc.T("camp.shelf.backpack");
             this.body.Add(hh);
             var l2 = new UiNode("div");
             l2.ClassName = "list";
-            foreach (var i in inv) l2.Add(this.row(i.name, $"{i.value}g"));
+            foreach (var i in inv) l2.Add(this.row(Loc.ItemName(i.defId, i.name), $"{i.value}g"));
             this.body.Add(l2);
         }
     }

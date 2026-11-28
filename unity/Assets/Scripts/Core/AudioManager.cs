@@ -117,7 +117,8 @@ public class AudioManager
         get
         {
             var st = STATIONS[trackIdx];
-            return st.file < 0 ? $"{STATIONS[place].name} (follows you)" : st.name;
+            if (st.file < 0) return Loc.F("audio.follows_you", Loc.StationName(place, STATIONS[place].name));
+            return Loc.StationName(trackIdx, st.name);
         }
     }
 

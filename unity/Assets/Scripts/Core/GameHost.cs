@@ -47,6 +47,7 @@ public class GameHost : MonoBehaviour
         THREE.Scene.ResetLayers();
         // Steam first: Deck detection and achievements already earned need it before the game is built
         SteamService.Init();
+        Loc.Init(Settings.loadSettings().language);
         SteamBridge.unlockHandler = SteamService.UnlockAchievement;
         SteamService.overlayChanged = open => { if (open) game?.onFocusLost(); };
         Page.Ensure();

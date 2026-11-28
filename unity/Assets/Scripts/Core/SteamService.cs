@@ -78,6 +78,18 @@ public static class SteamService
 #endif
     }
 
+    /// <summary>Steam's chosen language for this game (e.g. "english", "russian"), or null without Steam.</summary>
+    public static string GetGameLanguage()
+    {
+#if !DISABLESTEAMWORKS
+        if (!Ready) return null;
+        try { return SteamApps.GetCurrentGameLanguage(); }
+        catch { return null; }
+#else
+        return null;
+#endif
+    }
+
     public static void UnlockAchievement(string id)
     {
 #if !DISABLESTEAMWORKS

@@ -244,7 +244,7 @@ public class UiNode : VisualElement
         }
     }
 
-    private void SetText(string t)
+    protected void SetText(string t)
     {
         text = t ?? "";
         if (text.Length == 0)

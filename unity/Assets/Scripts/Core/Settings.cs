@@ -43,6 +43,8 @@ public class GameSettings
     public string displayMode = "fullscreen";
     /// <summary>window size in windowed mode, "widthxheight"</summary>
     public string windowSize = "1280x720";
+    /// <summary>display language code ("en", "ru", "hy", "de", "es", "fr", "pt-BR", "zh-CN", "ja", "ko")</summary>
+    public string language = Loc.DEFAULT;
 
     public GameSettings Clone() => (GameSettings)MemberwiseClone();
 }
@@ -86,6 +88,7 @@ public static class Settings
                 s.vibrationSensitivity = double.IsNaN(s.vibrationSensitivity)
                     ? GameSettings.VIBRATION_DEFAULT
                     : Math.Max(GameSettings.VIBRATION_MIN, Math.Min(GameSettings.VIBRATION_MAX, s.vibrationSensitivity));
+                s.language = Loc.Normalize(s.language);
                 return s;
             }
         }

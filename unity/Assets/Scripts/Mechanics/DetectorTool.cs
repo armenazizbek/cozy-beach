@@ -316,12 +316,17 @@ public class DetectorTool
         }
         if (redraw) waveLine?.MarkDirtyRepaint();
 
-        string label = tier < 2 && kind != null ? "SIGNAL" : kind == "trash" ? "TRASH" : kind == "coin" ? "COIN / METAL" : kind == "deep" ? "DEEP ANTIQUE" : "NO SIGNAL";
+        string label = tier < 2 && kind != null ? Loc.T("detector.signal", "SIGNAL")
+            : kind == "trash" ? Loc.T("detector.trash", "TRASH")
+            : kind == "coin" ? Loc.T("detector.coin", "COIN / METAL")
+            : kind == "deep" ? Loc.T("detector.deep", "DEEP ANTIQUE")
+            : Loc.T("detector.none", "NO SIGNAL");
         // the label only changes with the signal: the canvas (screen, grid and label) is redrawn only then, so it is
         // uploaded only then too
-        if (labelText != label)
+        string labelKey = Loc.Current + "|" + label;
+        if (labelText != labelKey)
         {
-            labelText = label;
+            labelText = labelKey;
             ctx.clearRect(0, 0, w, h);
             ctx.drawImage(waveBg, 0, 0);
             ctx.fillStyle = "rgba(160,255,200,0.7)";

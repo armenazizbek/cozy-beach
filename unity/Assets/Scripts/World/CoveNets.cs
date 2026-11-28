@@ -226,18 +226,32 @@ public class CoveNets
         c.textAlign = "center";
         // just the title, large enough to read from across the sand
         c.textBaseline = "middle";
-        c.font = outside ? "bold 44px Georgia, serif" : "bold 44px Georgia, serif";
-        c.fillText(outside ? "TREASURE COVE" : "Beyond the nets", 256, 98);
+        string text = outside ? Loc.T("world.treasure_cove", "TREASURE COVE") : Loc.T("world.beyond_nets", "Beyond the nets");
+        int size = 44;
+        c.font = $"bold {size}px Georgia, serif";
+        while (c.measureText(text).width > 452 && size > 20)
+        {
+            size -= 3;
+            c.font = $"bold {size}px Georgia, serif";
+        }
+        c.fillText(text, 256, 98);
         return new THREE.CanvasTexture(cv) { colorSpace = THREE.ColorSpace.SRGBColorSpace, anisotropy = 4 };
     }
 
     private static THREE.CanvasTexture outsideTex, insideTex;
+    private static string bannerLocale = "";
+    private readonly List<(UnityEngine.Renderer r, bool outside)> bannerRenderers = new List<(UnityEngine.Renderer, bool)>();
+    private readonly List<bool> bannerOutside = new List<bool>();
 
     /// <summary>A cloth banner between two tall poles in a gap, one face to the outside of the cove and one to the inside.</summary>
     private void banner(double x, double z, double ux, double uz, double width)
     {
-        outsideTex ??= bannerTexture(true);
-        insideTex ??= bannerTexture(false);
+        if (bannerLocale != Loc.Current || outsideTex == null || insideTex == null)
+        {
+            bannerLocale = Loc.Current;
+            outsideTex = bannerTexture(true);
+            insideTex = bannerTexture(false);
+        }
         double y = baseHeight(x, z);
         const double top = 3.1, h = 1.1;
         // the poles stand at the ends of the banner, just inside the gap's posts
@@ -275,6 +289,7 @@ public class CoveNets
             m.position.set(x + nx * (flip == 0 ? 0.015 : -0.015), y + top - h / 2, z + nz * (flip == 0 ? 0.015 : -0.015));
             group.add(m);
             banners.Add((m, rand() * 6));
+            bannerOutside.Add(flip == 0);
         }
     }
 
@@ -288,7 +303,31 @@ public class CoveNets
     public void Place()
     {
         var live = Realizer.Realize(group, World.Land, World.Layer);
-        foreach (var (m, ph) in banners) flying.Add((live[m], m.rotation.y, ph));
+        for (int i = 0; i < banners.Count; i++)
+        {
+            var (m, ph) = banners[i];
+            var tr = live[m];
+            flying.Add((tr, m.rotation.y, ph));
+            var r = tr.GetComponent<UnityEngine.Renderer>();
+            if (r != null) bannerRenderers.Add((r, i < bannerOutside.Count && bannerOutside[i]));
+        }
+    }
+
+    public void refreshLocale()
+    {
+        if (bannerLocale == Loc.Current) return;
+        bannerLocale = Loc.Current;
+        outsideTex?.dispose();
+        insideTex?.dispose();
+        outsideTex = bannerTexture(true);
+        insideTex = bannerTexture(false);
+        var uOut = NativeRender.TextureCache.Get(outsideTex);
+        var uIn = NativeRender.TextureCache.Get(insideTex);
+        foreach (var (r, isOut) in bannerRenderers)
+        {
+            if (r == null || r.sharedMaterial == null) continue;
+            r.sharedMaterial.mainTexture = isOut ? uOut : uIn;
+        }
     }
 
     public void update(double t)

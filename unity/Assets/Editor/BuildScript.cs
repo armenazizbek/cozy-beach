@@ -90,15 +90,29 @@ public static class BuildScript
         PlayerSettings.SetManagedStrippingLevel(target, ManagedStrippingLevel.Minimal);
     }
 
-    /// <summary>The UI's colour emoji are Microsoft's Fluent Emoji, whose MIT licence must travel with the game.</summary>
+    /// <summary>The UI's colour emoji and bundled Noto fonts carry open licences that travel with the game.</summary>
     private static void WriteThirdPartyNotices(string buildDir)
     {
+        var sb = new System.Text.StringBuilder();
+        sb.AppendLine("Tidefinder uses the following third-party material.");
         const string FLUENT = "Tools/Emoji/LICENSE-fluentui-emoji.txt";
-        if (!File.Exists(FLUENT)) return;
-        File.WriteAllText(Path.Combine(buildDir, "ThirdPartyNotices.txt"),
-            "Tidefinder uses the following third-party material.\n\n" +
-            "Fluent Emoji (https://github.com/microsoft/fluentui-emoji), the colour emoji in the menus and HUD:\n\n" +
-            File.ReadAllText(FLUENT));
+        if (File.Exists(FLUENT))
+        {
+            sb.AppendLine();
+            sb.AppendLine("Fluent Emoji (https://github.com/microsoft/fluentui-emoji), the colour emoji in the menus and HUD:");
+            sb.AppendLine();
+            sb.AppendLine(File.ReadAllText(FLUENT));
+        }
+        const string NOTO_OFL = "Assets/Resources/UI/Fonts/OFL-NotoArmenianCJK.txt";
+        if (File.Exists(NOTO_OFL))
+        {
+            sb.AppendLine();
+            sb.AppendLine("Noto Sans Armenian, Noto Serif Armenian, and Noto Sans CJK (https://fonts.google.com/noto), bundled for Armenian, Chinese, Japanese, and Korean typography:");
+            sb.AppendLine();
+            sb.AppendLine(File.ReadAllText(NOTO_OFL));
+        }
+        if (sb.Length > 60)
+            File.WriteAllText(Path.Combine(buildDir, "ThirdPartyNotices.txt"), sb.ToString());
     }
 }
 #endif

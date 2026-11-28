@@ -468,7 +468,7 @@
 .warm-col {
   display: flex;
   flex-direction: column;
-  width: 240px;
+  min-width: 240px;
 }
 
 .warm-head {
@@ -482,10 +482,14 @@
 .warm-head .sub {
   font-size: 14px;
   opacity: 0.82;
+  white-space: nowrap;
 }
 
 .warm-head .val {
   font-size: 16px;
+  white-space: nowrap;
+  flex-shrink: 0;
+  margin-left: 10px;
 }
 
 .row {

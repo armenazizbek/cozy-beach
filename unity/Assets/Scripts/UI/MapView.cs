@@ -385,18 +385,18 @@ public class MapView
         }
         ctx.font = "700 14px Georgia, serif";
         ctx.textAlign = "center";
-        ctx.fillText("N", 0, -28);
+        ctx.fillText(Loc.T("map.north", "N"), 0, -28);
         ctx.restore();
         ctx.font = "italic 600 14px Georgia, serif";
         ctx.fillStyle = "rgba(70,36,12,0.9)";
         ctx.textAlign = "center";
-        ctx.fillText("Camp", ((0 - cx + half) / (2 * half)) * size, ((CAMP_Z - cz + half) / (2 * half)) * size + 30);
-        ctx.fillText("Old house", ((OldHouse.X - cx + half) / (2 * half)) * size, ((OldHouse.Z - cz + half) / (2 * half)) * size + 26);
+        ctx.fillText(Loc.T("map.camp", "Camp"), ((0 - cx + half) / (2 * half)) * size, ((CAMP_Z - cz + half) / (2 * half)) * size + 30);
+        ctx.fillText(Loc.T("map.old_house", "Old house"), ((OldHouse.X - cx + half) / (2 * half)) * size, ((OldHouse.Z - cz + half) / (2 * half)) * size - 16);
         this.nameIslands(ctx, size);
         if (bottle)
         {
             ctx.textAlign = "left";
-            ctx.fillText("Found in a bottle", 24, size - 24);
+            ctx.fillText(Loc.T("map.found_in_bottle", "Found in a bottle"), 24, size - 24);
         }
         ctx.save();
         ctx.translate(((p.x - cx + half) / (2 * half)) * size, ((p.z - cz + half) / (2 * half)) * size);
@@ -412,7 +412,7 @@ public class MapView
         foreach (var isl in ISLANDS)
         {
             double px = size / (2 * half);
-            ctx.fillText(isl.name, (isl.x - cx + half) * px, (isl.z - cz + half) * px - isl.R * px - 10);
+            ctx.fillText(Loc.IslandName(isl.kind, isl.name), (isl.x - cx + half) * px, (isl.z - cz + half) * px - isl.R * px - 10);
         }
     }
 
@@ -755,13 +755,13 @@ public class MapView
         ctx.font = "600 14px \"Trebuchet MS\", sans-serif";
         ctx.fillStyle = "#3b2a1e";
         ctx.textAlign = "center";
-        ctx.fillText("Camp", ((0 - cx + half) / (2 * half)) * size, ((CAMP_Z - cz + half) / (2 * half)) * size + 30);
-        ctx.fillText("Old house", ((OldHouse.X - cx + half) / (2 * half)) * size, ((OldHouse.Z - cz + half) / (2 * half)) * size + 26);
+        ctx.fillText(Loc.T("map.camp", "Camp"), ((0 - cx + half) / (2 * half)) * size, ((CAMP_Z - cz + half) / (2 * half)) * size + 30);
+        ctx.fillText(Loc.T("map.old_house", "Old house"), ((OldHouse.X - cx + half) / (2 * half)) * size, ((OldHouse.Z - cz + half) / (2 * half)) * size - 16);
         ctx.fillStyle = "#ffffff";
-        ctx.fillText("Sea", size / 2, size - 14);
+        ctx.fillText(Loc.T("map.sea", "Sea"), size / 2, size - 14);
         ctx.fillStyle = "#6b3a1c";
         ctx.font = "italic 600 14px \"Trebuchet MS\", sans-serif";
-        ctx.fillText("Treasure cove", ((0 - cx + half) / (2 * half)) * size, ((CoveNets.BOTTOM_Z - 6 - cz + half) / (2 * half)) * size);
+        ctx.fillText(Loc.T("map.treasure_cove", "Treasure cove"), ((0 - cx + half) / (2 * half)) * size, ((CoveNets.BOTTOM_Z - 6 - cz + half) / (2 * half)) * size);
         ctx.font = "600 14px \"Trebuchet MS\", sans-serif";
         ctx.fillStyle = "#ffffff";
         this.nameIslands(ctx, size);

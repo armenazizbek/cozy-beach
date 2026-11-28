@@ -563,7 +563,7 @@ public class Camp
         group.add(signGroup);
         // only clickable once it has been bought
         clickables.Remove(signGroup);
-        setSignText("Cozy Camp");
+        setSignText(Loc.SignText(0, "Cozy Camp"));
         rugGroup.visible = lightsGroup.visible = signGroup.visible = false;
     }
 
@@ -799,6 +799,48 @@ public class Camp
         signMat.map?.dispose();
         signMat.map = tex;
         signMat.needsUpdate = true;
+    }
+
+    private THREE.MeshStandardMaterial boardTitleMat, photoTitleMat;
+
+    private static THREE.CanvasTexture paintBoardPlate(string text)
+    {
+        var cv = new TexturePainter(768, 112);
+        var c = cv.getContext("2d");
+        c.fillStyle = "#f6efe0";
+        c.fillRect(0, 0, cv.width, cv.height);
+        c.strokeStyle = "#5e4128";
+        c.lineWidth = 6;
+        c.strokeRect(9, 9, cv.width - 18, cv.height - 18);
+        c.fillStyle = "#4a3020";
+        int size = 66;
+        c.font = $"bold {size}px Georgia, serif";
+        while (c.measureText(text).width > 700 && size > 26)
+        {
+            size -= 4;
+            c.font = $"bold {size}px Georgia, serif";
+        }
+        c.textAlign = "center";
+        c.textBaseline = "middle";
+        c.fillText(text, cv.width / 2.0, cv.height / 2.0 + 3);
+        return new THREE.CanvasTexture(cv) { colorSpace = THREE.ColorSpace.SRGBColorSpace, anisotropy = 4 };
+    }
+
+    public void refreshLocale(int signIdx)
+    {
+        setSignText(Loc.SignText(signIdx, StateManager.SIGN_TEXTS[Math.Max(0, Math.Min(StateManager.SIGN_TEXTS.Length - 1, signIdx))]));
+        if (boardTitleMat != null)
+        {
+            boardTitleMat.map?.dispose();
+            boardTitleMat.map = paintBoardPlate(Loc.T("world.lost_and_found", "LOST & FOUND"));
+            boardTitleMat.needsUpdate = true;
+        }
+        if (photoTitleMat != null)
+        {
+            photoTitleMat.map?.dispose();
+            photoTitleMat.map = paintBoardPlate(Loc.T("world.photos", "PHOTOS"));
+            photoTitleMat.needsUpdate = true;
+        }
     }
 
     private THREE.Group skull;
@@ -1258,20 +1300,9 @@ public class Camp
             g.add(note);
         }
         // the title, painted on a cream plate along the top beam
-        var cv = new TexturePainter(768, 112);
-        var c = cv.getContext("2d");
-        c.fillStyle = "#f6efe0";
-        c.fillRect(0, 0, cv.width, cv.height);
-        c.strokeStyle = "#5e4128";
-        c.lineWidth = 6;
-        c.strokeRect(9, 9, cv.width - 18, cv.height - 18);
-        c.fillStyle = "#4a3020";
-        c.font = "bold 66px Georgia, serif";
-        c.textAlign = "center";
-        c.textBaseline = "middle";
-        c.fillText("LOST & FOUND", cv.width / 2.0, cv.height / 2.0 + 3);
-        var tex = new THREE.CanvasTexture(cv) { colorSpace = THREE.ColorSpace.SRGBColorSpace, anisotropy = 4 };
-        var title = new THREE.Mesh(new THREE.PlaneGeometry(1.8, 0.2625), new THREE.MeshStandardMaterial { map = tex, roughness = 1 });
+        var tex = paintBoardPlate(Loc.T("world.lost_and_found", "LOST & FOUND"));
+        boardTitleMat = new THREE.MeshStandardMaterial { map = tex, roughness = 1 };
+        var title = new THREE.Mesh(new THREE.PlaneGeometry(1.8, 0.2625), boardTitleMat);
         title.position.set(0, 2.25, 0.105);
         g.add(title);
         g.position.set(-4.7, 0, 1.2);
@@ -1319,20 +1350,9 @@ public class Camp
             photoSlots.Add((slot, pic));
         }
         // the title, painted on a cream plate along the top beam, like the Lost & Found board
-        var cv = new TexturePainter(768, 112);
-        var c = cv.getContext("2d");
-        c.fillStyle = "#f6efe0";
-        c.fillRect(0, 0, cv.width, cv.height);
-        c.strokeStyle = "#5e4128";
-        c.lineWidth = 6;
-        c.strokeRect(9, 9, cv.width - 18, cv.height - 18);
-        c.fillStyle = "#4a3020";
-        c.font = "bold 66px Georgia, serif";
-        c.textAlign = "center";
-        c.textBaseline = "middle";
-        c.fillText("PHOTOS", cv.width / 2.0, cv.height / 2.0 + 3);
-        var tex = new THREE.CanvasTexture(cv) { colorSpace = THREE.ColorSpace.SRGBColorSpace, anisotropy = 4 };
-        var title = new THREE.Mesh(new THREE.PlaneGeometry(1.8, 0.2625), new THREE.MeshStandardMaterial { map = tex, roughness = 1 });
+        var tex = paintBoardPlate(Loc.T("world.photos", "PHOTOS"));
+        photoTitleMat = new THREE.MeshStandardMaterial { map = tex, roughness = 1 };
+        var title = new THREE.Mesh(new THREE.PlaneGeometry(1.8, 0.2625), photoTitleMat);
         title.position.set(0, 2.25, 0.105);
         g.add(title);
         g.position.set(PHOTO_AT.x, 0, PHOTO_AT.z);

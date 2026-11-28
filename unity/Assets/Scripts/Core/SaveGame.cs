@@ -136,12 +136,22 @@ public static class SaveGame
     public static string describe(SaveMeta m)
     {
         var parts = new List<string>();
-        if (m.gameNo > 0) parts.Add($"Game {m.gameNo}");
-        if (m.day > 0) parts.Add($"Day {m.day}");
+        if (m.gameNo > 0) parts.Add(Loc.F("save.game_no", m.gameNo));
+        if (m.day > 0) parts.Add(Loc.F("save.day_no", m.day));
         parts.Add(timeLabel(m.savedAt));
         parts.Add($"{m.coins}g");
-        parts.Add($"{m.finds} kinds found");
+        parts.Add(Loc.F("save.kinds_found", m.finds));
         return string.Join(" · ", parts);
+    }
+
+    /// <summary>Display name of a save (localizes built-in "Autosave", keeps player-entered names verbatim).</summary>
+    public static string displayName(SaveMeta m)
+    {
+        if (m == null) return "";
+        if (m.auto && (string.IsNullOrEmpty(m.name) || m.name == "Autosave")) return Loc.T("save.autosave", "Autosave");
+        if (m.name == "Earlier save") return Loc.T("save.earlier", "Earlier save");
+        if (m.name == "Unnamed save") return Loc.T("save.unnamed", "Unnamed save");
+        return m.name;
     }
 
     public static readonly JsonSerializerSettings Json = new JsonSerializerSettings
@@ -301,6 +311,6 @@ public static class SaveGame
     public static string timeLabel(double t)
     {
         var d = DateTimeOffset.FromUnixTimeMilliseconds((long)t).LocalDateTime;
-        return d.ToString("MMM d, HH:mm", System.Globalization.CultureInfo.CurrentCulture);
+        return d.ToString("MMM d, HH:mm", Loc.Culture);
     }
 }

@@ -215,8 +215,8 @@ public class TelescopeView
         else Page.Body.Add(wrap);
         updateCount();
         message(found.Count == 0
-            ? "A sky full of stars, and pictures hidden in it. Their stars glow as the ring comes near: light them one by one, or hold a whole picture in the eyepiece."
-            : found.Count >= Constellations.ALL.Length ? "Every constellation is found. The sky is yours to wander." : "Back at the eyepiece. The stars are where you left them.", 7);
+            ? Loc.T("scope.intro")
+            : found.Count >= Constellations.ALL.Length ? Loc.T("scope.all_found") : Loc.T("scope.return"), 7);
     }
 
     public void hide()
@@ -232,7 +232,7 @@ public class TelescopeView
 
     private void updateCount()
     {
-        if (countEl != null) countEl.Text = $"🔭  Constellations found: {found.Count} of {Constellations.ALL.Length}";
+        if (countEl != null) countEl.Text = "🔭  " + Loc.F("scope.count", found.Count, Constellations.ALL.Length);
     }
 
     private void message(string text, double seconds)
@@ -359,7 +359,7 @@ public class TelescopeView
         if (st.con == null)
         {
             onSound?.Invoke("field");
-            if (lit.Count == 0) message("Just a star on its own. The pictures are made of brighter ones.", 4);
+            if (lit.Count == 0) message(Loc.T("scope.field_star"), 4);
             return;
         }
         if (found.Contains(st.con))
@@ -376,8 +376,8 @@ public class TelescopeView
             markFound(def);
             return;
         }
-        if (set.Count == 1) message("That star is part of something bigger. Find its neighbours.", 5);
-        else message($"{set.Count} of its {def.stars.Length} stars.", 3);
+        if (set.Count == 1) message(Loc.T("scope.first_star"), 5);
+        else message(Loc.F("scope.progress", set.Count, def.stars.Length), 3);
     }
 
     /// <summary>The star nearest a point of the eyepiece within reach (pixels): a pattern's star wins over a field star nearby.</summary>
@@ -421,16 +421,16 @@ public class TelescopeView
         if (hintId == def.id) hintT = 0;
         onSound?.Invoke("found");
         onFound?.Invoke(def);
-        cardName.Text = "✨ " + def.name;
-        cardLore.Text = def.lore;
+        cardName.Text = "✨ " + Loc.StarName(def.id, def.name);
+        cardLore.Text = Loc.StarLore(def.id, def.lore);
         bool all = found.Count >= Constellations.ALL.Length;
         cardReward.Text = all
-            ? $"+{Constellations.REWARD} coins, and {Constellations.ALL_BONUS} more for the whole sky"
-            : $"+{Constellations.REWARD} coins  ·  {found.Count} of {Constellations.ALL.Length} found";
+            ? Loc.F("scope.reward_all", Constellations.REWARD, Constellations.ALL_BONUS)
+            : Loc.F("scope.reward", Constellations.REWARD, found.Count, Constellations.ALL.Length);
         card.RemoveClass("hidden");
         cardT = 11;
         updateCount();
-        if (all) message("Every constellation in the sky is found. ⭐", 8);
+        if (all) message(Loc.T("scope.found_all_msg"), 8);
         else msgEl?.AddClass("hidden");
     }
 
@@ -490,13 +490,15 @@ public class TelescopeView
         }
         if (best == null)
         {
-            message("There is nothing left to find. Every constellation is in the journal.", 4);
+            message(Loc.T("scope.hint_none"), 4);
             return;
         }
         hintId = best.id;
         hintT = 9;
         onSound?.Invoke("hint");
-        message($"A soft glow marks where {best.name.Replace("The ", "the ")} hides. Follow the arrow, then frame it or light its stars.", 7);
+        string starLabel = Loc.StarName(best.id, best.name);
+        if (Loc.IsEnglish && starLabel.StartsWith("The ", StringComparison.Ordinal)) starLabel = "the " + starLabel.Substring(4);
+        message(Loc.F("scope.hint", starLabel), 7);
     }
 
     // ---------------------------------------------------------------- the words over the sky
@@ -509,7 +511,7 @@ public class TelescopeView
             if (!labels.TryGetValue(id, out var lab))
             {
                 lab = Ux.Load("GlassLabel");
-                lab.Text = c.name;
+                lab.Text = Loc.StarName(c.id, c.name);
                 wrap.Add(lab);
                 labels[id] = lab;
             }

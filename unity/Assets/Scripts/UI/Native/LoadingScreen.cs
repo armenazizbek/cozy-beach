@@ -25,7 +25,7 @@ public static class LoadingScreen
         h1.Add(Line("Tidefinder"));
         var p = Box("t-p title-face");
         if (UiRoot.TitleFont != null) p.style.unityFontDefinition = FontDefinition.FromSDFFont(UiRoot.TitleFont);
-        p.Add(Line("Getting the beach ready…"));
+        p.Add(Line(Loc.T("loading.ready", "Getting the beach ready…")));
         var track = Box("t-div", "boot-track");
         bar = Box("t-div", "boot-bar");
         track.Add(bar);

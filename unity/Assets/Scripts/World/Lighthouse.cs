@@ -823,7 +823,7 @@ public class Lighthouse
         {
             if (introTime >= INTRO_CAPTIONS[i].from && introTime < INTRO_CAPTIONS[i].to)
             {
-                introCaption = INTRO_CAPTIONS[i].text;
+                introCaption = Loc.LighthouseCaption(i, INTRO_CAPTIONS[i].text);
                 break;
             }
         }

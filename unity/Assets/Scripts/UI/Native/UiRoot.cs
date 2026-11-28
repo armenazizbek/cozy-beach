@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.InputSystem;
+using UnityEngine.TextCore.LowLevel;
 using UnityEngine.TextCore.Text;
 using UnityEngine.UIElements;
 
@@ -201,23 +202,29 @@ public static class UiRoot
 
             if (mainFont != null)
             {
-                var fallbacks = new List<FontAsset>();
+                mainFontAsset = mainFont;
+                boldFontAsset = boldFont;
+                baseFallbacks = new List<FontAsset>();
+                // bundled Armenian + CJK faces (SIL OFL): identical look on Windows and Steam Deck / Proton
+                armFontAsset = LoadFontAsset("UI/Fonts/Armenian");
+                armBoldFontAsset = LoadFontAsset("UI/Fonts/ArmenianBold");
+                armDisplayFontAsset = LoadFontAsset("UI/Fonts/ArmenianDisplay");
+                cjkScFontAsset = LoadCjkFontAsset("UI/Fonts/CJKsc");
+                cjkJpFontAsset = LoadCjkFontAsset("UI/Fonts/CJKjp");
+                cjkKrFontAsset = LoadCjkFontAsset("UI/Fonts/CJKkr");
+
                 // Segoe UI for general glyphs, Segoe UI Symbol for plain symbols such as ✓ ▾ ◆
                 foreach (var name in new[] { "Segoe UI", "Segoe UI Symbol" })
                 {
                     FontAsset fb = CreateOsFontAsset(name, "Regular");
-                    if (fb != null && fb != mainFont) fallbacks.Add(fb);
+                    if (fb != null && fb != mainFont) baseFallbacks.Add(fb);
                 }
                 // the bundled symbol font last: the glyphs the system fonts do not have (it is all there is under Proton)
                 var symbols = LoadFontAsset("UI/Fonts/Symbols");
-                if (symbols != null) fallbacks.Add(symbols);
-                foreach (var f in new[] { mainFont, boldFont, DisplayFont, TitleFont })
-                {
-                    if (f == null) continue;
-                    if (f.fallbackFontAssetTable == null) f.fallbackFontAssetTable = new List<FontAsset>();
-                    foreach (var fb in fallbacks)
-                        if (fb != f && !f.fallbackFontAssetTable.Contains(fb)) f.fallbackFontAssetTable.Add(fb);
-                }
+                if (symbols != null) baseFallbacks.Add(symbols);
+
+                ApplyLocaleFallbacks(Loc.Current);
+
                 // bold text is drawn with the real bold face, not a thickened regular one
                 try
                 {
@@ -263,6 +270,50 @@ public static class UiRoot
     /// <summary>The face of the game's name (the loading screen and the main menu). Null until the text settings are built.</summary>
     public static FontAsset TitleFont { get; private set; }
 
+    private static FontAsset mainFontAsset, boldFontAsset;
+    private static FontAsset armFontAsset, armBoldFontAsset, armDisplayFontAsset;
+    private static FontAsset cjkScFontAsset, cjkJpFontAsset, cjkKrFontAsset;
+    private static List<FontAsset> baseFallbacks;
+
+    /// <summary>
+    /// Orders the bundled Armenian and CJK fallback faces for the active language so shared CJK ideographs take the active
+    /// language's regional glyph forms (SC vs JP vs KR) while every language name in Settings stays readable.
+    /// </summary>
+    public static void ApplyLocaleFallbacks(string lang)
+    {
+        if (mainFontAsset == null) return;
+        FontAsset[] cjkOrder = lang == "ja"
+            ? new[] { cjkJpFontAsset, cjkScFontAsset, cjkKrFontAsset }
+            : lang == "ko"
+                ? new[] { cjkKrFontAsset, cjkScFontAsset, cjkJpFontAsset }
+                : new[] { cjkScFontAsset, cjkJpFontAsset, cjkKrFontAsset };
+
+        void wire(FontAsset target, FontAsset armPreferred)
+        {
+            if (target == null) return;
+            var list = target.fallbackFontAssetTable ?? (target.fallbackFontAssetTable = new List<FontAsset>());
+            list.Clear();
+            void add(FontAsset fa)
+            {
+                if (fa != null && fa != target && !list.Contains(fa)) list.Add(fa);
+            }
+            add(armPreferred);
+            add(armFontAsset);
+            foreach (var cjk in cjkOrder) add(cjk);
+            if (baseFallbacks != null)
+                foreach (var fb in baseFallbacks) add(fb);
+        }
+
+        wire(mainFontAsset, armFontAsset);
+        wire(boldFontAsset, armBoldFontAsset ?? armFontAsset);
+        wire(DisplayFont, armDisplayFontAsset ?? armBoldFontAsset ?? armFontAsset);
+        wire(TitleFont, armDisplayFontAsset ?? armFontAsset);
+    }
+
+    internal static bool LocaleFontsReady =>
+        armFontAsset != null && armBoldFontAsset != null && armDisplayFontAsset != null
+        && cjkScFontAsset != null && cjkJpFontAsset != null && cjkKrFontAsset != null;
+
     /// <summary>True when the game was started with "-osfonts": Windows' own fonts where installed, as before D3.</summary>
     internal static readonly bool OsFontsWanted = System.Array.IndexOf(System.Environment.GetCommandLineArgs(), "-osfonts") >= 0;
 
@@ -293,6 +344,25 @@ public static class UiRoot
         catch
         {
             return null;
+        }
+    }
+
+    /// <summary>
+    /// CJK fallback atlas: 48px sampling with multi-atlas enabled so hundreds of ideographs pack cleanly into VRAM.
+    /// </summary>
+    private static FontAsset LoadCjkFontAsset(string resource)
+    {
+        var font = Resources.Load<Font>(resource);
+        if (font == null) return null;
+        try
+        {
+            var fa = FontAsset.CreateFontAsset(font, 48, 5, GlyphRenderMode.SDFAA, 1024, 1024, AtlasPopulationMode.Dynamic, true);
+            if (fa != null) fa.name = font.name;
+            return fa;
+        }
+        catch
+        {
+            return LoadFontAsset(resource);
         }
     }
 

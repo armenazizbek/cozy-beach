@@ -332,14 +332,15 @@ public class Fishing
     /// <summary>What to tell the player just now, worded for the mouse or for a controller.</summary>
     public string hint(bool pad)
     {
+        string useKey = Controls.KeyName(Act.Use);
         switch (phase)
         {
-            case "idle": return pad ? "RT casts toward where you are looking · A stands up" : Controls.Say("Click to cast toward where you are looking · F stands up", Act.Use);
+            case "idle": return pad ? Loc.T("fishing.idle.pad") : Loc.F("fishing.idle", useKey);
             case "wait":
-                return missedT > 0 ? "It got away. Wait for the next bite"
-                    : pad ? "Wait for the float to go under · RT reels in to cast again · A stands up" : Controls.Say("Wait for the float to go under · click to reel in and cast again · F stands up", Act.Use);
-            case "bite": return pad ? "A bite! Press RT!" : "A bite! Click!";
-            case "reel": return pad ? "Hold RT to reel it in" : "Hold click to reel it in";
+                return missedT > 0 ? Loc.T("fishing.missed")
+                    : pad ? Loc.T("fishing.wait.pad") : Loc.F("fishing.wait", useKey);
+            case "bite": return pad ? Loc.T("fishing.bite.pad") : Loc.T("fishing.bite");
+            case "reel": return pad ? Loc.T("fishing.reel.pad") : Loc.T("fishing.reel");
             default: return null;
         }
     }

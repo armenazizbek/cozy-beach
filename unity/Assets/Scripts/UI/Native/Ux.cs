@@ -15,10 +15,24 @@ public partial class El : UiNode
     /// <summary>the UXML's `tag` and `text` attributes (the node's own tag and words are set from them by <see cref="Adopt"/>)</summary>
     [UxmlAttribute("tag")] public string elTag { get; set; } = "div";
     [UxmlAttribute("text")] public string elText { get; set; }
+    private string rawText;
+    private string rawTooltip;
 
     public El() : base(true) { }
 
-    internal void Adopted() => Init(elTag, null, elText);
+    internal void Adopted()
+    {
+        rawText = elText;
+        rawTooltip = ve.tooltip;
+        Init(elTag, null, Loc.Uxml(elText));
+        if (!string.IsNullOrEmpty(rawTooltip)) ve.tooltip = Loc.Uxml(rawTooltip);
+    }
+
+    internal void RefreshLocale()
+    {
+        if (!string.IsNullOrEmpty(rawText)) SetText(Loc.Uxml(rawText));
+        if (!string.IsNullOrEmpty(rawTooltip)) ve.tooltip = Loc.Uxml(rawTooltip);
+    }
 }
 
 /// <summary>
@@ -93,5 +107,13 @@ public static class Ux
             if (c is El) el.AdoptChild(Adopt(c));
         }
         return el;
+    }
+
+    /// <summary>Re-translates static UXML text and tooltips under a mounted tree after a live language change.</summary>
+    public static void RefreshLocale(VisualElement root)
+    {
+        if (root == null) return;
+        if (root is El el) el.RefreshLocale();
+        foreach (var child in root.Children()) RefreshLocale(child);
     }
 }

@@ -13,6 +13,7 @@ public static class CanvasFonts
     {
         public double size, ascent, descent;
         internal Font font;
+        internal bool serif;
         internal int px;
         internal FontStyle style;
         internal readonly Dictionary<char, GlyphBits> glyphs = new Dictionary<char, GlyphBits>();
@@ -116,6 +117,8 @@ public static class CanvasFonts
         {
             size = size,
             font = font,
+            serif = css.IndexOf("serif", StringComparison.OrdinalIgnoreCase) >= 0 && css.IndexOf("sans", StringComparison.OrdinalIgnoreCase) < 0
+                    || css.IndexOf("georgia", StringComparison.OrdinalIgnoreCase) >= 0,
             px = Math.Max(4, (int)Math.Round(size)),
             style = bold && italic ? FontStyle.BoldAndItalic : bold ? FontStyle.Bold : italic ? FontStyle.Italic : FontStyle.Normal,
         };
@@ -155,56 +158,118 @@ public static class CanvasFonts
 
     private static RenderTexture readRT;
     private static Texture2D readTex;
+    private static string activeLocale = "en";
+    private static Font fbArm, fbArmDisp, fbCjkSc, fbCjkJp, fbCjkKr, fbSym;
+    private static bool fallbacksLoaded;
+
+    /// <summary>Updates fallback ordering for CJK regional glyph forms and clears cached non-ASCII glyph bitmaps.</summary>
+    public static void SetLocale(string lang)
+    {
+        string next = string.IsNullOrEmpty(lang) ? "en" : lang;
+        if (next == activeLocale) return;
+        activeLocale = next;
+        foreach (var f in faces.Values)
+        {
+            var drop = new List<char>();
+            foreach (var c in f.glyphs.Keys) if (c > 0x7F) drop.Add(c);
+            foreach (var c in drop) f.glyphs.Remove(c);
+        }
+    }
+
+    private static void EnsureFallbacks()
+    {
+        if (fallbacksLoaded) return;
+        fallbacksLoaded = true;
+        fbArm = Resources.Load<Font>("UI/Fonts/Armenian");
+        fbArmDisp = Resources.Load<Font>("UI/Fonts/ArmenianDisplay");
+        fbCjkSc = Resources.Load<Font>("UI/Fonts/CJKsc");
+        fbCjkJp = Resources.Load<Font>("UI/Fonts/CJKjp");
+        fbCjkKr = Resources.Load<Font>("UI/Fonts/CJKkr");
+        fbSym = Resources.Load<Font>("UI/Fonts/Symbols");
+    }
+
+    private static Font PickFontForChar(Face f, char c)
+    {
+        if (f.font != null && f.font.HasCharacter(c)) return f.font;
+        EnsureFallbacks();
+        // Armenian block prefers Noto Serif Armenian for serif faces, Noto Sans Armenian otherwise
+        if (c >= '\u0530' && c <= '\u058F')
+        {
+            if (f.serif && fbArmDisp != null && fbArmDisp.HasCharacter(c)) return fbArmDisp;
+            if (fbArm != null && fbArm.HasCharacter(c)) return fbArm;
+        }
+        Font[] order = activeLocale == "ja"
+            ? new[] { fbCjkJp, fbCjkSc, fbCjkKr, fbArm, fbSym }
+            : activeLocale == "ko"
+                ? new[] { fbCjkKr, fbCjkSc, fbCjkJp, fbArm, fbSym }
+                : new[] { fbCjkSc, fbCjkJp, fbCjkKr, fbArm, fbSym };
+        foreach (var fb in order)
+            if (fb != null && fb.HasCharacter(c)) return fb;
+        return f.font;
+    }
 
     private static void Prepare(Face f, string text)
     {
         var missing = new List<char>();
         foreach (var c in text) if (!f.glyphs.ContainsKey(c) && !missing.Contains(c)) missing.Add(c);
         if (missing.Count == 0 || f.font == null) return;
-        var s = new string(missing.ToArray());
-        f.font.RequestCharactersInTexture(s, f.px, f.style);
-        var tex = f.font.material != null ? f.font.material.mainTexture : null;
-        Color32[] pixels = null;
-        int tw = 0, th = 0;
-        if (tex != null)
-        {
-            tw = tex.width;
-            th = tex.height;
-            if (readRT == null || readRT.width != tw || readRT.height != th)
-            {
-                if (readRT != null) readRT.Release();
-                readRT = new RenderTexture(tw, th, 0, RenderTextureFormat.ARGB32, RenderTextureReadWrite.Linear);
-                readTex = new Texture2D(tw, th, TextureFormat.RGBA32, false, true);
-            }
-            var prev = RenderTexture.active;
-            Graphics.Blit(tex, readRT);
-            RenderTexture.active = readRT;
-            readTex.ReadPixels(new Rect(0, 0, tw, th), 0, 0);
-            readTex.Apply(false);
-            RenderTexture.active = prev;
-            pixels = readTex.GetPixels32();
-        }
+        var buckets = new Dictionary<Font, List<char>>();
         foreach (var c in missing)
         {
-            var g = new GlyphBits { advance = f.size * 0.5 };
-            f.glyphs[c] = g;
-            if (!f.font.GetCharacterInfo(c, out var info, f.px, f.style)) continue;
-            g.advance = info.advance * (f.size / f.px);
-            if (pixels == null) continue;
-            int w = info.maxX - info.minX, h = info.maxY - info.minY;
-            if (w <= 0 || h <= 0) continue;
-            g.w = w;
-            g.h = h;
-            g.bearingX = info.minX;
-            g.bearingY = info.maxY;
-            g.bits = new byte[w * h];
-            for (int yy = 0; yy < h; yy++)
-            for (int xx = 0; xx < w; xx++)
+            var src = PickFontForChar(f, c);
+            if (src == null) continue;
+            if (!buckets.TryGetValue(src, out var list)) buckets[src] = list = new List<char>();
+            list.Add(c);
+        }
+        foreach (var kv in buckets)
+        {
+            var srcFont = kv.Key;
+            var chars = kv.Value;
+            var s = new string(chars.ToArray());
+            srcFont.RequestCharactersInTexture(s, f.px, f.style);
+            var tex = srcFont.material != null ? srcFont.material.mainTexture : null;
+            Color32[] pixels = null;
+            int tw = 0, th = 0;
+            if (tex != null)
             {
-                float fu = (xx + 0.5f) / w, fv = (yy + 0.5f) / h;
-                var uv = info.uvBottomLeft + (info.uvBottomRight - info.uvBottomLeft) * fu + (info.uvTopLeft - info.uvBottomLeft) * fv;
-                int px = Mathf.Clamp((int)(uv.x * tw), 0, tw - 1), py = Mathf.Clamp((int)(uv.y * th), 0, th - 1);
-                g.bits[yy * w + xx] = pixels[py * tw + px].a;
+                tw = tex.width;
+                th = tex.height;
+                if (readRT == null || readRT.width != tw || readRT.height != th)
+                {
+                    if (readRT != null) readRT.Release();
+                    readRT = new RenderTexture(tw, th, 0, RenderTextureFormat.ARGB32, RenderTextureReadWrite.Linear);
+                    readTex = new Texture2D(tw, th, TextureFormat.RGBA32, false, true);
+                }
+                var prev = RenderTexture.active;
+                Graphics.Blit(tex, readRT);
+                RenderTexture.active = readRT;
+                readTex.ReadPixels(new Rect(0, 0, tw, th), 0, 0);
+                readTex.Apply(false);
+                RenderTexture.active = prev;
+                pixels = readTex.GetPixels32();
+            }
+            foreach (var c in chars)
+            {
+                var g = new GlyphBits { advance = f.size * 0.5 };
+                f.glyphs[c] = g;
+                if (!srcFont.GetCharacterInfo(c, out var info, f.px, f.style)) continue;
+                g.advance = info.advance * (f.size / f.px);
+                if (pixels == null) continue;
+                int w = info.maxX - info.minX, h = info.maxY - info.minY;
+                if (w <= 0 || h <= 0) continue;
+                g.w = w;
+                g.h = h;
+                g.bearingX = info.minX;
+                g.bearingY = info.maxY;
+                g.bits = new byte[w * h];
+                for (int yy = 0; yy < h; yy++)
+                for (int xx = 0; xx < w; xx++)
+                {
+                    float fu = (xx + 0.5f) / w, fv = (yy + 0.5f) / h;
+                    var uv = info.uvBottomLeft + (info.uvBottomRight - info.uvBottomLeft) * fu + (info.uvTopLeft - info.uvBottomLeft) * fv;
+                    int px = Mathf.Clamp((int)(uv.x * tw), 0, tw - 1), py = Mathf.Clamp((int)(uv.y * th), 0, th - 1);
+                    g.bits[yy * w + xx] = pixels[py * tw + px].a;
+                }
             }
         }
     }

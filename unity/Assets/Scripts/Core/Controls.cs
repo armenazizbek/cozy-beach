@@ -232,7 +232,7 @@ public static class Controls
         foreach (var (other, label) in Rebindable)
         {
             if (other == a || KeyName(other) != mine) continue;
-            if (mineMoved || KeyName(other) != DefaultName(other)) found.Add(label);
+            if (mineMoved || KeyName(other) != DefaultName(other)) found.Add(Loc.ControlLabel(other, label));
         }
         return found;
     }
@@ -270,6 +270,8 @@ public static class Controls
 
     private static readonly Dictionary<string, string> said = new Dictionary<string, string>();
     private static int saidVersion = -1;
+
+    public static void ClearSayCache() => said.Clear();
 
     /// <summary>
     /// A text that names keys, with the keys of these actions as the player bound them ("F gets out" reads "G gets out"

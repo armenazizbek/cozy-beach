@@ -314,7 +314,8 @@ public class UIManager
         this.warmFill.ve.style.width = UnityEngine.UIElements.Length.Percent((float)((d.warmth / max) * 100));
         this.warmFill.Toggle("low", d.warmth / max < 0.25);
         this.warmText.Text = $"{JS.Round(d.warmth)} / {max}";
-        this.mugName.Text = TIER_INFO["gear"].names[this.state.tier("gear") - 1];
+        int gearIdx = this.state.tier("gear") - 1;
+        this.mugName.Text = Loc.TierName("gear", gearIdx, TIER_INFO["gear"].names[gearIdx]);
         this.pack.Text = $"{d.inventory.Count}";
         this.eco.Text = $"{d.ecology}";
         this.bones.Text = $"{d.bones}";
@@ -341,21 +342,23 @@ public class UIManager
     private string[] digTool()
     {
         var t = this.state.tier("digging");
-        return t >= 3 ? new[] { SHOVEL_ICON, "Beach Shovel" } : t == 2 ? new[] { SCOOP_ICON, "Sand Scoop" } : new[] { TROWEL_ICON, "Trowel" };
+        return t >= 3 ? new[] { SHOVEL_ICON, Loc.T("tool.shovel", "Beach Shovel") }
+            : t == 2 ? new[] { SCOOP_ICON, Loc.T("tool.scoop", "Sand Scoop") }
+            : new[] { TROWEL_ICON, Loc.T("tool.trowel", "Trowel") };
     }
 
     public void setTool(int n)
     {
         var info = new Dictionary<int, string[]>
         {
-            [1] = new[] { DETECTOR_ICON, "Detector" },
+            [1] = new[] { DETECTOR_ICON, Loc.T("tool.detector", "Detector") },
             [2] = this.digTool(),
-            [3] = new[] { CAMERA_ICON, "Camera" },
-            [4] = new[] { "🔫", "Gun" },
-            [5] = new[] { BINOC_ICON, "Binoculars" },
-            [6] = new[] { "🏹", "Bow" },
-            [7] = new[] { "🚩", "Flags" },
-            [8] = new[] { "🪣", "Bucket" },
+            [3] = new[] { CAMERA_ICON, Loc.T("tool.camera", "Camera") },
+            [4] = new[] { "🔫", Loc.T("tool.gun", "Gun") },
+            [5] = new[] { BINOC_ICON, Loc.T("tool.binoculars", "Binoculars") },
+            [6] = new[] { "🏹", Loc.T("tool.bow", "Bow") },
+            [7] = new[] { "🚩", Loc.T("tool.flags", "Flags") },
+            [8] = new[] { "🪣", Loc.T("tool.bucket", "Bucket") },
         };
         this.curTool = n;
         this.badgeOverride = false;
@@ -364,10 +367,11 @@ public class UIManager
         if (n != 0 && info.TryGetValue(n, out var inf))
         {
             showIcon(this.badgeIcon, inf[0]);
-            this.badgeName.Text = n == 7 ? $"Flags x{this.state.data.flags}" : inf[1];
+            this.badgeName.Text = n == 7 ? Loc.F("tool.flags_count", this.state.data.flags) : inf[1];
         }
-        this.scope.Toggle("hidden", n != 1);
-        Page.Body.Toggle("scope-on", n == 1);
+        bool showScope = n == 1 && this.curMode != "MENU" && this.curMode != "INSPECT";
+        this.scope.Toggle("hidden", !showScope);
+        Page.Body.Toggle("scope-on", showScope);
     }
 
     /// <summary>Tools that share the d-pad's left slot: the camera, flags (while any are left), the bucket, the bow and the gun.</summary>
@@ -394,14 +398,14 @@ public class UIManager
         if (!show) return;
         var icons = new Dictionary<int, string[]>
         {
-            [1] = new[] { DETECTOR_ICON, "Detector" },
+            [1] = new[] { DETECTOR_ICON, Loc.T("tool.detector", "Detector") },
             [2] = this.digTool(),
-            [5] = new[] { BINOC_ICON, "Binoculars" },
-            [3] = new[] { CAMERA_ICON, "Camera" },
-            [6] = new[] { "🏹", "Bow" },
-            [4] = new[] { "🔫", "Gun" },
-            [7] = new[] { "🚩", "Flags" },
-            [8] = new[] { "🪣", "Bucket" },
+            [5] = new[] { BINOC_ICON, Loc.T("tool.binoculars", "Binoculars") },
+            [3] = new[] { CAMERA_ICON, Loc.T("tool.camera", "Camera") },
+            [6] = new[] { "🏹", Loc.T("tool.bow", "Bow") },
+            [4] = new[] { "🔫", Loc.T("tool.gun", "Gun") },
+            [7] = new[] { "🚩", Loc.T("tool.flags", "Flags") },
+            [8] = new[] { "🪣", Loc.T("tool.bucket", "Bucket") },
         };
         var others = this.padOtherTools();
         int leftTool = others.Contains(this.curTool) ? this.curTool : (others.Count > 0 ? others[0] : 0);
@@ -439,16 +443,20 @@ public class UIManager
             int nextTool = others.Contains(this.curTool) ? others[(others.IndexOf(this.curTool) + 1) % others.Count] : leftTool;
             this.padNext.Clear();
             var name = new UiNode("span", "pn-name");
-            name.Text = "next: " + (nextTool == 7 ? $"Flags x{this.state.data.flags}" : icons.TryGetValue(nextTool, out var ni) ? ni[1] : "");
+            string nextLabel = nextTool == 7 ? Loc.F("tool.flags_count", this.state.data.flags) : icons.TryGetValue(nextTool, out var ni) ? ni[1] : "";
+            name.Text = Loc.F("hud.pad_next", nextLabel);
             this.padNext.Add(Glyphs.Make("D-pad left", true), name);
         }
         this.padCaption.Text = icons.TryGetValue(this.curTool, out var curInf) && !string.IsNullOrEmpty(curInf[1])
-            ? (this.curTool == 7 ? $"Flags x{this.state.data.flags}" : curInf[1])
+            ? (this.curTool == 7 ? Loc.F("tool.flags_count", this.state.data.flags) : curInf[1])
             : "";
     }
 
+    private string curMode = "EXPLORE";
+
     public void setMode(string mode)
     {
+        this.curMode = mode;
         this.hud.Toggle("hidden", mode == "INSPECT" || mode == "MENU");
         this.scope.Toggle("dim", mode == "CAMP");
         if (mode == "INSPECT" || mode == "MENU")
@@ -479,7 +487,7 @@ public class UIManager
         {
             actions.Clear();
             // Cancel comes first and is the one chosen, so a second press by mistake does no harm
-            var no = new UiNode("button", "btn ghost default", "Cancel");
+            var no = new UiNode("button", "btn ghost default", Loc.T("ui.cancel", "Cancel"));
             no.OnClick = () => mainButtons();
             var ok = new UiNode("button", "btn", yes);
             ok.OnClick = () => run();
@@ -489,7 +497,7 @@ public class UIManager
         mainButtons = () =>
         {
             var count = hooks.saves.list().Count;
-            info.Text = count == 0 ? "No saved games yet" : $"{count} saved game{(count == 1 ? "" : "s")}";
+            info.Text = count == 0 ? Loc.T("pause.saves_none") : count == 1 ? Loc.T("pause.saves_one") : Loc.F("pause.saves_many", count);
             actions.Clear();
             UiNode add(string label, Action fn, string cls = "ghost")
             {
@@ -498,14 +506,14 @@ public class UIManager
                 actions.Add(b);
                 return b;
             }
-            add("Resume", () => hooks.onResume(), "big default");
-            add("Save Game", () => this.openSaves("save", hooks.saves, mainButtons));
-            add("Load Game", () => this.openSaves("load", hooks.saves, mainButtons)).Disabled = count == 0;
-            add("Settings", () => hooks.onSettings());
-            add("Help", () => this.showHelp());
-            add("Achievements", () => hooks.onAchievements());
-            add("New Game", () => confirmStep("Start a brand new game? Anything you have not saved will be lost.", "Yes, start over", hooks.onNew));
-            add("Main Menu", () => confirmStep("Return to the main menu? Anything you have not saved will be lost.", "Yes, go to the menu", hooks.onMenu));
+            add(Loc.T("pause.resume"), () => hooks.onResume(), "big default");
+            add(Loc.T("pause.save"), () => this.openSaves("save", hooks.saves, mainButtons));
+            add(Loc.T("pause.load"), () => this.openSaves("load", hooks.saves, mainButtons)).Disabled = count == 0;
+            add(Loc.T("menu.settings"), () => hooks.onSettings());
+            add(Loc.T("menu.help"), () => this.showHelp());
+            add(Loc.T("menu.achievements"), () => hooks.onAchievements());
+            add(Loc.T("menu.new_game"), () => confirmStep(Loc.T("pause.confirm_new"), Loc.T("pause.confirm_new_yes"), hooks.onNew));
+            add(Loc.T("pause.main_menu"), () => confirmStep(Loc.T("pause.confirm_menu"), Loc.T("pause.confirm_menu_yes"), hooks.onMenu));
         };
         mainButtons();
         this.pauseEl = p;
@@ -535,16 +543,16 @@ public class UIManager
             return b;
         }
         // the menu opens on what the player most likely wants: carrying on, if there is a game to carry on with
-        if (h.hasSaves && h.onContinue != null) mk("Continue", h.onContinue).AddClass("default");
-        var fresh = mk("New Game", h.onNew);
-        mk("Load Game", h.onLoad, !h.hasSaves);
+        if (h.hasSaves && h.onContinue != null) mk(Loc.T("menu.continue"), h.onContinue).AddClass("default");
+        var fresh = mk(Loc.T("menu.new_game"), h.onNew);
+        mk(Loc.T("menu.load_game"), h.onLoad, !h.hasSaves);
         if (!h.hasSaves) fresh.AddClass("default");
-        mk("Settings", h.onSettings);
-        mk("Help", () => this.showHelp());
-        mk("Achievements", h.onAchievements);
-        mk("Credits", () => this.showCredits());
-        mk("Exit Game", h.onExit);
-        m.Must("foot").Text = $"Version {__APP_VERSION__}";
+        mk(Loc.T("menu.settings"), h.onSettings);
+        mk(Loc.T("menu.help"), () => this.showHelp());
+        mk(Loc.T("menu.achievements"), h.onAchievements);
+        mk(Loc.T("menu.credits"), () => this.showCredits());
+        mk(Loc.T("menu.exit"), h.onExit);
+        m.Must("foot").Text = Loc.F("menu.version", __APP_VERSION__);
         this.menuEl = m;
         m.MountIn(this.root.ve);
     }
@@ -628,7 +636,7 @@ public class UIManager
             };
             row.Add(input, val);
         }
-        void choice(string label, string[][] options, Func<string> get, Action<string> set)
+        UiNode choice(string label, string[][] options, Func<string> get, Action<string> set, bool immediate = false)
         {
             var row = rowEl(label, null);
             var prev = new UiNode("span", "step-arrow left");
@@ -642,6 +650,12 @@ public class UIManager
                 if (options.Length == 0) return;
                 idx = (idx + dir + options.Length) % options.Length;
                 show();
+                if (immediate)
+                {
+                    set(options[idx][0]);
+                    onChange(settings);
+                    return;
+                }
                 // a choice here changes the screen itself, so it waits a moment: stepping past "Windowed" on the way to
                 // another mode does not switch the screen twice
                 if (timer != 0) GameTimers.Cancel(timer);
@@ -661,6 +675,7 @@ public class UIManager
             box.Add(prev, text, next);
             row.Add(box);
             show();
+            return row;
         }
         void toggle(string label, string hintText, string key)
         {
@@ -679,7 +694,7 @@ public class UIManager
             void show()
             {
                 row.Toggle("on", get());
-                val.Text = get() ? "On" : "Off";
+                val.Text = get() ? Loc.T("settings.on", "On") : Loc.T("settings.off", "Off");
             }
             row.OnClick = () =>
             {
@@ -698,33 +713,36 @@ public class UIManager
             show();
         }
         string pct(double v) => $"{JS.Round(v * 100)}%";
-        rows.Add(node("h3", "caps", "Sound"));
-        slider("Master volume", "master", 0, 1, 0.05, pct);
-        slider("Radio music", "music", 0, 1, 0.05, pct);
-        slider("Sea and wind", "ambience", 0, 1, 0.05, pct);
-        rows.Add(node("h3", "caps", "Controls"));
-        slider("Mouse look speed", "sensitivity", 0.4, 2.5, 0.05, v => $"{JS.ToFixed(v, 2)}x");
-        toggle("Invert mouse look", "pushing the mouse forward looks down", "invertMouse");
-        toggle("Invert stick look", "pushing the right stick forward looks down", "invertStick");
-        toggle("Controller vibration", "rumbles stronger as the detector nears a find", "vibration");
-        slider("Vibration sensitivity", "vibrationSensitivity", GameSettings.VIBRATION_MIN, GameSettings.VIBRATION_MAX, 0.05, pct);
+        rows.Add(node("h3", "caps", Loc.T("settings.sec.language")));
+        var langRow = choice(Loc.T("settings.language"), Loc.LanguageOptions(), () => Loc.Current, v => settings.language = v, immediate: true);
+        langRow.AddClass("lang-row");
+        rows.Add(node("h3", "caps", Loc.T("settings.sec.sound")));
+        slider(Loc.T("settings.master"), "master", 0, 1, 0.05, pct);
+        slider(Loc.T("settings.music"), "music", 0, 1, 0.05, pct);
+        slider(Loc.T("settings.ambience"), "ambience", 0, 1, 0.05, pct);
+        rows.Add(node("h3", "caps", Loc.T("settings.sec.controls")));
+        slider(Loc.T("settings.sensitivity"), "sensitivity", 0.4, 2.5, 0.05, v => $"{JS.ToFixed(v, 2)}x");
+        toggle(Loc.T("settings.invert_mouse"), Loc.T("settings.invert_mouse_hint"), "invertMouse");
+        toggle(Loc.T("settings.invert_stick"), Loc.T("settings.invert_stick_hint"), "invertStick");
+        toggle(Loc.T("settings.vibration"), Loc.T("settings.vibration_hint"), "vibration");
+        slider(Loc.T("settings.vibration_sens"), "vibrationSensitivity", GameSettings.VIBRATION_MIN, GameSettings.VIBRATION_MAX, 0.05, pct);
         // the keys have a window of their own (openKeys), so Settings stays short
-        var keysRow = rowEl("Keyboard keys", "which key does what");
+        var keysRow = rowEl(Loc.T("settings.keys"), Loc.T("settings.keys_hint"));
         keysRow.AddClass("open-row");
-        keysRow.Add(node("span", "set-val", "Change ›"));
+        keysRow.Add(node("span", "set-val", Loc.T("settings.keys_change")));
         keysRow.OnClick = () => this.openKeys(settings, onChange, onClose);
-        rows.Add(node("h3", "caps", "Display"));
-        choice("Text and menu size", new[]
+        rows.Add(node("h3", "caps", Loc.T("settings.sec.display")));
+        choice(Loc.T("settings.ui_scale"), new[]
         {
-            new[] { "1", "Normal" },
-            new[] { "1.15", "Large" },
-            new[] { "1.3", "Larger (Steam Deck)" },
+            new[] { "1", Loc.T("settings.scale_normal") },
+            new[] { "1.15", Loc.T("settings.scale_large") },
+            new[] { "1.3", Loc.T("settings.scale_larger") },
         }, () => JS.Str(settings.uiScale), v => settings.uiScale = double.TryParse(v, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var s) ? s : 1);
-        choice("Screen mode", new[]
+        choice(Loc.T("settings.display_mode"), new[]
         {
-            new[] { "fullscreen", "Fullscreen" },
-            new[] { "windowed", "Windowed" },
-            new[] { "borderless", "Windowed, no border" },
+            new[] { "fullscreen", Loc.T("settings.mode_fullscreen") },
+            new[] { "windowed", Loc.T("settings.mode_windowed") },
+            new[] { "borderless", Loc.T("settings.mode_borderless") },
         }, () => settings.displayMode, v => settings.displayMode = v);
         // the display's own size (in exclusive fullscreen currentResolution is only the mode the game picked)
         var disp = UnityEngine.Screen.mainWindowDisplayInfo;
@@ -738,22 +756,22 @@ public class UIManager
         var sizes = allSizes.Where(wh => sw <= 0 || (wh[0] <= sw && wh[1] <= sh))
             .Select(wh => new[] { $"{wh[0]}x{wh[1]}", $"{wh[0]} × {wh[1]}" })
             .ToArray();
-        choice("Window size", sizes, () => settings.windowSize, v => settings.windowSize = v);
-        slider("Field of view", "fov", GameSettings.FOV_MIN, GameSettings.FOV_MAX, 1, v => $"{JS.Round(v)}°");
-        toggle("VSync", "waits for the screen's refresh: no tearing", "vsync");
-        choice("Frame limit (VSync off)", FramePacing.LIMITS.Select(n => new[] { JS.Str(n), n == 0 ? "No limit" : $"{n} fps" }).ToArray(),
+        choice(Loc.T("settings.window_size"), sizes, () => settings.windowSize, v => settings.windowSize = v);
+        slider(Loc.T("settings.fov"), "fov", GameSettings.FOV_MIN, GameSettings.FOV_MAX, 1, v => $"{JS.Round(v)}°");
+        toggle(Loc.T("settings.vsync"), Loc.T("settings.vsync_hint"), "vsync");
+        choice(Loc.T("settings.fps_limit"), FramePacing.LIMITS.Select(n => new[] { JS.Str(n), n == 0 ? Loc.T("settings.fps_unlimited") : Loc.F("settings.fps_val", n) }).ToArray(),
             () => JS.Str(settings.fpsLimit), v => settings.fpsLimit = int.TryParse(v, out var n) ? n : 0);
-        rows.Add(node("h3", "caps", "Graphics"));
-        choice("Quality", new[]
+        rows.Add(node("h3", "caps", Loc.T("settings.sec.graphics")));
+        choice(Loc.T("settings.quality"), new[]
         {
-            new[] { "handheld", "Handheld (Steam Deck)" },
-            new[] { "high", "High" },
-            new[] { "medium", "Medium" },
-            new[] { "low", "Low" },
+            new[] { "handheld", Loc.T("settings.qual_handheld") },
+            new[] { "high", Loc.T("settings.qual_high") },
+            new[] { "medium", Loc.T("settings.qual_medium") },
+            new[] { "low", Loc.T("settings.qual_low") },
         }, () => settings.quality, v => settings.quality = v);
-        toggle("Shadows", "turn off for a smoother game on slower computers", "shadows");
-        toggle("Sharp picture", "full screen resolution, heavier to draw", "sharp");
-        slider("Render scale", "renderScale", 0.5, 1, 0.05, pct);
+        toggle(Loc.T("settings.shadows"), Loc.T("settings.shadows_hint"), "shadows");
+        toggle(Loc.T("settings.sharp"), Loc.T("settings.sharp_hint"), "sharp");
+        slider(Loc.T("settings.render_scale"), "renderScale", 0.5, 1, 0.05, pct);
         wrap.Must("done").OnClick = () =>
         {
             this.closeSettings();
@@ -761,6 +779,12 @@ public class UIManager
         };
         this.settingsEl = wrap;
         wrap.MountIn(this.root.ve);
+    }
+
+    public void focusLanguageRow()
+    {
+        if (this.settingsEl != null)
+            (UnityEngine.UIElements.UQueryExtensions.Q(this.settingsEl.ve, className: "lang-row") as UiNode)?.Focus();
     }
 
     /// <summary>
@@ -792,12 +816,12 @@ public class UIManager
                 // tools, swims up and brakes on purpose)
                 var also = Controls.SharedWith(act);
                 row.Toggle("clash", also.Count > 0);
-                val.Text = also.Count > 0 ? $"{Controls.KeyNames(act)} (also {string.Join(", ", also)})" : Controls.KeyNames(act);
+                val.Text = also.Count > 0 ? Loc.F("keys.also", Controls.KeyNames(act), string.Join(", ", also)) : Controls.KeyNames(act);
             }
         }
         foreach (var (act, label) in Controls.Rebindable)
         {
-            var row = rowEl(label, null);
+            var row = rowEl(Loc.ControlLabel(act, label), null);
             row.AddClass("key-row");
             var val = node("span", "set-val set-key", Controls.KeyNames(act));
             row.Add(val);
@@ -806,11 +830,11 @@ public class UIManager
             {
                 showKeys();
                 row.AddClass("listening");
-                val.Text = "Press a key (Esc keeps it)";
+                val.Text = Loc.T("keys.press_prompt");
                 Controls.Rebind(act, showKeys);
             };
         }
-        var resetKeys = rowEl("Put every key back", "the keys the game came with");
+        var resetKeys = rowEl(Loc.T("keys.reset"), Loc.T("keys.reset_hint"));
         resetKeys.OnClick = () =>
         {
             Controls.ResetAll();
@@ -869,7 +893,7 @@ public class UIManager
         var buttons = HELP_TOPICS.Select((t, i) =>
         {
             var idx = i;
-            var b = node("button", $"btn tab{(i == 0 ? " on" : "")}", $"{t.icon} {t.title}");
+            var b = node("button", $"btn tab{(i == 0 ? " on" : "")}", $"{t.icon} {Loc.HelpTopicTitle(t.id, t.title)}");
             b.OnClick = () => show(idx);
             tabWrap.Add(b);
             return b;
@@ -883,28 +907,41 @@ public class UIManager
             for (int k = 0; k < buttons.Count; k++) buttons[k].Toggle("on", k == i);
             body.Clear();
             body.ScrollTop = 0;
-            foreach (var blk in HELP_TOPICS[i].blocks)
+            var topic = HELP_TOPICS[i];
+            for (int bi = 0; bi < topic.blocks.Length; bi++)
             {
+                var blk = topic.blocks[bi];
                 // only the controls the player is using: the keyboard's list, or the controller's
                 if (blk.h == "Keyboard and mouse" && PadText.pad.on) continue;
                 if (blk.h == "Controller" && !PadText.pad.on) continue;
-                if (!string.IsNullOrEmpty(blk.h)) body.Add(node("h3", "", blk.h));
+                if (!string.IsNullOrEmpty(blk.h)) body.Add(node("h3", "", Loc.HelpHeading(topic.id, bi, blk.h)));
                 // the keys as the player bound them (Core/Controls.cs); the words of Help only name these
-                if (!string.IsNullOrEmpty(blk.p)) body.Add(node("p", "help-p", padText(Controls.Say(blk.p, HELP_ACTS))));
+                if (!string.IsNullOrEmpty(blk.p))
+                {
+                    string para = Loc.HelpPara(topic.id, bi, blk.p);
+                    body.Add(node("p", "help-p", Loc.IsEnglish ? padText(Controls.Say(para, HELP_ACTS)) : Controls.Say(para, HELP_ACTS)));
+                }
                 if (blk.list != null)
                 {
                     var ul = new UiNode("ul", "help-list");
-                    foreach (var item in blk.list) ul.Add(node("li", "", padText(Controls.Say(item, HELP_ACTS))));
+                    for (int li = 0; li < blk.list.Length; li++)
+                    {
+                        string item = Loc.HelpList(topic.id, bi, li, blk.list[li]);
+                        ul.Add(node("li", "", Loc.IsEnglish ? padText(Controls.Say(item, HELP_ACTS)) : Controls.Say(item, HELP_ACTS)));
+                    }
                     body.Add(ul);
                 }
                 if (blk.keys != null)
                 {
                     var keys = new UiNode("div", "keys");
-                    foreach (var kv in blk.keys)
+                    for (int ki = 0; ki < blk.keys.Length; ki++)
                     {
+                        var kv = blk.keys[ki];
                         var row = new UiNode("div", "krow");
                         var acts = HelpKeyActs(kv[0]);
-                        row.Add(node("b", "", Controls.Say(kv[0], acts)), node("span", "", Controls.Say(kv[1], acts)));
+                        string k0 = Loc.HelpKey(topic.id, bi, ki, 0, kv[0]);
+                        string k1 = Loc.HelpKey(topic.id, bi, ki, 1, kv[1]);
+                        row.Add(node("b", "", Controls.Say(k0, acts)), node("span", "", Controls.Say(k1, acts)));
                         keys.Add(row);
                     }
                     body.Add(keys);
@@ -934,7 +971,7 @@ public class UIManager
         var wrap = Ux.Load("Achievements");
         var done = list.Count(a => a.done);
         wrap.Must("fill").ve.style.width = UnityEngine.UIElements.Length.Percent((float)(list.Count > 0 ? JS.Round(done * 100.0 / list.Count) : 0));
-        wrap.Must("count").Text = $"{done} of {list.Count} earned";
+        wrap.Must("count").Text = Loc.F("ach.count", done, list.Count);
         var grid = wrap.Must("list");
         foreach (var a in list)
         {
@@ -942,8 +979,8 @@ public class UIManager
             if (a.done) row.AddClass("done");
             var hidden = a.secret && !a.done;
             row.Must("icon").Markup = hidden ? "❔" : a.icon;
-            row.Must("name").Markup = hidden ? "Secret" : a.name;
-            row.Must("desc").Markup = hidden ? "Keep exploring to find out." : a.desc;
+            row.Must("name").Markup = hidden ? Loc.T("ach.secret") : a.name;
+            row.Must("desc").Markup = hidden ? Loc.T("ach.secret_desc") : a.desc;
             grid.Add(row);
         }
         wrap.Must("back").OnClick = () => wrap.Remove();
@@ -956,7 +993,7 @@ public class UIManager
     public void showCredits()
     {
         var wrap = Ux.Load("Credits");
-        wrap.Must("version").Text = $"Version {__APP_VERSION__} · {__BUILD_YEAR__}";
+        wrap.Must("version").Text = Loc.F("credits.version", __APP_VERSION__, __BUILD_YEAR__);
         wrap.Must("back").OnClick = () => wrap.Remove();
         wrap.MountIn(this.root.ve);
     }
@@ -1002,15 +1039,16 @@ public class UIManager
                 if (p != null)
                 {
                     var head = new UiNode("div", "bp-head");
-                    head.Add(node("span", "bp-group", $"{p.icon}  {p.group}"));
-                    if (p.isNew) head.Add(node("span", "bp-new", "New"));
-                    else if (!p.found) head.Add(node("span", "bp-todo", "To discover"));
+                    head.Add(node("span", "bp-group", $"{p.icon}  {Loc.JournalGroup(p.group)}"));
+                    if (p.isNew) head.Add(node("span", "bp-new", Loc.T("book.new")));
+                    else if (!p.found) head.Add(node("span", "bp-todo", Loc.T("book.todo")));
                     side.Add(head, node("h2", "", p.title), node("p", "", p.text), node("div", "bp-num", JS.Str(first + k + 1)));
                 }
                 spread.Add(side);
             }
             var last = Math.Min(pages.Count, first + per);
-            count.Text = pages.Count > 0 ? $"{first + 1}{(last > first + 1 ? "–" + last : "")} of {pages.Count}" : "No pages yet";
+            string range = $"{first + 1}{(last > first + 1 ? "–" + last : "")}";
+            count.Text = pages.Count > 0 ? Loc.F("book.count", range, pages.Count) : Loc.T("book.empty");
             prev.Disabled = first <= 0;
             next.Disabled = first + per >= pages.Count;
         }
@@ -1045,10 +1083,10 @@ public class UIManager
         var wrap = Ux.Load("Letters");
         var sheet = wrap.Must("sheet");
         var prev = wrap.Must("prev");
-        prev.Text = "‹ Newer";
+        prev.Text = Loc.T("mail.newer");
         var count = wrap.Must("count");
         var next = wrap.Must("next");
-        next.Text = "Older ›";
+        next.Text = Loc.T("mail.older");
         wrap.Must("close").OnClick = () => onClose();
         // newest letters first
         var list = letters.Reverse().ToList();
@@ -1060,17 +1098,17 @@ public class UIManager
             var l = i >= 0 && i < list.Count ? list[i] : null;
             if (l == null)
             {
-                sheet.Add(node("p", "mail-empty", "No letters yet. Return something to its owner and they will write to you."));
-                count.Text = "Empty post box";
+                sheet.Add(node("p", "mail-empty", Loc.T("mail.empty")));
+                count.Text = Loc.T("mail.empty_count");
             }
             else
             {
                 var head = new UiNode("div", "mail-head");
-                head.Add(node("span", "mail-from", $"From: {l.from}"));
-                if (l.isNew) head.Add(node("span", "bp-new", "New"));
+                head.Add(node("span", "mail-from", Loc.F("mail.from", l.from)));
+                if (l.isNew) head.Add(node("span", "bp-new", Loc.T("book.new")));
                 head.Add(node("span", "mail-stamp", "✉"));
                 sheet.Add(head, node("p", "mail-greeting", l.greeting), node("p", "mail-body", l.text), node("p", "mail-sign", l.sign));
-                count.Text = $"Letter {i + 1} of {list.Count}";
+                count.Text = Loc.F("mail.count", i + 1, list.Count);
             }
             prev.Disabled = i <= 0;
             next.Disabled = i >= list.Count - 1;
@@ -1128,10 +1166,10 @@ public class UIManager
         var wrap = Ux.Load("Letters");
         var sheet = wrap.Must("sheet");
         var prev = wrap.Must("prev");
-        prev.Text = "\u2039 Earlier";
+        prev.Text = Loc.T("story.earlier");
         var count = wrap.Must("count");
         var next = wrap.Must("next");
-        next.Text = "Later \u203a";
+        next.Text = Loc.T("story.later");
         wrap.Must("close").OnClick = () => onClose();
         int i = 0;
         void render()
@@ -1141,7 +1179,7 @@ public class UIManager
             var head = new UiNode("div", "mail-head");
             head.Add(node("span", "mail-from", title), node("span", "mail-stamp", "\ud83d\udcd6"));
             sheet.Add(head, node("p", "mail-greeting", p.heading), node("p", "mail-body", p.text), node("p", "mail-sign", p.sign));
-            count.Text = $"Page {i + 1} of {pages.Count}";
+            count.Text = Loc.F("story.count", i + 1, pages.Count);
             prev.Disabled = i <= 0;
             next.Disabled = i >= pages.Count - 1;
         }
@@ -1198,7 +1236,7 @@ public class UIManager
         this.closeSaves();
         // the layout is UXML (Saves.uxml, SaveRow.uxml); the name box goes in above the list when saving
         var m = Ux.Load("Saves");
-        m.Must("title").Text = mode == "save" ? "Save game" : "Load game";
+        m.Must("title").Text = mode == "save" ? Loc.T("save.title_save") : Loc.T("save.title_load");
         var list = m.Must("list");
 
         Action renderList = null;
@@ -1209,24 +1247,24 @@ public class UIManager
             var row = new UiNode("div", "save-new");
             nameInput = new UiText("save-name");
             nameInput.MaxLength = 40;
-            nameInput.Placeholder = "Name this save";
-            var create = new UiNode("button", "btn", "Save as new");
+            nameInput.Placeholder = Loc.T("save.placeholder");
+            var create = new UiNode("button", "btn", Loc.T("save.as_new"));
             row.Add(nameInput, create);
             list.Before(row);
             create.OnClick = () =>
             {
-                var nm = !string.IsNullOrEmpty(nameInput.Value) ? nameInput.Value : $"Save {hooks.list().Count + 1}";
+                var nm = !string.IsNullOrEmpty(nameInput.Value) ? nameInput.Value : Loc.F("save.default_name", hooks.list().Count + 1);
                 var meta = hooks.save(nm, null);
                 if (meta != null) renderList();
             };
-            nameInput.Value = $"Save {hooks.list().Count + 1}";
+            nameInput.Value = Loc.F("save.default_name", hooks.list().Count + 1);
             // the pre-filled "Save N" is only a suggestion: it must not rename a save that is overwritten
             var typed = nameInput;
             typed.OnInput = () => nameEdited = true;
             // a controller presses A on the box: Steam's on-screen keyboard types the name (a Deck has no real keyboard handy)
             typed.OnClick = () =>
             {
-                SteamService.ShowKeyboard("Save name", typed.Value, 40, text =>
+                SteamService.ShowKeyboard(Loc.T("save.kbd_title"), typed.Value, 40, text =>
                 {
                     if (text == null) return;
                     typed.Value = text;
@@ -1235,7 +1273,7 @@ public class UIManager
             };
         }
 
-        m.Must("note").Text = mode == "save" ? "Make as many saves as you like. Pick one below to save over it." : "Loading replaces your current game. Unsaved progress is lost.";
+        m.Must("note").Text = mode == "save" ? Loc.T("save.note_save") : Loc.T("save.note_load");
         m.Must("back").OnClick = () =>
         {
             this.closeSaves();
@@ -1246,16 +1284,16 @@ public class UIManager
         {
             list.Clear();
             var saves = hooks.list();
-            if (saves.Count == 0) list.Add(new UiNode("p", "save-empty", "No saved games yet."));
+            if (saves.Count == 0) list.Add(new UiNode("p", "save-empty", Loc.T("save.empty")));
             foreach (var meta in saves)
             {
                 var metaId = meta.id;
                 var metaName = meta.name;
                 var row = Ux.Load("SaveRow");
-                row.Must("name").Markup = metaName;
+                row.Must("name").Markup = SaveGame.displayName(meta);
                 row.Must("desc").Markup = describe(meta);
                 var main = row.Must("main");
-                main.Text = mode == "save" ? "Overwrite" : "Load";
+                main.Text = mode == "save" ? Loc.T("save.overwrite") : Loc.T("save.load");
                 main.OnClick = () =>
                 {
                     if (mode == "save")
@@ -1273,7 +1311,7 @@ public class UIManager
                     if (!armed)
                     {
                         armed = true;
-                        del.Text = "Sure?";
+                        del.Text = Loc.T("save.sure");
                         GameTimers.After(2500, () =>
                         {
                             armed = false;
@@ -1317,13 +1355,15 @@ public class UIManager
 
     private string clockIcon;
     private int clockDay = -1;
+    private string clockLang = "";
 
     public void setClock(string icon, int day)
     {
-        if (icon == this.clockIcon && day == this.clockDay) return;
+        if (icon == this.clockIcon && day == this.clockDay && clockLang == Loc.Current) return;
         this.clockIcon = icon;
         this.clockDay = day;
-        this.clock.Text = $"{icon} Day {day}";
+        this.clockLang = Loc.Current;
+        this.clock.Text = $"{icon} {Loc.F("hud.day", day)}";
     }
 
     public CanvasRenderingContext2D miniCtx => this.miniCanvas.getContext("2d");
@@ -1344,7 +1384,7 @@ public class UIManager
         if (alts == null) alts = new List<MapAlt>();
         // the layout is UXML (Map.uxml); the tabs and the canvas are made here
         var wrap = Ux.Load("Map");
-        var names = new List<string> { "Island map" };
+        var names = new List<string> { Loc.T("map.island_title") };
         names.AddRange(alts.Select(x => x.name));
         int mode = 0;
         var title = wrap.Must("title");
@@ -1453,7 +1493,7 @@ public class UIManager
     {
         // put away (nearly always): nothing to build or compare
         if (!on && this.binocKey == "off") return;
-        var key = on ? $"{pad.on}|{zoom}|{range}|{JS.Str(Page.Width)}x{JS.Str(Page.Height)}" : "off";
+        var key = on ? $"{Loc.Current}|{pad.on}|{zoom}|{range}|{JS.Str(Page.Width)}x{JS.Str(Page.Height)}" : "off";
         if (key == this.binocKey) return;
         this.binocKey = key;
         this.binoc.Toggle("hidden", !on);
@@ -1465,7 +1505,7 @@ public class UIManager
         // frame while looking around; drawn on the CPU here, that stuttered. The lenses, reticle and legend are redrawn only
         // when the screen or the controls change, and the readout has a small canvas of its own.
         this.drawBinocReadout(zoom, range, w, h);
-        var frameKey = $"{pad.on}|{w}x{h}";
+        var frameKey = $"{Loc.Current}|{pad.on}|{w}x{h}";
         if (frameKey == this.binocFrameKey) return;
         this.binocFrameKey = frameKey;
         if (this.binoc.Width != w) this.binoc.Width = w;
@@ -1521,8 +1561,8 @@ public class UIManager
 
         // legend: how to use and how to put the binoculars down
         var items = pad.on
-            ? new string[][] { new[] { "RT", "Change zoom" }, new[] { "LT", "Lower binoculars" }, new[] { "LB / RB", "Switch tool" } }
-            : new string[][] { new[] { "Click", "Change zoom" }, new[] { "Right-click", "Lower binoculars" }, new[] { "Scroll", "Switch tool" } };
+            ? new string[][] { new[] { "RT", Loc.T("binoc.zoom") }, new[] { "LT", Loc.T("binoc.lower") }, new[] { "LB / RB", Loc.T("binoc.switch") } }
+            : new string[][] { new[] { Loc.T("key.click"), Loc.T("binoc.zoom") }, new[] { Loc.T("key.right_click"), Loc.T("binoc.lower") }, new[] { Loc.T("key.scroll"), Loc.T("binoc.switch") } };
         g.font = "600 13px \"Trebuchet MS\", sans-serif";
         const string labelFont = "13px \"Trebuchet MS\", sans-serif";
         const double gap = 26;
@@ -1566,7 +1606,7 @@ public class UIManager
     {
         int w = (int)Page.Width;
         int h = (int)Page.Height;
-        var key = on ? $"{pad.on}|{count}|{w}x{h}|{canSwitch}" : "off";
+        var key = on ? $"{Loc.Current}|{pad.on}|{count}|{w}x{h}|{canSwitch}" : "off";
         if (key == this.finderKey) return;
         this.finderKey = key;
         this.finder.Toggle("hidden", !on);
@@ -1623,8 +1663,8 @@ public class UIManager
         g.fillText($"{count} / {max}", fx + fw - m - 6, fy + m + 28);
         // legend: how to take a photo and how to put the camera down
         var items = pad.on
-            ? new string[][] { new[] { "RT", "Take photo" }, new[] { "LT", "Lower camera" }, new[] { "LB / RB", "Switch tool" } }
-            : new string[][] { new[] { "Click", "Take photo" }, new[] { "Right-click", "Lower camera" }, new[] { "Scroll", "Switch tool" } };
+            ? new string[][] { new[] { "RT", Loc.T("cam.take") }, new[] { "LT", Loc.T("cam.lower") }, new[] { "LB / RB", Loc.T("binoc.switch") } }
+            : new string[][] { new[] { Loc.T("key.click"), Loc.T("cam.take") }, new[] { Loc.T("key.right_click"), Loc.T("cam.lower") }, new[] { Loc.T("key.scroll"), Loc.T("binoc.switch") } };
         if (!canSwitch) items = items.Take(2).ToArray();
         const string labelFont = "13px \"Trebuchet MS\", sans-serif";
         const string keyFont = "700 13px \"Trebuchet MS\", sans-serif";
@@ -1710,17 +1750,33 @@ public class UIManager
         this.hintKey = null;
         this.padbarKey = "";
         var help = this.inspectHelp;
-        if (help != null) help.Text = on ? "Left stick turns the find · hold RT and move the right stick to brush it clean" : "Drag with the left mouse to scrub · Right-drag or Q / E / arrows to rotate";
+        if (help != null) help.Text = Loc.Hint("inspect.help");
         this.binocKey = "";
         this.finderKey = "";
     }
 
+    /// <summary>Refreshes mounted HUD text, tool badges, clock and cached overlays after a live language switch.</summary>
+    public void refreshLocale()
+    {
+        Ux.RefreshLocale(this.root.ve);
+        this.clockLang = "";
+        if (this.clockDay > 0 && !string.IsNullOrEmpty(this.clockIcon)) this.setClock(this.clockIcon, this.clockDay);
+        this.hintKey = null;
+        this.padbarKey = "";
+        this.binocKey = "";
+        this.binocFrameKey = "";
+        this.finderKey = "";
+        if (this.inspectHelp != null) this.inspectHelp.Text = Loc.Hint("inspect.help");
+        this.refresh();
+        if (!this.badgeOverride && this.curTool != 0) this.setTool(this.curTool);
+    }
+
     /// <summary>The hint along the bottom as it reads now (the tests check its words).</summary>
-    internal string HintNow => this.hintKey != null && this.hintKey.Length > 2 ? this.hintKey.Substring(2) : "";
+    internal string HintNow => this.hintKey != null && this.hintKey.Length > 2 ? this.hintKey.Substring(2).Replace("[[", "").Replace("]]", "") : "";
 
     public void setHint(string text)
     {
-        var t = !string.IsNullOrEmpty(text) ? padText(text) : "";
+        var t = !string.IsNullOrEmpty(text) ? (Loc.IsEnglish && !text.Contains("[[") ? padText(text) : text) : "";
         var key = (pad.on ? "p|" : "k|") + t;
         if (key != this.hintKey)
         {
@@ -1762,7 +1818,7 @@ public class UIManager
     public void toast(string msg)
     {
         // the words as the page took them (entities decoded; text with markup never comes here)
-        var t = new UiNode("div", "toast", padText(msg));
+        var t = new UiNode("div", "toast", Loc.IsEnglish ? padText(msg) : msg);
         this.toasts.Add(t);
         GameTimers.NextFrame(_ => t.AddClass("in"));
         GameTimers.After(3200, () =>
@@ -1785,7 +1841,7 @@ public class UIManager
 
     public void showInspect(string name, string customTitle = null)
     {
-        this.inspectTitle.Text = customTitle ?? (name == "" ? "" : "Something encrusted in sand…");
+        this.inspectTitle.Text = customTitle ?? (name == "" ? "" : Loc.T("inspect.encrusted"));
         this.result.AddClass("hidden");
         this.inspect.RemoveClass("hidden");
         this.setProgress(0);
@@ -1811,7 +1867,7 @@ public class UIManager
         return n;
     }
 
-    public void showResult(string name, string lore, string valueText, string category, string button = "Add to Backpack")
+    public void showResult(string name, string lore, string valueText, string category, string button = null)
     {
         this.inspectTitle.Text = name;
         this.result.Clear();
@@ -1821,7 +1877,7 @@ public class UIManager
         card.Must("name").Markup = name;
         card.Must("lore").Markup = lore;
         card.Must("worth").Markup = valueText;
-        card.Must("label").Markup = button;
+        card.Must("label").Markup = button ?? Loc.T("result.add_backpack");
         Ux.Replace(card.Must("keySlot"), Glyphs.KeyNode("Space", "A"));
         var b = card.Must("go");
         b.OnClick = () => this.hooks.onContinue();
@@ -1845,7 +1901,7 @@ public class UIManager
         var detector = new UiNode("span");
         detector.Svg(DETECTOR_ICON);
         Ux.Replace(card.Must("detectorSlot"), detector);
-        card.Must("hint").Markup = $"{(pad.on ? "Press Start" : "Press Esc")} at any time for the pause menu. Help there explains every control.";
+        card.Must("hint").Markup = Loc.Hint("intro.hint");
         var begin = card.Must("begin");
         var load = card.Must("load");
         if (onLoad == null)

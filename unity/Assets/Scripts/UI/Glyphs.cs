@@ -48,6 +48,9 @@ public static class Glyphs
         return e;
     }
 
+    /// <summary>Explicit keycap markup for localized hints, e.g. "[[Click]] Копать" or "[[W / S]] Газ".</summary>
+    private static readonly Regex EXPLICIT_KEY = new Regex(@"\[\[([^\]]+)\]\]");
+
     /// <summary><see cref="fill"/> for a native element.</summary>
     public static void Fill(UiNode target, string text, bool onPad)
     {
@@ -58,6 +61,29 @@ public static class Glyphs
             var part = raw.Trim();
             if (part.Length == 0) continue;
             var seg = new UiNode("div", "hint-seg");
+            if (part.Contains("[["))
+            {
+                int pos = 0;
+                foreach (Match m in EXPLICIT_KEY.Matches(part))
+                {
+                    var before = part.Substring(pos, m.Index - pos).TrimEnd();
+                    if (before.Length > 0) seg.Add(Words(before));
+                    bool first = true;
+                    foreach (var k in m.Groups[1].Value.Split(new[] { " / " }, System.StringSplitOptions.None))
+                    {
+                        var g = new UiNode("span");
+                        if (first && before.Length > 0) g.AddClass("mid");
+                        Set(g, k.Trim(), onPad);
+                        seg.Add(g);
+                        first = false;
+                    }
+                    pos = m.Index + m.Length;
+                }
+                var tail = part.Substring(pos).TrimStart();
+                if (tail.Length > 0) seg.Add(Words(tail));
+                target.Add(seg);
+                continue;
+            }
             var lead = (onPad ? LEAD_PAD : LEAD_KB).Match(part);
             if (lead.Success)
             {

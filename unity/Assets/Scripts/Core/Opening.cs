@@ -207,7 +207,7 @@ public class Opening
         for (int i = 0; i < CAPTIONS.Length; i++)
         {
             if (time < CAPTIONS[i].from || time >= CAPTIONS[i].to) continue;
-            caption = CAPTIONS[i].text;
+            caption = Loc.OpeningCaption(i, CAPTIONS[i].text);
             if (i != spoken)
             {
                 spoken = i;
