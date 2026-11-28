@@ -39,7 +39,9 @@ public class CleaningStation
     private readonly ParticleSystem sparkles = new ParticleSystem(240, 0.12, -0.5, true);
     private readonly THREE.Color dust = new THREE.Color(0xc9ae80);
     private readonly THREE.Color gold = new THREE.Color(0xffe27a);
-    private readonly THREE.Group brushMesh;
+    /// <summary>one brush per cleaning tier (the old toothbrush, the horsehair and brass brush, the ultrasonic head); only the one in use shows</summary>
+    private readonly THREE.Group[] brushes;
+    private THREE.Group brushMesh;
     private double brushT = 0, time = 0, fadeAcc = 0;
 
     public CleaningStation(NativeRender.GameRenderer renderer)
@@ -65,9 +67,13 @@ public class CleaningStation
         rim.position.set(-4, 2, -3);
         scene.add(warm, rim, new THREE.AmbientLight(0xffffff, 0.35), pivot, particles.points, sparkles.points);
 
-        brushMesh = buildBrush();
-        brushMesh.visible = false;
-        scene.add(brushMesh);
+        brushes = new[] { buildToothbrush(), buildBrush(), buildUltrasonicHead() };
+        foreach (var b in brushes)
+        {
+            b.visible = false;
+            scene.add(b);
+        }
+        brushMesh = brushes[0];
 
         // what the bench draws is native, on the bench's own layer under its scene's root; the parts stay in the bench's
         // description, claimed (so the scene's own view does not draw them again). Each is kept in line by name
@@ -81,7 +87,7 @@ public class CleaningStation
         Tracked.PlaceAll(pivot, root, claim: true, layer: scene.unityLayer);
         Tracked.Place(particles.points, root, none, () => new THREE.Object3D[] { particles.points }, claim: true, layer: scene.unityLayer);
         Tracked.Place(sparkles.points, root, none, () => new THREE.Object3D[] { sparkles.points }, claim: true, layer: scene.unityLayer);
-        Tracked.Place(brushMesh, root, none, claim: true, layer: scene.unityLayer);
+        foreach (var b in brushes) Tracked.Place(b, root, none, claim: true, layer: scene.unityLayer);
 
         camera.position.set(0, 3.1, 4.6);
         camera.lookAt(0, -0.2, 0);
@@ -106,6 +112,17 @@ public class CleaningStation
         pivot.add(sample.root);
         pivot.remove(sample.root);
         return Task.CompletedTask;
+    }
+
+    /// <summary>Picks the brush that goes with the cleaning tier (1..3); call before entering the bench.</summary>
+    public void useBrush(int tier)
+    {
+        var next = brushes[Math.Max(1, Math.Min(brushes.Length, tier)) - 1];
+        if (next == brushMesh) return;
+        next.visible = brushMesh.visible;
+        next.position.copy(brushMesh.position);
+        brushMesh.visible = false;
+        brushMesh = next;
     }
 
     public void enter(BuriedItem it, double brush)
@@ -176,7 +193,103 @@ public class CleaningStation
     }
 
     /// <summary>
-    /// The scrubbing brush: a rounded, varnished wooden block with a darker stripe let into it, rows of bristle tufts that
+    /// Tier 1, the old toothbrush: a small plastic head with two rows of worn, yellowed tufts that splay every which way,
+    /// a slim neck and a faded teal handle with a pale grip, rising toward the upper right. Its bristles' tips are at the
+    /// group's origin, like the other brushes.
+    /// </summary>
+    private static THREE.Group buildToothbrush()
+    {
+        var g = new THREE.Group();
+        var plastic = new THREE.MeshStandardMaterial { color = 0x5f9fae, roughness = 0.55 };
+        var grip = new THREE.MeshStandardMaterial { color = 0xe3dccb, roughness = 0.8 };
+        var bristleMat = new THREE.MeshStandardMaterial { color = 0xe6dabb, roughness = 0.95 };
+        const double tuftLen = 0.075, headH = 0.032, headY = tuftLen + headH / 2;
+        var head = new THREE.Mesh(new THREE.RoundedBoxGeometry(0.17, headH, 0.075, 3, 0.014), plastic);
+        head.position.y = headY;
+        g.add(head);
+        // two rows of six tufts, worn: each leans its own way (a fixed pattern, so it looks the same every time)
+        var tufts = new List<THREE.BufferGeometry>();
+        int n = 0;
+        foreach (var row in new[] { -1, 1 })
+            for (int col = -3; col <= 2; col++, n++)
+            {
+                var t = new THREE.CylinderGeometry(0.011, 0.008, tuftLen * (0.88 + 0.12 * Math.Abs(Math.Sin(n * 2.3))), 6);
+                double lean = col * 0.06 + Math.Sin(n * 1.7) * 0.12, tilt = row * 0.22 + Math.Cos(n * 2.9) * 0.08;
+                t.rotateZ(-lean);
+                t.rotateX(tilt);
+                t.translate((col + 0.5) * 0.026 + Math.Sin(lean) * tuftLen / 2, tuftLen / 2, row * 0.018 - Math.Sin(tilt) * tuftLen / 2);
+                tufts.Add(t);
+            }
+        g.add(new THREE.Mesh(THREE.BufferGeometryUtils.mergeGeometries(tufts), bristleMat));
+        // the neck and handle, laid along +x from the head's end and tipped up toward the upper right
+        var handle = new THREE.Group();
+        var neck = new THREE.Mesh(new THREE.RoundedBoxGeometry(0.2, 0.024, 0.04, 3, 0.011), plastic);
+        neck.position.x = 0.09;
+        var body = new THREE.Mesh(new THREE.RoundedBoxGeometry(0.5, 0.036, 0.066, 3, 0.017), plastic);
+        body.position.x = 0.42;
+        var pad = new THREE.Mesh(new THREE.RoundedBoxGeometry(0.22, 0.012, 0.05, 2, 0.005), grip);
+        pad.position.set(0.36, 0.018, 0);
+        handle.add(neck, body, pad);
+        handle.position.set(0.075, headY + 0.004, 0);
+        handle.rotation.z = 0.5;
+        g.add(handle);
+        g.traverse(o => { if (o is THREE.Mesh m) { m.castShadow = true; m.receiveShadow = true; } });
+        return g;
+    }
+
+    /// <summary>
+    /// Tier 3, the head of the camp's ultrasonic bath: a wide brushed-steel housing with a glowing blue band round its
+    /// middle, four neat rows of white nylon bristles, and a dark rubber grip with a steel collar and a blue ring, rising
+    /// toward the upper right. Its bristles' tips are at the group's origin.
+    /// </summary>
+    private static THREE.Group buildUltrasonicHead()
+    {
+        var g = new THREE.Group();
+        var steel = new THREE.MeshStandardMaterial { color = 0xc5ccd2, roughness = 0.28, metalness = 0.85 };
+        // a deep blue that glows (a pale blue with a strong glow washed out to white)
+        var glow = new THREE.MeshStandardMaterial { color = 0x1a8fd0, emissive = 0x1aa8f0, emissiveIntensity = 0.9, roughness = 0.3 };
+        var rubber = new THREE.MeshStandardMaterial { color = 0x2a3036, roughness = 0.75 };
+        var bristleMat = new THREE.MeshStandardMaterial { color = 0xf3f6f8, roughness = 0.7 };
+        const double tuftLen = 0.09, headH = 0.08, headY = tuftLen + headH / 2;
+        var head = new THREE.Mesh(new THREE.RoundedBoxGeometry(0.44, headH, 0.21, 4, 0.03), steel);
+        head.position.y = headY;
+        g.add(head);
+        var band = new THREE.Mesh(new THREE.RoundedBoxGeometry(0.446, 0.02, 0.216, 3, 0.008), glow);
+        band.position.y = headY - 0.004;
+        g.add(band);
+        // four straight rows of nine tufts, evenly set
+        var tufts = new List<THREE.BufferGeometry>();
+        for (int row = 0; row < 4; row++)
+            for (int col = -4; col <= 4; col++)
+            {
+                var t = new THREE.CylinderGeometry(0.014, 0.012, tuftLen, 8);
+                t.translate(col * 0.044, tuftLen / 2, (row - 1.5) * 0.044);
+                tufts.Add(t);
+            }
+        g.add(new THREE.Mesh(THREE.BufferGeometryUtils.mergeGeometries(tufts), bristleMat));
+        // the grip: turned, set into the top of the housing near its right end, leaning back toward the upper right
+        var profile = new List<THREE.Vector2>
+        {
+            new THREE.Vector2(0.0, 0.0), new THREE.Vector2(0.04, 0.0), new THREE.Vector2(0.04, 0.05), new THREE.Vector2(0.034, 0.08),
+            new THREE.Vector2(0.032, 0.2), new THREE.Vector2(0.038, 0.42), new THREE.Vector2(0.04, 0.6), new THREE.Vector2(0.034, 0.66),
+            new THREE.Vector2(0.018, 0.69), new THREE.Vector2(0.0, 0.695),
+        };
+        var handle = new THREE.Group();
+        handle.add(new THREE.Mesh(new THREE.LatheGeometry(profile, 20), rubber));
+        var collar = new THREE.Mesh(new THREE.CylinderGeometry(0.044, 0.044, 0.06, 20), steel);
+        collar.position.y = 0.03;
+        var ring = new THREE.Mesh(new THREE.CylinderGeometry(0.0405, 0.0405, 0.012, 20), glow);
+        ring.position.y = 0.6;
+        handle.add(collar, ring);
+        handle.position.set(0.13, headY + headH / 2 - 0.01, 0);
+        handle.rotation.z = -0.95;
+        g.add(handle);
+        g.traverse(o => { if (o is THREE.Mesh m) { m.castShadow = true; m.receiveShadow = true; } });
+        return g;
+    }
+
+    /// <summary>
+    /// Tier 2, the horsehair and brass scrubbing brush: a rounded, varnished wooden block with a darker stripe let into it, rows of bristle tufts that
     /// splay a little outward, and a turned handle (a brass ferrule where it meets the block, a knob at its end) rising
     /// toward the upper right so it stays out of the way of the find. Its bristles' tips are at the group's origin.
     /// </summary>

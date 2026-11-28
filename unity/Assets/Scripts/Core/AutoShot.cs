@@ -1606,6 +1606,19 @@ public class AutoShot : MonoBehaviour
             yield return Wait(0.5f);
         }
 
+        // -autoshot-brush: the cleaning bench at each cleaning tier; each tier has its own brush
+        if (Array.IndexOf(Environment.GetCommandLineArgs(), "-autoshot-brush") >= 0)
+        {
+            for (int tier = 1; tier <= 3; tier++)
+            {
+                game.smokeTestBrushTier(tier);
+                yield return Wait(1.6f);
+                yield return Shot($"11-brush-tier{tier}.png");
+                game.smokeTestCrust(null);
+                yield return Wait(0.8f);
+            }
+        }
+
         // -autoshot-mail: three letters arrive; the HUD counts them, and the count goes down as each letter is opened
         if (Array.IndexOf(Environment.GetCommandLineArgs(), "-autoshot-mail") >= 0)
         {

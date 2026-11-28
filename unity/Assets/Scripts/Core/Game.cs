@@ -1056,6 +1056,14 @@ public class Game
         enterInspect(new BuriedItem { id = -1, def = def, x = player.x, z = player.z, targetDepth = 0.3, revealed = true });
     }
 
+    /// <summary>For the -autoshot-brush test: sets the cleaning tier (only in the test's own save) and opens the bench on a find with the brush hovering over it.</summary>
+    internal void smokeTestBrushTier(int tier)
+    {
+        state.data.tiers["cleaning"] = tier;
+        smokeTestCrust("pocket_watch");
+        station.pointer(new THREE.Vector2(0.04, 0.02), false, 0);
+    }
+
     /// <summary>For the -autoshot-crust test: brushes a band across the middle of the find, as a held mouse would. Returns how clean it is.</summary>
     internal double smokeTestScrub()
     {
@@ -2767,6 +2775,7 @@ public class Game
         {
             inspectItem = item;
             gameState = "INSPECT";
+            station.useBrush(state.tier("cleaning"));
             station.enter(item, state.brushPx);
             ui.showInspect(item.def.name);
             ui.setProgress(station.progress);
@@ -2792,6 +2801,7 @@ public class Game
             cleaningLighthouse = true;
             gameState = "INSPECT";
             if (lh.crustCanvas == null) lh.crustCanvas = LootGenerator.newCrustCanvas();
+            station.useBrush(state.tier("cleaning"));
             station.enterGroup(Lighthouse.buildCleanModel(), lh.crustCanvas, state.brushPx, new THREE.Euler(0.18, 0.4, 0, "YXZ"), 1.95);
             ui.showInspect(Loc.T("inspect.lighthouse_name"), Loc.T("inspect.lighthouse_title"));
             ui.setProgress(station.progress);
@@ -2818,6 +2828,7 @@ public class Game
             cleaningTelescope = true;
             gameState = "INSPECT";
             if (ts.crustCanvas == null) ts.crustCanvas = LootGenerator.newCrustCanvas();
+            station.useBrush(state.tier("cleaning"));
             station.enterGroup(Telescope.buildCleanModel(), ts.crustCanvas, state.brushPx, new THREE.Euler(0.35, 0.3, 0, "YXZ"), 2.1);
             ui.showInspect(Loc.T("inspect.telescope_name"), Loc.T("inspect.telescope_title"));
             ui.setProgress(station.progress);
