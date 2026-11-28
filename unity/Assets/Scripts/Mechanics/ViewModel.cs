@@ -617,37 +617,120 @@ public class ViewModel
     /// <summary>The kick of letting the string go.</summary>
     public void releaseBow() => kickT = 0.6;
 
-    /// <summary>Binoculars held in both hands, resting in front of the chest until they are raised.</summary>
+    /// <summary>
+    /// A profile for <see cref="THREE.LatheGeometry"/>, turned about the y axis: (radius, height) pairs from one end to the other.
+    /// Each sharp step in `pts` is replaced by a small rounded corner (`round` long on each side), so a part turned from it has
+    /// soft edges instead of the hard rims of a plain cylinder.
+    /// </summary>
+    private static List<THREE.Vector2> softProfile(double round, params (double r, double y)[] pts)
+    {
+        var o = new List<THREE.Vector2> { new THREE.Vector2(pts[0].r, pts[0].y) };
+        for (int i = 1; i < pts.Length - 1; i++)
+        {
+            var (pr, py) = pts[i - 1];
+            var (cr, cy) = pts[i];
+            var (nr, ny) = pts[i + 1];
+            double l1 = Math.Sqrt((cr - pr) * (cr - pr) + (cy - py) * (cy - py)), l2 = Math.Sqrt((nr - cr) * (nr - cr) + (ny - cy) * (ny - cy));
+            double a = Math.Min(round, l1 * 0.45), b = Math.Min(round, l2 * 0.45);
+            var p0 = (r: cr + (pr - cr) / l1 * a, y: cy + (py - cy) / l1 * a);
+            var p2 = (r: cr + (nr - cr) / l2 * b, y: cy + (ny - cy) / l2 * b);
+            // a quadratic curve from p0 through the corner's pull to p2
+            for (int s = 0; s <= 4; s++)
+            {
+                double t = s / 4.0, u = 1 - t;
+                o.Add(new THREE.Vector2(u * u * p0.r + 2 * u * t * cr + t * t * p2.r, u * u * p0.y + 2 * u * t * cy + t * t * p2.y));
+            }
+        }
+        o.Add(new THREE.Vector2(pts[pts.Length - 1].r, pts[pts.Length - 1].y));
+        return o;
+    }
+
+    /// <summary>
+    /// Binoculars held in both hands, resting in front of the chest until they are raised: two rubber-armoured barrels turned
+    /// with soft rounded edges, wide objective bells at the front, rolled rubber eyecups at the back, a rounded hinge between
+    /// them and a ridged focus wheel on top.
+    /// </summary>
     private void buildBinoculars()
     {
         var g = binoc;
-        var body = new THREE.MeshStandardMaterial { color = 0x2b3430, roughness = 0.6, metalness = 0.3 };
-        var metal = new THREE.MeshStandardMaterial { color = 0x15181a, roughness = 0.35, metalness = 0.8 };
+        var rubber = new THREE.MeshStandardMaterial { color = 0x2f3a34, roughness = 0.78, metalness = 0.05 };
+        var trimMat = new THREE.MeshStandardMaterial { color = 0x1a1d1f, roughness = 0.4, metalness = 0.7 };
+        var cup = new THREE.MeshStandardMaterial { color = 0x161819, roughness = 0.85 };
         var glass = new THREE.MeshPhysicalMaterial { color = 0x6aa8d8, roughness = 0.05, metalness = 0.2, clearcoat = 1, transparent = true, opacity = 0.85 };
+        // the eyepiece glass, deep in its cup: dark with a cool sheen
+        var eyeGlass = new THREE.MeshPhysicalMaterial { color = 0x22323d, roughness = 0.08, metalness = 0.4, clearcoat = 1 };
+        const double Y = -0.2, X = 0.085, ZEYE = -0.385, ZFRONT = -0.8;
+        // each barrel is turned along +y and then laid down so +y points away from the player (toward -z)
+        THREE.Mesh turned(List<THREE.Vector2> profile, THREE.Material mat, int segs, double x)
+        {
+            var m = new THREE.Mesh(new THREE.LatheGeometry(profile, segs), mat);
+            m.rotation.x = -Math.PI / 2;
+            m.position.set(x, Y, ZEYE);
+            m.castShadow = true;
+            return m;
+        }
+        double len = ZEYE - ZFRONT;
         foreach (var sx in new[] { -1, 1 })
         {
-            double x = sx * 0.085;
-            var barrel = new THREE.Mesh(new THREE.CylinderGeometry(0.062, 0.058, 0.32, 14), body);
-            barrel.rotation.x = Math.PI / 2;
-            barrel.position.set(x, -0.2, -0.58);
-            var lens = new THREE.Mesh(new THREE.CylinderGeometry(0.072, 0.072, 0.07, 14), metal);
-            lens.rotation.x = Math.PI / 2;
-            lens.position.set(x, -0.2, -0.76);
-            var glassDisc = new THREE.Mesh(new THREE.CylinderGeometry(0.058, 0.058, 0.01, 14), glass);
-            glassDisc.rotation.x = Math.PI / 2;
-            glassDisc.position.set(x, -0.2, -0.797);
-            var eye = new THREE.Mesh(new THREE.CylinderGeometry(0.046, 0.05, 0.07, 12), metal);
-            eye.rotation.x = Math.PI / 2;
-            eye.position.set(x, -0.2, -0.4);
-            g.add(barrel, lens, glassDisc, eye);
+            double x = sx * X;
+            // the armoured body: slim behind the hands, swelling a little toward the front, then the objective bell
+            var body = softProfile(0.012,
+                (0.0, 0.035), (0.05, 0.035), (0.058, 0.06), (0.06, 0.2), (0.064, 0.3),
+                (0.074, 0.335), (0.075, len - 0.012), (0.0, len - 0.012));
+            g.add(turned(body, rubber, 32, x));
+            // a thin metal ring where the bell meets the barrel, and the lip around the front glass
+            var band = softProfile(0.003, (0.0605, 0.296), (0.0665, 0.296), (0.0665, 0.306), (0.0605, 0.306));
+            g.add(turned(band, trimMat, 32, x));
+            var lip = softProfile(0.004, (0.06, len - 0.016), (0.076, len - 0.016), (0.076, len - 0.002), (0.063, len), (0.06, len - 0.006));
+            g.add(turned(lip, trimMat, 32, x));
+            // the objective glass, set just inside the lip
+            var lens = new THREE.Mesh(new THREE.CircleGeometry(0.06, 28), glass);
+            lens.position.set(x, Y, ZFRONT + 0.004);
+            lens.rotation.y = Math.PI;
+            g.add(lens);
+            // the rubber eyecup: a hollow rolled rim at the eye end (its inside wall first, down to the rim), narrowing to
+            // the barrel, with the eyepiece glass sunk inside it
+            var eye = softProfile(0.006, (0.031, 0.026), (0.031, 0.004), (0.04, 0.0), (0.051, 0.004), (0.053, 0.03), (0.047, 0.045), (0.047, 0.06), (0.0, 0.06));
+            g.add(turned(eye, cup, 28, x));
+            var eyepiece = new THREE.Mesh(new THREE.CircleGeometry(0.031, 24), eyeGlass);
+            eyepiece.position.set(x, Y, ZEYE - 0.026);
+            g.add(eyepiece);
             // a hand around each barrel from underneath
-            armOn(g, v(x, -0.2, -0.56), v(0, 0, 1), v(sx * 0.8, -1.35, 0.2), sx < 0 ? -1 : 1, 0.06, BINOC_SCALE);
+            armOn(g, v(x, Y, -0.56), v(0, 0, 1), v(sx * 0.8, -1.35, 0.2), sx < 0 ? -1 : 1, 0.06, BINOC_SCALE);
         }
-        var bridge = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.045, 0.2), body);
-        bridge.position.set(0, -0.2, -0.58);
-        var wheel = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.045, 10), metal);
-        wheel.position.set(0, -0.172, -0.6);
-        g.add(bridge, wheel);
+        // the hinge: two rounded knuckles joining the barrels at the back and the front, with the barrels' armour
+        // continuing smoothly into a rounded bar between them
+        foreach (var (z, h) in new[] { (-0.47, 0.06), (-0.66, 0.07) })
+        {
+            var knuckle = new THREE.Mesh(new THREE.CapsuleGeometry(0.028, X * 2 - 0.05, 6, 16), rubber);
+            knuckle.rotation.z = Math.PI / 2;
+            knuckle.scale.set(1, 1, h / 0.056);
+            knuckle.position.set(0, Y + 0.008, z);
+            g.add(knuckle);
+        }
+        var spine = new THREE.Mesh(new THREE.CapsuleGeometry(0.02, 0.17, 6, 16), trimMat);
+        spine.rotation.x = Math.PI / 2;
+        spine.position.set(0, Y + 0.012, -0.565);
+        g.add(spine);
+        // the focus wheel on top of the hinge: a soft-edged drum with fine ridges round it
+        const double WR = 0.023, WY = Y + 0.04, WZ = -0.5;
+        var wheelProfile = softProfile(0.004, (0.0, -0.019), (WR, -0.019), (WR, 0.019), (0.0, 0.019));
+        var wheel = new THREE.Mesh(new THREE.LatheGeometry(wheelProfile, 28), trimMat);
+        wheel.rotation.z = Math.PI / 2;
+        wheel.position.set(0, WY, WZ);
+        g.add(wheel);
+        // the ridges are merged into one mesh (one draw instead of eighteen)
+        var ridges = new List<THREE.BufferGeometry>();
+        for (int i = 0; i < 18; i++)
+        {
+            double a = i / 18.0 * Math.PI * 2;
+            var ridge = new THREE.BoxGeometry(0.03, 0.003, 0.005);
+            // turn the ridge's thin side to face out from the wheel's axle, then set it on the rim
+            ridge.rotateX(a);
+            ridge.translate(0, WY + Math.Cos(a) * (WR + 0.0005), WZ + Math.Sin(a) * (WR + 0.0005));
+            ridges.Add(ridge);
+        }
+        g.add(new THREE.Mesh(THREE.BufferGeometryUtils.mergeGeometries(ridges), cup));
         g.rotation.x = 0.12;
         g.scale.setScalar(BINOC_SCALE);
         g.position.set(0, -0.16, -0.16);

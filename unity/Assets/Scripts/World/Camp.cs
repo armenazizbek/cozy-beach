@@ -280,6 +280,9 @@ public class Camp
     private void mark(THREE.Object3D obj, string kind, double radius = 1.1, double y = 0.8)
     {
         obj.userData["kind"] = kind;
+        // the middle of the prop, above its origin: the F prompt aims here (aiming at the origin, on the ground, lost tall
+        // props like the post box when the player looked at their top)
+        obj.userData["aimY"] = y;
         clickables.Add(obj);
         // generous invisible hit proxy
         var proxy = new THREE.Mesh(new THREE.SphereGeometry(radius, 8, 6), new THREE.MeshBasicMaterial { visible = false });

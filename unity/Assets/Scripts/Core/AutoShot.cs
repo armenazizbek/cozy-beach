@@ -1606,6 +1606,32 @@ public class AutoShot : MonoBehaviour
             yield return Wait(0.5f);
         }
 
+        // -autoshot-post: looking at the camp's post box, at its stick and at the box on top: both must offer the post
+        if (Array.IndexOf(Environment.GetCommandLineArgs(), "-autoshot-post") >= 0)
+        {
+            foreach (var dist in new[] { 2.0, 1.2 })
+                foreach (var (part, y) in new[] { ("stick", 0.7), ("box", 1.43), ("roof", 1.6) })
+                {
+                    game.smokeTestPostAim(y, dist);
+                    yield return Wait(0.4f);
+                    game.smokeTestPostAim(y, dist);
+                    yield return Wait(0.4f);
+                    Debug.Log($"[AutoShot] {dist:0.0} m: " + game.smokeTestPostAim(y, dist));
+                    yield return Wait(0.2f);
+                    yield return Shot($"9-post-{part}-{dist:0.0}m.png");
+                }
+        }
+
+        // -autoshot-binoc: the binoculars held in the hands (the hands ignore the field of view, so one shot shows them)
+        if (Array.IndexOf(Environment.GetCommandLineArgs(), "-autoshot-binoc") >= 0)
+        {
+            game.smokeTestHoldBinoculars(true);
+            yield return Wait(1.5f);
+            yield return Shot("8-binoculars-in-hand.png");
+            game.smokeTestHoldBinoculars(false);
+            yield return Wait(0.5f);
+        }
+
         // -autoshot-settings: the settings screen, then the same view at the narrowest, the usual and the widest field of view
         if (Array.IndexOf(Environment.GetCommandLineArgs(), "-autoshot-settings") >= 0)
         {

@@ -643,6 +643,27 @@ public class Game
     internal void smokeTestLowerCamera() => setBinocView(false);
 
     /// <summary>For the -autoshot-perf tour: takes the binoculars and raises them (true), or lowers them (false).</summary>
+    /// <summary>
+    /// For the -autoshot-post test: stands `dist` metres in front of the camp's post box and looks at the point `y` metres up
+    /// it (call it twice: the second call aims from the camera height the first one settled at). Returns what is hovered and
+    /// what the F prompt offers.
+    /// </summary>
+    internal string smokeTestPostAim(double y, double dist = 2)
+    {
+        var post = camp.clickables.First(o => o.userData.Str("kind") == "post");
+        var at = new THREE.Vector3();
+        post.getWorldPosition(at);
+        double dx = -at.x, dz = CAMP_Z - at.z, len = Math.Max(1e-6, JS.Hypot(dx, dz));
+        player.x = at.x + dx / len * dist;
+        player.z = at.z + dz / len * dist;
+        player.yaw = Math.Atan2(player.x - at.x, player.z - at.z);
+        player.pitch = -Math.Atan2(camera.position.y - (at.y + y), dist);
+        return $"post y={y:0.00}: camera y={camera.position.y:0.00}, hovered={hoveredCamp ?? "nothing"}, prompt={interaction?.label ?? "none"}";
+    }
+
+    /// <summary>For the -autoshot-binoc test: the binoculars held in the hands (lowered), or the detector back.</summary>
+    internal void smokeTestHoldBinoculars(bool on) => selectSlot(on ? 5 : 1);
+
     internal void smokeTestBinoculars(bool on)
     {
         if (on) selectSlot(5);
@@ -6269,6 +6290,8 @@ public class Game
                 string kind = obj.userData.Str("kind");
                 if (string.IsNullOrEmpty(kind) || !reach.ContainsKey(kind)) continue;
                 obj.getWorldPosition(tmpPos);
+                // aim at the prop's middle, not its foot (Camp.mark sets how high that is)
+                tmpPos.y += obj.userData.Num("aimY");
                 double score = JS.Hypot(player.x - tmpPos.x, player.z - tmpPos.z) / reach[kind];
                 // the radio sits on the workbench, so it wins ties when you stand right next to it
                 double? aimVal = score < 1 ? aim(tmpPos.x, tmpPos.y, tmpPos.z, Math.Max(0.7, reach[kind] * 0.4)) : null;
