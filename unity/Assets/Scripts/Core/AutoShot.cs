@@ -1584,6 +1584,13 @@ public class AutoShot : MonoBehaviour
             game.smokeTestAquariumClose(1.5, 0.6);
             yield return Wait(1);
             yield return Shot("7-aquarium-corner.png");
+            // and from behind: nothing in the tank (the sand bank at the back) may poke out through the back glass
+            game.smokeTestAquariumClose(1.5, Math.PI);
+            yield return Wait(1);
+            yield return Shot("7-aquarium-back.png");
+            game.smokeTestAquariumClose(1.5, Math.PI - 0.6);
+            yield return Wait(1);
+            yield return Shot("7-aquarium-back-corner.png");
             game.smokeTestAquariumClose(null);
             game.smokeTestAquarium(true);
             yield return Wait(0.5f);

@@ -210,9 +210,11 @@ public class Aquarium
         }
         // ---- the sand: a flat floor that banks up toward the back, and pebbles on it
         still.add(box(W, SAND, D, sandMat, 0, BASE + SAND / 2, 0));
-        var slope = new THREE.Mesh(new THREE.SphereGeometry(1, 18, 6, 0, Math.PI * 2, 0, Math.PI / 2), bank);
-        slope.scale.set(W / 2 - 0.02, 0.1, D * 0.45);
-        slope.position.set(0, BASE + SAND - 0.03, -D / 2 + 0.02);
+        // only the front quarter of a dome (phi 0..PI keeps z >= 0): its flat back stands against the back glass, so
+        // none of the bank pokes out behind the tank
+        var slope = new THREE.Mesh(new THREE.SphereGeometry(1, 18, 6, 0, Math.PI, 0, Math.PI / 2), bank);
+        slope.scale.set(W / 2 - 0.02, 0.1, D * 0.48);
+        slope.position.set(0, BASE + SAND - 0.03, -D / 2 + 0.006);
         slope.receiveShadow = true;
         still.add(slope);
         for (int i = 0; i < 46; i++)
