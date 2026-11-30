@@ -4,7 +4,10 @@ using System.Threading.Tasks;
 
 // Port of src/mechanics/CleaningStation.ts
 
-/// <summary>Isolated close-up scene where finds are brushed clean, at the dig site on the beach where they came up.</summary>
+/// <summary>
+/// The close-up where finds are brushed clean: the find, the brush, the dust and their light, drawn over the live world as
+/// seen from beside the hole the find came out of (<see cref="placeBackdrop"/>), so it is cleaned where it was dug up.
+/// </summary>
 public class CleaningStation
 {
     public const double CLEAN_THRESHOLD = 0.92;
@@ -46,23 +49,17 @@ public class CleaningStation
 
     public CleaningStation(NativeRender.GameRenderer renderer)
     {
-        // the dig site is lit by Three's RoomEnvironment too; the shaders stand in for it (see NativeView.EnvironmentTuning)
+        // the find is lit by Three's RoomEnvironment too; the shaders stand in for it (see NativeView.EnvironmentTuning).
+        // There is no ground or sky here: the scene is drawn over the world (GameRenderer.renderOver), which shows the place.
         scene.environment = new THREE.Texture { name = "RoomEnvironment" };
-        scene.environmentIntensity = 0.55;
-        scene.background = new THREE.Color(0xbfe3ee);
+        scene.environmentIntensity = ENV;
 
-        // the find is cleaned where it was dug up: the beach's plain sand, the hole it came out of, the sea beyond
-        var site = buildDigSite();
-        var hole = buildHole();
-        scene.add(site, hole);
-
-        var warm = new THREE.DirectionalLight(0xffe0b0, 1.5);
         warm.position.set(3, 5, 4);
         warm.castShadow = true;
         warm.shadow.mapSize.set(1024, 1024);
         var rim = new THREE.PointLight(0x9fc3ff, 18, 14, 2);
         rim.position.set(-4, 2, -3);
-        scene.add(warm, rim, new THREE.AmbientLight(0xffffff, 0.35), pivot, particles.points, sparkles.points);
+        scene.add(warm, rim, ambient, pivot, particles.points, sparkles.points);
 
         brushes = new[] { buildToothbrush(), buildBrush(), buildUltrasonicHead() };
         foreach (var b in brushes)
@@ -72,14 +69,12 @@ public class CleaningStation
         }
         brushMesh = brushes[0];
 
-        // what the bench draws is native, on the bench's own layer under its scene's root; the parts stay in the bench's
-        // description, claimed (so the scene's own view does not draw them again). Each is kept in line by name
-        // (unity/UI_PLAN.md B1): the sand, sea and hole do not move; the pivot turns the find and everything on it is
-        // kept in line (a find swapped in or out changes its shape, which makes it again; its crust goes once it is clean); the dust and sparkles rewrite their points; the brush shows and follows.
+        // what the close-up draws is native, on its own layer under its scene's root; the parts stay in its description,
+        // claimed (so the scene's own view does not draw them again). Each is kept in line by name (unity/UI_PLAN.md B1):
+        // the pivot turns the find and everything on it is kept in line (a find swapped in or out changes its shape, which
+        // makes it again; its crust goes once it is clean); the dust and sparkles rewrite their points; the brush shows and follows.
         var root = World.RootOf(scene);
         IEnumerable<THREE.Object3D> none() { yield break; }
-        Tracked.Place(site, root, none, claim: true, layer: scene.unityLayer);
-        Tracked.Place(hole, root, none, claim: true, layer: scene.unityLayer);
         // the find on the pivot changes inside too (its crust is switched off once it is clean): all of it is kept in line
         Tracked.PlaceAll(pivot, root, claim: true, layer: scene.unityLayer);
         Tracked.Place(particles.points, root, none, () => new THREE.Object3D[] { particles.points }, claim: true, layer: scene.unityLayer);
@@ -100,6 +95,54 @@ public class CleaningStation
     {
         camera.aspect = w / h;
         camera.updateProjectionMatrix();
+    }
+
+    private const double WARM = 1.5, AMBIENT = 0.35, ENV = 0.55;
+    private readonly THREE.DirectionalLight warm = new THREE.DirectionalLight(0xffe0b0, WARM);
+    private readonly THREE.AmbientLight ambient = new THREE.AmbientLight(0xffffff, AMBIENT);
+    private static readonly THREE.Color DAY_WARM = new THREE.Color(0xffe0b0), NIGHT_WARM = new THREE.Color(0xffb46e);
+
+    /// <summary>
+    /// Lights the find like the place behind it: full light by day, dimmer and lantern-warm at night (never so dark that it
+    /// cannot be cleaned). day: 1 in full daylight, 0 in deep night.
+    /// </summary>
+    public void setDaylight(double day)
+    {
+        day = Math.Max(0, Math.Min(1, day));
+        warm.intensity = WARM * (0.5 + 0.5 * day);
+        warm.color.copy(NIGHT_WARM).lerp(DAY_WARM, day);
+        ambient.intensity = AMBIENT * (0.45 + 0.55 * day);
+        scene.environmentIntensity = ENV * (0.4 + 0.6 * day);
+    }
+
+    /// <summary>how far the eye is from what it looks at, metres, when kneeling by the hole</summary>
+    private const double KNEEL_REACH = 2.0;
+    /// <summary>how far below the middle of the picture the hole shows (a share of half the picture's height), under the find</summary>
+    private const double HOLE_BELOW = 0.4;
+
+    /// <summary>
+    /// Sets the world camera that shows the place behind the find: kneeling beside the spot (x, y, z) on the side the player
+    /// came from (yaw: the way the player faces, Three's camera yaw), looking down at it the way the close-up looks at the
+    /// find, so the spot shows just under the find. eyeFloor(x, z): the lowest the eye may be there (above the sand it kneels on).
+    /// </summary>
+    public void placeBackdrop(THREE.PerspectiveCamera backdrop, double x, double y, double z, double yaw, Func<double, double, double> eyeFloor)
+    {
+        backdrop.fov = camera.fov;
+        backdrop.updateProjectionMatrix();
+        // the close-up looks down this steeply at the find; the spot is a little further down in the picture
+        double look = Math.Atan2(camera.position.y - (-0.2), camera.position.z);
+        double below = Math.Atan(HOLE_BELOW * Math.Tan(camera.fov * Math.PI / 360));
+        double down = look + below;
+        // Three's camera faces -z; yaw turns it about +y, so it faces (-sin yaw, -cos yaw)
+        double fx = -Math.Sin(yaw), fz = -Math.Cos(yaw);
+        double ex = x - fx * KNEEL_REACH * Math.Cos(down), ez = z - fz * KNEEL_REACH * Math.Cos(down);
+        double ey = Math.Max(y + KNEEL_REACH * Math.Sin(down), eyeFloor(ex, ez));
+        backdrop.position.set(ex, ey, ez);
+        backdrop.rotation.set(0, 0, 0);
+        backdrop.lookAt(x, y, z);
+        // lift the view so the spot sits below the middle, under the find
+        backdrop.rotateX(below);
+        backdrop.updateMatrixWorld(true);
     }
 
     /// <summary>Readies the bench ahead of time (Unity compiles shaders on import, so this only builds a sample once).</summary>
@@ -187,167 +230,6 @@ public class CleaningStation
             else outside.copy(mid);
         }
         ndc.copy(inside);
-    }
-
-    /// <summary>The sand's level; the hole is dug into it and the find is held above them.</summary>
-    private const double GROUND = -1.6;
-
-    /// <summary>
-    /// The dig site around the find: one continuous surface of the beach's plain sand (soft, wide rises and dips, no
-    /// ripples or patterns) with the hole dug into it under the find, sloping down to a wavy shoreline where the sand
-    /// darkens as it gets wet, a line of foam along the water's edge and the sea, light by the shore and deeper further out.
-    /// </summary>
-    private static THREE.Group buildDigSite()
-    {
-        var g = new THREE.Group { name = "Dig site" };
-        var dryCol = new THREE.Color(0xd2b597);
-        var dampCol = new THREE.Color(0xa98663);
-        var wetCol = new THREE.Color(0xb08968);
-        var c = new THREE.Color();
-
-        // the ground: a grid over the part of the beach the camera sees, its height and colour from the sand's shape
-        const double X0 = -18, X1 = 18, Z0 = -10, Z1 = 8, STEP_X = 0.2, STEP_Z = 0.15;
-        int nx = (int)Math.Round((X1 - X0) / STEP_X) + 1, nz = (int)Math.Round((Z1 - Z0) / STEP_Z) + 1;
-        var pos = new List<double>(nx * nz * 3);
-        var col = new List<double>(nx * nz * 3);
-        for (int j = 0; j < nz; j++)
-            for (int i = 0; i < nx; i++)
-            {
-                double x = X0 + i * STEP_X, z = Z0 + j * STEP_Z;
-                var (h, damp, wet) = sandAt(x, z);
-                pos.Add(x); pos.Add(GROUND + h); pos.Add(z);
-                // the dry sand varies only a little, over wide stretches; damp in the hole and on the fresh heap; wet by the sea
-                double tone = 1 + 0.035 * Math.Sin(x * 0.23 + 1.2) * Math.Cos(z * 0.31 - 0.4);
-                c.copy(dryCol).multiplyScalar(tone).lerp(dampCol, damp).lerp(wetCol, wet);
-                col.Add(c.r); col.Add(c.g); col.Add(c.b);
-            }
-        var idx = new List<int>((nx - 1) * (nz - 1) * 6);
-        for (int j = 0; j < nz - 1; j++)
-            for (int i = 0; i < nx - 1; i++)
-            {
-                int a = j * nx + i, b = a + nx, cc = a + 1, d = b + 1;
-                // wound so the faces look up (+y)
-                idx.Add(a); idx.Add(b); idx.Add(cc);
-                idx.Add(cc); idx.Add(b); idx.Add(d);
-            }
-        var geo = new THREE.BufferGeometry();
-        geo.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
-        geo.setAttribute("color", new THREE.Float32BufferAttribute(col, 3));
-        geo.setIndex(idx);
-        geo.computeVertexNormals();
-        var ground = new THREE.Mesh(geo, new THREE.MeshStandardMaterial { vertexColors = true, roughness = 1 });
-        ground.receiveShadow = true;
-        g.add(ground);
-
-        // the sea: light turquoise by the shore, deepening further out
-        var seaGeo = new THREE.PlaneGeometry(90, 60, 6, 24);
-        seaGeo.rotateX(-Math.PI / 2);
-        seaGeo.translate(0, GROUND + SEA, -34);
-        var sp = seaGeo.getAttribute("position");
-        var seaCol = new List<double>();
-        var shallow = new THREE.Color(0x3cc0c8);
-        var deep = new THREE.Color(0x1278b4);
-        for (int i = 0; i < sp.count; i++)
-        {
-            double t = Math.Min(1, Math.Max(0, (-sp.getZ(i) - 6) / 14));
-            c.copy(shallow).lerp(deep, Math.Sqrt(t));
-            seaCol.Add(c.r); seaCol.Add(c.g); seaCol.Add(c.b);
-        }
-        seaGeo.setAttribute("color", new THREE.Float32BufferAttribute(seaCol, 3));
-        g.add(new THREE.Mesh(seaGeo, new THREE.MeshStandardMaterial { vertexColors = true, roughness = 0.25, metalness = 0.1 }));
-
-        // the foam: a ribbon along the water's edge (found where the sand dips under the sea), wider in places
-        var foamPos = new List<double>();
-        var foamIdx = new List<int>();
-        int k = 0;
-        for (double x = X0; x <= X1 + 1e-6; x += 0.2, k++)
-        {
-            double edge = Shore(x) - 2;
-            for (double z = Shore(x) + 3; z > Shore(x) - 3; z -= 0.02)
-                if (sandAt(x, z).h < SEA) { edge = z; break; }
-            double half = 0.07 + 0.05 * (0.5 + 0.5 * Math.Sin(x * 1.3 + 0.7));
-            foamPos.AddRange(new[] { x, GROUND + SEA + 0.004, edge + half, x, GROUND + SEA + 0.004, edge - half });
-            if (k > 0)
-            {
-                int a = (k - 1) * 2;
-                foamIdx.AddRange(new[] { a, a + 1, a + 2, a + 2, a + 1, a + 3 });
-            }
-        }
-        var foamGeo = new THREE.BufferGeometry();
-        foamGeo.setAttribute("position", new THREE.Float32BufferAttribute(foamPos, 3));
-        foamGeo.setIndex(foamIdx);
-        foamGeo.computeVertexNormals();
-        g.add(new THREE.Mesh(foamGeo, new THREE.MeshStandardMaterial { color = 0xf4f6f2, roughness = 0.8, side = THREE.Side.DoubleSide }));
-        return g;
-    }
-
-    /// <summary>The sea's level, below the dry sand's: the sand slopes down into it near the shore.</summary>
-    private const double SEA = -0.1;
-
-    /// <summary>Where the beach starts to slope down to the sea: a wavy line across the view.</summary>
-    private static double Shore(double x) => -5.6 + 0.45 * Math.Sin(x * 0.38 + 0.6) + 0.2 * Math.Sin(x * 1.07 + 2.1);
-
-    private static double Smooth(double a, double b, double v)
-    {
-        double t = Math.Min(1, Math.Max(0, (v - a) / (b - a)));
-        return t * t * (3 - 2 * t);
-    }
-
-    /// <summary>
-    /// The sand at (x, z): its height above the sand's level, how damp it is (0..1, in the hole and on the fresh heap) and
-    /// how wet (0..1, by the sea). The hole is under the find at the middle, its edge a little uneven; the dug sand is
-    /// heaped round it; elsewhere the sand only rises and falls gently over wide stretches.
-    /// </summary>
-    private static (double h, double damp, double wet) sandAt(double x, double z)
-    {
-        double inland = z - Shore(x);
-        // gentle rises and dips, fading out near the water so the shoreline stays smooth
-        double soft = (0.05 * Math.Sin(x * 0.35 + 0.5) * Math.Cos(z * 0.27) + 0.03 * Math.Sin(x * 0.8 - z * 0.6 + 1)) * Smooth(1.5, 4, inland);
-        // down to the sea over the last few metres
-        double slope = -0.065 * Math.Max(0, 3 - inland);
-        // the hole: an uneven round bowl, with the dug sand heaped round its edge in lumps
-        double r = Math.Sqrt(x * x + z * z), a = Math.Atan2(z, x);
-        double rr = r * (1 + 0.07 * Math.Sin(3 * a + 0.4) + 0.045 * Math.Sin(5 * a + 1.3) + 0.03 * Math.Sin(8 * a + 2.2));
-        double bowl = -0.42 * (1 - Smooth(0.0, 1.08, rr));
-        double rim = Math.Exp(-Math.Pow((rr - 1.38) / 0.34, 2));
-        double heap = (0.25 + 0.06 * Math.Sin(6 * a + 0.9) + 0.04 * Math.Sin(11 * a)) * rim;
-        double damp = (1 - Smooth(0.75, 1.12, rr)) + 0.3 * rim;
-        double wet = 1 - Smooth(0.2, 1.8, inland);
-        return (soft + slope + bowl + heap, Math.Min(1, damp), wet);
-    }
-
-    /// <summary>
-    /// Loose bits on the sand: clumps of the damp dug sand thrown onto the heap round the hole, and a shell or two further
-    /// off. Welded into one mesh per material.
-    /// </summary>
-    private static THREE.Group buildHole()
-    {
-        var g = new THREE.Group { name = "Hole" };
-        var clump = new THREE.MeshStandardMaterial { color = 0xb3916e, roughness = 1, flatShading = true };
-        for (int i = 0; i < 16; i++)
-        {
-            double a = i * 2.39996 + 0.3, dist = 1.25 + 0.55 * (0.5 + 0.5 * Math.Sin(i * 1.7));
-            double x = Math.Cos(a) * dist, z = Math.Sin(a) * dist, s = 0.05 + 0.04 * (0.5 + 0.5 * Math.Sin(i * 2.9));
-            var m = new THREE.Mesh(new THREE.IcosahedronGeometry(s, 0), clump);
-            m.position.set(x, GROUND + sandAt(x, z).h + s * 0.35, z);
-            m.scale.set(1.2, 0.6, 1);
-            m.rotation.set(i, i * 0.7, i * 1.3);
-            m.castShadow = true;
-            m.receiveShadow = true;
-            g.add(m);
-        }
-        var shell = new THREE.MeshStandardMaterial { color = 0xf2e6d6, roughness = 0.6 };
-        foreach (var (x, z, s, turn) in new[] { (-3.1, 0.6, 0.09, 0.4), (3.6, -1.9, 0.07, 2.1), (-2.2, -3.4, 0.06, 1.2) })
-        {
-            var m = new THREE.Mesh(new THREE.SphereGeometry(s, 12, 6, 0, Math.PI * 2, 0, Math.PI / 2), shell);
-            m.position.set(x, GROUND + sandAt(x, z).h - s * 0.1, z);
-            m.scale.set(1, 0.5, 0.85);
-            m.rotation.y = turn;
-            m.castShadow = true;
-            g.add(m);
-        }
-        Merge.mergeStatic(g);
-        return g;
     }
 
     /// <summary>

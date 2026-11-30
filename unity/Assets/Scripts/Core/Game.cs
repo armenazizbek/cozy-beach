@@ -254,6 +254,8 @@ public class Game
     private bool scopeSelect = false, scopeHint = false;
     private int scopeFoundNow = 0;
     private BuriedItem inspectItem = null;
+    /// <summary>the world seen from beside the hole while a find is cleaned; the find is drawn over it (CleaningStation.placeBackdrop)</summary>
+    private readonly THREE.PerspectiveCamera backdrop = new THREE.PerspectiveCamera(40, 1, 0.05, 1000) { name = "Cleaning backdrop" };
     private bool cleaningLighthouse = false;
     private bool cleaningTelescope = false;
     private double lighthouseIntroArmed = 0;
@@ -1053,8 +1055,19 @@ public class Game
             return;
         }
         var def = Items.ITEM_DEFS.First(d => d.id == defId);
-        enterInspect(new BuriedItem { id = -1, def = def, x = player.x, z = player.z, targetDepth = 0.3, revealed = true });
+        // the find comes out of a hole dug just ahead of the player, which shows behind it while it is cleaned
+        double hx = player.x - Math.Sin(player.yaw) * 1.8, hz = player.z - Math.Cos(player.yaw) * 1.8;
+        if (crustHole == null)
+        {
+            crustHole = new[] { hx, hz };
+            // as the first trowel digs a find out: a few scoops of its width and depth
+            for (int i = 0; i < 4; i++) beach.digAt(hx, hz, StateManager.DIG_RADIUS[0], StateManager.DIG_STEP[0]);
+            holes.Add(crustHole);
+        }
+        enterInspect(new BuriedItem { id = -1, def = def, x = crustHole[0], z = crustHole[1], targetDepth = 0.3, revealed = true });
     }
+
+    private double[] crustHole;
 
     /// <summary>For the -autoshot-brush test: sets the cleaning tier (only in the test's own save) and opens the bench on a find with the brush hovering over it.</summary>
     internal void smokeTestBrushTier(int tier)
@@ -1645,6 +1658,8 @@ public class Game
         camera.aspect = (double)w / h;
         camera.updateProjectionMatrix();
         station.resize(w, h);
+        backdrop.aspect = (double)w / h;
+        backdrop.updateProjectionMatrix();
     }
 
     // ---------------------------------------------------------------- input
@@ -2775,6 +2790,11 @@ public class Game
         {
             inspectItem = item;
             gameState = "INSPECT";
+            // cleaned where it was dug up: the hole shows behind the find, and the find no longer lies in it
+            if (item.mesh != null) item.mesh.visible = false;
+            double toX = item.x - player.x, toZ = item.z - player.z;
+            // framed from the hole's rim, so all of it shows however deep it is
+            placeBackdropAt(item.x, spawner.ground(item.x, item.z) + beach.depthAt(item.x, item.z), item.z, JS.Hypot(toX, toZ) > 0.4 ? Math.Atan2(-toX, -toZ) : player.yaw);
             station.useBrush(state.tier("cleaning"));
             station.enter(item, state.brushPx);
             ui.showInspect(item.def.name);
@@ -2800,6 +2820,7 @@ public class Game
             inspectItem = null;
             cleaningLighthouse = true;
             gameState = "INSPECT";
+            placeBackdropAhead();
             if (lh.crustCanvas == null) lh.crustCanvas = LootGenerator.newCrustCanvas();
             station.useBrush(state.tier("cleaning"));
             station.enterGroup(Lighthouse.buildCleanModel(), lh.crustCanvas, state.brushPx, new THREE.Euler(0.18, 0.4, 0, "YXZ"), 1.95);
@@ -2827,6 +2848,7 @@ public class Game
             inspectItem = null;
             cleaningTelescope = true;
             gameState = "INSPECT";
+            placeBackdropAhead();
             if (ts.crustCanvas == null) ts.crustCanvas = LootGenerator.newCrustCanvas();
             station.useBrush(state.tier("cleaning"));
             station.enterGroup(Telescope.buildCleanModel(), ts.crustCanvas, state.brushPx, new THREE.Euler(0.35, 0.3, 0, "YXZ"), 2.1);
@@ -2839,6 +2861,31 @@ public class Game
             ui.setHint(null);
             GameTimers.After(350, () => transitioning = false);
         });
+    }
+
+    /// <summary>The world camera behind the close-up, kneeling beside the spot (x, y, z) and facing the way given (yaw).</summary>
+    private void placeBackdropAt(double x, double y, double z, double yaw)
+    {
+        // the eye stays above the sand it kneels on, and above the floor the player stands on (a deck, a cliff top; not
+        // while diving, where the sea floor is all there is)
+        station.placeBackdrop(backdrop, x, y, z, yaw, (ex, ez) => (diving ? spawner.ground(ex, ez) : Math.Max(spawner.ground(ex, ez), feet.y)) + 0.7);
+        // the tools in hand hang at the player's eye, right beside this camera; leaving puts them back (view.setTool)
+        view.group.visible = false;
+    }
+
+    /// <summary>The world camera behind the close-up when what is cleaned is not a find: the ground just ahead of the player.</summary>
+    private void placeBackdropAhead()
+    {
+        double fx = -Math.Sin(player.yaw), fz = -Math.Cos(player.yaw);
+        placeBackdropAt(player.x + fx * 1.1, feet.y, player.z + fz * 1.1, player.yaw);
+    }
+
+    /// <summary>Draws the cleaning close-up: the live world from beside the hole, with the find, the brush and the dust over it.</summary>
+    private void renderInspect()
+    {
+        station.setDaylight(1 - sky.starAmount);
+        renderer.render(scene, backdrop);
+        renderer.renderOver(station.scene, station.camera);
     }
 
     private void onCleaned()
@@ -2923,6 +2970,8 @@ public class Game
         ui.fade(() =>
         {
             station.exit();
+            // a find put back unfinished lies in its hole again
+            if (inspectItem != null && !inspectItem.collected && inspectItem.mesh != null) inspectItem.mesh.visible = true;
             inspectItem = null;
             cleaningLighthouse = false;
             cleaningTelescope = false;
@@ -6954,7 +7003,8 @@ public class Game
             audio.detectorEnabled = false;
             pad.setRumble(0, 0);
             if (vehicle != null) audio.setEngine(false);
-            renderer.render(gameState == "INSPECT" ? station.scene : scene, gameState == "INSPECT" ? station.camera : camera);
+            if (gameState == "INSPECT") renderInspect();
+            else renderer.render(scene, camera);
             return;
         }
         double dt = Math.Min(rawDt, 0.05);
@@ -7066,7 +7116,7 @@ public class Game
             bool painted = station.pointer(input.pointer, scrubbing && input.speed > 15, input.speed);
             if (painted) audio.brush(input.speed);
             station.update(dt);
-            renderer.render(station.scene, station.camera);
+            renderInspect();
             return;
         }
 

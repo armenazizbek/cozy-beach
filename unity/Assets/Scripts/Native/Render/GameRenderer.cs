@@ -58,6 +58,10 @@ namespace NativeRender
         private readonly HashSet<U.Camera> usedThisFrame = new HashSet<U.Camera>();
         private readonly HashSet<U.Camera> known = new HashSet<U.Camera>();
         private int screenRenders;
+        /// <summary>the last camera this frame that drew to the screen as a base (what renderOver stacks onto)</summary>
+        private U.Camera lastScreen;
+        /// <summary>cameras stacked over another this frame (renderOver); the rest are taken off any stack in Tick</summary>
+        private readonly HashSet<U.Camera> stackedThisFrame = new HashSet<U.Camera>();
         private static int frames;
 
         /// <summary>Whichever renderer draws to the screen (the bridge drives its frame).</summary>
@@ -123,7 +127,9 @@ namespace NativeRender
         {
             frames++;
             screenRenders = 0;
+            lastScreen = null;
             usedThisFrame.Clear();
+            stackedThisFrame.Clear();
             long t0 = FrameStats.Ticks();
             frame?.Invoke();
             FrameStats.tickMs += FrameStats.Ms(t0);
@@ -134,6 +140,8 @@ namespace NativeRender
                 bool on = usedThisFrame.Contains(c);
                 if (c.enabled != on) c.enabled = on;
             }
+            // a scene drawn over another last frame (the find over the dig site) and not this one leaves the stack
+            foreach (var c in known) if (c != null) UrpSettings.KeepStacked(c, stackedThisFrame);
         }
 
         public void dispose()
@@ -174,8 +182,35 @@ namespace NativeRender
                 return;
             }
             cam.targetTexture = null;
+            UrpSettings.MakeBase(cam);
+            lastScreen = cam;
             cam.depth = screenRenders++;
             if (screenRenders > 1 && !autoClear) cam.clearFlags = CameraClearFlags.Nothing;
+            usedThisFrame.Add(cam);
+            cam.enabled = true;
+        }
+
+        /// <summary>
+        /// Draws a scene on top of the one drawn last this frame, through its own camera and light, with the depth cleared
+        /// first so all of it shows in front (the find being cleaned, over the place where it was dug up). On the screen only;
+        /// with nothing drawn yet it is drawn as an ordinary scene.
+        /// </summary>
+        public void renderOver(Object3D sceneObj, Camera camera)
+        {
+            var scene = sceneObj as Scene;
+            if (scene == null || offscreen || target != null || lastScreen == null)
+            {
+                render(sceneObj, camera);
+                return;
+            }
+            // the frame's native work already ran for the scene underneath
+            U.Camera cam;
+            using (FrameStats.Time("draw:view")) cam = NativeView.Prepare(scene, camera, this);
+            known.Add(cam);
+            ConfigureCamera(cam, camera, scene);
+            cam.targetTexture = null;
+            UrpSettings.StackOver(cam, lastScreen);
+            stackedThisFrame.Add(cam);
             usedThisFrame.Add(cam);
             cam.enabled = true;
         }

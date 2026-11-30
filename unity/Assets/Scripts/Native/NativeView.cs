@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using UnityEngine;
+using UnityEngine.Rendering;
 using B = NativeRender;
 
 /// <summary>
@@ -37,6 +38,27 @@ public static class NativeView
     {
         rigs.Clear();
         scenes.Clear();
+        drawing.Clear();
+    }
+
+    /// <summary>The scene each Unity camera draws, so the shaders' globals can be set again just before it draws.</summary>
+    private static readonly Dictionary<Camera, (THREE.Scene scene, NativeRender.GameRenderer renderer)> drawing = new Dictionary<Camera, (THREE.Scene, NativeRender.GameRenderer)>();
+    private static bool hooked;
+    private static CommandBuffer globalsCmd;
+
+    /// <summary>
+    /// Two scenes can share a frame (the find being cleaned drawn over the place it was dug up), and URP draws every camera
+    /// after the game's frame, so the globals the last Prepare wrote would light both. Each camera gets its own scene's
+    /// globals again as it starts to draw.
+    /// </summary>
+    private static void BeforeCamera(ScriptableRenderContext ctx, Camera cam)
+    {
+        if (!drawing.TryGetValue(cam, out var d) || d.scene == null) return;
+        globalsCmd ??= new CommandBuffer { name = "Cozy globals" };
+        globalsCmd.Clear();
+        Globals(d.scene, d.renderer, globalsCmd);
+        ctx.ExecuteCommandBuffer(globalsCmd);
+        globalsCmd.Clear();
     }
 
     /// <summary>The Unity camera made for a Three camera, or null.</summary>
@@ -47,8 +69,14 @@ public static class NativeView
     {
         // the smaller scenes (the cleaning bench, the item photos) keep their parts and lights in line here (SceneParts)
         if (!ReferenceEquals(scene, World.Scene)) PartsOf(scene).Sync();
-        Globals(scene, renderer);
+        Globals(scene, renderer, null);
         var r = RigFor(camera, scene, renderer);
+        drawing[r.cam] = (scene, renderer);
+        if (!hooked)
+        {
+            hooked = true;
+            RenderPipelineManager.beginCameraRendering += BeforeCamera;
+        }
         // the rig stands where the camera stands in the scene (its local pose under the world root)
         camera.updateMatrixWorld(true);
         Realizer.Pose(camera, r.rig);
@@ -78,33 +106,43 @@ public static class NativeView
         return r;
     }
 
-    /// <summary>The Cozy shaders' globals for a scene, as the bridge set them (as the bridge's scene copy did), from its Atmosphere.</summary>
-    private static void Globals(THREE.Scene scene, NativeRender.GameRenderer renderer)
+    /// <summary>
+    /// The Cozy shaders' globals for a scene, as the bridge set them (as the bridge's scene copy did), from its Atmosphere:
+    /// at once, or (cmd) in a command buffer run just before a camera draws.
+    /// </summary>
+    private static void Globals(THREE.Scene scene, NativeRender.GameRenderer renderer, CommandBuffer cmd)
     {
+        void set(int id, Vector4 v)
+        {
+            if (cmd != null) cmd.SetGlobalVector(id, v);
+            else Shader.SetGlobalVector(id, v);
+        }
         var at = Atmosphere.Of(scene);
-        Shader.SetGlobalFloat(_CozyThreeZ, 1f);
-        Shader.SetGlobalVector(_CozyHemiSky, (Vector4)at.hemiSky);
-        Shader.SetGlobalVector(_CozyHemiGround, (Vector4)at.hemiGround);
-        Shader.SetGlobalVector(_CozyHemiUp, at.hemiUp.HasValue ? GameSpace.ToUnity(at.hemiUp.Value) : Vector3.up);
-        Shader.SetGlobalVector(_CozyAmbient, (Vector4)at.ambient);
+        if (cmd != null) cmd.SetGlobalFloat(_CozyThreeZ, 1f);
+        else Shader.SetGlobalFloat(_CozyThreeZ, 1f);
+        set(_CozyHemiSky, (Vector4)at.hemiSky);
+        set(_CozyHemiGround, (Vector4)at.hemiGround);
+        set(_CozyHemiUp, at.hemiUp.HasValue ? GameSpace.ToUnity(at.hemiUp.Value) : Vector3.up);
+        set(_CozyAmbient, (Vector4)at.ambient);
         var env = EnvironmentTuning;
         env.z = scene.environment != null ? (float)scene.environmentIntensity : 0f;
-        Shader.SetGlobalVector(_CozyEnv, env);
+        set(_CozyEnv, env);
         if (scene.fog is THREE.FogExp2 f2)
         {
             var c = f2.color.ToUnitySRGB();
-            Shader.SetGlobalVector(_CozyFogColor, new Vector4(c.r, c.g, c.b, 1));
-            Shader.SetGlobalVector(_CozyFogParams, new Vector4(0, 0, (float)f2.density, 2));
+            set(_CozyFogColor, new Vector4(c.r, c.g, c.b, 1));
+            set(_CozyFogParams, new Vector4(0, 0, (float)f2.density, 2));
         }
         else if (scene.fog != null)
         {
             var c = scene.fog.color.ToUnitySRGB();
-            Shader.SetGlobalVector(_CozyFogColor, new Vector4(c.r, c.g, c.b, 1));
-            Shader.SetGlobalVector(_CozyFogParams, new Vector4((float)scene.fog.near, (float)scene.fog.far, 0, 1));
+            set(_CozyFogColor, new Vector4(c.r, c.g, c.b, 1));
+            set(_CozyFogParams, new Vector4((float)scene.fog.near, (float)scene.fog.far, 0, 1));
         }
-        else Shader.SetGlobalVector(_CozyFogParams, Vector4.zero);
-        Shader.SetGlobalVector(_CozyTone, new Vector4(renderer.toneMapping == NativeRender.ToneMapping.ACESFilmicToneMapping ? 1 : 0, (float)renderer.toneMappingExposure, 0, 0));
-        Shader.SetGlobalVector(_CozyScreen, new Vector4(Screen.width, Screen.height, (float)renderer.getPixelRatio(), 0));
+        else set(_CozyFogParams, Vector4.zero);
+        set(_CozyTone, new Vector4(renderer.toneMapping == NativeRender.ToneMapping.ACESFilmicToneMapping ? 1 : 0, (float)renderer.toneMappingExposure, 0, 0));
+        set(_CozyScreen, new Vector4(Screen.width, Screen.height, (float)renderer.getPixelRatio(), 0));
+        // the main light is picked as the camera is culled, after this
         RenderSettings.sun = at.sun;
     }
 

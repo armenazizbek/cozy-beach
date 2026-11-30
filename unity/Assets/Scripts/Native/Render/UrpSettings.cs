@@ -135,6 +135,34 @@ namespace NativeRender
             data.requiresColorOption = CameraOverrideOption.Off;
         }
 
+        /// <summary>Makes a camera draw on its own again (a base camera), if it was last stacked over another.</summary>
+        public static void MakeBase(UnityEngine.Camera cam)
+        {
+            var data = cam.GetUniversalAdditionalCameraData();
+            if (data != null && data.renderType != CameraRenderType.Base) data.renderType = CameraRenderType.Base;
+        }
+
+        /// <summary>Stacks a camera over a base camera: it draws into the same picture after it, its depth cleared first.</summary>
+        public static void StackOver(UnityEngine.Camera overlay, UnityEngine.Camera under)
+        {
+            var od = overlay.GetUniversalAdditionalCameraData();
+            var ud = under.GetUniversalAdditionalCameraData();
+            if (od == null || ud == null) return;
+            // an overlay camera clears the depth first by default (its clearDepth, which only the inspector sets)
+            if (od.renderType != CameraRenderType.Overlay) od.renderType = CameraRenderType.Overlay;
+            var stack = ud.cameraStack;
+            if (stack != null && !stack.Contains(overlay)) stack.Add(overlay);
+        }
+
+        /// <summary>Takes the cameras that were not stacked over this one this frame off its stack.</summary>
+        public static void KeepStacked(UnityEngine.Camera cam, System.Collections.Generic.HashSet<UnityEngine.Camera> stacked)
+        {
+            var data = cam.GetUniversalAdditionalCameraData();
+            var stack = data != null && data.renderType == CameraRenderType.Base ? data.cameraStack : null;
+            if (stack == null || stack.Count == 0) return;
+            stack.RemoveAll(c => c == null || !stacked.Contains(c));
+        }
+
         public static void RenderTo(UnityEngine.Camera cam, RenderTexture rt)
         {
             var req = new RenderPipeline.StandardRequest { destination = rt };
