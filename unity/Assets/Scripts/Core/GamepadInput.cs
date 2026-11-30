@@ -55,11 +55,30 @@ public class GamepadInput
     private float sentLow, sentHigh;
     private double rumbleHold;
 
+    // short one-shot gameplay pulses (a scoop, a shot, a bump), layered over the continuous rumble and fading out on their own
+    private struct Pulse
+    {
+        public float low, high;
+        public double t, dur, decay;
+    }
+    private readonly Pulse[] pulses = new Pulse[6];
+    private int pulseCount;
+
     public bool isDown(string b) => held.Contains(b);
     /// <summary>True while any button at all is held.</summary>
     public bool anyDown => held.Count > 0;
     /// <summary>The motor speeds currently commanded (preview while active, else live gameplay vibration).</summary>
-    public (float low, float high) currentRumble => previewT > 0 ? (previewLow, previewHigh) : (liveLow, liveHigh);
+    public (float low, float high) currentRumble
+    {
+        get
+        {
+            mixed(out float low, out float high);
+            return (low, high);
+        }
+    }
+
+    /// <summary>How many one-shot pulses are still fading out.</summary>
+    public int activePulses => pulseCount;
 
     /// <summary>Sets the continuous gameplay vibration (0..1 per motor). Does not cancel an active Settings preview pulse.</summary>
     public void setRumble(float low, float high)
@@ -69,7 +88,62 @@ public class GamepadInput
         if (low == liveLow && high == liveHigh) return;
         liveLow = low;
         liveHigh = high;
-        if (previewT <= 0) pushRumble(Gamepad.current, liveLow, liveHigh, false);
+        if (previewT > 0) return;
+        mixed(out float l, out float h);
+        pushRumble(Gamepad.current, l, h, false);
+    }
+
+    /// <summary>
+    /// A one-shot gameplay pulse: starts at `low`/`high` (0..1 per motor) and fades to nothing over `seconds`, the envelope
+    /// (1 - t/seconds)^decay (1 is a straight fade, higher dies away faster). Pulses mix with the continuous rumble and with
+    /// each other without ever passing full strength; a Settings preview still overrides them all.
+    /// </summary>
+    public void addPulse(float low, float high, double seconds, double decay = 1.5)
+    {
+        low = Clamp01(low);
+        high = Clamp01(high);
+        if ((low <= 0f && high <= 0f) || !(seconds > 0)) return;
+        if (pulseCount == pulses.Length)
+        {
+            // full: the oldest gives way
+            Array.Copy(pulses, 1, pulses, 0, pulses.Length - 1);
+            pulseCount--;
+        }
+        pulses[pulseCount++] = new Pulse { low = low, high = high, t = 0, dur = seconds, decay = Math.Max(0.2, decay) };
+        if (previewT > 0) return;
+        mixed(out float l, out float h);
+        pushRumble(Gamepad.current, l, h, true);
+    }
+
+    /// <summary>Drops every one-shot pulse still fading, leaving the continuous rumble as it is.</summary>
+    public void clearPulses()
+    {
+        if (pulseCount == 0) return;
+        pulseCount = 0;
+        if (previewT > 0) return;
+        mixed(out float l, out float h);
+        pushRumble(Gamepad.current, l, h, true);
+    }
+
+    /// <summary>What the motors should do now: a Settings preview alone, else the continuous rumble with the pulses over it.</summary>
+    private void mixed(out float low, out float high)
+    {
+        if (previewT > 0)
+        {
+            low = previewLow;
+            high = previewHigh;
+            return;
+        }
+        low = liveLow;
+        high = liveHigh;
+        for (int i = 0; i < pulseCount; i++)
+        {
+            var p = pulses[i];
+            float e = (float)Math.Pow(Math.Max(0, 1 - p.t / p.dur), p.decay);
+            // a soft sum: both are felt, and it never goes past 1
+            low += p.low * e * (1f - low);
+            high += p.high * e * (1f - high);
+        }
     }
 
     /// <summary>A brief timed vibration pulse (for feeling changes in Settings), overriding live rumble until it finishes.</summary>
@@ -81,7 +155,8 @@ public class GamepadInput
         {
             previewLow = previewHigh = 0f;
             previewT = 0;
-            pushRumble(Gamepad.current, liveLow, liveHigh, true);
+            mixed(out float l, out float h);
+            pushRumble(Gamepad.current, l, h, true);
             return;
         }
         bool fresh = previewT <= 0;
@@ -97,6 +172,7 @@ public class GamepadInput
         liveLow = liveHigh = 0f;
         previewLow = previewHigh = 0f;
         previewT = 0;
+        pulseCount = 0;
         var pad = Gamepad.current;
         if (rumblePad != null && !ReferenceEquals(rumblePad, pad)) SafeSetMotors(rumblePad, 0f, 0f);
         if (pad != null) SafeSetMotors(pad, 0f, 0f);
@@ -125,10 +201,23 @@ public class GamepadInput
                 previewEnded = true;
             }
         }
+        bool pulseEnded = false;
+        int n = 0;
+        for (int i = 0; i < pulseCount; i++)
+        {
+            var p = pulses[i];
+            p.t += dt;
+            if (p.t >= p.dur)
+            {
+                pulseEnded = true;
+                continue;
+            }
+            pulses[n++] = p;
+        }
+        pulseCount = n;
         rumbleHold += dt;
-        float low = previewT > 0 ? previewLow : liveLow;
-        float high = previewT > 0 ? previewHigh : liveHigh;
-        pushRumble(pad, low, high, previewEnded);
+        mixed(out float low, out float high);
+        pushRumble(pad, low, high, previewEnded || pulseEnded);
     }
 
     private void pushRumble(Gamepad pad, float low, float high, bool immediate)
@@ -224,6 +313,7 @@ public class GamepadInput
             }
             previewLow = previewHigh = 0f;
             previewT = 0;
+            pulseCount = 0;
             return;
         }
         tickRumble(pad, dt);

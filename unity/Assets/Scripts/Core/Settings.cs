@@ -18,7 +18,7 @@ public class GameSettings
     public bool invertMouse = false;
     /// <summary>pushing the right stick forward looks down instead of up</summary>
     public bool invertStick = false;
-    /// <summary>controller vibration while sweeping with the detector</summary>
+    /// <summary>controller vibration: the detector's sweep, and short soft pulses for digs, shots, bumps and the like</summary>
     public bool vibration = true;
     /// <summary>controller vibration strength and sensitivity, VIBRATION_MIN..VIBRATION_MAX</summary>
     public double vibrationSensitivity = 1;

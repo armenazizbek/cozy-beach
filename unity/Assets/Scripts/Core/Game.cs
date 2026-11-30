@@ -321,7 +321,11 @@ public class Game
         fishing.waterAt = (x, z) => ocean.heightAt(x, z);
         fishing.pick = () => Catches.pickRod(dayTime, rain.amount > 0.4, state.aquarium, JS.Random);
         fishing.onCatch = s => onFishLanded(s);
-        fishing.sound = name => audio.fishing(name);
+        fishing.sound = name =>
+        {
+            audio.fishing(name);
+            fishingRumble(name);
+        };
         fishing.splash = (at, k) => dig.particles.burst(at, (int)(5 + 12 * k), 0.9 + k, 1.2 + k, 0.5, splashColor);
         station = new CleaningStation(renderer);
         yield return null;
@@ -1794,6 +1798,7 @@ public class Game
         flags.add(at.x, at.z, beach.heightAt(at.x, at.z) - 0.05);
         discover("flag_first");
         audio.thud();
+        rumble("flag", 0.14, 0.04, 0.1);
         dig.particles.burst(at.clone().setY(at.y + 0.05), 8, 1, 1.2, 0.5, new THREE.Color(0xe6ccb2));
         ui.toast(Loc.F("toast.flag_planted", state.data.flags));
     }
@@ -1855,6 +1860,7 @@ public class Game
         arrows.spawn(origin, dir, 14 + power * 38);
         view.releaseBow();
         audio.bowRelease(power);
+        rumble("bow", 0.04, 0.06 + 0.16 * power, 0.08);
         discover("bow_first");
     }
 
@@ -2346,6 +2352,7 @@ public class Game
         camera.getWorldDirection(aimDir);
         var got = under.scoop(camera.position, aimDir);
         if (got == null) return;
+        rumble("net catch", 0.04, 0.12, 0.08);
         discover("net_first");
         if (got.id == "goldfish" && state.addToAquarium(got.id))
         {
@@ -2605,6 +2612,7 @@ public class Game
         shotCooldown = now;
         view.fire();
         audio.shot();
+        rumble("gun", 0.1, 0.3, 0.07, 2);
         discover("gun_first");
         // the bullet leaves the muzzle and flies toward whatever the crosshair is on
         var ray = input.ray(camera, true);
@@ -2630,6 +2638,7 @@ public class Game
             dig.particles.burst(new THREE.Vector3(c.x, beach.heightAt(c.x, c.z) + 0.4, c.z), 34, 2.2, 2, 1, new THREE.Color(0xdcc38f));
             castles.remove(c);
             audio.crumble();
+            rumble("castle down", 0.18, 0.06, 0.2);
         }
     }
 
@@ -2647,6 +2656,7 @@ public class Game
             var res = sea.hit(obj);
             if (res == null) return;
             audio.splash(5);
+            rumble("hit", 0.04, 0.12, 0.06);
             if (res.kind == "fish")
             {
                 state.addCoins(FISH_REWARD);
@@ -2672,6 +2682,7 @@ public class Game
             {
                 dig.particles.burst(atNut, 18, 1.6, 1.4, 0.7, new THREE.Color(0xc9b28a));
                 audio.splat();
+                rumble("hit", 0.04, 0.12, 0.06);
                 state.addCoins(COCONUT_REWARD);
                 discover("coconut_shot");
                 ui.toast(Loc.F("toast.shot_coconut", JS.Str(COCONUT_REWARD)));
@@ -2687,6 +2698,7 @@ public class Game
             {
                 dig.particles.burst(atBird, 40, 2.4, 1.2, 1.6, new THREE.Color(0xf6f4ee));
                 audio.gull(4);
+                rumble("hit", 0.04, 0.12, 0.06);
                 double reward = birds.lastShotAirborne ? BIRD_AIR_REWARD : BIRD_REWARD;
                 state.addCoins(reward);
                 discover("bird_shot");
@@ -2699,10 +2711,65 @@ public class Game
         at.y += 0.15;
         dig.particles.burst(at, 28, 2.2, 3, 0.9, new THREE.Color(0xe8704f));
         audio.splat();
+        rumble("hit", 0.04, 0.12, 0.06);
         crabsShot++;
         state.addCoins(CRAB_REWARD);
         discover("crab_shot");
         ui.toast(Loc.F("toast.shot_crab", JS.Str(CRAB_REWARD), crabsShot));
+    }
+
+    // ---------------------------------------------------------------- controller rumble
+
+    /// <summary>
+    /// A short one-shot controller pulse for a moment of play: a scoop, a shot, a bump. `low` is the heavy motor, `high` the
+    /// light buzzy one, both 0..1 before the player's vibration strength; it fades out over `seconds` (see GamepadInput.addPulse)
+    /// and mixes with the detector's continuous rumble. Kept small and soft on purpose. Only while a controller is in use and
+    /// vibration is on, in play or the opening storm, never paused, on the title or in the camp menus.
+    /// </summary>
+    private void rumble(string what, double low, double high, double seconds, double decay = 1.5)
+    {
+        if (AutoShot.Active)
+        {
+            // the smoke tests never shake a controller someone may be holding: they only note that the moment came
+            Debug.Log($"[Rumble] {what} {low:0.00}/{high:0.00} for {seconds:0.00}s");
+            return;
+        }
+        if (!canRumble) return;
+        // the same moment again while its last pulse is still fading (a boat grinding along a rock) does not stack up
+        double now = JS.Now();
+        if (lastRumbleAt.TryGetValue(what, out double last) && now - last < seconds * 1000) return;
+        lastRumbleAt[what] = now;
+        double sens = settings.vibrationSensitivity;
+        pad.addPulse(scaleRumble(low, sens), scaleRumble(high, sens), seconds, decay);
+    }
+
+    private readonly Dictionary<string, double> lastRumbleAt = new Dictionary<string, double>();
+
+    private bool canRumble =>
+        usingPad && pad.connected && settings.vibration && !paused
+        && (opening != null || (started && (gameState == "EXPLORE" || gameState == "INSPECT")));
+
+    /// <summary>
+    /// The vibration strength setting applied to a pulse: straight scaling, so 200% is twice as strong. (The detector lifts faint
+    /// readings harder above 100%, to feel distant finds sooner; for these one-shots that would turn a soft tick into a jolt.)
+    /// </summary>
+    private static float scaleRumble(double v, double sens)
+    {
+        if (double.IsNaN(v) || double.IsNaN(sens) || v <= 0 || sens <= 0) return 0f;
+        return (float)Math.Min(1, v * Math.Min(GameSettings.VIBRATION_MAX, sens));
+    }
+
+    /// <summary>The fishing rod's moments, felt through the hands: a nibble, the bite's tug, the hook set, the reel, the fish out.</summary>
+    private void fishingRumble(string what)
+    {
+        switch (what)
+        {
+            case "nibble": rumble("fish nibble", 0, 0.08, 0.07); break;
+            case "bite": rumble("fish bite", 0.22, 0.12, 0.28, 1.2); break;
+            case "hook": rumble("fish hooked", 0.18, 0.1, 0.14); break;
+            case "reel": rumble("reel", 0, 0.05, 0.05); break;
+            case "catch": rumble("fish out", 0.14, 0.18, 0.22); break;
+        }
     }
 
     // ---------------------------------------------------------------- digging
@@ -2741,8 +2808,10 @@ public class Game
         if (!holes.Any(h => JS.Hypot(h[0] - hit.x, h[1] - hit.z) < 0.9)) holes.Add(new[] { hit.x, hit.z });
         view.doSwing();
         audio.crunch();
+        rumble("scoop", 0.16, 0.06, 0.09);
         var fresh = spawner.checkReveals();
         grass.trimDug();
+        if (fresh.Count > 0) rumble("find revealed", 0.1, 0.28, 0.18);
         foreach (var it in fresh)
         {
             dig.particles.burst(new THREE.Vector3(it.x, beach.heightAt(it.x, it.z) + 0.2, it.z), 24, 1.6, 3.4, 1, new THREE.Color(0xf3e2b8));
@@ -2769,6 +2838,7 @@ public class Game
             {
                 spawner.openHatch(it);
                 audio.thud();
+                rumble("hatch", 0.32, 0.08, 0.22);
                 discover("captain_hatch");
                 dig.particles.burst(new THREE.Vector3(it.x, beach.heightAt(it.x, it.z) + 0.1, it.z), 14, 1, 1.4, 0.6, new THREE.Color(0xe6ccb2));
             }
@@ -2894,6 +2964,7 @@ public class Game
         {
             cleaningTelescope = false;
             audio.discover();
+            rumble("cleaned", 0.2, 0.14, 0.35, 1.2);
             state.data.telescopeCleaned = true;
             state.emit();
             islands[1].telescope?.setClean(true);
@@ -2907,6 +2978,7 @@ public class Game
         {
             cleaningLighthouse = false;
             audio.discover();
+            rumble("cleaned", 0.2, 0.14, 0.35, 1.2);
             state.data.lighthouseCleaned = true;
             state.emit();
             islands[2].lighthouse?.setClean(true);
@@ -2921,6 +2993,7 @@ public class Game
         string itemName = Loc.ItemName(def.id, def.name);
         string itemLore = Loc.ItemLore(def.id, def.lore);
         audio.discover();
+        rumble("cleaned", 0.2, 0.14, 0.35, 1.2);
         if (def.id == "message_bottle")
         {
             // the bottle itself is not kept: what matters is the map rolled up inside
@@ -4215,7 +4288,13 @@ public class Game
 
     private void updateOpening(double dt)
     {
-        opening.update(dt, camera, ocean.surfaceY, (x, z) => ocean.swellAt(x, z), (x, z) => beach.heightAt(x, z), mid => ui.fade(mid), () => audio.thunder(0.6 + JS.Random() * 0.4));
+        opening.update(dt, camera, ocean.surfaceY, (x, z) => ocean.swellAt(x, z), (x, z) => beach.heightAt(x, z), mid => ui.fade(mid), () =>
+        {
+            double near = 0.6 + JS.Random() * 0.4;
+            audio.thunder(near);
+            // a low roll in the hands, the only storm the game has
+            rumble("thunder", 0.3 * near, 0.04, 0.8, 1.4);
+        });
         ui.setCaption(true, opening.caption);
         ui.setFlash(opening.flash * 0.34);
         rain.gale = opening.gale;
@@ -4872,6 +4951,7 @@ public class Game
             dig.setActive(false);
             ui.setUnderground(true);
             audio.thud();
+            rumble("ladder down", 0.18, 0.04, 0.18);
             audio.setOceanLevel(0.006);
             discover("underground_first");
             GameTimers.After(350, () => transitioning = false);
@@ -4909,6 +4989,7 @@ public class Game
             dig.setActive(tool == 2);
             ui.setUnderground(false);
             audio.thud();
+            rumble("ladder up", 0.14, 0.04, 0.16);
             audio.setOceanLevel(0.06);
             GameTimers.After(350, () => transitioning = false);
         });
@@ -5098,6 +5179,7 @@ public class Game
             applyDiveHands();
             ui.setDiving(true);
             audio.splash(2);
+            rumble("splash in", 0.16, 0.1, 0.32, 1.2);
             audio.setOceanLevel(0.015);
             discover("dive_first");
             GameTimers.After(350, () => transitioning = false);
@@ -5197,6 +5279,7 @@ public class Game
         if (!under.fire(origin, aim.sub(origin))) return;
         view.fire();
         audio.splash(2);
+        rumble("harpoon", 0.08, 0.16, 0.08);
     }
 
     private void onFishSpeared(double reward, string label)
@@ -5205,6 +5288,7 @@ public class Game
         discover("harpoon_first");
         if (label != "fish") discover("sea_creature");
         audio.coin();
+        rumble("speared", 0.08, 0.14, 0.1);
         string key = "toast.speared." + (label ?? "fish").Replace(' ', '_');
         ui.toast(Loc.F(key, JS.Str(reward)));
     }
@@ -5390,7 +5474,11 @@ public class Game
             (x, z) =>
             {
                 var r = resolveBoat(x, z);
-                if (r.hit && Math.Abs(b.speed) > 2.5) audio.thud();
+                if (r.hit && Math.Abs(b.speed) > 2.5)
+                {
+                    audio.thud();
+                    rumble("boat bump", Math.Min(0.4, 0.14 + Math.Abs(b.speed) * 0.02), 0.06, 0.16);
+                }
                 return r;
             }
         );
@@ -5543,7 +5631,11 @@ public class Game
                     if (smashed != null) foreach (var k2 in smashed) onCartSmash(k2, c.speed);
                 }
                 var r = resolveCart(x, z, 1.1);
-                if (r.hit && Math.Abs(c.speed) > 2) audio.thud();
+                if (r.hit && Math.Abs(c.speed) > 2)
+                {
+                    audio.thud();
+                    rumble("cart bump", Math.Min(0.4, 0.14 + Math.Abs(c.speed) * 0.02), 0.06, 0.16);
+                }
                 return r;
             }
         );
@@ -5655,6 +5747,7 @@ public class Game
         if (item.def.category == "quest") discover("dog_lost");
         dog.startMission(item);
         audio.yip();
+        rumble("bone", 0.1, 0.04, 0.22, 1);
         ui.toast(special ? Loc.T("toast.dog_bolt_special") : Loc.T("toast.dog_bolt"));
     }
 
@@ -5826,16 +5919,19 @@ public class Game
         if (!made.Contains("medallion"))
         {
             audio.thud();
+            rumble("door shut", 0.14, 0.03, 0.12);
             ui.toast(Loc.T("toast.door_need_medallion"));
         }
         else if (!made.Contains("astrolabe"))
         {
             audio.thud();
+            rumble("door shut", 0.14, 0.03, 0.12);
             ui.toast(Loc.T("toast.door_need_astrolabe"));
         }
         else if (!isMidday)
         {
             audio.thud();
+            rumble("door shut", 0.14, 0.03, 0.12);
             ui.toast(Loc.T("toast.door_need_noon"));
         }
         else
@@ -5845,6 +5941,7 @@ public class Game
             cellar.openDoor();
             audio.discover();
             audio.thud();
+            rumble("great door opens", 0.4, 0.1, 0.7, 1.1);
             discover("door_open");
             ui.toast(Loc.T("toast.door_opened"));
         }
@@ -5999,6 +6096,7 @@ public class Game
         dig.particles.burst(new THREE.Vector3(k.x, y + 0.1, k.z), 20, 1.4, 1.2, 0.8, new THREE.Color(0xc9ab72));
         audio.crumble();
         audio.thud();
+        rumble("cart smash", 0.22, 0.1, 0.18);
         cart.speed *= 0.82;
     }
 
@@ -6205,6 +6303,7 @@ public class Game
         dog.pet();
         discover("dog_pet");
         audio.yip();
+        rumble("pet dog", 0.1, 0.04, 0.22, 1);
         var at = new THREE.Vector3(dog.x, dog.group.position.y + 0.75, dog.z);
         hearts.burst(at, 6, 0.4, 0.7, 1.9, new THREE.Color(0xff4d6d));
         var lines = new[]
@@ -6486,6 +6585,7 @@ public class Game
                     {
                         tower.toggleDoor();
                         audio.thud();
+                        rumble("lighthouse door", 0.14, 0.04, 0.12);
                     },
                 };
             }
@@ -6776,6 +6876,7 @@ public class Game
         state.data.lighthouseDark = !on;
         state.emit();
         audio.thud();
+        rumble("lamp switch", 0.08, 0.1, 0.1);
         ui.toast(on ? Loc.T("toast.lh_lamp_on") : Loc.T("toast.lh_lamp_off"));
     }
 
@@ -7002,6 +7103,7 @@ public class Game
             }
             audio.detectorEnabled = false;
             pad.setRumble(0, 0);
+            pad.clearPulses();
             if (vehicle != null) audio.setEngine(false);
             if (gameState == "INSPECT") renderInspect();
             else renderer.render(scene, camera);
@@ -7074,6 +7176,7 @@ public class Game
                 sea.splash(new THREE.Vector3(chest.x, ocean.surfaceY, chest.z), 40);
                 audio.discover();
                 audio.splash(3);
+                rumble("sea chest", 0.3, 0.18, 0.35, 1.2);
                 int left = treasure.remaining;
                 ui.toast(left > 0 ? Loc.F("toast.chest_more", JS.Str(CHEST_REWARD), left) : Loc.F("toast.chest_last", JS.Str(CHEST_REWARD)));
             }
@@ -7107,7 +7210,6 @@ public class Game
         audio.detectorEnabled = false;
         if (gameState == "INSPECT")
         {
-            pad.setRumble(0, 0);
             var k = input;
             double yaw = ((k.Held(Act.RotateRight) ? 1 : 0) - (k.Held(Act.RotateLeft) ? 1 : 0)) * dt * 2.2;
             double pitch = ((k.Held(Act.TiltDown) ? 1 : 0) - (k.Held(Act.TiltUp) ? 1 : 0)) * dt * 1.8;
@@ -7115,6 +7217,14 @@ public class Game
             bool scrubbing = (input.buttons & 1) == 1;
             bool painted = station.pointer(input.pointer, scrubbing && input.speed > 15, input.speed);
             if (painted) audio.brush(input.speed);
+            // the bristles, felt faintly in the hands while they are taking sand off, and nothing once the brush stops
+            if (painted && canRumble && input.speed > 15)
+            {
+                double sens = settings.vibrationSensitivity;
+                double v = Math.Min(1, input.speed / 900);
+                pad.setRumble(0, scaleRumble(0.03 + 0.06 * v, sens));
+            }
+            else pad.setRumble(0, 0);
             station.update(dt);
             renderInspect();
             return;
