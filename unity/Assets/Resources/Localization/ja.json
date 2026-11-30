@@ -1075,7 +1075,7 @@
   "settings.sharp_hint": "画面のフル解像度で描画します（負荷が高くなります）",
   "settings.ui_scale": "文字とメニューの大きさ",
   "settings.vibration": "コントローラー振動",
-  "settings.vibration_hint": "探知機がお宝に近づくほど強く振動します",
+  "settings.vibration_hint": "お宝の近くで振動し、掘る・撃つ・釣るときも軽く震えます",
   "settings.vibration_sens": "振動の感度",
   "settings.vsync": "VSync",
   "settings.vsync_hint": "画面の更新に同期して、画面のずれ（ティアリング）を防ぎます",

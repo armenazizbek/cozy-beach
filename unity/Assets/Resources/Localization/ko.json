@@ -1075,7 +1075,7 @@
   "settings.sharp_hint": "전체 화면 해상도로 표시하지만 부하가 커져요",
   "settings.ui_scale": "글자 및 메뉴 크기",
   "settings.vibration": "컨트롤러 진동",
-  "settings.vibration_hint": "탐지기가 발견물에 가까워질수록 강하게 울려요",
+  "settings.vibration_hint": "발견물 근처에서 울리고, 파기·사격·낚시 때도 살짝 울려요",
   "settings.vibration_sens": "진동 세기",
   "settings.vsync": "VSync",
   "settings.vsync_hint": "화면 주사율에 맞춰 화면 찢어짐을 방지해요",

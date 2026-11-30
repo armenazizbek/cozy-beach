@@ -1075,7 +1075,7 @@
   "settings.sharp_hint": "ամբողջ էկրանի լուծաչափ, ավելի մեծ ծանրաբեռնվածություն",
   "settings.ui_scale": "Տեքստի և մենյուի չափս",
   "settings.vibration": "Կառավարիչի թրթռոց",
-  "settings.vibration_hint": "ուժեղանում է, երբ մետաղորսիչը մոտենում է գտածոյին",
+  "settings.vibration_hint": "թրթռում է գտածոյի մոտ և թեթևակի՝ փորելիս, կրակելիս, ձուկ բռնելիս",
   "settings.vibration_sens": "Թրթռոցի ուժգնություն",
   "settings.vsync": "VSync",
   "settings.vsync_hint": "սպասում է էկրանի թարմացմանը՝ առանց պատկերի պատռվածքի",

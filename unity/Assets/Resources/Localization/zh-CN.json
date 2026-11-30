@@ -1075,7 +1075,7 @@
   "settings.sharp_hint": "以全屏原生分辨率渲染，显卡开销更高",
   "settings.ui_scale": "文字与菜单大小",
   "settings.vibration": "手柄震动",
-  "settings.vibration_hint": "探测器越靠近宝物，震动越强烈",
+  "settings.vibration_hint": "靠近宝物时震动，挖掘、射击、钓鱼时也会轻震",
   "settings.vibration_sens": "震动灵敏度",
   "settings.vsync": "VSync",
   "settings.vsync_hint": "等待屏幕刷新同步，消除画面撕裂",

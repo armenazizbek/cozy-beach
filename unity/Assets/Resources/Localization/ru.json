@@ -1075,7 +1075,7 @@
   "settings.sharp_hint": "полное разрешение экрана, выше нагрузка",
   "settings.ui_scale": "Размер текста и меню",
   "settings.vibration": "Вибрация геймпада",
-  "settings.vibration_hint": "усиливается по мере приближения детектора к находке",
+  "settings.vibration_hint": "вибрирует у находки и слегка — при копании, стрельбе, рыбалке",
   "settings.vibration_sens": "Сила вибрации",
   "settings.vsync": "VSync",
   "settings.vsync_hint": "синхронизация с экраном: без разрывов кадра",

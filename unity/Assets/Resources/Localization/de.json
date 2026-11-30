@@ -1075,7 +1075,7 @@
   "settings.sharp_hint": "volle Bildschirmauflösung, höhere Rechenlast",
   "settings.ui_scale": "Text- & Menügröße",
   "settings.vibration": "Controller-Vibration",
-  "settings.vibration_hint": "vibriert stärker, je näher der Detektor einem Fund kommt",
+  "settings.vibration_hint": "vibriert nahe einem Fund; sanft beim Graben, Schießen, Angeln",
   "settings.vibration_sens": "Vibrationsstärke",
   "settings.vsync": "VSync",
   "settings.vsync_hint": "wartet auf die Bildwiederholung: kein Tearing",

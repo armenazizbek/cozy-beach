@@ -1075,7 +1075,7 @@
   "settings.sharp_hint": "resolução total da tela, mais pesada para renderizar",
   "settings.ui_scale": "Tamanho do texto e menus",
   "settings.vibration": "Vibração do controle",
-  "settings.vibration_hint": "vibra mais forte conforme o detector se aproxima de um achado",
+  "settings.vibration_hint": "vibra perto de um achado e de leve ao cavar, atirar ou pescar",
   "settings.vibration_sens": "Intensidade da vibração",
   "settings.vsync": "VSync",
   "settings.vsync_hint": "sincroniza com a taxa da tela: sem cortes na imagem",

@@ -1075,7 +1075,7 @@
   "settings.sharp_hint": "resolución completa de pantalla, requiere más recursos",
   "settings.ui_scale": "Tamaño de texto y menús",
   "settings.vibration": "Vibración del mando",
-  "settings.vibration_hint": "vibra más fuerte al acercarse el detector a un hallazgo",
+  "settings.vibration_hint": "vibra cerca de un hallazgo y suave al cavar, disparar o pescar",
   "settings.vibration_sens": "Intensidad de vibración",
   "settings.vsync": "VSync",
   "settings.vsync_hint": "espera el refresco de pantalla: sin cortes de imagen",

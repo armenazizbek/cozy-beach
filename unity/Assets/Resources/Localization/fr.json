@@ -1075,7 +1075,7 @@
   "settings.sharp_hint": "résolution native complète, plus gourmande",
   "settings.ui_scale": "Taille des textes et menus",
   "settings.vibration": "Vibrations de la manette",
-  "settings.vibration_hint": "vibre plus fort quand le détecteur approche d’un objet",
+  "settings.vibration_hint": "vibre près d’un objet, et un peu en creusant, tirant ou pêchant",
   "settings.vibration_sens": "Intensité des vibrations",
   "settings.vsync": "VSync",
   "settings.vsync_hint": "synchronise avec l’écran : supprime les déchirures",

@@ -1075,7 +1075,7 @@
   "settings.sharp_hint": "full screen resolution, heavier to draw",
   "settings.ui_scale": "Text and menu size",
   "settings.vibration": "Controller vibration",
-  "settings.vibration_hint": "rumbles stronger as the detector nears a find",
+  "settings.vibration_hint": "rumbles near a find; soft taps as you dig, shoot or fish",
   "settings.vibration_sens": "Vibration sensitivity",
   "settings.vsync": "VSync",
   "settings.vsync_hint": "waits for the screen's refresh: no tearing",
