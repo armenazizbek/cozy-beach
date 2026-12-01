@@ -173,6 +173,7 @@ namespace NativeRender
             FrameStats.syncMs += FrameStats.Ms(t0);
             ConfigureCamera(cam, camera, scene);
             UrpSettings.SetShadows(shadowMap.enabled);
+            UrpSettings.SetEdgeSmoothing(cam, target == null && !offscreen);
             if (target != null || offscreen)
             {
                 var rt = target != null ? target.Ensure() : Own();
@@ -208,6 +209,7 @@ namespace NativeRender
             using (FrameStats.Time("draw:view")) cam = NativeView.Prepare(scene, camera, this);
             known.Add(cam);
             ConfigureCamera(cam, camera, scene);
+            UrpSettings.SetEdgeSmoothing(cam, false);
             cam.targetTexture = null;
             UrpSettings.StackOver(cam, lastScreen);
             stackedThisFrame.Add(cam);

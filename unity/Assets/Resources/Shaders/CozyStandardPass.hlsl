@@ -118,7 +118,7 @@ half4 frag(Varyings i, bool isFront : SV_IsFrontFace) : SV_Target
 #endif
     diffuseColor *= i.color;
     if (_Flags.z > 0.5) diffuseColor.a *= SAMPLE_TEXTURE2D(_AlphaMap, sampler_AlphaMap, uv).g;
-    if (_Flags.w > 0) clip(diffuseColor.a - _Flags.w);
+    if (_Flags.w > 0) diffuseColor.a = CozyCutout(diffuseColor.a, _Flags.w);
 
     float faceSign = isFront ? 1.0 : -1.0;
     float3 V = GetWorldSpaceNormalizeViewDir(i.positionWS);

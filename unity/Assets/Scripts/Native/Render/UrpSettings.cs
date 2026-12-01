@@ -87,6 +87,10 @@ namespace NativeRender
                 SmallCasterCutoff = cutoff;
                 CasterVersion++;
             }
+            // MSAA only smooths the outlines of shapes; the stairs left inside them (the net fence's thin lines, far pier
+            // posts and palms, bright edges in the shading) are smoothed over the finished picture by SMAA. Not on low or
+            // the Deck, where the extra full-screen pass costs more than it gives.
+            EdgeSmoothing = q == "high" ? AntialiasingQuality.High : q == "medium" ? AntialiasingQuality.Medium : (AntialiasingQuality?)null;
             SetSoftShadowQuality(a, softQuality);
             SetShadowDistance(reach);
             if (a.msaaSampleCount != msaa) a.msaaSampleCount = msaa;
@@ -122,6 +126,25 @@ namespace NativeRender
             {
                 return "?";
             }
+        }
+
+        /// <summary>How hard SMAA smooths the edges left over the finished picture, or null for none (SetQuality).</summary>
+        public static AntialiasingQuality? EdgeSmoothing = AntialiasingQuality.High;
+
+        /// <summary>
+        /// Turns SMAA on or off for a camera. A camera that draws a picture of its own on the screen gets it; one stacked
+        /// over another is smoothed with the picture underneath (URP takes the stack's smoothing from its base camera).
+        /// </summary>
+        public static void SetEdgeSmoothing(UnityEngine.Camera cam, bool onScreen)
+        {
+            var data = cam.GetUniversalAdditionalCameraData();
+            if (data == null) return;
+            bool on = onScreen && EdgeSmoothing.HasValue;
+            var mode = on ? AntialiasingMode.SubpixelMorphologicalAntiAliasing : AntialiasingMode.None;
+            if (data.antialiasing != mode) data.antialiasing = mode;
+            if (on && data.antialiasingQuality != EdgeSmoothing.Value) data.antialiasingQuality = EdgeSmoothing.Value;
+            // URP runs its smoothing as part of the post-processing pass; nothing else is in it (the game has no Volume)
+            if (data.renderPostProcessing != on) data.renderPostProcessing = on;
         }
 
         public static void SetupCamera(UnityEngine.Camera cam)

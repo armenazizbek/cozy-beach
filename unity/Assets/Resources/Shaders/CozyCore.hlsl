@@ -24,6 +24,16 @@ float4 _CozyScreen;     // x, y screen size in pixels, z pixel ratio
 #define COZY_RECIPROCAL_PI 0.3183098861837907
 #define COZY_EPSILON 1e-6
 
+// The alpha-test cut with its edge spread over about one pixel, instead of the hard clip that left stairs along cut-out
+// shapes (the cove's net, sea fans, logos) which MSAA cannot see. Returns the alpha to draw with: the material's own alpha
+// faded out across the edge (a see-through material blends it; a solid one only uses the cut, now half a pixel wider).
+float CozyCutout(float a, float cutoff)
+{
+    float edge = saturate((a - cutoff) / max(fwidth(a), 1e-4) + 0.5);
+    clip(edge - 1e-3);
+    return a * edge;
+}
+
 // ---------------------------------------------------------------- tone mapping and output
 
 float3 CozyRRTAndODTFit(float3 v)
