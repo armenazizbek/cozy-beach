@@ -37,6 +37,8 @@ public class GameSettings
     public bool vsync = true;
     /// <summary>most pictures a second when VSync is off; 0 for no limit</summary>
     public int fpsLimit = 0;
+    /// <summary>show the frame rate and frame times at the top of the screen (UI/PerfOverlay.cs)</summary>
+    public bool perfOverlay = false;
     /// <summary>how large the menus, HUD and text are drawn: 1, 1.15 or 1.3 (the Steam Deck's small screen starts at 1.3)</summary>
     public double uiScale = 1;
     /// <summary>how the game window is shown: 'fullscreen' | 'windowed' | 'borderless'</summary>

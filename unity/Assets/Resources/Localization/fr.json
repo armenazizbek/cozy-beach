@@ -1060,6 +1060,8 @@
   "settings.qual_medium": "Moyenne",
   "settings.quality": "Qualité",
   "settings.render_scale": "Échelle de rendu",
+  "settings.perf_overlay": "Affichage des performances",
+  "settings.perf_overlay_hint": "affiche les FPS et les temps d’image en haut de l’écran",
   "settings.scale_large": "Grande",
   "settings.scale_larger": "Très grande (Steam Deck)",
   "settings.scale_normal": "Normale",

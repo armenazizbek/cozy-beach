@@ -1060,6 +1060,8 @@
   "settings.qual_medium": "Среднее",
   "settings.quality": "Качество",
   "settings.render_scale": "Масштаб рендера",
+  "settings.perf_overlay": "Счётчик производительности",
+  "settings.perf_overlay_hint": "показывать FPS и время кадра вверху экрана",
   "settings.scale_large": "Крупный",
   "settings.scale_larger": "Очень крупный (Steam Deck)",
   "settings.scale_normal": "Обычный",

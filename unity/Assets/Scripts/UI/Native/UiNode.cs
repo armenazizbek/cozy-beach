@@ -71,7 +71,7 @@ public class UiNode : VisualElement
     /// <summary>The page's z-index (classes and ids): siblings are kept in this order, then in the order they were added.</summary>
     internal static readonly Dictionary<string, int> ZIndex = new Dictionary<string, int>
     {
-        { "boot", 100 }, { "padbar", 50 }, { "map-cursor", 20 }, { "achievements", 7 }, { "helpscreen", 7 }, { "farewell", 6 },
+        { "boot", 100 }, { "perf", 60 }, { "padbar", 50 }, { "map-cursor", 20 }, { "achievements", 7 }, { "helpscreen", 7 }, { "farewell", 6 },
         { "credits", 6 }, { "bookview", 6 }, { "teaser", 6 }, { "saves", 5 }, { "sleepveil", 3 },
     };
 

@@ -1060,6 +1060,8 @@
   "settings.qual_medium": "中",
   "settings.quality": "画质预设",
   "settings.render_scale": "渲染倍率",
+  "settings.perf_overlay": "性能显示",
+  "settings.perf_overlay_hint": "在屏幕顶部显示帧率和帧时间",
   "settings.scale_large": "大",
   "settings.scale_larger": "特大（Steam Deck）",
   "settings.scale_normal": "标准",

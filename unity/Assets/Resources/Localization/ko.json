@@ -1060,6 +1060,8 @@
   "settings.qual_medium": "보통",
   "settings.quality": "그래픽 품질",
   "settings.render_scale": "렌더 해상도 비율",
+  "settings.perf_overlay": "성능 표시",
+  "settings.perf_overlay_hint": "화면 위쪽에 프레임 수와 프레임 시간을 표시해요",
   "settings.scale_large": "크게",
   "settings.scale_larger": "더 크게 (Steam Deck)",
   "settings.scale_normal": "보통",

@@ -4063,6 +4063,7 @@ public class Game
         NativeRender.UrpSettings.SetQuality(st.quality);
         ocean?.setReceiveShadow(st.quality != "handheld" && st.quality != "low");
         FramePacing.Apply(st.vsync, st.fpsLimit);
+        PerfOverlay.Enabled = st.perfOverlay;
         renderer.setPixelRatio(pixelRatio(st.sharp) * st.renderScale);
         resize();
         bool changed = renderer.shadowMap.enabled != st.shadows;

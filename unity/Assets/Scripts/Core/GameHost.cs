@@ -47,7 +47,10 @@ public class GameHost : MonoBehaviour
         THREE.Scene.ResetLayers();
         // Steam first: Deck detection and achievements already earned need it before the game is built
         SteamService.Init();
-        Loc.Init(Settings.loadSettings().language);
+        var saved = Settings.loadSettings();
+        Loc.Init(saved.language);
+        // the performance overlay shows over the loading screen too, before the game applies the rest of the settings
+        PerfOverlay.Enabled = saved.perfOverlay;
         SteamBridge.unlockHandler = SteamService.UnlockAchievement;
         SteamService.overlayChanged = open => { if (open) game?.onFocusLost(); };
         Page.Ensure();
@@ -98,6 +101,7 @@ public class GameHost : MonoBehaviour
         SteamService.Tick();
         game?.input?.poll();
         Page.Tick();
+        PerfOverlay.Tick();
         // the game's frame runs once it has started, and only with its own renderer (a reloading game's old one must not
         // run inside the new scene)
         var main = NativeRender.GameRenderer.Main;

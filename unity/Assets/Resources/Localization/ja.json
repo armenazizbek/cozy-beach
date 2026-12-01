@@ -1060,6 +1060,8 @@
   "settings.qual_medium": "中",
   "settings.quality": "グラフィック品質",
   "settings.render_scale": "レンダースケール",
+  "settings.perf_overlay": "パフォーマンス表示",
+  "settings.perf_overlay_hint": "画面上部にフレームレートとフレーム時間を表示します",
   "settings.scale_large": "大",
   "settings.scale_larger": "特大（Steam Deck）",
   "settings.scale_normal": "標準",

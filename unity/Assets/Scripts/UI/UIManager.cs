@@ -686,7 +686,7 @@ public class UIManager
         }
         void toggle(string label, string hintText, string key)
         {
-            bool get() => key == "shadows" ? settings.shadows : key == "vsync" ? settings.vsync : key == "invertMouse" ? settings.invertMouse : key == "invertStick" ? settings.invertStick : key == "vibration" ? settings.vibration : settings.sharp;
+            bool get() => key == "shadows" ? settings.shadows : key == "vsync" ? settings.vsync : key == "invertMouse" ? settings.invertMouse : key == "invertStick" ? settings.invertStick : key == "vibration" ? settings.vibration : key == "perfOverlay" ? settings.perfOverlay : settings.sharp;
             var row = rowEl(label, hintText);
             var val = new UiNode("span", "set-val");
             void put(bool on)
@@ -697,6 +697,7 @@ public class UIManager
                 else if (key == "invertMouse") settings.invertMouse = on;
                 else if (key == "invertStick") settings.invertStick = on;
                 else if (key == "vibration") settings.vibration = on;
+                else if (key == "perfOverlay") settings.perfOverlay = on;
             }
             void show()
             {
@@ -779,6 +780,7 @@ public class UIManager
         toggle(Loc.T("settings.shadows"), Loc.T("settings.shadows_hint"), "shadows");
         toggle(Loc.T("settings.sharp"), Loc.T("settings.sharp_hint"), "sharp");
         slider(Loc.T("settings.render_scale"), "renderScale", 0.5, 1, 0.05, pct);
+        toggle(Loc.T("settings.perf_overlay"), Loc.T("settings.perf_overlay_hint"), "perfOverlay");
         wrap.Must("done").OnClick = () =>
         {
             this.closeSettings();

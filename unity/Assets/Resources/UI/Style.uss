@@ -607,6 +607,27 @@
   font-size: 19px;
 }
 
+/* the performance overlay (Settings, Graphics): top left, under the warmth meter, where no menu or camp panel reaches;
+   on a plate like the chips; never takes the mouse */
+.perf {
+  position: absolute;
+  top: 156px;
+  left: 28px;
+  min-width: 250px;
+  padding: 6px 16px;
+  background-image: resource("UI/Skin/plate");
+  -unity-slice-left: 32;
+  -unity-slice-top: 32;
+  -unity-slice-right: 32;
+  -unity-slice-bottom: 32;
+  -unity-slice-scale: 0.5px;
+  -unity-font-style: bold;
+  -unity-text-align: middle-center;
+  font-size: 15px;
+  color: #fbf2de;
+  white-space: nowrap;
+}
+
 /* the detector's screen, bottom left */
 .scope {
   position: absolute;

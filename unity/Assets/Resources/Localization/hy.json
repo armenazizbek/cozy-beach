@@ -1060,6 +1060,8 @@
   "settings.qual_medium": "Միջին",
   "settings.quality": "Որակ",
   "settings.render_scale": "Պատկերի մասշտաբ",
+  "settings.perf_overlay": "Արտադրողականության ցուցիչ",
+  "settings.perf_overlay_hint": "ցույց տալ FPS-ը և կադրի ժամանակը էկրանի վերևում",
   "settings.scale_large": "Մեծ",
   "settings.scale_larger": "Ավելի մեծ (Steam Deck)",
   "settings.scale_normal": "Սովորական",
