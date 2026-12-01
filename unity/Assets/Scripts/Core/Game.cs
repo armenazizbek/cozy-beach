@@ -500,8 +500,6 @@ public class Game
         ui.setMode("EXPLORE");
         applySettings();
         applyDisplay(true);
-        // a controller already connected (always so on a Steam Deck): the menus show its buttons from the first screen, not the keyboard's
-        if (!AutoShot.Active && (Platform.IsSteamDeck || UnityEngine.InputSystem.Gamepad.current != null)) setUsingPad(true);
         if (PENDING != null)
         {
             ui.skipIntro();
@@ -607,6 +605,9 @@ public class Game
     {
         // from now on the host runs the game's frame each Unity frame (GameHost.Update)
         running = true;
+        // a controller already connected (always so on a Steam Deck): the menus show its buttons from the first screen, not the
+        // keyboard's. Asked only now the loading is over, so the cursor is not hidden over the loading screen.
+        if (!AutoShot.Active && (Platform.IsSteamDeck || UnityEngine.InputSystem.Gamepad.current != null)) setUsingPad(true);
         if (openingAfterLoad)
         {
             openingAfterLoad = false;
@@ -1866,6 +1867,13 @@ public class Game
 
     private void onPointerMove(double dx, double dy, int buttons)
     {
+        // a real push of the mouse brings the cursor back on the title screen and in the menus too, where a controller
+        // merely plugged in had hidden it (drift and desk bumps add up to little, as below)
+        if (usingPad && (!started || paused) && !padCalling)
+        {
+            mouseShove += Math.Abs(dx) + Math.Abs(dy);
+            if (mouseShove > 24 || buttons != 0) setUsingPad(false);
+        }
         if (!started || paused) return;
         if (gameState == "INSPECT")
         {
