@@ -65,6 +65,8 @@ public class MapView
     private TexturePainter _base = new TexturePainter(BASE_PX, BASE_PX);
     /// <summary>planted marker flags, set by the game and edited in place</summary>
     public List<double[]> flags = new List<double[]>();
+    /// <summary>the palms that came up during the game (x, z, how far grown 0..1); the beach's own are painted into the base</summary>
+    public List<double[]> grownPalms = new List<double[]>();
     /// <summary>where the dog is while it is out on a trip</summary>
     public Waypoint dog = null;
     /// <summary>where the treasure map says to dig; set only while the player holds the map</summary>
@@ -340,6 +342,7 @@ public class MapView
         if (cart != null) this.drawCart(ctx, cart.x, cart.z, 1.9 * MARK);
         if (boat != null) this.drawBoat(ctx, boat.x, boat.z, 2.0 * MARK);
         foreach (var mk in marks) this.drawCross(ctx, mk[0], mk[1], 3.4 * MARK, pulse);
+        this.drawGrownPalms(ctx);
         this.drawFlags(ctx, 3.2 * MARK);
         if (this.dog != null) this.drawPaw(ctx, this.dog.x, this.dog.z, 3 * MARK);
         // the destination the player has marked: the same dashed line and pin as on the island map
@@ -416,6 +419,21 @@ public class MapView
             double px = size / (2 * half);
             ctx.fillText(Loc.IslandName(isl.kind, isl.name), (isl.x - cx + half) * px, (isl.z - cz + half) * px - isl.R * px - 10);
         }
+    }
+
+    /// <summary>The palms that came up on the beach, as the base paints its own: a green dot, smaller while it is young.</summary>
+    private void drawGrownPalms(CanvasRenderingContext2D ctx)
+    {
+        if (grownPalms.Count == 0) return;
+        ctx.fillStyle = "rgba(52,120,52,0.9)";
+        ctx.beginPath();
+        foreach (var p in grownPalms)
+        {
+            double r = 2.4 / PPM * (0.35 + 0.65 * p[2]);
+            ctx.moveTo(p[0] + r, p[1]);
+            ctx.arc(p[0], p[1], r, 0, Math.PI * 2);
+        }
+        ctx.fill();
     }
 
     private void drawFlags(CanvasRenderingContext2D ctx, double s)
@@ -692,6 +710,7 @@ public class MapView
         this.drawCourt(ctx, Volleyball.CX, Volleyball.CZ, 1.0);
         if (cart != null) this.drawCart(ctx, cart.x, cart.z, 1.2);
         if (boat != null) this.drawBoat(ctx, boat.x, boat.z, 1.3);
+        this.drawGrownPalms(ctx);
         this.drawFlags(ctx, 2.2);
         if (this.dog != null) this.drawPaw(ctx, this.dog.x, this.dog.z, 1.7);
         if (dest != null)
@@ -773,6 +792,7 @@ public class MapView
         this.drawCourt(ctx, Volleyball.CX, Volleyball.CZ, 1.5 * MARK);
         if (cart != null) this.drawCart(ctx, cart.x, cart.z, 1.9 * MARK);
         if (boat != null) this.drawBoat(ctx, boat.x, boat.z, 2.0 * MARK);
+        this.drawGrownPalms(ctx);
         this.drawFlags(ctx, 3.2 * MARK);
         if (this.dog != null) this.drawPaw(ctx, this.dog.x, this.dog.z, 3 * MARK);
         if (dest != null)

@@ -33,6 +33,15 @@ public class PendingLetter
     [JsonProperty("in")] public double inSeconds;
 }
 
+/// <summary>A palm that came up on the beach: where, the seed of its shape, and when (on GameData.treeClock, in days).</summary>
+public class GrownPalmData
+{
+    public int id;
+    public double x, z;
+    public int seed;
+    public double born;
+}
+
 /// <summary>The saved state of a game. Field names match the TypeScript (and its JSON saves).</summary>
 public class GameData
 {
@@ -128,6 +137,13 @@ public class GameData
     public int volleyGames = 0, volleyWins = 0, volleyBestRally = 0;
     /// <summary>bounties paid for a shot with the pistol or the bow: crabs, gulls, sharks and fish in the shallows</summary>
     public int bounties = 0;
+    /// <summary>
+    /// the palms that have come up on the beach since the game began, and the clock they grow by: in-game days, running
+    /// whether or not the time of day is held still at the lantern (faster in the hammock), and when the next one comes up
+    /// </summary>
+    public List<GrownPalmData> grownPalms = new List<GrownPalmData>();
+    public double treeClock = 0, nextPalmAt = -1;
+    public int nextPalmId = 1;
 
     public GameData DeepClone() => JsonConvert.DeserializeObject<GameData>(JsonConvert.SerializeObject(this, SaveGame.Json), SaveGame.Json);
 }

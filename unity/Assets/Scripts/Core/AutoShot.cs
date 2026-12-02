@@ -494,6 +494,39 @@ public class AutoShot : MonoBehaviour
         yield return Measure("camp");
         yield return Shot("2-camp.png");
 
+        // -autoshot-trees: palms come up on the open beach as the days go by (four in three days), each from a sapling to a
+        // grown palm in five days, with coconuts only once grown. The trees' clock is run on by the test and the palms
+        // counted, and the new palms shown on the map. Then, with no more coming up, the youngest is watched from one spot
+        // as it grows: a picture a day, from the day it came up to the day it bears coconuts. Then quit
+        if (Array.IndexOf(args, "-autoshot-trees") >= 0)
+        {
+            Debug.Log("[AutoShot] trees at the start: " + game.smokeTestTrees());
+            game.smokeTestTrees("advance:0.8");
+            yield return Wait(1.0f);
+            Debug.Log("[AutoShot] trees after 0.8 days: " + game.smokeTestTrees());
+            game.smokeTestTrees("advance:2.0");
+            yield return Wait(1.0f);
+            Debug.Log("[AutoShot] trees after 2.8 days: " + game.smokeTestTrees());
+            game.smokeTestTrees("advance:3.2");
+            yield return Wait(3.0f);
+            Debug.Log("[AutoShot] trees after 6 days: " + game.smokeTestTrees());
+            game.smokeTestOpen("map");
+            yield return Wait(0.8f);
+            yield return Shot("41-tree-map.png");
+            game.smokeTestClose("map");
+            game.smokeTestTrees("hold:1");
+            Debug.Log("[AutoShot] " + game.smokeTestTrees("frame:last"));
+            for (int day = 0; day <= 5; day++)
+            {
+                if (day > 0) game.smokeTestTrees("advance:1");
+                yield return Wait(day == 5 ? 3.0f : 1.5f);
+                yield return Shot($"41-tree-day{day}.png");
+            }
+            Debug.Log("[AutoShot] trees after the series: " + game.smokeTestTrees());
+            Quit(0);
+            yield break;
+        }
+
         // -autoshot-campfire: walk up to a stump by the camp fire (F sits; the fire itself still offers the rest tab), F on the
         // keyboard sits down, the view settles on the flames, the dog comes over (round the fire) and lies beside the stump,
         // and the player's hand reaches over and rubs its head (the view turns to it); a look away drifts back; the same at

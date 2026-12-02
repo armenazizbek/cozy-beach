@@ -50,6 +50,8 @@ public class Scenery
         public int lod;
         /// <summary>0..1 how much of the small detail is showing</summary>
         public double k, kf;
+        /// <summary>its own coconuts (a beach palm's)</summary>
+        public List<Nut> own;
     }
 
     public class Trunk
@@ -162,6 +164,14 @@ public class Scenery
             p.nutsT = live[p.nuts];
             p.crownBT = live[p.crownB];
         }
+        // palms grown before the scenery was placed (from a save): sized for how far they had grown, coconuts as they were
+        grownRootT = live[grownGroup];
+        foreach (var gp in grown.Values)
+        {
+            gp.t = live[gp.palm.group];
+            gp.t.localScale = UnityEngine.Vector3.one * (float)grownScale(gp.growth);
+            foreach (var n in gp.palm.own) PoseNut(n);
+        }
         placed = true;
     }
 
@@ -182,7 +192,118 @@ public class Scenery
         buildMountains();
         buildPalms();
         gatherStill();
+        // the palms that come up on the beach as the days go by (addGrown), each its own static group under this one
+        group.add(grownGroup);
     }
+
+    // ------------------------------------------------------------ palms that grow
+
+    /// <summary>A palm that came up on the beach during the game: it grows from a sapling and only bears coconuts once mature.</summary>
+    private class GrownPalm
+    {
+        public Palm palm;
+        /// <summary>its own GameObject, scaled as it grows</summary>
+        public UnityEngine.Transform t;
+        /// <summary>0 a sapling, 1 fully grown</summary>
+        public double growth = -1;
+        public bool mature, solid;
+    }
+
+    private readonly THREE.Group grownGroup = new THREE.Group { name = "grown palms", syncStatic = true };
+    private UnityEngine.Transform grownRootT;
+    private readonly Dictionary<int, GrownPalm> grown = new Dictionary<int, GrownPalm>();
+    /// <summary>how big a palm is for how far it has grown: a knee-high sapling at 0, full size at 1</summary>
+    private static double grownScale(double g)
+    {
+        double e = Math.Max(0, Math.Min(1, g));
+        e = e * e * (3 - 2 * e);
+        return 0.12 + 0.88 * e;
+    }
+
+    /// <summary>
+    /// A palm that came up on the beach: the same tree as the beach's own (its shape from `seed`), standing at (x, z), grown
+    /// `growth` of the way (0..1). Its coconuts stay off it until it is fully grown; its trunk is solid once it is waist high.
+    /// </summary>
+    public void addGrown(int id, double x, double z, int seed, double growth)
+    {
+        if (grown.ContainsKey(id)) return;
+        var palm = makeBeachPalm(x, z, Stones.rng(seed));
+        grownGroup.add(palm.group);
+        palms.Add(palm);
+        // no coconuts yet: they come out on the tree when it is grown (setGrowth). One already grown keeps them.
+        foreach (var n in palm.own)
+        {
+            if (growth >= 1) break;
+            n.onTree = false;
+            n.shown = false;
+            n.falling = false;
+            n.regrow = double.PositiveInfinity;
+            n.size = 0.01;
+        }
+        var gp = new GrownPalm { palm = palm };
+        grown[id] = gp;
+        if (placed) realizeGrown(gp);
+        setGrowth(id, growth);
+    }
+
+    /// <summary>Puts a palm added after the scenery was placed into the world, with its coconuts' targets.</summary>
+    private void realizeGrown(GrownPalm gp)
+    {
+        var live = Realizer.Realize(gp.palm.group, grownRootT, World.Layer);
+        gp.t = live.root;
+        foreach (var n in gp.palm.own)
+        {
+            n.t = live[n.mesh];
+            n.onTreeParent = n.t.parent;
+            var nut = n;
+            n.target = new Target(TargetKind.Coconut, nut, 0.5, v =>
+            {
+                var w = GameSpace.WorldPos(nut.t);
+                v.set(w.x, w.y, w.z);
+            });
+            PoseNut(n);
+        }
+        gp.palm.nutsT = live[gp.palm.nuts];
+        gp.palm.crownBT = live[gp.palm.crownB];
+        // start the distance detail afresh, so the coconut group and the far fronds get set for where the camera is
+        gp.palm.k = gp.palm.kf = -1;
+    }
+
+    /// <summary>How far grown palm `id` is (0..1): its size, whether its trunk stops the player, and its coconuts once mature.</summary>
+    public void setGrowth(int id, double growth)
+    {
+        if (!grown.TryGetValue(id, out var gp)) return;
+        growth = Math.Max(0, Math.Min(1, growth));
+        if (Math.Abs(growth - gp.growth) < 1e-4 && gp.t != null) return;
+        gp.growth = growth;
+        if (gp.t != null) gp.t.localScale = UnityEngine.Vector3.one * (float)grownScale(growth);
+        if (!gp.solid && growth >= 0.4)
+        {
+            gp.solid = true;
+            trunks.Add(new Trunk { x = gp.palm.x, z = gp.palm.z });
+        }
+        if (!gp.mature && growth >= 1)
+        {
+            // grown: the coconuts swell out on it, as they do when they grow back after being shot down
+            gp.mature = true;
+            foreach (var n in gp.palm.own) n.regrow = 0;
+        }
+    }
+
+    /// <summary>For the tests: how many grown palms there are, how many are mature, and how many coconuts can be shot on them.</summary>
+    public string describeGrown()
+    {
+        int mature = grown.Values.Count(g => g.mature);
+        int shootable = grown.Values.Sum(g => g.palm.own.Count(n => n.onTree));
+        return $"{grown.Count} grown palm(s), {mature} mature, {shootable} coconut(s) on them";
+    }
+
+    /// <summary>Where grown palm `id` stands and how far it has grown, or null.</summary>
+    public (double x, double z, double growth)? grownAt(int id) =>
+        grown.TryGetValue(id, out var gp) ? (gp.palm.x, gp.palm.z, gp.growth) : ((double, double, double)?)null;
+
+    /// <summary>For the tests: how high grown palm `id`'s crown will stand above its foot once it is fully grown, or 0.</summary>
+    public double grownCrownHeight(int id) => grown.TryGetValue(id, out var gp) ? gp.palm.crown.position.y : 0;
 
     /// <summary>
     /// The scene copy walks every object every frame unless it sits in a static group (Object3D.syncStatic). The mountains,
@@ -238,6 +359,7 @@ public class Scenery
         frondMatRef = frondMat;
         var trunkMat = new THREE.MeshStandardMaterial { color = 0x8a6a46, roughness = 1 };
         var nutMat = new THREE.MeshStandardMaterial { color = 0x5a3a1e, roughness = 0.7 };
+        palmKit = (frondGeo, frondCols, frondMat, trunkMat, nutMat);
 
         var spots = new List<(double x, double z)>();
         // lining both sides of the beach
@@ -299,80 +421,9 @@ public class Scenery
                 x = Pier.X + (x < Pier.X ? -PIER_CLEAR_HALF : PIER_CLEAR_HALF);
             // and the ways in through the cove's nets: a palm in front of a gap is moved along the net past its post
             (x, z) = CoveNets.clearOfEntrances(x, z);
-            var g = new THREE.Group();
-            double h = 5.5 + rand() * 3;
-            double lean = (rand() - 0.5) * 2.2;
-            double leanDir = rand() * Math.PI * 2;
-            var curve = new THREE.QuadraticBezierCurve3(
-                new THREE.Vector3(0, 0, 0),
-                new THREE.Vector3(Math.Cos(leanDir) * lean * 0.2, h * 0.55, Math.Sin(leanDir) * lean * 0.2),
-                new THREE.Vector3(Math.Cos(leanDir) * lean, h, Math.Sin(leanDir) * lean));
-            // the trunk reaches well down into the sand, so even the deepest hole never uncovers its foot
-            var rootGeo = new THREE.CylinderGeometry(0.2, 0.22, 2, 8);
-            rootGeo.translate(0, -1, 0);
-            // rings along the trunk (and down the buried foot, in case someone digs beside the tree)
-            var ringGeos = new List<THREE.BufferGeometry>();
-            for (int i = -3; i < 12; i++)
-            {
-                var pt = i > 0 ? curve.getPoint(i / 12.0) : new THREE.Vector3(0, i / 12.0 * h, 0);
-                var ring = new THREE.TorusGeometry(0.21 - Math.Max(0, i) * 0.004, 0.03, 5, 10);
-                ring.rotateX(Math.PI / 2);
-                ring.translate(pt.x, pt.y, pt.z);
-                ringGeos.Add(ring);
-            }
-            // the rings are part of the trunk's own mesh: one draw (and one shadow draw) per palm instead of two
-            var parts = new List<THREE.BufferGeometry> { rootGeo, new THREE.TubeGeometry(curve, 14, 0.2, 8) };
-            parts.AddRange(ringGeos);
-            var trunk = new THREE.Mesh(THREE.BufferGeometryUtils.mergeGeometries(parts), trunkMat);
-            trunk.castShadow = true;
-            trunk.receiveShadow = true;
-            g.add(trunk);
-            var crown = new THREE.Group();
-            crown.position.copy(curve.getPoint(1));
-            var halves = new[] { new List<THREE.BufferGeometry>(), new List<THREE.BufferGeometry>() };
-            var nutGroup = new THREE.Group();
-            crown.add(nutGroup);
-            const int fronds = 9;
-            for (int i = 0; i < fronds; i++)
-            {
-                var f = new THREE.Object3D();
-                f.rotation.order = "YXZ";
-                f.rotation.y = (double)i / fronds * Math.PI * 2 + rand() * 0.3;
-                f.rotation.x = Math.PI / 2 - (0.35 + rand() * 0.4);
-                f.scale.setScalar(0.9 + rand() * 0.35);
-                f.updateMatrix();
-                var shade = frondCols[i % 3];
-                var geo = frondGeo.clone().applyMatrix4(f.matrix);
-                var tintArr = new float[geo.attributes.position.count * 3];
-                for (int k = 0; k < tintArr.Length; k += 3) { tintArr[k] = (float)shade.r; tintArr[k + 1] = (float)shade.g; tintArr[k + 2] = (float)shade.b; }
-                geo.setAttribute("color", new THREE.BufferAttribute(tintArr, 3));
-                halves[i % 2].Add(geo);
-            }
-            var crownA = new THREE.Mesh(THREE.BufferGeometryUtils.mergeGeometries(halves[0]), frondMat);
-            var crownB = new THREE.Mesh(THREE.BufferGeometryUtils.mergeGeometries(halves[1]), frondMat);
-            crownA.castShadow = crownB.castShadow = true;
-            crown.add(crownA, crownB);
-            int nutCount = 3 + (int)Math.Floor(rand() * 3);
-            for (int i = 0; i < nutCount; i++)
-            {
-                var nut = new THREE.Mesh(new THREE.SphereGeometry(0.17, 10, 8), nutMat);
-                double a = (double)i / nutCount * Math.PI * 2 + rand();
-                nut.position.set(Math.Cos(a) * 0.22, -0.28 - rand() * 0.1, Math.Sin(a) * 0.22);
-                nut.castShadow = true;
-                nut.userData["hitRadius"] = 0.5;
-                nut.userData["coconut"] = true;
-                nutGroup.add(nut);
-                nuts.Add(new Nut { mesh = nut, crown = crown, home = nut.position.clone(), onTree = true, regrow = 0, vel = new THREE.Vector3(), falling = false, lie = 0, growT = 1 });
-                nutTargets.Add(nut);
-            }
-            g.add(crown);
-            g.position.set(x, baseHeight(x, z) - 0.1, z);
-            g.rotation.y = rand() * Math.PI * 2;
-            // nothing in a palm moves by itself (the crown sways in its shader): the scene copy skips it until the distance
-            // detail or a coconut changes something, which touch()es it
-            g.syncStatic = true;
-            group.add(g);
-            palms.Add(new Palm { group = g, crown = crown, phase = rand() * 6, x = x, z = z, rings = null, nuts = nutGroup, crownA = crownA, crownB = crownB, lod = 0, k = 1, kf = 1 });
+            var palm = makeBeachPalm(x, z, rand);
+            group.add(palm.group);
+            palms.Add(palm);
             trunks.Add(new Trunk { x = x, z = z });
         }
         if (outerTrunks.Count > 0)
@@ -382,6 +433,95 @@ public class Scenery
             all.receiveShadow = true;
             group.add(all);
         }
+    }
+
+    /// <summary>the shared pieces every beach palm is made of: the frond shape and colours, and the frond, trunk and coconut materials</summary>
+    private (THREE.BufferGeometry frondGeo, THREE.Color[] frondCols, THREE.Material frondMat, THREE.Material trunkMat, THREE.Material nutMat) palmKit;
+
+    /// <summary>
+    /// One palm of the beach, standing at (x, z): a leaning trunk with its rings, a crown of fronds in two halves (the far-off
+    /// detail drops one) and a few coconuts that can be shot down. Every number comes from `rand`, in the order it always has,
+    /// so the beach's palms stay as they were.
+    /// </summary>
+    private Palm makeBeachPalm(double x, double z, Func<double> rand)
+    {
+        var (frondGeo, frondCols, frondMat, trunkMat, nutMat) = palmKit;
+        var own = new List<Nut>();
+        var g = new THREE.Group();
+        double h = 5.5 + rand() * 3;
+        double lean = (rand() - 0.5) * 2.2;
+        double leanDir = rand() * Math.PI * 2;
+        var curve = new THREE.QuadraticBezierCurve3(
+            new THREE.Vector3(0, 0, 0),
+            new THREE.Vector3(Math.Cos(leanDir) * lean * 0.2, h * 0.55, Math.Sin(leanDir) * lean * 0.2),
+            new THREE.Vector3(Math.Cos(leanDir) * lean, h, Math.Sin(leanDir) * lean));
+        // the trunk reaches well down into the sand, so even the deepest hole never uncovers its foot
+        var rootGeo = new THREE.CylinderGeometry(0.2, 0.22, 2, 8);
+        rootGeo.translate(0, -1, 0);
+        // rings along the trunk (and down the buried foot, in case someone digs beside the tree)
+        var ringGeos = new List<THREE.BufferGeometry>();
+        for (int i = -3; i < 12; i++)
+        {
+            var pt = i > 0 ? curve.getPoint(i / 12.0) : new THREE.Vector3(0, i / 12.0 * h, 0);
+            var ring = new THREE.TorusGeometry(0.21 - Math.Max(0, i) * 0.004, 0.03, 5, 10);
+            ring.rotateX(Math.PI / 2);
+            ring.translate(pt.x, pt.y, pt.z);
+            ringGeos.Add(ring);
+        }
+        // the rings are part of the trunk's own mesh: one draw (and one shadow draw) per palm instead of two
+        var parts = new List<THREE.BufferGeometry> { rootGeo, new THREE.TubeGeometry(curve, 14, 0.2, 8) };
+        parts.AddRange(ringGeos);
+        var trunk = new THREE.Mesh(THREE.BufferGeometryUtils.mergeGeometries(parts), trunkMat);
+        trunk.castShadow = true;
+        trunk.receiveShadow = true;
+        g.add(trunk);
+        var crown = new THREE.Group();
+        crown.position.copy(curve.getPoint(1));
+        var halves = new[] { new List<THREE.BufferGeometry>(), new List<THREE.BufferGeometry>() };
+        var nutGroup = new THREE.Group();
+        crown.add(nutGroup);
+        const int fronds = 9;
+        for (int i = 0; i < fronds; i++)
+        {
+            var f = new THREE.Object3D();
+            f.rotation.order = "YXZ";
+            f.rotation.y = (double)i / fronds * Math.PI * 2 + rand() * 0.3;
+            f.rotation.x = Math.PI / 2 - (0.35 + rand() * 0.4);
+            f.scale.setScalar(0.9 + rand() * 0.35);
+            f.updateMatrix();
+            var shade = frondCols[i % 3];
+            var geo = frondGeo.clone().applyMatrix4(f.matrix);
+            var tintArr = new float[geo.attributes.position.count * 3];
+            for (int k = 0; k < tintArr.Length; k += 3) { tintArr[k] = (float)shade.r; tintArr[k + 1] = (float)shade.g; tintArr[k + 2] = (float)shade.b; }
+            geo.setAttribute("color", new THREE.BufferAttribute(tintArr, 3));
+            halves[i % 2].Add(geo);
+        }
+        var crownA = new THREE.Mesh(THREE.BufferGeometryUtils.mergeGeometries(halves[0]), frondMat);
+        var crownB = new THREE.Mesh(THREE.BufferGeometryUtils.mergeGeometries(halves[1]), frondMat);
+        crownA.castShadow = crownB.castShadow = true;
+        crown.add(crownA, crownB);
+        int nutCount = 3 + (int)Math.Floor(rand() * 3);
+        for (int i = 0; i < nutCount; i++)
+        {
+            var nut = new THREE.Mesh(new THREE.SphereGeometry(0.17, 10, 8), nutMat);
+            double a = (double)i / nutCount * Math.PI * 2 + rand();
+            nut.position.set(Math.Cos(a) * 0.22, -0.28 - rand() * 0.1, Math.Sin(a) * 0.22);
+            nut.castShadow = true;
+            nut.userData["hitRadius"] = 0.5;
+            nut.userData["coconut"] = true;
+            nutGroup.add(nut);
+            var made = new Nut { mesh = nut, crown = crown, home = nut.position.clone(), onTree = true, regrow = 0, vel = new THREE.Vector3(), falling = false, lie = 0, growT = 1 };
+            nuts.Add(made);
+            own.Add(made);
+            nutTargets.Add(nut);
+        }
+        g.add(crown);
+        g.position.set(x, baseHeight(x, z) - 0.1, z);
+        g.rotation.y = rand() * Math.PI * 2;
+        // nothing in a palm moves by itself (the crown sways in its shader): the scene copy skips it until the distance
+        // detail or a coconut changes something, which touch()es it
+        g.syncStatic = true;
+        return new Palm { group = g, crown = crown, phase = rand() * 6, x = x, z = z, rings = null, nuts = nutGroup, crownA = crownA, crownB = crownB, lod = 0, k = 1, kf = 1, own = own };
     }
 
     // ------------------------------------------------------------ mountains
@@ -641,7 +781,7 @@ public class Scenery
             double wantF = want < 2 ? 1 : 0;
             if (p.k != wantK || p.kf != wantF)
             {
-                double a = dt > 0 ? Math.Min(1, dt * 4) : 1;
+                double a = dt > 0 && p.k >= 0 ? Math.Min(1, dt * 4) : 1;
                 p.k += (wantK - p.k) * a;
                 p.kf += (wantF - p.kf) * a;
                 if (Math.Abs(wantK - p.k) < 0.01) p.k = wantK;
