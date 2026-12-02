@@ -396,6 +396,69 @@
   margin: 0;
 }
 
+/* under the water on a surfboard (UIManager.setUnderTint): the light goes green-blue and dim */
+.under-tint {
+  position: absolute;
+  left: 0;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  background-color: rgb(18, 86, 104);
+  opacity: 0;
+}
+
+/* the counter over the view while a stone skips or a wave is ridden (UIManager.setScore) */
+.score-row {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 21%;
+  display: flex;
+  flex-direction: row;
+  justify-content: center;
+}
+
+.score {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 10px 30px 12px 30px;
+  background-image: resource("UI/Skin/plate-gold");
+  -unity-slice-left: 32;
+  -unity-slice-top: 32;
+  -unity-slice-right: 32;
+  -unity-slice-bottom: 32;
+  -unity-slice-scale: 0.5px;
+  color: #fff6e4;
+  opacity: 0;
+  translate: 0 -10px;
+  transition-property: opacity, translate, scale;
+  transition-duration: 0.2s, 0.2s, 0.12s;
+  white-space: nowrap;
+}
+
+.score.on {
+  opacity: 1;
+  translate: 0 0;
+}
+
+/* a beat of the counter: it swells for a moment as the number goes up */
+.score.pop {
+  scale: 1.12 1.12;
+}
+
+.score .big {
+  font-size: 34px;
+  -unity-font-style: bold;
+  -unity-text-align: middle-center;
+}
+
+.score .sub {
+  font-size: 16px;
+  -unity-text-align: middle-center;
+  opacity: 0.85;
+}
+
 .drawbar {
   position: absolute;
   left: 50%;

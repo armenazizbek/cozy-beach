@@ -489,6 +489,72 @@ public class AudioManager
         }
     }
 
+    /// <summary>A skimmed stone: the swish of the throw, the light slap of each skip, the plunk as it goes in, a pat on sand.</summary>
+    public void skim(string what, int n = 0)
+    {
+        switch (what)
+        {
+            case "throw":
+                noise(0.22, 0.14, Filter.Bandpass, 1900, 1.6, 0, 700);
+                break;
+            case "skip":
+                // each skip a little higher and quieter than the last, as the hops get quicker
+                double f = 900 + Math.Min(12, n) * 55;
+                noise(0.05, 0.2 - Math.Min(10, n) * 0.008, Filter.Bandpass, 2400, 1.3);
+                tone(f, 0.06, Wave.Sine, 0.09, 0, f * 0.7);
+                break;
+            case "plunk":
+                tone(380, 0.16, Wave.Sine, 0.18, 0, 140);
+                noise(0.18, 0.14, Filter.Lowpass, 800, 1, 0.01);
+                break;
+            case "sand":
+                noise(0.08, 0.16, Filter.Lowpass, 500, 1);
+                break;
+        }
+    }
+
+    /// <summary>
+    /// Out on a surfboard: a wave crashing (`k` how near), a stroke of the arms, the wave taking the board, standing up, the
+    /// nose pushed under and the wave going over, a wipeout, the rail biting in a turn, and the rush of speed.
+    /// </summary>
+    public void surf(string what, double k = 1)
+    {
+        switch (what)
+        {
+            case "crash":
+                noise(1.8, 0.04 + 0.26 * k, Filter.Lowpass, 520 + 500 * k, 0.8, 0, 260);
+                noise(0.9, 0.02 + 0.1 * k, Filter.Bandpass, 1800, 0.9, 0.05, 900);
+                break;
+            case "paddle":
+                noise(0.14, 0.05 * k, Filter.Bandpass, 1300, 1.4, 0, 700);
+                break;
+            case "catch":
+                noise(0.7, 0.13, Filter.Bandpass, 700, 0.9, 0, 1400);
+                break;
+            case "stand":
+                noise(0.18, 0.1, Filter.Lowpass, 900, 1);
+                tone(330, 0.12, Wave.Triangle, 0.06, 0.05, 520);
+                break;
+            case "duck":
+                noise(0.35, 0.14, Filter.Lowpass, 600, 1, 0, 240);
+                tone(260, 0.3, Wave.Sine, 0.05, 0.05, 140);
+                break;
+            case "under":
+                noise(1.1, 0.2, Filter.Lowpass, 380, 0.9, 0, 180);
+                break;
+            case "wipe":
+                noise(1.3, 0.3, Filter.Lowpass, 750, 0.8, 0, 200);
+                tone(210, 0.5, Wave.Sine, 0.08, 0.1, 80);
+                break;
+            case "carve":
+                noise(0.2, 0.03 + 0.07 * k, Filter.Bandpass, 2300, 1.2, 0, 1500);
+                break;
+            case "rush":
+                noise(0.28, 0.015 + 0.05 * k, Filter.Bandpass, 1200 + 700 * k, 0.8);
+                break;
+        }
+    }
+
     /// <summary>The camera's shutter: a sharp click as it opens and a softer one as it closes, then the little film wind.</summary>
     public void shutter()
     {

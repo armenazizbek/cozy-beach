@@ -113,6 +113,19 @@ public class GameData
     public bool telescopeCleaned = false;
     /// <summary>the constellations found through the telescope on Lagoon Cay, by id (Constellations.ALL)</summary>
     public List<string> constellations = new List<string>();
+    /// <summary>the most skips one stone has made from the water's edge</summary>
+    public int skipBest = 0;
+    /// <summary>flat stones thrown, all told</summary>
+    public int stonesThrown = 0;
+    /// <summary>bought the kite, which flies over the camp from then on</summary>
+    public bool ownsKite;
+    /// <summary>surfing: the longest ride and the longest time inside the curl (seconds), waves ridden, duck dives, wipeouts</summary>
+    public double surfBestRide = 0, surfBestTube = 0;
+    public int surfRides = 0, surfDucks = 0, surfWipeouts = 0;
+    /// <summary>the boards a wave has been ridden on (Surfing.BOARDS ids)</summary>
+    public List<string> surfBoards = new List<string>();
+    /// <summary>bounties paid for a shot with the pistol or the bow: crabs, gulls, sharks and fish in the shallows</summary>
+    public int bounties = 0;
 
     public GameData DeepClone() => JsonConvert.DeserializeObject<GameData>(JsonConvert.SerializeObject(this, SaveGame.Json), SaveGame.Json);
 }
@@ -156,6 +169,7 @@ public class StateManager
     public const double BONE_COST = 8;
     public const double BUCKET_COST = 40;
     public const double DIVE_COST = 1500;
+    public const double KITE_COST = 120;
 
     /// <summary>Things to make the camp feel like home. Each is bought once and appears at a fixed place in the camp.</summary>
     public static readonly DecorDef[] DECOR =
@@ -166,7 +180,7 @@ public class StateManager
         new DecorDef { id = "cooler", name = "Cooler Box", cost = 150, blurb = "A red and white cooler by the workbench. Nobody knows what is in it, and nobody checks." },
         new DecorDef { id = "palms", name = "Potted Palms", cost = 250, blurb = "Two little palms in clay pots, one at each end of the camp." },
         new DecorDef { id = "umbrella", name = "Beach Umbrella", cost = 350, blurb = "A striped parasol with a folding lounger underneath it, for doing absolutely nothing." },
-        new DecorDef { id = "surf", name = "Surfboard Rack", cost = 400, blurb = "A driftwood rack holding three colourful boards. You do not surf. That is not the point." },
+        new DecorDef { id = "surf", name = "Surfboard Rack", cost = 400, blurb = "A driftwood rack holding three colourful boards. Take one down and paddle out: the waves break at the east end of the beach." },
         new DecorDef { id = "tiki", name = "Tiki Torches", cost = 500, blurb = "Two bamboo torches with dancing flames to light the way up from the water." },
     };
 
@@ -538,6 +552,15 @@ public class StateManager
         if (data.ownsDiveGear || data.coins < DIVE_COST) return false;
         data.coins -= DIVE_COST;
         data.ownsDiveGear = true;
+        emit();
+        return true;
+    }
+
+    public bool buyKite()
+    {
+        if (data.ownsKite || data.coins < KITE_COST) return false;
+        data.coins -= KITE_COST;
+        data.ownsKite = true;
         emit();
         return true;
     }

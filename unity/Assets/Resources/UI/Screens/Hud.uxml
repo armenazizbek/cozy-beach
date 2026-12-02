@@ -4,6 +4,7 @@
     order, after the binocular and viewfinder canvases (made in code); the minimap and the detector's waveform are canvases
     too and take the places marked "slot". Screens opened later go above all of these.
     -->
+    <El name="underTint" class="under-tint hidden" />
     <El name="flash" class="binoc photo-flash hidden" />
     <El name="cross" class="cross" />
     <El name="drawbar" class="drawbar hidden">
@@ -19,6 +20,12 @@
         <El name="prompt2" class="prompt p2">
             <El tag="span" name="holdE" class="kbd" />
             <El tag="span" name="prompt2Text" class="txt" />
+        </El>
+    </El>
+    <El class="score-row">
+        <El name="score" class="score">
+            <El tag="span" name="scoreBig" class="big" />
+            <El tag="span" name="scoreSub" class="sub" />
         </El>
     </El>
     <El name="hud" class="hud">

@@ -202,6 +202,13 @@ Digging uses Warmth (6 per dig at the start, down to 2 with upgrades); wet sand 
 | Hunting bow | 220g | Unlimited arrows |
 | Marker flags | 15g for 5 | Buy as often as you like |
 | Dog bone | 8g | Only 16 in the shop for the whole game |
+| Kite | 120g | Flies over the camp on a line tied to a stake, from the moment it is bought |
+
+### Skimming stones
+Three piles of flat stones lie at the water's edge in the cove. Press F beside one to pick up a stone, hold the use button to wind up (the meter swells and ebbs), and let go. A hard, level throw skips best; each skip costs speed, more so when the throw was aimed up or down. A counter over the view shows the skips and the best so far, which is kept with the save. Achievements at 1, 5 and 10 skips.
+
+### Surfing
+With the Surfboard Rack bought, press F at it to pick one of three boards (Sunny Log: easy to paddle and catch, slow to turn; Teal Fish: in between; Red Rocket: hard to catch, quick and good in the curl). The player starts lying on the board on the inside at the east end of the beach. Sets of waves roll in, break at a peak and peel along both ways. Whitewater knocks the rider off unless they duck dive under it (hold right-click / LT). Out past the break, face the beach and paddle as a clean wave lifts the board, then click (RT) to stand. Carve along the face with A/D, pump with W, stall with S; the power is just ahead of the curl, and riding inside the lip counts as tube time. A wipeout or the end of a ride fades back to the inside. E (X) paddles back to the beach. The rack's page keeps the longest ride, the longest tube, waves ridden and duck dives. Five achievements.
 
 ---
 

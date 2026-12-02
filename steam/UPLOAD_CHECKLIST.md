@@ -21,7 +21,7 @@ The 8 screenshots, in the order I would show them: golden-hour camp, camp at nig
 
 ## Achievements (Steamworks > Stats & Achievements)
 
-- 37 achievements. Create each one with the API name from `../STEAM.md`.
+- 67 achievements. Create each one with the API name from `../STEAM.md`.
 - Icons: `achievements/<API_NAME>.png` (earned) and `achievements/<API_NAME>_locked.png` (not yet earned), 256 x 256.
 - Names and descriptions are in `../STEAM.md`.
 
@@ -31,7 +31,7 @@ The 8 screenshots, in the order I would show them: golden-hour camp, camp at nig
 
 ## What is still needed
 
-- [ ] Icons for the three newest achievements, `DOOR_OPEN`, `HOARD` and `LIGHTHOUSE` (both the earned and the locked version).
+- [ ] Icons (both the earned and the locked version) for the 34 achievements that have none yet: `DOOR_OPEN`, `HOARD`, `LIGHTHOUSE`, `STARGAZER`, the skimming and surfing ones (`SKIM`, `SKIM_5`, `SKIM_10`, `SURF_RIDE`, `SURF_LONG`, `SURF_TUBE`, `SURF_DUCK`, `SURF_QUIVER`) and the 22 added with them (`JEWEL`, `RECYCLE`, `TOP_TIER`, `KITE`, `PHOTO`, `MONTH`, `BOOK`, `CASTLE_GRAND`, `COCONUT`, `GULL`, `SHARK`, `BOUNTY`, `DOG_LOST`, `CART`, `DOLPHINS`, `LAGOON`, `EMBER`, `FISH_FIRST`, `FISH_25`, `GOLDFISH`, `AQUARIUM_ALL`, `GILDED`).
 - [ ] A trailer (optional but strongly recommended): 30 to 60 seconds. A good plan: dig and clean, the camp at night, the boat to the island, diving with the turtle and octopus, the underground door, and the title. You can record gameplay with OBS; I can also set up a free-roaming camera mode to make a smooth fly-through if you want.
 - [ ] The App ID (when your Steamworks account is approved) and the achievements created on Steam.
 - [ ] Steam Auto-Cloud turned on (see `../STEAM.md`, step 4).

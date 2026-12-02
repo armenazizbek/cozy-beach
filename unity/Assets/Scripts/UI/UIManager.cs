@@ -167,6 +167,8 @@ public class UIManager
     private UiNode cross;
     private UiNode drawbar;
     private UiNode drawFill;
+    private UiNode score, scoreBig, scoreSub;
+    private string scoreShown;
     private UiCanvas binoc = new UiCanvas("binoc hidden");
     private UiCanvas binocText = new UiCanvas("binoc-text hidden");
     private string binocFrameKey = "";
@@ -175,6 +177,8 @@ public class UIManager
     private string finderKey = "";
     /// <summary>the white flash as a photo is taken</summary>
     private UiNode flashEl;
+    private UiNode underTint;
+    private double underShown = -1;
     private double flashAt = -1;
 
     /// <summary>The zoom and distance under the binoculars, on a small canvas of its own (see setBinoculars).</summary>
@@ -234,9 +238,13 @@ public class UIManager
         var parts = Ux.LoadAll("Hud");
         UiNode find(string n) => Ux.Find(parts, n);
         this.flashEl = find("flash");
+        this.underTint = find("underTint");
         this.cross = find("cross");
         this.drawbar = find("drawbar");
         this.drawFill = find("drawFill");
+        this.score = find("score");
+        this.scoreBig = find("scoreBig");
+        this.scoreSub = find("scoreSub");
         this.prompt = find("prompt");
         this.promptText = find("promptText");
         this.prompt2 = find("prompt2");
@@ -982,6 +990,7 @@ public class UIManager
         wrap.Must("fill").ve.style.width = UnityEngine.UIElements.Length.Percent((float)(list.Count > 0 ? JS.Round(done * 100.0 / list.Count) : 0));
         wrap.Must("count").Text = Loc.F("ach.count", done, list.Count);
         var grid = wrap.Must("list");
+        achList = grid;
         foreach (var a in list)
         {
             var row = Ux.Load("AchievementRow");
@@ -997,6 +1006,14 @@ public class UIManager
     }
 
     public void showAchievements(IList<AchView> list) => this.showAchievements(list.Cast<AchievementItem>().ToList());
+
+    private UiNode achList;
+
+    /// <summary>For the -autoshot-ach test: scrolls the open achievements list.</summary>
+    internal void smokeScrollAchievements(double y)
+    {
+        if (achList != null) achList.ScrollTop = y;
+    }
 
     /// <summary>The credits: who made the game. Opened from the main menu.</summary>
     public void showCredits()
@@ -1738,6 +1755,44 @@ public class UIManager
         this.drawbar.Toggle("hidden", p <= 0.001);
         this.drawFill.ve.style.width = UnityEngine.UIElements.Length.Percent((float)JS.Round(p * 100));
     }
+
+    /// <summary>
+    /// The counter over the view: a big number and a line under it (a stone's skips, a ride's seconds). Null hides it. When the
+    /// big text changes it swells for a moment, so each skip is felt.
+    /// </summary>
+    public void setScore(string big, string sub = null)
+    {
+        bool on = !string.IsNullOrEmpty(big);
+        if (on)
+        {
+            if (big != this.scoreShown)
+            {
+                this.scoreBig.Text = big;
+                if (this.scoreShown != null)
+                {
+                    this.score.AddClass("pop");
+                    GameTimers.After(120, () => this.score.RemoveClass("pop"));
+                }
+            }
+            this.scoreSub.Text = sub ?? "";
+            this.scoreSub.Toggle("hidden", string.IsNullOrEmpty(sub));
+        }
+        this.scoreShown = on ? big : null;
+        this.score.Toggle("on", on);
+    }
+
+    /// <summary>A blue-green veil over the view while the eye is under the water (a duck dive, a wipeout), 0 for none.</summary>
+    public void setUnderTint(double a)
+    {
+        a = Math.Round(a * 50) / 50;
+        if (a == this.underShown) return;
+        this.underShown = a;
+        this.underTint.ve.style.opacity = (float)a;
+        this.underTint.Toggle("hidden", a <= 0);
+    }
+
+    /// <summary>For the tests: what the counter over the view says now, or "" when it is hidden.</summary>
+    internal string ScoreNow => this.scoreShown == null ? "" : this.scoreShown + (string.IsNullOrEmpty(this.scoreSub.FullText) ? "" : " / " + this.scoreSub.FullText);
 
     public void setCrosshair(bool on)
     {

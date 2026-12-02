@@ -585,6 +585,49 @@ public class Underwater
 
     private Fish golden;
 
+    /// <summary>
+    /// Somewhere worth a moment's look (a surfer's wipeout): a few metres from where the most fish are about, a little above
+    /// them and under the surface, facing them. The eye, and the yaw and pitch that look at the fish.
+    /// </summary>
+    public (double x, double y, double z, double yaw, double pitch) lookout()
+    {
+        Fish best = null;
+        double bestScore = double.NegativeInfinity;
+        foreach (var f in fish)
+        {
+            if (!f.alive || f.gold) continue;
+            int near = 0;
+            foreach (var g in fish) if (g.alive && JS.Hypot(g.x - f.x, g.z - f.z, g.y - f.y) < 9) near++;
+            // most company, and not too deep to see from just under the surface
+            double score = near + f.y * 0.25 + JS.Random() * 1.5;
+            if (score > bestScore)
+            {
+                bestScore = score;
+                best = f;
+            }
+        }
+        if (best == null) return (UW.x, -1.6, UW.z + 30, Math.PI, -0.2);
+        double a = JS.Random() * Math.PI * 2;
+        double ex = best.x + Math.Sin(a) * 5.5, ez = best.z + Math.Cos(a) * 5.5;
+        double ey = Math.Max(floorAt(ex, ez) + 1.2, Math.Min(UW_SURFACE - 1.3, best.y + 2.2));
+        double yaw = Math.Atan2(-(best.x - ex), -(best.z - ez));
+        double pitch = Math.Max(-0.7, Math.Min(0.2, Math.Atan2(best.y - ey, 5.5)));
+        return (ex, ey, ez, yaw, pitch);
+    }
+
+    /// <summary>The churn of a wave going over: a cloud of bubbles all round this point, rising.</summary>
+    public void churn(THREE.Vector3 at, int n = 70)
+    {
+        for (int i = 0; i < n; i++)
+        {
+            bubbles.emit(
+                new THREE.Vector3(at.x + (JS.Random() - 0.5) * 3.2, at.y + (JS.Random() - 0.7) * 2.2, at.z + (JS.Random() - 0.5) * 3.2),
+                new THREE.Vector3((JS.Random() - 0.5) * 0.8, 0.6 + JS.Random() * 1.2, (JS.Random() - 0.5) * 0.8),
+                1.4 + JS.Random() * 1.4,
+                bubbleColor);
+        }
+    }
+
     /// <summary>Where the golden fish is right now, or null once it has been caught (the -autoshot-fish test).</summary>
     public THREE.Vector3 goldAt() => golden != null && golden.alive ? new THREE.Vector3(golden.x, golden.y, golden.z) : null;
 

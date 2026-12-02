@@ -16,6 +16,8 @@ public class CampHooks
     public Action<string> onAssembled;
     public Action onLuxury;
     public Action<string> toast;
+    /// <summary>a board has been chosen from the rack: paddle out on it</summary>
+    public Action<string> onSurf;
 }
 
 public class CampModal
@@ -107,6 +109,8 @@ public class CampModal
     /// <summary>Moves to the next page along (a controller's bumpers).</summary>
     public void stepTab(int dir)
     {
+        // the surfboard rack is a page of its own, with no others beside it
+        if (this.tab == "surf") return;
         var ids = TABS.Select(t => t[0]).Where(id => id != "luxury" || this.state.data.hoardTaken).ToList();
         this.tab = ids[(ids.IndexOf(this.tab) + dir + ids.Count) % ids.Count];
         this.audio.ui();
@@ -143,6 +147,12 @@ public class CampModal
     private void paint()
     {
         this.tabs.Clear();
+        if (this.tab == "surf")
+        {
+            this.body.Clear();
+            this.renderSurf();
+            return;
+        }
         // the tabs wrap between the two keys that turn the pages
         var tabWrap = new UiNode("div");
         tabWrap.ClassName = "tabs-wrap";
@@ -178,6 +188,7 @@ public class CampModal
             case "photos": this.renderPhotos(); break;
             case "aquarium": this.renderAquarium(); break;
         }
+        return;
     }
 
     private UiNode p(string text, string cls = "")
@@ -362,6 +373,44 @@ public class CampModal
         section(Loc.T("camp.aq.reef_title"), this.state.data.ownsNet ? Loc.T("camp.aq.reef_owned") : Loc.T("camp.aq.reef_buy"), Catches.REEF);
         section(Loc.T("camp.aq.gold_title"), Loc.T("camp.aq.gold_desc"), new[] { Catches.GOLD });
         section(Loc.T("camp.aq.floor_title"), Loc.T("camp.aq.floor_desc"), Catches.ANIMALS);
+    }
+
+    /// <summary>The surfboard rack: the three boards, how each one handles, and a button to paddle out on it.</summary>
+    private void renderSurf()
+    {
+        var d = this.state.data;
+        var h = new UiNode("h3");
+        h.Text = "🌊 " + Loc.T("camp.surf.title");
+        this.body.Add(h, this.p(Loc.T("camp.surf.intro")));
+        // out of three, as plain text: the fonts draw it everywhere (the round dots would go to the emoji sheet)
+        string dots(int n) => $"{n}/3";
+        var grid = new UiNode("div");
+        grid.ClassName = "section";
+        foreach (var b in Surfing.BOARDS)
+        {
+            var id = b.id;
+            var c = new UiNode("div");
+            bool ridden = d.surfBoards != null && d.surfBoards.Contains(id);
+            c.ClassName = $"ucell {(ridden ? "owned" : "")}";
+            var name = new UiNode("b");
+            name.Text = Loc.T("surfboard." + id + ".name", b.name);
+            c.Add(
+                name,
+                this.p(Loc.T("surfboard." + id + ".desc"), "faint"),
+                this.p($"{Loc.T("camp.surf.paddle")} {dots(b.dotsPaddle)} · {Loc.T("camp.surf.turn")} {dots(b.dotsTurn)} · {Loc.T("camp.surf.speed")} {dots(b.dotsSpeed)}", "tag"),
+                this.btn("🌊 " + Loc.T("camp.surf.go"), () => this.hooks.onSurf?.Invoke(id), "small")
+            );
+            grid.Add(this.pictured(c, "board_" + id));
+        }
+        this.body.Add(grid);
+        // how it has gone so far
+        var stats = new UiNode("div");
+        stats.ClassName = "list";
+        stats.Add(this.row(Loc.T("camp.surf.best_ride"), d.surfBestRide > 0 ? Loc.F("camp.surf.seconds", d.surfBestRide.ToString("0.0", Loc.Culture)) : "—"));
+        stats.Add(this.row(Loc.T("camp.surf.best_tube"), d.surfBestTube > 0 ? Loc.F("camp.surf.seconds", d.surfBestTube.ToString("0.0", Loc.Culture)) : "—"));
+        stats.Add(this.row(Loc.T("camp.surf.waves"), d.surfRides.ToString()));
+        stats.Add(this.row(Loc.T("camp.surf.ducks"), d.surfDucks.ToString()));
+        this.body.Add(stats, this.p(Loc.Hint("camp.surf.how"), "faint"));
     }
 
     /// <summary>The camera's album: every photo, newest first, to look at, pin to the board by the fire, or throw away.</summary>
@@ -793,6 +842,8 @@ public class CampModal
             this.state.data.ownsRod, Catches.ROD_COST, () => this.state.buyRod(), Loc.T("shop.rod.bought"));
         var netCell = gearCell("net", Loc.T("shop.net.name"), Loc.T("shop.net.desc"),
             this.state.data.ownsNet, Catches.NET_COST, () => this.state.buyNet(), Loc.T("shop.net.bought"));
+        var kiteCell = gearCell("kite", Loc.T("shop.kite.name"), Loc.T("shop.kite.desc"),
+            this.state.data.ownsKite, KITE_COST, () => this.state.buyKite(), Loc.T("shop.kite.bought"));
         var boneCell = new UiNode("div");
         boneCell.ClassName = "ucell";
         var boneName = new UiNode("b");
@@ -824,7 +875,7 @@ public class CampModal
         this.pictured(diveCell, "dive");
         this.pictured(boneCell, "bone");
         this.pictured(cell, "gun");
-        fun.Add(fh, keyCell, boatCell, bowCell, flagCell, bucketCell, rodCell, diveCell, netCell);
+        fun.Add(fh, keyCell, boatCell, bowCell, flagCell, bucketCell, kiteCell, rodCell, diveCell, netCell);
         foreach (var dc in decorCells) fun.Add(dc);
         fun.Add(boneCell, cell);
         this.body.Add(fun);

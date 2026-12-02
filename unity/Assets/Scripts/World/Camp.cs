@@ -727,6 +727,9 @@ public class Camp
             g.position.set(8.6, 0, -0.4);
             g.rotation.y = -0.9;
             addExtra("surf", g, new[] { (8.6, -0.4, 0.8) });
+            // the rack is where a board is taken down to go surfing: walked up to like the camp's other props once it is bought
+            mark(g, "surf", 1.3, 1.0);
+            clickables.Remove(g);
         }
 
         // tiki torches
@@ -1026,6 +1029,12 @@ public class Camp
         bool has = clickables.Contains(signGroup);
         if (sign && !has) clickables.Add(signGroup);
         if (!sign && has) clickables.Remove(signGroup);
+        if (extras.TryGetValue("surf", out var rack))
+        {
+            bool surf = owned.Contains("surf"), listed = clickables.Contains(rack.group);
+            if (surf && !listed) clickables.Add(rack.group);
+            if (!surf && listed) clickables.Remove(rack.group);
+        }
         void set(string key, bool on)
         {
             foreach (var s in decorSolids[key])

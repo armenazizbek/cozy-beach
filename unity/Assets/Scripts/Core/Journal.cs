@@ -344,6 +344,30 @@ public static class Journal
         },
         new JournalPage
         {
+            id = "kite_up",
+            group = "Journeys",
+            icon = "🏕️",
+            title = "A Kite Over Camp",
+            text = "Tied to a stake at the edge of camp, the kite leans on the sea breeze all day and most of the night. You can find your way home from anywhere on the beach now: just look up.",
+        },
+        new JournalPage
+        {
+            id = "surf_first",
+            group = "Journeys",
+            icon = "🏝️",
+            title = "Standing Up",
+            text = "Paddle, paddle, and then the sea itself picked the board up. One clumsy scramble later you were standing, and the wave was running along beside you, glassy and green and in no hurry at all. It set you down in the shallows like it had done this before.",
+        },
+        new JournalPage
+        {
+            id = "skim_first",
+            group = "Journeys",
+            icon = "🌊",
+            title = "Skipping Stones",
+            text = "Low and flat, a flick of the wrist, and the stone ran out across the water: once, twice, three times, each hop a little quicker than the last. Then a ring on the water, and nothing. You found yourself looking for another flat one.",
+        },
+        new JournalPage
+        {
             id = "castle_grand",
             group = "Journeys",
             icon = "🚩",

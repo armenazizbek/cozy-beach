@@ -1606,6 +1606,208 @@ public class AutoShot : MonoBehaviour
             yield return Wait(0.5f);
         }
 
+        // -autoshot-skim: the piles of flat stones at the water's edge, a stone in the hand, and throws of every kind
+        if (Array.IndexOf(Environment.GetCommandLineArgs(), "-autoshot-skim") >= 0)
+        {
+            Debug.Log("[AutoShot] skim spot: " + game.smokeTestSkimSpot(1));
+            yield return Wait(1.5f);
+            yield return Shot("34-skim-pile.png");
+            game.smokeTestPickStone();
+            game.smokeTestLook(Math.PI, -0.02);
+            yield return Wait(1);
+            yield return Shot("34-skim-hand.png");
+            game.smokeTestWind(0.8);
+            yield return Wait(0.35f);
+            yield return Shot("34-skim-wind.png");
+            Debug.Log("[AutoShot] skim hint while winding: " + game.smokeTestHint());
+            // a good throw, photographed while it skips, then each kind of throw for the log
+            var throws = new (double power, double pitch, string name)[]
+            {
+                (1, -0.02, "full and level"), (0.97, 0.0, "full, flat"), (0.6, -0.02, "medium"), (0.25, -0.02, "weak"),
+                (1, 0.3, "too high"), (1, -0.65, "into the sand"), (1, 0.08, "a little up"), (0.9, -0.1, "a little down"),
+            };
+            for (int i = 0; i < throws.Length; i++)
+            {
+                var (power, pitch, name) = throws[i];
+                // a fresh stone comes to hand once the last one has stopped
+                float waitT0 = Now;
+                while (!game.smokeTestSkim().Contains("ready True") && Now - waitT0 < 8) yield return Wait(0.1f);
+                game.smokeTestThrow(power, pitch);
+                if (i == 0)
+                {
+                    yield return Wait(0.55f);
+                    yield return Shot("34-skim-flying.png");
+                }
+                float st0 = Now;
+                while (game.smokeTestSkim().StartsWith("fly") || game.smokeTestSkim().StartsWith("sink"))
+                {
+                    if (Now - st0 > 10) break;
+                    yield return Wait(0.05f);
+                }
+                Debug.Log($"[AutoShot] skim throw '{name}' (power {power}, pitch {pitch}): {game.smokeTestSkim()}");
+                if (i == 0)
+                {
+                    yield return Wait(0.2f);
+                    yield return Shot("34-skim-result.png");
+                }
+            }
+        }
+
+        // -autoshot-kite: the kite over the camp, from the camp and from down the beach
+        if (Array.IndexOf(Environment.GetCommandLineArgs(), "-autoshot-kite") >= 0)
+        {
+            Debug.Log("[AutoShot] kite: " + game.smokeTestKite(true, "camp"));
+            yield return Wait(2.5f);
+            yield return Shot("35-kite-camp.png");
+            game.smokeTestKite(true, "beach");
+            yield return Wait(2);
+            yield return Shot("35-kite-beach.png");
+            game.smokeTestOpen("camp:upgrades");
+            yield return Wait(1);
+            game.campModal.smokeScroll(900);
+            yield return Wait(1);
+            yield return Shot("35-kite-shop.png");
+            game.smokeTestClose("camp:upgrades");
+            yield return Wait(0.5f);
+        }
+
+        // -autoshot-ach: the newer achievements: a real shot at a gull pays a bounty and earns its one, then the journal pages
+        // and the counters earn the rest, and the list is shown
+        if (Array.IndexOf(Environment.GetCommandLineArgs(), "-autoshot-ach") >= 0)
+        {
+            Debug.Log("[AutoShot] achievements before: " + game.smokeTestAchievements("status"));
+            Debug.Log("[AutoShot] " + game.smokeTestShootBird(false));
+            yield return Wait(1);
+            Debug.Log("[AutoShot] after the shot: " + game.smokeTestAchievements("status"));
+            Debug.Log("[AutoShot] after the pages: " + game.smokeTestAchievements("pages"));
+            yield return Wait(0.5f);
+            Debug.Log("[AutoShot] after the counts: " + game.smokeTestAchievements("counts"));
+            yield return Wait(1);
+            game.smokeTestAchievements();
+            yield return Wait(1);
+            game.ui.smokeScrollAchievements(99999);
+            yield return Wait(0.5f);
+            yield return Shot("36-achievements-end.png");
+            UIManager.removeFirst("achievements");
+        }
+
+        // -autoshot-surf: the rack, the board picker, and out on the water: whitewater, a duck dive, a wave caught and ridden
+        if (Array.IndexOf(Environment.GetCommandLineArgs(), "-autoshot-surf") >= 0)
+        {
+            Debug.Log("[AutoShot] at the rack: " + game.smokeTestRack());
+            yield return Wait(1.5f);
+            yield return Shot("33-rack.png");
+            game.smokeTestOpen("camp:surf");
+            yield return Wait(1.2f);
+            yield return Shot("33-rack-page.png");
+            game.smokeTestSurfStart("fish");
+            yield return Wait(2.5f);
+            Debug.Log("[AutoShot] surf start: " + game.smokeTestSurf());
+            yield return Shot("33-surf-start.png");
+            // a wall of whitewater rolls in: first watched coming, then dived under
+            Debug.Log("[AutoShot] whitewater: " + game.smokeTestSurf("wave:24:1"));
+            float st0 = Now;
+            while (Now - st0 < 8 && !game.smokeTestSurf().Contains("cue dive")) yield return Wait(0.1f);
+            yield return Wait(0.6f);
+            yield return Shot("33-surf-whitewater.png");
+            Debug.Log("[AutoShot] dive cue: " + game.smokeTestSurf("dive:1"));
+            yield return Wait(0.5f);
+            yield return Shot("33-surf-duck.png");
+            st0 = Now;
+            while (Now - st0 < 6 && !game.smokeTestSurf().Contains("ducks 1")) yield return Wait(0.1f);
+            Debug.Log("[AutoShot] after the duck dive: " + game.smokeTestSurf("dive:0"));
+            yield return Wait(1.5f);
+            // the same again without diving: knocked off
+            game.smokeTestSurf("wave:16:1");
+            st0 = Now;
+            while (Now - st0 < 8 && !game.smokeTestSurf().StartsWith("wipe")) yield return Wait(0.1f);
+            yield return Wait(0.4f);
+            yield return Shot("33-surf-wipe.png");
+            Debug.Log("[AutoShot] wiped out: " + game.smokeTestSurf());
+            // a moment later, under the water with the fish, once the churn has cleared
+            yield return Wait(1.8f);
+            yield return Shot("33-surf-wipe-under.png");
+            st0 = Now;
+            while (Now - st0 < 6 && game.smokeTestSurf().StartsWith("wipe")) yield return Wait(0.1f);
+            yield return Wait(1);
+            Debug.Log("[AutoShot] back on the inside: " + game.smokeTestSurf());
+            // out back, facing the beach, a clean wave coming up behind: paddle, catch it, stand and ride it along
+            for (int ride = 0; ride < 3; ride++)
+            {
+                game.smokeTestSurf("place:" + (34 + ride * 3).ToString(System.Globalization.CultureInfo.InvariantCulture) + ":108:0");
+                game.smokeTestSurf("wave:14:0:-9");
+                game.smokeTestSurf("fwd:0");
+                game.smokeTestSurf("turn:0");
+                yield return Wait(0.3f);
+                if (ride == 0)
+                {
+                    game.smokeTestSurf("look:3.1:0.05");
+                    yield return Wait(0.6f);
+                    yield return Shot("33-surf-wave-behind.png");
+                    game.smokeTestSurf("look:0:-0.05");
+                }
+                game.smokeTestSurf("fwd:1");
+                st0 = Now;
+                while (Now - st0 < 10 && !game.smokeTestSurf().StartsWith("catch")) yield return Wait(0.05f);
+                Debug.Log($"[AutoShot] ride {ride} catch: " + game.smokeTestSurf());
+                if (ride == 0) yield return Shot("33-surf-catch.png");
+                if (ride == 2) yield return Wait(0.3f);
+                game.smokeTestSurf("stand");
+                game.smokeTestSurf("fwd:null");
+                game.smokeTestSurf("turn:null");
+                // ride as a player would: a safe line on the first, right in the curl on the second, the third left to drift
+                game.smokeTestSurf(ride == 0 ? "auto:4" : ride == 1 ? "auto:0.2" : "auto:null");
+                float rideT0 = Now;
+                bool shotRide = false, shotFace = false, shotCurl = false;
+                while (Now - rideT0 < 25)
+                {
+                    string st = game.smokeTestSurf();
+                    if (!st.StartsWith("ride")) break;
+                    if (ride == 0 && !shotRide && Now - rideT0 > 1.5f)
+                    {
+                        shotRide = true;
+                        yield return Shot("33-surf-ride.png");
+                    }
+                    if (ride == 0 && !shotFace && Now - rideT0 > 3f)
+                    {
+                        shotFace = true;
+                        game.smokeTestSurf("look:-1.3:0.05");
+                        yield return Wait(0.1f);
+                        yield return Shot("33-surf-face.png");
+                        game.smokeTestSurf("look:0:-0.22");
+                    }
+                    if (ride == 1 && !shotCurl && st.Contains("tube") && !st.Contains("tube 0.0s"))
+                    {
+                        shotCurl = true;
+                        game.smokeTestSurf("look:-0.6:0.1");
+                        yield return Wait(0.05f);
+                        yield return Shot("33-surf-curl.png");
+                        game.smokeTestSurf("look:0:-0.22");
+                    }
+                    if ((int)((Now - rideT0) * 2) % 3 == 0) Debug.Log($"[AutoShot] ride {ride} at {Now - rideT0:0.0}s: " + st);
+                    yield return Wait(0.5f);
+                }
+                game.smokeTestSurf("auto:null");
+                Debug.Log($"[AutoShot] ride {ride} ended: " + game.smokeTestSurf());
+                if (ride == 0) yield return Shot("33-surf-ride-end.png");
+                // until the fade has taken the rider back to the inside (a wipeout spends a while under the water first)
+                st0 = Now;
+                while (Now - st0 < 6 && (game.smokeTestSurf().StartsWith("wipe") || game.smokeTestSurf().StartsWith("done"))) yield return Wait(0.1f);
+                yield return Wait(1);
+            }
+            game.smokeTestSurf("fwd:null");
+            game.smokeTestSurf("turn:null");
+            game.smokeTestSurfLeave();
+            yield return Wait(1.5f);
+            Debug.Log("[AutoShot] back on the beach: " + game.smokeTestWhere());
+            yield return Shot("33-surf-back.png");
+            game.smokeTestOpen("camp:surf");
+            yield return Wait(1);
+            yield return Shot("33-rack-page-after.png");
+            game.smokeTestClose("camp:surf");
+            yield return Wait(0.5f);
+        }
+
         // -autoshot-brush: the cleaning bench at each cleaning tier; each tier has its own brush
         if (Array.IndexOf(Environment.GetCommandLineArgs(), "-autoshot-brush") >= 0)
         {

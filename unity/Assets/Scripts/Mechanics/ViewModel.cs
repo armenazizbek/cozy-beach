@@ -128,6 +128,18 @@ public class ViewModel
     private readonly THREE.Group rod = new THREE.Group(), net = new THREE.Group();
     /// <summary>sits at the very tip of the rod; the fishing line starts here</summary>
     public readonly THREE.Object3D rodTip = new THREE.Object3D();
+    /// <summary>a flat stone for skimming (tool 12): the arm swings back as it winds up and sweeps forward as it lets go</summary>
+    private readonly THREE.Group stone = new THREE.Group(), stoneSwing = new THREE.Group();
+    private THREE.Mesh stoneHeld;
+    /// <summary>where the stone leaves the hand, for the throw to start from</summary>
+    public readonly THREE.Object3D stoneHand = new THREE.Object3D();
+    private double stoneWind = 0, stoneThrowT = 0, stoneWindAtRelease = 0;
+    private bool stoneInHand = true;
+    /// <summary>lying on a surfboard (tool 13): two bare arms stroking the water in turn, or holding the rails for a duck dive</summary>
+    private readonly THREE.Group paddleArms = new THREE.Group();
+    private readonly THREE.Mesh[] paddleFore = new THREE.Mesh[2], paddleHand = new THREE.Mesh[2];
+    private double paddlePhase = 0, paddleRate = 0;
+    private bool paddleGrip = false;
 
     public ViewModel()
     {
@@ -142,7 +154,9 @@ public class ViewModel
         buildHarpoon();
         buildRod();
         buildNet();
-        root.add(detector, trowel, gun, binoc, photoCam, bow, flag, bucket, harpoon, rod, net);
+        buildStone();
+        buildPaddleArms();
+        root.add(detector, trowel, gun, binoc, photoCam, bow, flag, bucket, harpoon, rod, net, stone, paddleArms);
         group.add(root);
         group.traverse(o => { if (o is THREE.Mesh m) m.frustumCulled = false; });
         buildProxy();
@@ -863,6 +877,68 @@ public class ViewModel
         g.visible = false;
     }
 
+    /// <summary>
+    /// A flat stone pinched in the right hand, low and out to the side as for a sidearm throw. The arm swings from a pivot near
+    /// the shoulder, so winding up draws it back and out of view a little, and the throw sweeps it across.
+    /// </summary>
+    private void buildStone()
+    {
+        var g = stone;
+        // the pivot sits behind and below the right of the view; the arm hangs in front of it
+        stoneSwing.position.set(0.5, -0.7, 0.25);
+        g.add(stoneSwing);
+        var inner = new THREE.Group();
+        inner.position.set(-0.5, 0.7, -0.25);
+        stoneSwing.add(inner);
+        // held as the flag pole is, low on the right; the stone sits flat on top of the fist, pinched by the thumb
+        var grip = v(0.3, -0.36, -0.56);
+        var up = v(0, 1, -0.12).normalize();
+        stoneHeld = new THREE.Mesh(new THREE.SphereGeometry(1, 16, 10), new THREE.MeshStandardMaterial { color = 0x8d8a84, roughness = 0.7 });
+        stoneHeld.scale.set(0.045, 0.012, 0.036);
+        stoneHeld.position.copy(grip).addScaledVector(up, 0.045);
+        stoneHeld.rotation.set(0.1, 0.5, -0.12);
+        inner.add(stoneHeld);
+        stoneHand.position.copy(stoneHeld.position);
+        inner.add(stoneHand);
+        armOn(inner, grip, up, v(0.66, -0.95, 0.2), 1, 0.012);
+        g.visible = false;
+    }
+
+    /// <summary>Two forearms and hands, posed every frame as they stroke (see update).</summary>
+    private void buildPaddleArms()
+    {
+        for (int i = 0; i < 2; i++)
+        {
+            paddleFore[i] = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.046, 1, 12), SKIN);
+            paddleHand[i] = new THREE.Mesh(new THREE.SphereGeometry(0.048, 12, 9), SKIN);
+            paddleHand[i].scale.set(1, 0.55, 1.35);
+            paddleArms.add(paddleFore[i], paddleHand[i]);
+        }
+        paddleArms.visible = false;
+    }
+
+    /// <summary>Paddling: `rate` how hard (0 still, 1 flat out); `grip` both hands forward on the rails, for a duck dive.</summary>
+    public void setPaddle(double rate, bool grip)
+    {
+        paddleRate = Math.Max(0, rate);
+        paddleGrip = grip;
+    }
+
+    /// <summary>How far the stone is wound up, 0..1 (held down), for the arm to draw back.</summary>
+    public void setStoneWind(double w) => stoneWind = Math.Max(0, Math.Min(1, w));
+
+    /// <summary>The stone has left the hand: the arm sweeps through and comes back empty.</summary>
+    public void throwStone()
+    {
+        stoneWindAtRelease = stoneWind;
+        stoneWind = 0;
+        stoneThrowT = 1;
+        stoneInHand = false;
+    }
+
+    /// <summary>A fresh stone in the hand (true), or the hand empty (false).</summary>
+    public void setStoneInHand(bool on) => stoneInHand = on;
+
     /// <summary>A diver's hand net: a short pole, a steel hoop and a soft bag of netting trailing from it.</summary>
     private void buildNet()
     {
@@ -1264,6 +1340,8 @@ public class ViewModel
         harpoon.visible = n == 9;
         rod.visible = n == 10;
         net.visible = n == 11;
+        stone.visible = n == 12;
+        paddleArms.visible = n == 13;
         group.visible = n != 0 && !((n == 5 || n == 3) && raised);
     }
 
@@ -1303,6 +1381,52 @@ public class ViewModel
         if (tool == 4 || tool == 9) root.position.z += kickT * 0.08;
         root.rotation.z = Math.Cos(bob * 0.5) * 0.01 * sw * amp;
 
+        if (tool == 13)
+        {
+            // each arm reaches forward, pulls back through the water and swings forward over it again, half a stroke behind
+            // the other; resting, they float at the sides
+            paddlePhase += dt * (1.2 + paddleRate * 3.4) * (paddleRate > 0.05 ? 1 : 0.15);
+            for (int i = 0; i < 2; i++)
+            {
+                int sx = i == 0 ? 1 : -1;
+                double th = paddlePhase + i * Math.PI;
+                var hand = paddleGrip
+                    ? v(sx * 0.2, -0.42, -0.62)
+                    : paddleRate > 0.05
+                        ? v(sx * 0.3, -0.52 - 0.12 * Math.Sin(th), -0.32 - 0.4 * Math.Cos(th))
+                        : v(sx * 0.36, -0.58 + Math.Sin(clock * 1.3 + i) * 0.015, -0.35);
+                var shoulder = v(sx * 0.2, -0.36, 0.16);
+                var dir = hand.clone().sub(shoulder);
+                double len = dir.length();
+                var fore = paddleFore[i];
+                fore.position.copy(shoulder).add(hand).multiplyScalar(0.5);
+                fore.scale.set(1, len, 1);
+                fore.quaternion.setFromUnitVectors(Y, dir.multiplyScalar(1 / Math.Max(1e-5, len)));
+                paddleHand[i].position.copy(hand);
+                paddleHand[i].quaternion.copy(fore.quaternion);
+            }
+        }
+        if (tool == 12)
+        {
+            // wound up: drawn back and out to the right; let go: a quick sweep across to the left, then back to rest
+            double ry, rz;
+            if (stoneThrowT > 0)
+            {
+                stoneThrowT = Math.Max(0, stoneThrowT - dt / 0.55);
+                double k = 1 - stoneThrowT;
+                double from = -0.6 * stoneWindAtRelease;
+                ry = k < 0.3 ? from + (0.9 - from) * Math.Sin(k / 0.3 * Math.PI / 2) : 0.9 * (1 - (k - 0.3) / 0.7);
+                rz = k < 0.3 ? 0.25 * stoneWindAtRelease * (1 - k / 0.3) : 0;
+            }
+            else
+            {
+                // drawn back and out to the right (a turn the other way about the pivot behind the shoulder)
+                ry = -0.6 * stoneWind;
+                rz = 0.25 * stoneWind;
+            }
+            stoneSwing.rotation.set(-0.1 * stoneWind, ry, rz);
+            stoneHeld.visible = stoneInHand && stoneThrowT <= 0.001;
+        }
         proxy.position.copy(feet);
         proxy.rotation.y = yaw;
         proxyHead.rotation.x = pitch;

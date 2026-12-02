@@ -4,7 +4,7 @@ What the game already does for Steam, and what is left to do on Steam's side.
 
 ## What is built in
 
-- **Achievements.** 37 achievements, listed at the bottom. The game keeps its own list (the Achievements button on the main and pause menus). The Unity build uses Steamworks.NET (`Core/SteamService.cs`): when Steam is running, every achievement already earned is unlocked on Steam at start and new ones as they happen. It also pauses the game when the Steam overlay opens, opens Steam's on-screen keyboard for the save name on a controller, and adds saved photos to the Steam screenshot library. Outside Steam it works the same, without any Steam features.
+- **Achievements.** 67 achievements, listed at the bottom. The game keeps its own list (the Achievements button on the main and pause menus). The Unity build uses Steamworks.NET (`Core/SteamService.cs`): when Steam is running, every achievement already earned is unlocked on Steam at start and new ones as they happen. It also pauses the game when the Steam overlay opens, opens Steam's on-screen keyboard for the save name on a controller, and adds saved photos to the Steam screenshot library. Outside Steam it works the same, without any Steam features.
 - **Cloud saves.** Every save, the autosave and the achievement list are plain `.json` files in a `saves` folder inside the game's user-data folder, which Steam can copy to the cloud (see step 4).
 
 ## Steps on Steam's side
@@ -69,3 +69,33 @@ What the game already does for Steam, and what is left to do on Steam's side.
 | `DOOR_OPEN` | High Noon | Open the great door. (secret) |
 | `HOARD` | The Marigold’s Gold | Find the lost gold. (secret) |
 | `STARGAZER` | Stargazer | Find every constellation through the telescope on Lagoon Cay. |
+| `SKIM` | Plink | Skip a stone across the water. |
+| `SKIM_5` | Five Hops | Skip one stone five times. |
+| `SKIM_10` | Stone Whisperer | Skip one stone ten times. |
+| `SURF_RIDE` | Hang Loose | Stand up and ride a wave. |
+| `SURF_LONG` | Long Ride | Ride one wave for ten seconds. |
+| `SURF_TUBE` | Green Room | Ride inside the curl of a breaking wave for a second. |
+| `SURF_DUCK` | Under It All | Duck dive under ten breaking waves. |
+| `SURF_QUIVER` | Quiver | Ride a wave on every board on the rack. |
+| `JEWEL` | Something Shiny | Find something precious. |
+| `RECYCLE` | Tidy Tides | Recycle 50 pieces of beach trash. |
+| `TOP_TIER` | Top of the Line | Upgrade every tool to its best. |
+| `KITE` | Go Fly a Kite | Fly a kite over the camp. |
+| `PHOTO` | Say Cheese | Take a photo. |
+| `MONTH` | A Month by the Sea | Reach day 30. |
+| `BOOK` | Every Page | Fill in every page of the camp journal. |
+| `CASTLE_GRAND` | King of the Castle | Build a sandcastle all the way up, flag and all. |
+| `COCONUT` | Coconut Drop | Shoot a coconut down from a palm. |
+| `GULL` | Feathers Fly | Hit a gull. |
+| `SHARK` | The Grey Fin | Bring down a shark. |
+| `BOUNTY` | Bounty Hunter | Collect 50 bounties with the pistol or the bow. |
+| `DOG_LOST` | Super Sniffer | Let the dog sniff out something somebody lost. |
+| `CART` | Beach Buggy | Take the golf cart for a drive. |
+| `DOLPHINS` | Company at Sea | Have dolphins race alongside the boat. |
+| `LAGOON` | The Ring of Sand | Set foot on Lagoon Cay. |
+| `EMBER` | The Black Rock | Set foot on the black rock. |
+| `FISH_FIRST` | Bite! | Catch a fish from the pier. |
+| `FISH_25` | Regular at the Pier | Land 25 fish with the rod. |
+| `GOLDFISH` | Golden Catch | Net the one golden fish in the sea. |
+| `AQUARIUM_ALL` | Full Tank | Put one of every sea creature in the aquarium. |
+| `GILDED` | All That Glitters | Buy everything made from the captain’s gold. (secret) |

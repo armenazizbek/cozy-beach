@@ -184,6 +184,24 @@ public static class ShopArt
             "<path d='M13 34H39' stroke='#f08a76' stroke-width='2.4'/>" +
             "<path d='M52 8V38' stroke='#e6a91e' stroke-width='3.4' stroke-linecap='round'/><rect x='47' y='5' width='10' height='5' rx='2.5' fill='#e6a91e'/>" +
             "<path d='M45 38H59L57 50C56 54 54 56 52 56C50 56 48 54 47 50Z' fill='#f2c230' stroke='#a07d1f' stroke-width='1.6' stroke-linejoin='round'/>",
+        ["kite"] =
+            // a red and yellow diamond kite on its cross of sticks, with a tail of bows and the line running down to the corner
+            "<path d='M34 4L52 22L34 46L16 22Z' fill='#f2c23a' stroke='#a07d1f' stroke-width='1.6' stroke-linejoin='round'/>" +
+            "<path d='M34 4L52 22L34 22Z' fill='#e0503c'/><path d='M34 22L16 22L34 46Z' fill='#e0503c'/>" +
+            "<path d='M34 4L52 22L34 46L16 22Z' fill='none' stroke='#9a2f1f' stroke-width='1.6' stroke-linejoin='round'/>" +
+            "<path d='M34 4V46M16 22H52' stroke='#6b4a2f' stroke-width='1.4'/>" +
+            "<path d='M34 46C30 50 38 53 33 57C29 60 34 62 31 64' fill='none' stroke='#6b6f75' stroke-width='1'/>" +
+            "<path d='M31 50.5L27 48.5V52.5ZM31 50.5L35 48.5V52.5Z' fill='#2fa8a0'/><path d='M33 57L29 55V59ZM33 57L37 55V59Z' fill='#e0503c'/>" +
+            "<path d='M34 26C20 34 10 46 4 62' fill='none' stroke='#e4e8ec' stroke-width='1.2'/>",
+        ["board_log"] =
+            "<g transform='rotate(-38 32 32)'><path d='M32 3C41 12 43 30 42 46C41 56 37 61 32 61C27 61 23 56 22 46C21 30 23 12 32 3Z' fill='#f2c23a' stroke='#a07d1f' stroke-width='1.6'/>" +
+            "<path d='M32 6V58' stroke='#f6f1e4' stroke-width='2.4'/><path d='M32 52L29 60H35Z' fill='#2a2f36'/></g>",
+        ["board_fish"] =
+            "<g transform='rotate(-38 32 32)'><path d='M32 3C41 12 43 30 42 46C41 56 37 61 32 61C27 61 23 56 22 46C21 30 23 12 32 3Z' fill='#2fa8a0' stroke='#1d6f69' stroke-width='1.6'/>" +
+            "<path d='M32 6V58' stroke='#f6f1e4' stroke-width='2.4'/><path d='M32 52L29 60H35Z' fill='#2a2f36'/></g>",
+        ["board_rocket"] =
+            "<g transform='rotate(-38 32 32)'><path d='M32 3C41 12 43 30 42 46C41 56 37 61 32 61C27 61 23 56 22 46C21 30 23 12 32 3Z' fill='#e8604a' stroke='#9a2f1f' stroke-width='1.6'/>" +
+            "<path d='M32 6V58' stroke='#f6f1e4' stroke-width='2.4'/><path d='M32 52L29 60H35Z' fill='#2a2f36'/></g>",
         ["rod"] =
             "<path d='M8 56L54 8' stroke='#5a3a24' stroke-width='2.6' stroke-linecap='round'/>" +
             "<path d='M8 56L20 43.5' stroke='#2b2f35' stroke-width='5' stroke-linecap='round'/>" +

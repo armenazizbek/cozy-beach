@@ -54,6 +54,12 @@
     },
     "kit": {
       "selfcheck": ["-autoshot-selfcheck"]
+    },
+    "play": {
+      "skim": ["-autoshot-skim"],
+      "kite": ["-autoshot-kite"],
+      "surf": ["-autoshot-surf"],
+      "ach": ["-autoshot-ach"]
     }
   }
 }

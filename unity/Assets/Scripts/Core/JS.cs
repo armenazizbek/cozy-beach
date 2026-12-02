@@ -33,6 +33,19 @@ public static class JS
     /// </summary>
     internal static void SeedThread(int? seed) => threadRng = seed.HasValue ? new Random(seed.Value) : null;
 
+    /// <summary>
+    /// Runs `a` on a random sequence of its own, started from `seed`, and then goes back to the sequence there was. Something
+    /// added to the world that draws a few numbers (moving finds out from under the skimming stones) then leaves every later
+    /// draw as it was, in the game and in the seeded smoke tests.
+    /// </summary>
+    public static void Aside(int seed, Action a)
+    {
+        var was = threadRng;
+        threadRng = new Random(seed);
+        try { a(); }
+        finally { threadRng = was; }
+    }
+
     /// <summary>Math.round(): halves round up (toward +infinity), unlike Math.Round's banker's rounding.</summary>
     public static double Round(double x) => Math.Floor(x + 0.5);
 

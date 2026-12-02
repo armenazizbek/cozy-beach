@@ -20,14 +20,14 @@ Tidefinder is a calm first-person PC game about a long beach, a metal detector a
 
 ## Where things stand
 
-- Steam achievements (35), cloud saves through files, store text and art are prepared. See `STEAM.md`, `steam/STORE_PAGE.md` and `steam/UPLOAD_CHECKLIST.md`.
+- Steam achievements (67), cloud saves through files, store text and art are prepared. See `STEAM.md`, `steam/STORE_PAGE.md` and `steam/UPLOAD_CHECKLIST.md`.
 - Tested on a ROG Ally at 10 W: a flat 60 FPS with the cap on, before the loading screen was added. Shadows and Sharp picture on together fell a few FPS short.
 - The newest build still needs testing on the Ally.
 
 ### Still to do
 
 - Play the full ending on the Ally, and confirm it stays smooth.
-- Make icons for the two newest achievements, `DOOR_OPEN` and `HOARD`.
+- Make icons for the 34 achievements that have none yet (listed in `steam/UPLOAD_CHECKLIST.md`).
 - Consider an Antialiasing setting if the Ally needs more headroom.
 - Polish the view from the cave mouth if it still looks flat.
 

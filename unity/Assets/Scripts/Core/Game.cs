@@ -217,6 +217,48 @@ public class Game
     private bool fishHeld = false;
     private string tankKey = null;
     private readonly THREE.Vector3 rodTipAt = new THREE.Vector3();
+    /// <summary>surfing at the east end of the beach: the waves, the board and the rider (see Mechanics/Surfing.cs)</summary>
+    private readonly Surfing surf = new Surfing();
+    private bool surfing => surf.active;
+    /// <summary>where the player stood before paddling out, for a save made out in the water</summary>
+    private PlayerPose surfReturn = null;
+    /// <summary>the dive button (right-click or LT) is held</summary>
+    private bool surfDive = false;
+    /// <summary>the -autoshot-surf test holds the paddle and the steering here, in place of the keys</summary>
+    private double? surfTestFwd = null, surfTestTurn = null;
+    /// <summary>the rider stood up on the wave now being ridden (so a wipeout after standing still counts the ride)</summary>
+    private bool surfStood = false;
+    /// <summary>
+    /// a wipeout's moment under the water: the land is hidden and the rider tumbles in the world under the sea (the diving
+    /// world, with its reef and fish) until the fade takes them back out; where the eye is there, and how long it has been
+    /// </summary>
+    private bool surfUnder = false;
+    private object surfUnderBg = null;
+    private (double x, double y, double z, double yaw, double pitch) surfUnderAt;
+    private double surfUnderT = 0;
+    /// <summary>under there for a duck dive (just under the surface, held as long as the dive button) rather than a wipeout</summary>
+    private bool surfUnderDuck = false;
+    /// <summary>the board's heading last frame: the view turns with the board and keeps its own look on top</summary>
+    private double surfYawWas = 0;
+    /// <summary>a word over the view for a moment (a duck dive that worked, the end of a ride), and its line under it</summary>
+    private string surfMsg = null, surfMsgSub = null;
+    private double surfMsgT = 0;
+    private bool surfToldLineup = false;
+    /// <summary>the kite from the camper shop, flying over the camp on its line once it is bought</summary>
+    private Kite kite;
+    /// <summary>skimming stones from the water's edge: the piles of flat stones, the stone in flight and the rings it leaves</summary>
+    private readonly Skimming skim = new Skimming();
+    /// <summary>skimming: a flat stone (or the hand that threw it) is out instead of the beach tool</summary>
+    private bool stoneHeld = false;
+    /// <summary>a stone is in the hand, ready to throw (false while the last one is still out on the water)</summary>
+    private bool stoneReady = false;
+    /// <summary>the throw button is held: the strength swells and ebbs until it is let go</summary>
+    private bool stoneWinding = false;
+    private double stoneWindT = 0, stoneCharge = 0;
+    /// <summary>how long the count of the last throw stays up after the stone has stopped</summary>
+    private double skimShowT = 0;
+    /// <summary>the last throw beat the best so far</summary>
+    private bool skimNewBest = false;
     private readonly THREE.Color splashColor = new THREE.Color(0xdff3fa);
     /// <summary>a photo is taken right after this frame's picture is drawn, so it shows exactly what the player sees</summary>
     private bool photoPending = false;
@@ -327,6 +369,27 @@ public class Game
             fishingRumble(name);
         };
         fishing.splash = (at, k) => dig.particles.burst(at, (int)(5 + 12 * k), 0.9 + k, 1.2 + k, 0.5, splashColor);
+        skim.waterAt = (x, z) => ocean.heightAt(x, z);
+        skim.groundAt = (x, z) => beach.heightAt(x, z);
+        skim.sound = name =>
+        {
+            audio.skim(name, skim.skips);
+            if (name == "skip") rumble("skip", 0.02, 0.07, 0.05);
+        };
+        skim.splash = (at, k) => dig.particles.burst(at, (int)(4 + 10 * k), 0.6 + k, 0.9 + k * 1.4, 0.45, splashColor);
+        skim.onDone = n => onStoneDone(n);
+        surf.seaAt = (x, z) => ocean.heightAt(x, z);
+        surf.setRipple(ocean.ripple);
+        surf.sound = (name, k) =>
+        {
+            audio.surf(name, k);
+            if (name == "crash" && k > 0.5) rumble("wave crash", 0.12 * k, 0.04, 0.5);
+            else if (name == "wipe") rumble("wipeout", 0.35, 0.2, 0.6);
+            else if (name == "catch") rumble("wave catch", 0.1, 0.06, 0.3);
+            else if (name == "under") rumble("duck dive", 0.16, 0.05, 0.5);
+        };
+        surf.spray = (at, k) => dig.particles.burst(at, (int)(5 + 12 * k), 1.0 + k, 1.4 + k * 1.8, 0.7, splashColor);
+        surf.onEvent = e => onSurfEvent(e);
         station = new CleaningStation(renderer);
         yield return null;
 
@@ -440,6 +503,7 @@ public class Game
             onAssembled = id => camp.showTrophy(id),
             onLuxury = () => applyLuxury(),
             toast = m => ui.toast(m),
+            onSurf = id => startSurf(id),
         });
 
         yield return null;
@@ -479,6 +543,21 @@ public class Game
         state.subscribe(refreshPhotoBoard);
         refreshPhotoBoard();
         Tracked.PlaceAll(fishing.group, World.Land);
+        skim.lay(beach);
+        Tracked.Place(skim.group, World.Land, skim.Moving);
+        Tracked.Place(surf.group, World.Land, surf.Moving, surf.Rewritten);
+        kite = new Kite(beach);
+        Tracked.Place(kite.group, World.Land, kite.Moving);
+        void showKite()
+        {
+            bool on = state.data.ownsKite;
+            kite.setOwned(on);
+            var stakeSolid = camp.obstacles.FirstOrDefault(o => o.x == Kite.STAKE.x && o.z == CAMP_Z + Kite.STAKE.z);
+            if (on && stakeSolid == null) camp.obstacles.Add(new Camp.Solid { x = Kite.STAKE.x, z = CAMP_Z + Kite.STAKE.z, r = 0.3 });
+            if (on) discover("kite_up");
+        }
+        state.subscribe(showKite);
+        showKite();
         pier.Place();
         // the old house past the nets on the left of the beach
         oldHouse.Place();
@@ -533,6 +612,10 @@ public class Game
         ensureCaptainChest();
         placeGrate();
         ensureDiveFinds();
+        // nothing is buried under the piles of skimming stones at the water's edge
+        // (on a sequence of its own, so the rest of the game's random numbers come out as they did before the piles were there)
+        JS.Aside(4141, () => { foreach (var pile in skim.piles) spawner.keepClear(pile.x, pile.z, 1.6); });
+        spawner.checkReveals();
 
         yield return null;
         dogEnv = new DogEnv
@@ -821,6 +904,110 @@ public class Game
 
     internal void smokeTestStand() => standUp();
 
+    /// <summary>For the -autoshot-skim test: stands a step back from pile `i` of flat stones, looking out over it to sea.</summary>
+    internal string smokeTestSkimSpot(int i, double pitch = -0.3)
+    {
+        var pile = skim.piles[Math.Max(0, Math.Min(skim.piles.Count - 1, i))];
+        player.x = pile.x + 0.4;
+        player.z = pile.z - 1.1;
+        player.yaw = Math.PI;
+        player.pitch = pitch;
+        return $"pile at {pile.x:0.0}, {pile.z:0.0} (sand {pile.y:0.00}, sea from z {beach.shoreZ(pile.x, WATER_LEVEL):0.0}); {smokeTestPrompt()}";
+    }
+
+    internal void smokeTestPickStone() => pickStone();
+
+    /// <summary>For the -autoshot-skim test: winds up to `power` (held, not let go), as the meter would stand at that moment.</summary>
+    internal void smokeTestWind(double power)
+    {
+        stoneWinding = true;
+        stoneWindT = 0.13 + power * 0.75;
+    }
+
+    /// <summary>For the -autoshot-skim test: lets a stone go with this strength, looking `pitch` up (negative: down).</summary>
+    internal void smokeTestThrow(double power, double pitch)
+    {
+        if (!stoneReady) return;
+        player.pitch = pitch;
+        camera.rotation.set(pitch, player.yaw, 0);
+        camera.updateMatrixWorld(true);
+        stoneWinding = true;
+        stoneWindT = 0.5;
+        stoneCharge = power;
+        throwStone();
+    }
+
+    internal string smokeTestSkim() => $"{skim.phase}, skips {skim.skips}, ending '{skim.ending}', stone at {skim.at.x:0.0}, {skim.at.y:0.00}, {skim.at.z:0.0}, speed {skim.speedAlong:0.0}; held {stoneHeld}, ready {stoneReady}; best {state.data.skipBest}, thrown {state.data.stonesThrown}; counter '{ui.ScoreNow}'; SKIM={achievements.has("SKIM")} SKIM_5={achievements.has("SKIM_5")} SKIM_10={achievements.has("SKIM_10")}";
+
+    /// <summary>For the -autoshot-kite test: owns the kite (or not), and looks up at it from `where` ('camp' or 'beach').</summary>
+    internal string smokeTestKite(bool own, string where)
+    {
+        state.data.ownsKite = own;
+        state.emit();
+        if (where == "camp")
+        {
+            player.x = 2;
+            player.z = CAMP_Z + 13;
+            player.yaw = Math.Atan2(-(Kite.STAKE.x - 2), -(CAMP_Z + Kite.STAKE.z - 14 - player.z));
+            player.pitch = 0.62;
+        }
+        else
+        {
+            player.x = -4;
+            player.z = 10;
+            player.yaw = 0.12;
+            player.pitch = 0.2;
+        }
+        return $"kite owned {state.data.ownsKite}; journal kite_up {state.data.pages.Contains("kite_up")}";
+    }
+
+    /// <summary>For the -autoshot-surf test: owns the rack, stands in front of it and says what F offers.</summary>
+    internal string smokeTestRack()
+    {
+        if (!state.data.decor.Contains("surf"))
+        {
+            state.data.decor = new List<string>(state.data.decor) { "surf" };
+            state.emit();
+        }
+        // in front of the boards: the rack is turned -0.9 about the vertical, and its boards face its own +z
+        double rx = 8.6, rz = CAMP_Z - 0.4;
+        player.x = rx + Math.Sin(-0.9) * 2.2;
+        player.z = rz + Math.Cos(-0.9) * 2.2;
+        player.yaw = Math.Atan2(player.x - rx, player.z - rz);
+        player.pitch = -0.15;
+        return smokeTestPrompt();
+    }
+
+    internal void smokeTestSurfStart(string id) => startSurf(id);
+
+    internal void smokeTestSurfLeave() => leaveSurf();
+
+    /// <summary>
+    /// For the -autoshot-surf test. "place:x:z:yaw" puts the rider there lying down; "wave:ahead:broken[:peakOffset]" sends a
+    /// wave from that far seaward; "fwd:f" and "turn:t" hold the controls (null lets the keys have them again); "dive:1|0"
+    /// holds the dive; "stand" stands up; "look:rel:pitch" turns the head on the board. Returns what is going on.
+    /// </summary>
+    internal string smokeTestSurf(string what = "")
+    {
+        var a = what.Split(':');
+        var ci = System.Globalization.CultureInfo.InvariantCulture;
+        double num(int i) => double.Parse(a[i], ci);
+        switch (a[0])
+        {
+            case "place": surf.place(num(1), num(2), num(3)); surfYawWas = surf.yaw; player.yaw = surf.yaw; break;
+            case "wave": surf.sendWave(num(1), a[2] == "1", 1.5, a.Length > 3 ? num(3) : 0); break;
+            case "fwd": surfTestFwd = a[1] == "null" ? (double?)null : num(1); break;
+            case "turn": surfTestTurn = a[1] == "null" ? (double?)null : num(1); break;
+            case "dive": surfDive = a[1] == "1"; break;
+            case "stand": surf.standUp(); break;
+            case "look": player.yaw = surf.yaw + num(1); player.pitch = num(2); break;
+            case "auto": surf.autopilot = a[1] == "null" ? (double?)null : num(1); break;
+        }
+        return $"{surf.describe()}; cue {surf.cue ?? "-"}; counter '{ui.ScoreNow}'; hint '{ui.HintNow}'; rides {state.data.surfRides}, ducks {state.data.surfDucks}, wipeouts {state.data.surfWipeouts}, best {state.data.surfBestRide:0.0}/{state.data.surfBestTube:0.0}";
+    }
+
+    internal string smokeTestSurfPhase() => surf.phase;
+
     /// <summary>For the -autoshot-fish test: takes the net out underwater and sweeps it, with a very long reach so it always finds something.</summary>
     internal string smokeTestNet()
     {
@@ -1026,6 +1213,41 @@ public class Game
     }
 
     internal double smokeTestCoins => state.data.coins;
+
+    private static readonly string[] NEW_ACHIEVEMENTS =
+    {
+        "JEWEL", "RECYCLE", "TOP_TIER", "KITE", "PHOTO", "MONTH", "BOOK", "CASTLE_GRAND", "COCONUT", "GULL", "SHARK", "BOUNTY",
+        "DOG_LOST", "CART", "DOLPHINS", "LAGOON", "EMBER", "FISH_FIRST", "FISH_25", "GOLDFISH", "AQUARIUM_ALL", "GILDED",
+    };
+
+    /// <summary>
+    /// For the -autoshot-ach test. "status" says which of the newer achievements are earned and the bounty count; "pages" writes in
+    /// the journal pages that earn them; "counts" brings every counter to its mark (in the test's own save) and checks them.
+    /// </summary>
+    internal string smokeTestAchievements(string step)
+    {
+        var d = state.data;
+        if (step == "pages")
+        {
+            foreach (var p in new[] { "find_jewel", "kite_up", "photo_first", "castle_grand", "coconut", "bird_shot", "shark_shot", "dog_lost", "cart_drive", "dolphins", "lagoon_first", "ember_first", "fish_first" })
+                discover(p);
+        }
+        else if (step == "counts")
+        {
+            d.day = 30;
+            d.ecology = 50;
+            foreach (var k in new[] { "detector", "digging", "cleaning", "gear" }) d.tiers[k] = 3;
+            d.bounties = Math.Max(d.bounties, 50);
+            d.fishCaught = 25;
+            foreach (var s in Catches.ALL) state.addToAquarium(s.id);
+            foreach (var p in JOURNAL_PAGES) discover(p.id);
+            d.hoardTaken = true;
+            d.luxury = LUXURY.Select(l => l.id).ToList();
+            checkAchievements();
+        }
+        var have = NEW_ACHIEVEMENTS.Where(achievements.has).ToList();
+        return $"bounties {d.bounties}; {have.Count}/{NEW_ACHIEVEMENTS.Length} earned: {string.Join(" ", have)}; missing: {string.Join(" ", NEW_ACHIEVEMENTS.Except(have))}";
+    }
 
     /// <summary>
     /// For the -autoshot-rain test: digs a deep hole and builds a finished sandcastle beside it, up the beach where the sea
@@ -1722,6 +1944,22 @@ public class Game
             }
             return;
         }
+        if (surfing)
+        {
+            if (button == 0 && gameState == "EXPLORE" && !locked && !usingPad) requestLock(true);
+            return;
+        }
+        if (stoneHeld && gameState == "EXPLORE")
+        {
+            // the throw goes on press and release (onPointerDown / onPointerUp); right-click lets the wind-up go, or puts the stone back
+            if (button == 0 && !locked && !usingPad) requestLock(true);
+            if (button == 2)
+            {
+                if (stoneWinding) cancelStoneWind();
+                else if (stoneReady) putStoneDown();
+            }
+            return;
+        }
         if (button == 2)
         {
             if (gameState == "EXPLORE" && tool == 8) knockCastle();
@@ -1809,6 +2047,23 @@ public class Game
 
     private void onPointerDown(int button)
     {
+        if (surfing)
+        {
+            if (!started || paused || transitioning || gameState != "EXPLORE") return;
+            if (button == 0) surf.standUp();
+            else if (button == 2) surfDive = true;
+            return;
+        }
+        if (stoneHeld)
+        {
+            if (button == 0 && stoneReady && !stoneWinding && started && !paused && !transitioning && gameState == "EXPLORE")
+            {
+                stoneWinding = true;
+                stoneWindT = 0;
+                stoneCharge = 0;
+            }
+            return;
+        }
         if (seated)
         {
             if (button != 0 || !started || paused || gameState != "EXPLORE") return;
@@ -1832,6 +2087,12 @@ public class Game
     private void onPointerUp(int button)
     {
         if (button == 0) fishHeld = false;
+        if (button == 2) surfDive = false;
+        if (button == 0 && stoneWinding)
+        {
+            throwStone();
+            return;
+        }
         if (button != 0 || !drawing) return;
         double power = charge;
         cancelDraw();
@@ -2012,7 +2273,7 @@ public class Game
     private void keepToolAllowed()
     {
         // sitting with the rod (on the pier) the rod is in hand; the swap waits until the player stands up
-        if (tool == 0 || seated) return;
+        if (tool == 0 || seated || stoneHeld || surfing) return;
         // walking in or out through the nets changes which d-pad slots are lit, even with the same tool in hand
         bool look = lookOnly;
         if (look != wasLookOnly)
@@ -2034,7 +2295,7 @@ public class Game
     private void onWheel(double d)
     {
         double now = JS.Now();
-        if (!started || paused || driving || seated || gameState != "EXPLORE" || now - lastWheel < 180) return;
+        if (!started || paused || driving || seated || surfing || gameState != "EXPLORE" || now - lastWheel < 180) return;
         lastWheel = now;
         if (alt)
         {
@@ -2226,6 +2487,14 @@ public class Game
         {
             // on the bench only getting up is left on the keys; the mouse does the fishing
             if (p.Is(Act.Use, Act.Use2) && gameState == "EXPLORE" && !transitioning) standUp();
+            return;
+        }
+        if (surfing)
+        {
+            // on the board: E paddles back to the beach; F stands up too, for those who reach for it
+            if (gameState != "EXPLORE" || transitioning) return;
+            if (p.Is(Act.Use2)) leaveSurf();
+            else if (p.Is(Act.Use)) surf.standUp();
             return;
         }
         if (driving && !p.Is(Act.Use, Act.Use2)) return;
@@ -2475,6 +2744,491 @@ public class Game
         }
     }
 
+    // ---------------------------------------------------------------- surfing
+
+    /// <summary>A board taken down from the rack: a moment's fade, and the player is lying on it on the inside of the surf.</summary>
+    private void startSurf(string boardId)
+    {
+        var b = Surfing.BOARDS.FirstOrDefault(x => x.id == boardId) ?? Surfing.BOARDS[0];
+        if (gameState == "CAMP") closeCamp();
+        if (transitioning || surfing || driving || vehicle != null || alt || seated || hammock != null) return;
+        transitioning = true;
+        Page.ExitPointerLock();
+        ui.fade(() =>
+        {
+            leaveSkimming(false);
+            setBinocView(false);
+            if (drawing) cancelDraw();
+            surfReturn = new PlayerPose { x = player.x, z = player.z, yaw = player.yaw, pitch = player.pitch };
+            walkTo = null;
+            surfDive = false;
+            surfStood = false;
+            surfMsg = null;
+            surfMsgT = 0;
+            surfToldLineup = false;
+            surf.start(b);
+            player.x = surf.x;
+            player.z = surf.z;
+            player.yaw = surf.yaw;
+            player.pitch = -0.04;
+            surfYawWas = surf.yaw;
+            detector.setActive(false);
+            dig.setActive(false);
+            view.proxy.visible = false;
+            view.setTool(13);
+            ui.setTool(0);
+            ui.setBadgeText("🌊", Loc.T("surfboard." + b.id + ".name", b.name));
+            audio.splash(0);
+            grabMouse();
+            GameTimers.After(350, () => transitioning = false);
+        });
+        ui.toast(Loc.Hint("toast.surf_start"));
+    }
+
+    /// <summary>Paddles back in: the board goes back on the rack and the player stands on the sand in front of the surf.</summary>
+    private void leaveSurf()
+    {
+        if (!surfing || transitioning) return;
+        transitioning = true;
+        ui.fade(() =>
+        {
+            double x = Math.Max(Surfing.SURF_X - Surfing.HALF_W + 3, Math.Min(Surfing.SURF_X + Surfing.HALF_W - 3, surf.x));
+            setSurfUnder(false);
+            surf.stop();
+            surfDive = false;
+            surfMsg = null;
+            player.x = x;
+            player.z = SHORE_Z - 3.4;
+            player.yaw = Math.PI;
+            player.pitch = -0.08;
+            eyeY = 0;
+            lastFoot.set = false;
+            camera.rotation.z = 0;
+            view.proxy.visible = true;
+            view.setTool(tool);
+            ui.setTool(tool);
+            detector.setActive(tool == 1);
+            dig.setActive(tool == 2);
+            ui.setUnderTint(0);
+            surfReturn = null;
+            GameTimers.After(350, () => transitioning = false);
+        });
+    }
+
+    /// <summary>Out on the board: the controls go to it, the camera rides on it, and a wipeout or a finished ride takes the rider back out.</summary>
+    private void updateSurf(double dt)
+    {
+        var k = input;
+        var pm = pad.move;
+        bool on = started && gameState == "EXPLORE" && !transitioning;
+        double f = Math.Max(-1, Math.Min(1, (k.Held(Act.Forward) ? 1 : 0) - (k.Held(Act.Backward) ? 1 : 0) - pm.y));
+        double side = Math.Max(-1, Math.Min(1, (k.Held(Act.Right) ? 1 : 0) - (k.Held(Act.Left) ? 1 : 0) + pm.x));
+        if (surfTestFwd != null) f = surfTestFwd.Value;
+        if (surfTestTurn != null) side = surfTestTurn.Value;
+        surf.fwd = on ? f : 0;
+        surf.turn = on ? side : 0;
+        surf.diveHeld = on && surfDive;
+        surf.update(dt, time);
+        moving = false;
+        player.x = surf.x;
+        player.z = surf.z;
+        // the board turning turns the view with it; the mouse and the right stick look about on top of that
+        double rel = Math.Atan2(Math.Sin(player.yaw - surfYawWas), Math.Cos(player.yaw - surfYawWas));
+        rel = Math.Max(-2.9, Math.Min(2.9, rel));
+        player.yaw = surf.yaw + rel;
+        surfYawWas = surf.yaw;
+        player.pitch = Math.Min(1.1, Math.Max(-1.1, player.pitch));
+        eyeY = surf.eyeY;
+        camera.position.set(surf.x, surf.eyeY, surf.z);
+        camera.rotation.set(player.pitch + surf.pitchAdd, player.yaw, surf.roll);
+        feet.set(surf.x, surf.eyeY - 0.4, surf.z);
+        // under the water there is the world under the sea to see (see setSurfUnder): through a wipeout, and while a duck dive
+        // has the eye under the surface. Anything that ends those some other way brings the land back.
+        double sea = ocean.heightAt(surf.x, surf.z);
+        bool duckUnder = surf.phase == "duck" && surf.eyeY < sea - 0.05;
+        if (surfUnder && surf.phase != "wipe" && !duckUnder) setSurfUnder(false);
+        else if (!surfUnder && duckUnder) setSurfUnder(true, true);
+        // the arms: paddling while lying down, holding the rails to go under, out of sight once standing (and under there,
+        // where the board is not drawn)
+        bool lying = surf.phase == "paddle" || surf.phase == "duck" || surf.phase == "catch";
+        view.setTool(lying && !surfUnder ? 13 : 0);
+        view.setPaddle(surf.phase == "paddle" ? Math.Max(0, surf.fwd) : surf.phase == "catch" ? 1 : 0, surf.phase == "duck");
+        view.update(dt, false, feet, player.yaw, player.pitch);
+        applyToolFov(dt);
+        if (surfUnder) placeSurfUnder(dt, rel);
+        else
+        {
+            // under the water: a blue-green veil, deeper while tumbling
+            double under = surf.eyeY < sea - 0.05 ? (surf.phase == "wipe" ? 0.78 : 0.68) : 0;
+            ui.setUnderTint(under);
+        }
+        surfMsgT = Math.Max(0, surfMsgT - dt);
+        // after a wipeout (and a moment under the water with the fish), or a ride that is over, a fade and the rider is back
+        // on the inside to paddle out again
+        if (!transitioning && ((surf.phase == "wipe" && surf.phaseTime > (surfUnder ? 3.4 : 1.7)) || (surf.phase == "done" && surf.phaseTime > 2.0)))
+        {
+            transitioning = true;
+            ui.fade(() =>
+            {
+                setSurfUnder(false);
+                surf.reset();
+                surfStood = false;
+                player.yaw = surf.yaw;
+                player.pitch = -0.04;
+                surfYawWas = surf.yaw;
+                camera.rotation.z = 0;
+                ui.setUnderTint(0);
+                GameTimers.After(350, () => transitioning = false);
+            });
+        }
+    }
+
+    /// <summary>
+    /// A wipeout (or a duck dive, `duck`) takes the rider under: the land goes and the world under the sea (the one the dive
+    /// gear swims in, with its reef and fish) comes in around them, in a cloud of bubbles, until the fade takes them back out to
+    /// paddle again (or they come up from the dive). Under the surf itself there is only the beach's bare sea bed to see.
+    /// </summary>
+    private void setSurfUnder(bool on, bool duck = false)
+    {
+        if (diving || underground) return;
+        if (on && surfUnder && surfUnderDuck && !duck)
+        {
+            // knocked off in the middle of a duck dive: the same spot, now tumbling
+            surfUnderDuck = false;
+            surfUnderT = 0;
+            under.churn(new THREE.Vector3(camera.position.x, camera.position.y - 0.3, camera.position.z));
+            return;
+        }
+        if (on == surfUnder) return;
+        surfUnder = on;
+        surfUnderDuck = on && duck;
+        if (on)
+        {
+            surfUnderAt = under.lookout();
+            surfUnderT = 0;
+            hideLand(true);
+            under.setActive(true);
+            sky.setUnderwater(true);
+            surfUnderBg = scene.background;
+            scene.background = new THREE.Color(0x1b7aa6);
+            ui.setDiving(true);
+            audio.setOceanLevel(0.015);
+            // the eye starts just under the surface, in the churn of the wave
+            camera.position.set(surfUnderAt.x, -0.6, surfUnderAt.z);
+            under.churn(new THREE.Vector3(surfUnderAt.x, -0.9, surfUnderAt.z), duck ? 40 : 70);
+            under.update(0.001, time, camera.position);
+        }
+        else
+        {
+            under.setActive(false);
+            sky.setUnderwater(false);
+            scene.background = surfUnderBg;
+            surfUnderBg = null;
+            hideLand(false);
+            ui.setDiving(false);
+            ui.setUnderTint(0);
+            audio.setOceanLevel(0.06);
+        }
+    }
+
+    /// <summary>
+    /// Under the water after a wipeout: pushed down and turned over by the wave, then drifting still, looking out at the fish.
+    /// In a duck dive: just under the surface, gliding on, looking out at them. The mouse and the right stick still look about
+    /// (`rel`, as on the board).
+    /// </summary>
+    private void placeSurfUnder(double dt, double rel)
+    {
+        surfUnderT += dt;
+        var a = surfUnderAt;
+        if (surfUnderDuck)
+        {
+            double kd = Math.Min(1, surfUnderT / 0.8);
+            kd = kd * kd * (3 - 2 * kd);
+            double glide = surfUnderT * 0.6;
+            camera.position.set(a.x - Math.Sin(a.yaw) * glide, -0.45 - 0.65 * kd + Math.Sin(surfUnderT * 2.1) * 0.03, a.z - Math.Cos(a.yaw) * glide);
+            double pd = Math.Max(-1.2, Math.Min(1.2, a.pitch * 0.6 * kd + player.pitch + 0.04));
+            camera.rotation.set(pd, a.yaw + rel, Math.Sin(surfUnderT * 1.7) * 0.03);
+            feet.set(camera.position.x, camera.position.y - 0.4, camera.position.z);
+            ui.setUnderTint(0.8 * Math.Max(0, 1 - surfUnderT / 0.45) + 0.06);
+            return;
+        }
+        double k = Math.Min(1, surfUnderT / 1.6);
+        k = k * k * (3 - 2 * k);
+        // the tumble dies away over the first second and a half
+        double spin = Math.Max(0, 1 - surfUnderT / 1.5);
+        double y = -0.6 + (a.y + 0.6) * k + Math.Sin(surfUnderT * 1.3) * 0.08;
+        double drift = surfUnderT * 0.25;
+        camera.position.set(a.x - Math.Sin(a.yaw) * drift, y, a.z - Math.Cos(a.yaw) * drift);
+        double yaw = a.yaw + rel + Math.Sin(surfUnderT * 2.2) * 0.5 * spin;
+        double pitch = Math.Max(-1.2, Math.Min(1.2, a.pitch * k + player.pitch + 0.04 + surf.pitchAdd));
+        camera.rotation.set(pitch, yaw, surf.roll + Math.Sin(surfUnderT * 0.9) * 0.04);
+        feet.set(camera.position.x, camera.position.y - 0.4, camera.position.z);
+        // the white churn clears from the view as the bubbles rise away
+        ui.setUnderTint(0.9 * Math.Max(0, 1 - surfUnderT / 0.7) + 0.06);
+    }
+
+    /// <summary>What happens out on the water: the lineup reached, a wave caught, a duck dive, a wipeout, the end of a ride.</summary>
+    private void onSurfEvent(string e)
+    {
+        var d = state.data;
+        if (e == "lineup")
+        {
+            if (!surfToldLineup) ui.toast(Loc.T("toast.surf_lineup"));
+            surfToldLineup = true;
+            return;
+        }
+        if (e == "stand")
+        {
+            surfStood = true;
+            // up on the feet the eye drops to the board and the face of the wave
+            player.pitch = Math.Min(player.pitch, -0.22);
+            return;
+        }
+        if (e == "under")
+        {
+            d.surfDucks++;
+            if (d.surfDucks >= 10) achievements.unlock("SURF_DUCK");
+            flashSurf(Loc.T("score.surf_under"), null, 1.1);
+            state.emit();
+            return;
+        }
+        if (e.StartsWith("wipe:"))
+        {
+            setSurfUnder(true);
+            string why = e.Substring(5);
+            d.surfWipeouts++;
+            bool counted = surfStood && recordRide(false);
+            flashSurf(Loc.T("score.surf_wipe"), counted ? Loc.F("score.surf_ride_then", surf.rideTime.ToString("0.0", Loc.Culture)) : Loc.T("surf.why." + why), 2.4);
+            surfStood = false;
+            state.emit();
+            return;
+        }
+        if (e.StartsWith("end:"))
+        {
+            string why = e.Substring(4);
+            if (why == "missed")
+            {
+                flashSurf(Loc.T("score.surf_missed"), Loc.Hint("score.surf_missed_sub"), 2.2);
+                return;
+            }
+            bool counted = surfStood && recordRide(why == "shore");
+            surfStood = false;
+            if (counted) flashSurf(Loc.F("score.surf_seconds", surf.rideTime.ToString("0.0", Loc.Culture)), Loc.T("surf.end." + why), 2.4);
+            else flashSurf(Loc.T("score.surf_short"), Loc.T("surf.end." + why), 2.0);
+            state.emit();
+        }
+    }
+
+    /// <summary>
+    /// Keeps a ride that lasted long enough to count: the bests, the boards ridden, and the achievements. True when it counted.
+    /// </summary>
+    private bool recordRide(bool allTheWay)
+    {
+        var d = state.data;
+        double ride = surf.rideTime, tube = surf.tubeTime;
+        if (ride < 2.5) return false;
+        d.surfRides++;
+        discover("surf_first");
+        d.surfBoards ??= new List<string>();
+        if (!d.surfBoards.Contains(surf.board.id)) d.surfBoards.Add(surf.board.id);
+        if (Surfing.BOARDS.All(b => d.surfBoards.Contains(b.id))) achievements.unlock("SURF_QUIVER");
+        if (ride >= 10) achievements.unlock("SURF_LONG");
+        if (tube >= 1) achievements.unlock("SURF_TUBE");
+        bool bestRide = ride > d.surfBestRide, bestTube = tube > d.surfBestTube && tube >= 0.5;
+        if (bestRide) d.surfBestRide = Math.Round(ride, 1);
+        if (bestTube) d.surfBestTube = Math.Round(tube, 1);
+        if (bestRide && d.surfRides > 1) ui.toast("🌊 " + Loc.F("toast.surf_best", ride.ToString("0.0", Loc.Culture)));
+        else if (bestTube) ui.toast("🐚 " + Loc.F("toast.surf_tube", tube.ToString("0.0", Loc.Culture)));
+        if (allTheWay) audio.coin();
+        return true;
+    }
+
+    private void flashSurf(string big, string sub, double seconds)
+    {
+        surfMsg = big;
+        surfMsgSub = sub;
+        surfMsgT = seconds;
+    }
+
+    /// <summary>The counter over the view while surfing: what to do now, the ride as it goes, or how the last one went.</summary>
+    private string surfScore(out string sub)
+    {
+        sub = null;
+        if (surf.phase == "ride")
+        {
+            sub = surf.inTube ? Loc.F("score.surf_tube_now", surf.tubeTime.ToString("0.0", Loc.Culture))
+                : state.data.surfBestRide > 0 ? Loc.F("score.surf_best", state.data.surfBestRide.ToString("0.0", Loc.Culture)) : null;
+            return Loc.F("score.surf_seconds", surf.rideTime.ToString("0.0", Loc.Culture));
+        }
+        if (surf.cue == "stand")
+        {
+            sub = Loc.Hint("score.surf_stand_sub");
+            return Loc.T("score.surf_stand");
+        }
+        if (surfMsgT > 0 && surfMsg != null)
+        {
+            sub = surfMsgSub;
+            return surfMsg;
+        }
+        if (surf.cue == "dive")
+        {
+            sub = Loc.Hint("score.surf_dive_sub");
+            return Loc.T("score.surf_dive");
+        }
+        return null;
+    }
+
+    // ---------------------------------------------------------------- skimming stones
+
+    /// <summary>Takes a flat stone from the pile at the water's edge: the beach tool goes away until the skimming is done.</summary>
+    private void pickStone()
+    {
+        if (seated || driving || alt || vehicle != null || hammock != null || gameState != "EXPLORE" || transitioning) return;
+        setBinocView(false);
+        if (drawing) cancelDraw();
+        walkTo = null;
+        stoneHeld = true;
+        stoneReady = true;
+        stoneWinding = false;
+        stoneCharge = 0;
+        detector.setActive(false);
+        dig.setActive(false);
+        view.setTool(12);
+        view.setStoneInHand(true);
+        view.setStoneWind(0);
+        ui.setTool(0);
+        ui.setBadgeText("🌊", Loc.T("tool.stone"));
+        audio.thud();
+        if (!state.data.pages.Contains("skim_first")) ui.toast(Loc.Hint("toast.skim_how"));
+    }
+
+    /// <summary>The stone goes back on the pile and the beach tool comes back.</summary>
+    private void putStoneDown()
+    {
+        leaveSkimming(true);
+        audio.ui();
+    }
+
+    /// <summary>Done skimming: the hands go back to the tool that was out before. `restore` puts that tool back in view.</summary>
+    private void leaveSkimming(bool restore)
+    {
+        if (!stoneHeld) return;
+        stoneHeld = false;
+        stoneReady = false;
+        stoneWinding = false;
+        stoneCharge = 0;
+        ui.setDraw(0);
+        if (!restore) return;
+        view.setTool(tool);
+        ui.setTool(tool);
+        detector.setActive(tool == 1 && gameState == "EXPLORE");
+        dig.setActive(tool == 2 && gameState == "EXPLORE");
+    }
+
+    private void cancelStoneWind()
+    {
+        stoneWinding = false;
+        stoneCharge = 0;
+        view.setStoneWind(0);
+        ui.setDraw(0);
+    }
+
+    /// <summary>How hard the throw is, 0..1, a moment into the wind-up: it swells to full and ebbs again, over and over.</summary>
+    private static double windCharge(double t)
+    {
+        double u = (t / 0.75) % 2;
+        return u < 1 ? u : 2 - u;
+    }
+
+    /// <summary>Lets the stone go, along the look and from the hand, as hard as the wind-up was at that moment.</summary>
+    private void throwStone()
+    {
+        double power = stoneCharge;
+        stoneWinding = false;
+        stoneCharge = 0;
+        ui.setDraw(0);
+        if (!stoneHeld || !stoneReady) return;
+        // a twitch of the button is not a throw
+        if (stoneWindT < 0.12)
+        {
+            view.setStoneWind(0);
+            return;
+        }
+        camera.updateMatrixWorld(true);
+        var from = new THREE.Vector3();
+        view.stoneHand.getWorldPosition(from);
+        camera.getWorldDirection(aimDir);
+        view.throwStone();
+        stoneReady = false;
+        skimShowT = 0;
+        skimNewBest = false;
+        skim.release(from, aimDir.clone(), power);
+        state.data.stonesThrown++;
+        rumble("throw", 0.04, 0.08 + 0.1 * power, 0.1);
+    }
+
+    /// <summary>The stone has stopped: the count is kept, a new best is noted, and another stone comes to hand by the pile.</summary>
+    private void onStoneDone(int n)
+    {
+        var d = state.data;
+        skimNewBest = n > d.skipBest;
+        if (skimNewBest) d.skipBest = n;
+        skimShowT = 2.6;
+        if (n >= 1) discover("skim_first");
+        if (n >= 5) achievements.unlock("SKIM_5");
+        if (n >= 10) achievements.unlock("SKIM_10");
+        if (n == 0) ui.toast(skim.ending == "sand" ? Loc.T("toast.skim_sand") : Loc.T("toast.skim_plunk"));
+        else if (skimNewBest && n > 1) ui.toast("🌊 " + Loc.F("toast.skim_best", n));
+        if (n >= 5) audio.coin();
+        state.emit();
+        if (!stoneHeld) return;
+        // still by a pile: another flat stone, straight into the hand; wandered off: the beach tool comes back
+        if (skim.nearestPile(player.x, player.z, 4.5) >= 0)
+        {
+            stoneReady = true;
+            view.setStoneInHand(true);
+        }
+        else leaveSkimming(gameState == "EXPLORE");
+    }
+
+    /// <summary>The wind-up, the stone out on the water, and putting it all away when the player goes off to do something else.</summary>
+    private void updateSkimming(double dt)
+    {
+        if (stoneHeld && (gameState != "EXPLORE" || driving || vehicle != null || alt || seated || hammock != null))
+        {
+            // off to the camp, into the cart, onto the bench: the stone is dropped where the player stands
+            leaveSkimming(false);
+        }
+        if (stoneWinding)
+        {
+            stoneWindT += dt;
+            stoneCharge = windCharge(stoneWindT);
+            view.setStoneWind(stoneCharge);
+            ui.setDraw(Math.Max(0.02, stoneCharge));
+        }
+        skim.update(dt);
+        if (!skim.flying) skimShowT = Math.Max(0, skimShowT - dt);
+    }
+
+    /// <summary>The counter over the view: the skips of the stone out on the water (or the last one), or the ride on a wave.</summary>
+    private void updateScore()
+    {
+        if (surfing && gameState == "EXPLORE")
+        {
+            ui.setScore(surfScore(out string sub), sub);
+            return;
+        }
+        if (gameState == "EXPLORE" && (skim.flying || skimShowT > 0))
+        {
+            int n = skim.skips;
+            string big = skim.flying || n > 0 ? Loc.F(n == 1 ? "score.skip_one" : "score.skips", n) : skim.ending == "sand" ? Loc.T("score.sand") : Loc.T("score.plunk");
+            string sub = skimNewBest && !skim.flying && n > 1 ? Loc.T("score.new_best") : Loc.F("score.best", state.data.skipBest);
+            ui.setScore(big, sub);
+            return;
+        }
+        ui.setScore(null);
+    }
+
     /// <summary>Shows in the tank at camp what has been caught alive so far.</summary>
     private void refreshAquarium()
     {
@@ -2490,7 +3244,7 @@ public class Game
     private void selectSlot(int n)
     {
         if (!started && n != 1) return;
-        if (seated) return;
+        if (seated || surfing) return;
         if (alt)
         {
             if (n == 3) setAltCamera(!altCamera);
@@ -2528,6 +3282,7 @@ public class Game
         }
         if (gameState == "INSPECT" || transitioning) return;
         if (gameState == "CAMP") closeCamp();
+        if (stoneHeld) leaveSkimming(false);
         tool = n;
         setBinocView(false);
         view.setTool(n);
@@ -2668,12 +3423,14 @@ public class Game
             if (res.kind == "fish")
             {
                 state.addCoins(FISH_REWARD);
+                state.data.bounties++;
                 discover("fish_caught");
                 ui.toast(Loc.F("toast.shot_fish", JS.Str(FISH_REWARD)));
             }
             else if (res.killed)
             {
                 state.addCoins(SHARK_REWARD);
+                state.data.bounties++;
                 discover("shark_shot");
                 ui.toast(Loc.F("toast.shot_shark_down", JS.Str(SHARK_REWARD)));
             }
@@ -2692,7 +3449,7 @@ public class Game
                 audio.splat();
                 rumble("hit", 0.04, 0.12, 0.06);
                 state.addCoins(COCONUT_REWARD);
-                discover("coconut_shot");
+                discover("coconut");
                 ui.toast(Loc.F("toast.shot_coconut", JS.Str(COCONUT_REWARD)));
             }
             return;
@@ -2709,6 +3466,7 @@ public class Game
                 rumble("hit", 0.04, 0.12, 0.06);
                 double reward = birds.lastShotAirborne ? BIRD_AIR_REWARD : BIRD_REWARD;
                 state.addCoins(reward);
+                state.data.bounties++;
                 discover("bird_shot");
                 ui.toast(Loc.F("toast.shot_gull", JS.Str(reward)));
             }
@@ -2722,6 +3480,7 @@ public class Game
         rumble("hit", 0.04, 0.12, 0.06);
         crabsShot++;
         state.addCoins(CRAB_REWARD);
+        state.data.bounties++;
         discover("crab_shot");
         ui.toast(Loc.F("toast.shot_crab", JS.Str(CRAB_REWARD), crabsShot));
     }
@@ -2807,6 +3566,12 @@ public class Game
         if (grate != null && JS.Hypot(hit.x - grate.x, hit.z - grate.z) < GRATE_R)
         {
             ui.toast(Loc.T("toast.dig_grate"));
+            audio.error();
+            return;
+        }
+        if (skim.nearestPile(hit.x, hit.z, 0.6 + state.digRadius) >= 0)
+        {
+            ui.toast(Loc.T("toast.dig_stones"));
             audio.error();
             return;
         }
@@ -3100,6 +3865,7 @@ public class Game
             dayTime = lh.introDayTime;
             sky.setTime(dayTime);
             ocean.setNight(sky.starAmount);
+            surf.setNight(sky.starAmount);
             lighthouseIntroArmed = 0;
             input.clearKeys();
             ui.setCaption(true, lh.introCaption, Loc.Hint("cine.skip"));
@@ -3133,6 +3899,7 @@ public class Game
             wasRaining = false;
             sky.setTime(dayTime);
             ocean.setNight(sky.starAmount);
+            surf.setNight(sky.starAmount);
             camera.fov = baseFov;
             camera.updateProjectionMatrix();
             view.group.visible = true;
@@ -3314,6 +4081,7 @@ public class Game
             { "fire", "rest" }, { "bin", "recycle" }, { "board", "board" }, { "bench", "sell" },
             { "lantern", null }, { "camper", "upgrades" }, { "radio", null }, { "coffee", null },
             { "book", null }, { "post", null }, { "hammock", null }, { "sign", null }, { "photos", "photos" }, { "aquarium", "aquarium" },
+            { "surf", "surf" },
         };
         if (kind == "coffee")
         {
@@ -3473,6 +4241,7 @@ public class Game
         // lightning lights the whole sky for a moment
         if (opening != null && opening.flash > 0) sky.hemi.intensity += opening.flash * 7;
         ocean.setNight(sky.starAmount);
+        surf.setNight(sky.starAmount);
         double t = dayTime;
         ui.setClock(rain.amount > 0.4 ? "🌧️" : t < 0.08 || t > 0.94 ? "🌅" : t < 0.5 ? "☀️" : t < 0.64 ? "🌇" : "🌙", state.data.day);
     }
@@ -4439,7 +5208,7 @@ public class Game
     private Snapshot snapshot()
     {
         // saved while diving, the game comes back on the beach where the dive began
-        var pl = alt && diveReturn != null ? diveReturn : player;
+        var pl = surfing && surfReturn != null ? surfReturn : alt && diveReturn != null ? diveReturn : player;
         return new Snapshot
         {
             v = 1,
@@ -4495,6 +5264,16 @@ public class Game
         if (d.ownsBoatKey) a.unlock("BOAT");
         if ((d.decor?.Count ?? 0) >= DECOR.Length) a.unlock("DECOR");
         if (d.day >= 7) a.unlock("WEEK");
+        if (d.day >= 30) a.unlock("MONTH");
+        if (d.ecology >= 50) a.unlock("RECYCLE");
+        if (new[] { "detector", "digging", "cleaning", "gear" }.All(k => state.tier(k) >= 3)) a.unlock("TOP_TIER");
+        if (d.hoardTaken && LUXURY.All(l => d.luxury != null && d.luxury.Contains(l.id))) a.unlock("GILDED");
+        if (d.bounties >= 50) a.unlock("BOUNTY");
+        if (d.fishCaught >= 25) a.unlock("FISH_25");
+        var tank = state.aquarium;
+        if (tank.Contains(Catches.GOLD.id)) a.unlock("GOLDFISH");
+        if (Catches.ALL.All(x => tank.Contains(x.id))) a.unlock("AQUARIUM_ALL");
+        if (d.pages != null && JOURNAL_PAGES.All(p => d.pages.Contains(p.id))) a.unlock("BOOK");
     }
 
     /// <summary>The list of achievements on screen, with the earned ones marked.</summary>
@@ -4723,6 +5502,11 @@ public class Game
         if (seated)
         {
             updateFishing(dt);
+            return;
+        }
+        if (surfing)
+        {
+            updateSurf(dt);
             return;
         }
         var p = player;
@@ -6332,6 +7116,7 @@ public class Game
     {
         { "fire", 3.2 }, { "bin", 2.4 }, { "board", 2.8 }, { "bench", 2.4 }, { "lantern", 2.2 }, { "camper", 3.6 },
         { "radio", 2.6 }, { "coffee", 2.2 }, { "book", 2.6 }, { "post", 2.6 }, { "hammock", 2.8 }, { "sign", 2.6 }, { "photos", 2.8 }, { "aquarium", 2.8 },
+        { "surf", 2.6 },
     };
 
     /// <summary>whether it is raining hard enough for the dog to keep to the old house (with some give, so it does not dither)</summary>
@@ -6417,6 +7202,12 @@ public class Game
         {
             // no prompt in the middle of the view while fishing; the hint line says how to get up
             interaction = new Interaction { label = Loc.T("prompt.stand_up"), run = () => standUp() };
+            ui.setPrompt(null);
+            return;
+        }
+        if (surfing)
+        {
+            // out on the board the hint along the bottom names the keys; nothing pops up in the middle of the waves
             ui.setPrompt(null);
             return;
         }
@@ -6644,6 +7435,22 @@ public class Game
                     : new Interaction { label = Loc.T("prompt.clean_find"), run = () => enterInspect(itemCopy) };
             }
         }
+        if (!stoneReady && !skim.flying)
+        {
+            int pi = skim.nearestPile(player.x, player.z);
+            if (pi >= 0)
+            {
+                var pile = skim.piles[pi];
+                double score = JS.Hypot(player.x - pile.x, player.z - pile.z) / Skimming.REACH;
+                // the pile lies at the player's feet, so it counts even when not looked at, a little less than when it is
+                double aimK = aim(pile.x, pile.y, pile.z, 1.0) ?? 1.6;
+                if (score * 0.7 * aimK < best)
+                {
+                    best = score * 0.7 * aimK;
+                    interaction = new Interaction { label = Loc.T("prompt.pick_stone"), run = () => pickStone() };
+                }
+            }
+        }
         if (JS.Hypot(player.x - Pier.SEAT.x, player.z - Pier.SEAT.z) < 2.1 && 0.35 < best)
         {
             best = 0.35;
@@ -6659,7 +7466,7 @@ public class Game
                     },
                 };
         }
-        if (interaction == null && canDive())
+        if (interaction == null && !stoneHeld && canDive())
         {
             interaction = new Interaction { label = state.data.ownsDiveGear ? Loc.T("prompt.dive") : Loc.T("prompt.dive_needs_gear"), run = () => enterDive() };
         }
@@ -6684,6 +7491,7 @@ public class Game
             case "coffee": return Loc.T("camp.prompt." + drinkKey);
             case "hammock": return Loc.T("camp.prompt.hammock");
             case "sign": return Loc.T("camp.prompt.sign");
+            case "surf": return Loc.T("camp.prompt.surf");
             case "post": return (state.data.unreadLetters?.Count ?? 0) > 0 ? Loc.F("camp.prompt.post_new", state.data.unreadLetters.Count) : Loc.T("camp.prompt.post");
             case "book": return (state.data.unreadPages?.Count ?? 0) > 0 ? Loc.F("camp.prompt.book_new", state.data.unreadPages.Count) : Loc.T("camp.prompt.book");
             default: return null;
@@ -6702,7 +7510,7 @@ public class Game
             return;
         }
         if (!audio.radioOn) return;
-        audio.setPlace(underground ? 4 : diving ? 3 : sky.isDark ? 2 : 1);
+        audio.setPlace(underground ? 4 : diving || surfUnder ? 3 : sky.isDark ? 2 : 1);
         audio.setMusicLevel(paused ? 0.08 : 1, 1);
     }
 
@@ -6931,6 +7739,26 @@ public class Game
             ui.setCrosshair(false);
             return;
         }
+        if (surfing)
+        {
+            ui.setBinoculars(false, "", "");
+            ui.setHint(gameState != "EXPLORE" ? null
+                : surf.phase == "ride" ? Loc.Hint("hint.surf_ride", kLeft, kRight, kFwd, kBack, kUse2)
+                : surf.phase == "catch" ? Loc.Hint("hint.surf_catch")
+                : surf.phase == "paddle" || surf.phase == "duck" ? Loc.Hint("hint.surf_paddle", kFwd, kLeft, kRight, kUse2)
+                : null);
+            ui.setCrosshair(false);
+            return;
+        }
+        if (stoneHeld && gameState == "EXPLORE")
+        {
+            ui.setBinoculars(false, "", "");
+            ui.setHint(stoneWinding ? Loc.Hint("hint.skim_wind")
+                : stoneReady ? Loc.Hint("hint.skim_ready")
+                : Loc.T("hint.skim_watch"));
+            ui.setCrosshair(stoneReady);
+            return;
+        }
         if (underground)
         {
             ui.setBinoculars(false, "", "");
@@ -7138,7 +7966,7 @@ public class Game
             using (NativeRender.FrameStats.Time("ocean")) ocean.update(t, camera.position.x, camera.position.z);
             cellar.update(t, dt);
         }
-        else if (diving)
+        else if (diving || surfUnder)
         {
             // the land is hidden: only the water around the diver is alive
             under.update(dt, t, camera.position);
@@ -7304,7 +8132,10 @@ public class Game
                 holes.RemoveAll(h => beach.depthAt(h[0], h[1]) < 0.05);
             }
             castles.update(dt, rain.amount, castleWashed);
+            updateSkimming(dt);
+            if (JS.Hypot(camera.position.x, camera.position.z - CAMP_Z) < 160) kite.update(dt, t, rain.amount);
         }
+        updateScore();
         if (waypoint != null)
         {
             (beam.material as THREE.MeshBasicMaterial).opacity = 0.3 + Math.Sin(t * 3) * 0.1;

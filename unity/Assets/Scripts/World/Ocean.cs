@@ -169,6 +169,8 @@ public class Ocean
         shadowUniform.value = on ? 1.0 : 0.0;
     }
 
+    /// <summary>the tiling ripple bumps the sea scrolls past itself (the surf's waves scroll them up their faces too)</summary>
+    public readonly THREE.DataTexture ripple;
     private readonly THREE.Uniform shadowUniform = new THREE.Uniform(1.0);
     private readonly THREE.Uniform time = new THREE.Uniform(0.0);
     private readonly THREE.Mesh foam;
@@ -230,7 +232,7 @@ public class Ocean
             metalness = 0.15,
             transparent = true,
         };
-        var ripple = rippleTexture();
+        ripple = rippleTexture();
         mat.customShader = "Cozy/Ocean";
         mat.customUniforms["uTime"] = time;
         mat.customUniforms["uShadow"] = shadowUniform;
