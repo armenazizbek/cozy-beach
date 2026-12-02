@@ -124,6 +124,8 @@ public class GameData
     public int surfRides = 0, surfDucks = 0, surfWipeouts = 0;
     /// <summary>the boards a wave has been ridden on (Surfing.BOARDS ids)</summary>
     public List<string> surfBoards = new List<string>();
+    /// <summary>volleyball with the dog: games finished, games won, and the longest rally (hits, both sides)</summary>
+    public int volleyGames = 0, volleyWins = 0, volleyBestRally = 0;
     /// <summary>bounties paid for a shot with the pistol or the bow: crabs, gulls, sharks and fish in the shallows</summary>
     public int bounties = 0;
 

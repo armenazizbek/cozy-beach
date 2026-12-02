@@ -260,6 +260,14 @@ public class Game
     /// <summary>the last throw beat the best so far</summary>
     private bool skimNewBest = false;
     private readonly THREE.Color splashColor = new THREE.Color(0xdff3fa);
+    /// <summary>volleyball with the dog on the court past the nets at the east end (see Mechanics/Volleyball.cs); made with the world</summary>
+    private Volleyball volley;
+    private bool volleying => volley != null && volley.active;
+    /// <summary>what the counter's lower line says for a moment after a point, and for how long still</summary>
+    private string volleyMsg = null;
+    private double volleyMsgT = 0;
+    /// <summary>the -autoshot-volley test plays the player's side: walks under each ball and hits it</summary>
+    private bool volleyAuto = false;
     /// <summary>a photo is taken right after this frame's picture is drawn, so it shows exactly what the player sees</summary>
     private bool photoPending = false;
     private double lastPhoto = -10000;
@@ -546,6 +554,19 @@ public class Game
         skim.lay(beach);
         Tracked.Place(skim.group, World.Land, skim.Moving);
         Tracked.Place(surf.group, World.Land, surf.Moving, surf.Rewritten);
+        volley = new Volleyball { dog = dog };
+        volley.groundAt = (x, z) => beach.heightAt(x, z);
+        volley.sound = (name, k) =>
+        {
+            audio.volley(name, k);
+            if (name == "hit" || name == "serve") rumble("volley hit", 0.12, 0.05, 0.12);
+            else if (name == "spike") rumble("volley spike", 0.25, 0.1, 0.18);
+        };
+        volley.puff = (at, k) => dig.particles.burst(at, (int)(5 + 10 * k), 0.7 + k * 0.6, 0.9 + k, 0.5, dogDustColor);
+        volley.onEvent = e => onVolleyEvent(e);
+        Tracked.Place(volley.group, World.Land, volley.Moving);
+        // the posts stand in everyone's way
+        foreach (var (px, pz) in Volleyball.posts()) camp.obstacles.Add(new Camp.Solid { x = px, z = pz, r = 0.3 });
         kite = new Kite(beach);
         Tracked.Place(kite.group, World.Land, kite.Moving);
         void showKite()
@@ -1007,6 +1028,52 @@ public class Game
     }
 
     internal string smokeTestSurfPhase() => surf.phase;
+
+    /// <summary>For the -autoshot-volley test: how clear the court is (the nearest palm, boulder or post of the cove's nets) and the sand under it.</summary>
+    internal string smokeTestCourt()
+    {
+        double cx = Volleyball.CX, cz = Volleyball.CZ;
+        double palm = scenery.trunks.Count > 0 ? scenery.trunks.Min(t => JS.Hypot(t.x - cx, t.z - cz)) : 999;
+        double stone = stones.colliders.Count > 0 ? stones.colliders.Min(t => JS.Hypot(t.x - cx, t.z - cz)) : 999;
+        double lo = double.MaxValue, hi = double.MinValue;
+        for (double x = cx - Volleyball.HW; x <= cx + Volleyball.HW; x += 0.5)
+        for (double z = cz - Volleyball.HL; z <= cz + Volleyball.HL; z += 0.5)
+        {
+            double h = beach.heightAt(x, z);
+            lo = Math.Min(lo, h);
+            hi = Math.Max(hi, h);
+        }
+        return $"middle {cx:0.0}, {cz:0.0}; nearest palm {palm:0.0} m, nearest boulder or net post {stone:0.0} m; sand from {lo:0.00} to {hi:0.00}; dog {dog.state} at {dog.x:0.0}, {dog.z:0.0}";
+    }
+
+    /// <summary>For the -autoshot-volley test: how high the dog is off the sand in a jump.</summary>
+    internal double smokeTestDogHop() => dog.hopHeight;
+
+    /// <summary>For the -autoshot-volley test: how far along (z) the ball is.</summary>
+    internal double smokeTestVolleyBall() => volley.bz;
+
+    /// <summary>For the -autoshot-volley test: whether the ring on the sand shows where the dog's shot will land.</summary>
+    internal bool smokeTestVolleyRing() => volley.markerShown;
+
+    /// <summary>
+    /// For the -autoshot-volley test. "start" presses F at the court; "leave" presses E; "auto:1" lets the test play the
+    /// player's side; "hit" presses F once; "look:yaw:pitch" turns the view. Returns the game and the counter, hint and prompt.
+    /// </summary>
+    internal string smokeTestVolley(string what = "")
+    {
+        var a = what.Split(':');
+        var ci = System.Globalization.CultureInfo.InvariantCulture;
+        double num(int i) => double.Parse(a[i], ci);
+        switch (a[0])
+        {
+            case "start": startVolley(); break;
+            case "leave": leaveVolley(); break;
+            case "auto": volleyAuto = a[1] == "1"; if (!volleyAuto) volley.testAim = null; break;
+            case "hit": volleyHit(); break;
+            case "look": player.yaw = num(1); player.pitch = num(2); break;
+        }
+        return $"{volley.describe()}; counter '{ui.ScoreNow}'; hint '{ui.HintNow}'; prompt '{interaction?.label}'; games {state.data.volleyGames}, wins {state.data.volleyWins}, best rally {state.data.volleyBestRally}";
+    }
 
     /// <summary>For the -autoshot-fish test: takes the net out underwater and sweeps it, with a very long reach so it always finds something.</summary>
     internal string smokeTestNet()
@@ -1949,6 +2016,11 @@ public class Game
             if (button == 0 && gameState == "EXPLORE" && !locked && !usingPad) requestLock(true);
             return;
         }
+        if (volleying)
+        {
+            if (button == 0 && gameState == "EXPLORE" && !locked && !usingPad) requestLock(true);
+            return;
+        }
         if (stoneHeld && gameState == "EXPLORE")
         {
             // the throw goes on press and release (onPointerDown / onPointerUp); right-click lets the wind-up go, or puts the stone back
@@ -2052,6 +2124,12 @@ public class Game
             if (!started || paused || transitioning || gameState != "EXPLORE") return;
             if (button == 0) surf.standUp();
             else if (button == 2) surfDive = true;
+            return;
+        }
+        if (volleying)
+        {
+            if (!started || paused || transitioning || gameState != "EXPLORE") return;
+            if (button == 0) volleyHit();
             return;
         }
         if (stoneHeld)
@@ -2273,7 +2351,7 @@ public class Game
     private void keepToolAllowed()
     {
         // sitting with the rod (on the pier) the rod is in hand; the swap waits until the player stands up
-        if (tool == 0 || seated || stoneHeld || surfing) return;
+        if (tool == 0 || seated || stoneHeld || surfing || volleying) return;
         // walking in or out through the nets changes which d-pad slots are lit, even with the same tool in hand
         bool look = lookOnly;
         if (look != wasLookOnly)
@@ -2295,7 +2373,7 @@ public class Game
     private void onWheel(double d)
     {
         double now = JS.Now();
-        if (!started || paused || driving || seated || surfing || gameState != "EXPLORE" || now - lastWheel < 180) return;
+        if (!started || paused || driving || seated || surfing || volleying || gameState != "EXPLORE" || now - lastWheel < 180) return;
         lastWheel = now;
         if (alt)
         {
@@ -2434,7 +2512,8 @@ public class Game
         if (p.Is(Act.Map))
         {
             if (mapOpen) setMap(false);
-            else if (!paused && !alt && gameState == "EXPLORE" && !transitioning) setMap(true);
+            // not mid-game on the court: the rally would go on behind the map
+            else if (!paused && !alt && !volleying && gameState == "EXPLORE" && !transitioning) setMap(true);
             return;
         }
         if (p.Is(Act.Pause))
@@ -2495,6 +2574,14 @@ public class Game
             if (gameState != "EXPLORE" || transitioning) return;
             if (p.Is(Act.Use2)) leaveSurf();
             else if (p.Is(Act.Use)) surf.standUp();
+            return;
+        }
+        if (volleying)
+        {
+            // on the court: F (or a click) hits the ball, E walks off
+            if (gameState != "EXPLORE" || transitioning) return;
+            if (p.Is(Act.Use2)) leaveVolley();
+            else if (p.Is(Act.Use)) volleyHit();
             return;
         }
         if (driving && !p.Is(Act.Use, Act.Use2)) return;
@@ -3078,6 +3165,187 @@ public class Game
         return null;
     }
 
+    // ---------------------------------------------------------------- volleyball
+
+    /// <summary>F at the court: a moment's fade, and the dog is on its side of the net and the player in theirs with the ball.</summary>
+    private void startVolley()
+    {
+        if (transitioning || volleying || surfing || driving || vehicle != null || alt || seated || hammock != null) return;
+        // the dog has to be free: not keeping out of the rain, and not off after a find
+        if (dogRain || dog.sheltered || dog.state == "shelter")
+        {
+            audio.error();
+            ui.toast(Loc.T("toast.volley_rain"));
+            return;
+        }
+        if (dog.state == "run" || dog.state == "find")
+        {
+            audio.error();
+            ui.toast(Loc.T("toast.volley_dog_busy"));
+            return;
+        }
+        transitioning = true;
+        ui.fade(() =>
+        {
+            leaveSkimming(false);
+            setBinocView(false);
+            if (drawing) cancelDraw();
+            walkTo = null;
+            volleyMsg = null;
+            volleyMsgT = 0;
+            var (sx, sz, syaw) = Volleyball.playerStart;
+            player.x = sx;
+            player.z = sz;
+            player.yaw = syaw;
+            player.pitch = -0.05;
+            eyeY = 0;
+            lastFoot.set = false;
+            volley.start();
+            detector.setActive(false);
+            dig.setActive(false);
+            view.setTool(14);
+            ui.setTool(0);
+            ui.setBadgeText("🐕", Loc.T("volley.badge"));
+            audio.yip();
+            grabMouse();
+            GameTimers.After(350, () => transitioning = false);
+        });
+        ui.toast(Loc.Hint("toast.volley_start"));
+    }
+
+    /// <summary>E on the court: the game is left as it stands, the dog trots home and the tool comes back into the hands.</summary>
+    private void leaveVolley()
+    {
+        if (!volleying || transitioning) return;
+        volley.stop();
+        dog.goHomeVia(Volleyball.dogWayHome());
+        volleyMsg = null;
+        volleyAuto = false;
+        volley.testAim = null;
+        view.setTool(tool);
+        ui.setTool(tool);
+        detector.setActive(tool == 1);
+        dig.setActive(tool == 2);
+    }
+
+    /// <summary>F or a click on the court: the arms come up together, and the ball goes over if it is there to be hit.</summary>
+    private void volleyHit()
+    {
+        view.doBump();
+        volley.hit();
+    }
+
+    /// <summary>On the court: the game is told where the player is and looks, and runs its rally; the player walks about as usual.</summary>
+    private void updateVolley(double dt)
+    {
+        // the rain sends the dog off to the old house, and that is the end of the game
+        if (dogRain && !transitioning)
+        {
+            ui.toast(Loc.T("toast.volley_rain_stop"));
+            leaveVolley();
+            return;
+        }
+        volley.px = player.x;
+        volley.pz = player.z;
+        volley.eyeY = eyeY != 0 ? eyeY : beach.heightAt(player.x, player.z) + 1.65;
+        volley.yaw = player.yaw;
+        volley.pitch = player.pitch;
+        if (volleyAuto) autoVolley(dt);
+        if (started && gameState == "EXPLORE" && !transitioning) volley.update(dt);
+        volleyMsgT = Math.Max(0, volleyMsgT - dt);
+    }
+
+    /// <summary>
+    /// For the -autoshot-volley test: plays the player's side as a player would. It looks at the ball, walks under where it
+    /// will come down, hits it once it is in reach, and sends it to the dog for a few hits before going for the open corner.
+    /// </summary>
+    private void autoVolley(double dt)
+    {
+        var inc = volley.incoming();
+        if (inc != null)
+        {
+            var (lx, lz) = inc.Value;
+            double tx = Math.Max(Volleyball.CX - Volleyball.HW - 2, Math.Min(Volleyball.CX + Volleyball.HW + 2, lx));
+            double tz = Math.Min(Volleyball.CZ - 0.5, lz - 1.1);
+            double dx = tx - player.x, dz = tz - player.z, d = JS.Hypot(dx, dz);
+            if (d > 0.05)
+            {
+                double step = Math.Min(d, 4.4 * dt);
+                player.x += dx / d * step;
+                player.z += dz / d * step;
+            }
+        }
+        // the eyes on the dog while the ball is on its side, on the ring where it will come down while it is high on this
+        // side, and on the ball as it drops in
+        double lookX = volley.bx, lookY = volley.by, lookZ = volley.bz;
+        if (volley.bz > Volleyball.CZ && volley.phase == "rally")
+        {
+            lookX = (dog.x + volley.bx) / 2;
+            lookY = beach.heightAt(dog.x, dog.z) + 0.9;
+            lookZ = (dog.z + volley.bz) / 2;
+        }
+        else if (inc != null && volley.by - eyeY > 1.2)
+        {
+            lookX = inc.Value.x;
+            lookZ = inc.Value.z;
+            lookY = beach.heightAt(lookX, lookZ);
+        }
+        double bh = lookY - eyeY;
+        double bd = Math.Max(0.5, JS.Hypot(lookX - player.x, lookZ - player.z));
+        player.yaw = Math.Atan2(-(lookX - player.x), -(lookZ - player.z));
+        player.pitch = Math.Max(-1.0, Math.Min(0.45, Math.Atan2(bh, bd) * 0.8));
+        volley.yaw = player.yaw;
+        volley.pitch = player.pitch;
+        // the shot: straight back to the dog for the first few, then away from it into the far corner
+        bool corner = volley.rally >= 3;
+        double side = dog.x > Volleyball.CX ? -1 : 1;
+        volley.testAim = corner
+            ? (Volleyball.CX + side * (Volleyball.HW - 0.6), Volleyball.CZ + Volleyball.HL - 0.8)
+            : (dog.x, dog.z - 0.3);
+        if (volley.phase == "serve" && volley.server == "me" && volley.phaseTime > 1.2) volleyHit();
+        // now and then it is a moment too late, so the dog wins a point too
+        else if (volley.inReach && volley.by - beach.heightAt(volley.bx, volley.bz) < 1.7 && !((volley.scoreMe + volley.scoreDog) % 3 == 2 && volley.rally >= 4)) volleyHit();
+    }
+
+    private void onVolleyEvent(string e)
+    {
+        var d = state.data;
+        if (e.StartsWith("point:"))
+        {
+            var parts = e.Split(':');
+            volleyMsg = Loc.T("volley.why." + parts[2]);
+            volleyMsgT = 2.2;
+            if (volley.rally > d.volleyBestRally)
+            {
+                d.volleyBestRally = volley.rally;
+                if (volley.rally >= 6) ui.toast("🐾 " + Loc.F("toast.volley_rally", volley.rally));
+            }
+            return;
+        }
+        if (e.StartsWith("game:"))
+        {
+            bool won = e == "game:me";
+            d.volleyGames++;
+            if (won) d.volleyWins++;
+            ui.toast(won ? "🏆 " + Loc.F("toast.volley_won", volley.scoreMe, volley.scoreDog) : "🐕 " + Loc.F("toast.volley_lost", volley.scoreDog, volley.scoreMe));
+            if (!won) audio.yip();
+            return;
+        }
+        // now and then an excited little yip as the dog gets its nose to it
+        if (e == "hit:dog" && JS.Random() < 0.12) audio.yip();
+    }
+
+    /// <summary>The counter over the view on the court: the score, and under it the last point, whose serve it is, or the rally.</summary>
+    private string volleyScore(out string sub)
+    {
+        if (volleyMsgT > 0 && volleyMsg != null) sub = volleyMsg;
+        else if (volley.phase == "over") sub = volley.scoreMe > volley.scoreDog ? Loc.T("score.volley_won") : Loc.T("score.volley_lost");
+        else if (volley.phase == "serve") sub = volley.server == "me" ? Loc.Hint("score.volley_serve") : Loc.T("score.volley_dog_serve");
+        else if (volley.rally >= 2) sub = Loc.F("score.volley_rally", volley.rally);
+        else sub = Loc.F("score.volley_to", Volleyball.WIN);
+        return Loc.F("score.volley", volley.scoreMe, volley.scoreDog);
+    }
+
     // ---------------------------------------------------------------- skimming stones
 
     /// <summary>Takes a flat stone from the pile at the water's edge: the beach tool goes away until the skimming is done.</summary>
@@ -3218,6 +3486,11 @@ public class Game
             ui.setScore(surfScore(out string sub), sub);
             return;
         }
+        if (volleying && gameState == "EXPLORE")
+        {
+            ui.setScore(volleyScore(out string sub), sub);
+            return;
+        }
         if (gameState == "EXPLORE" && (skim.flying || skimShowT > 0))
         {
             int n = skim.skips;
@@ -3244,7 +3517,7 @@ public class Game
     private void selectSlot(int n)
     {
         if (!started && n != 1) return;
-        if (seated || surfing) return;
+        if (seated || surfing || volleying) return;
         if (alt)
         {
             if (n == 3) setAltCamera(!altCamera);
@@ -5509,6 +5782,7 @@ public class Game
             updateSurf(dt);
             return;
         }
+        if (volleying) updateVolley(dt);
         var p = player;
         moving = false;
         double px0 = p.x;
@@ -5533,7 +5807,8 @@ public class Game
             {
                 walkTo = null;
                 double len = Math.Max(1, JS.Hypot(f, s));
-                double sp = (k.Held(Act.Run) ? 5.2 : 3.2) * dt;
+                // on the volleyball court a brisker step, to get under the ball
+                double sp = (volleying ? (k.Held(Act.Run) ? 5.6 : 4.4) : k.Held(Act.Run) ? 5.2 : 3.2) * dt;
                 // three's rotation.y: forward is (-sin, -cos), right is (cos, -sin)
                 double fx = -Math.Sin(p.yaw);
                 double fz = -Math.Cos(p.yaw);
@@ -5683,6 +5958,8 @@ public class Game
                 p.z = tr.z + ((p.z - tr.z) / (d != 0 ? d : 1)) * 0.6;
             }
         }
+        // on the court the player keeps to their own half (and a few steps round it, to chase a ball going out)
+        if (volleying) Volleyball.keepIn(ref p.x, ref p.z);
         double fd = JS.Hypot(p.x, p.z - CAMP_Z);
         if (fd < 1.6)
         {
@@ -7211,6 +7488,12 @@ public class Game
             ui.setPrompt(null);
             return;
         }
+        if (volleying)
+        {
+            // on the court F hits the ball; the hint along the bottom says so
+            ui.setPrompt(null);
+            return;
+        }
         if (underground)
         {
             if (ladderY >= cellar.ladderH - 0.15) interaction = new Interaction { label = Loc.T("prompt.climb_out"), run = () => leaveUnderground() };
@@ -7451,6 +7734,11 @@ public class Game
                 }
             }
         }
+        if (!stoneHeld && Volleyball.onCourt(player.x, player.z, 2.5) && 0.4 < best)
+        {
+            best = 0.4;
+            interaction = new Interaction { label = Loc.T("prompt.volley"), run = () => startVolley() };
+        }
         if (JS.Hypot(player.x - Pier.SEAT.x, player.z - Pier.SEAT.z) < 2.1 && 0.35 < best)
         {
             best = 0.35;
@@ -7516,7 +7804,7 @@ public class Game
 
     private void updateHover(double dt)
     {
-        bool off = !started || driving || gameState == "INSPECT" || islands[2].lighthouse?.introActive == true || (campModal.isOpen && isOverPanel()) || underground;
+        bool off = !started || driving || volleying || gameState == "INSPECT" || islands[2].lighthouse?.introActive == true || (campModal.isOpen && isOverPanel()) || underground;
         // what the pointer is over (finds, camp props) is looked up sixty times a second at most: above that the eye cannot
         // tell, and at high frame rates those raycasts were a good part of the frame. The spot on the sand the tool works
         // on is found every frame, though: looked up 60 times a second at 360 fps, the rings on the sand jumped every few
@@ -7747,6 +8035,15 @@ public class Game
                 : surf.phase == "catch" ? Loc.Hint("hint.surf_catch")
                 : surf.phase == "paddle" || surf.phase == "duck" ? Loc.Hint("hint.surf_paddle", kFwd, kLeft, kRight, kUse2)
                 : null);
+            ui.setCrosshair(false);
+            return;
+        }
+        if (volleying)
+        {
+            ui.setBinoculars(false, "", "");
+            ui.setHint(gameState != "EXPLORE" ? null
+                : volley.phase == "over" ? Loc.Hint("hint.volley_over", kUse, kUse2)
+                : Loc.Hint("hint.volley", kFwd, kLeft, kBack, kRight, kUse, kUse2));
             ui.setCrosshair(false);
             return;
         }

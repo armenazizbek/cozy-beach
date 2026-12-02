@@ -274,6 +274,9 @@ public class Scenery
             }
             g++;
         }
+        // the volleyball court past the nets at the east end stays open sand: a palm that would stand on it (or right beside
+        // it) moves to just outside, so every other palm, and the shape of each, stays as it was
+        for (int i = 0; i < more.Count; i++) more[i] = Volleyball.clearOfCourt(more[i].x, more[i].z);
         int innerCount = spots.Count;
         outerTrunks.Clear();
         spots.AddRange(more);

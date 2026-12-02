@@ -140,6 +140,8 @@ public class ViewModel
     private readonly THREE.Mesh[] paddleFore = new THREE.Mesh[2], paddleHand = new THREE.Mesh[2];
     private double paddlePhase = 0, paddleRate = 0;
     private bool paddleGrip = false;
+    /// <summary>volleyball (tool 14): the same two bare arms, low and ready; a bump brings them up together, 1 down to 0</summary>
+    private double bumpT = 0;
 
     public ViewModel()
     {
@@ -1341,11 +1343,14 @@ public class ViewModel
         rod.visible = n == 10;
         net.visible = n == 11;
         stone.visible = n == 12;
-        paddleArms.visible = n == 13;
+        paddleArms.visible = n == 13 || n == 14;
         group.visible = n != 0 && !((n == 5 || n == 3) && raised);
     }
 
     public void doSwing() => swing = 1;
+
+    /// <summary>Volleyball: the arms swing up together for a bump.</summary>
+    public void doBump() => bumpT = 1;
 
     /// <summary>Places the shadow body at the player's feet.</summary>
     public void update(double dt, bool isMoving, THREE.Vector3 feet, double yaw, double pitch)
@@ -1381,16 +1386,21 @@ public class ViewModel
         if (tool == 4 || tool == 9) root.position.z += kickT * 0.08;
         root.rotation.z = Math.Cos(bob * 0.5) * 0.01 * sw * amp;
 
-        if (tool == 13)
+        if (tool == 13 || tool == 14)
         {
             // each arm reaches forward, pulls back through the water and swings forward over it again, half a stroke behind
             // the other; resting, they float at the sides
             paddlePhase += dt * (1.2 + paddleRate * 3.4) * (paddleRate > 0.05 ? 1 : 0.15);
+            // on the volleyball court: hands low and apart, ready; a bump swings them up together, wrists side by side
+            bumpT = Math.Max(0, bumpT - dt / 0.4);
+            double up = bumpT > 0 ? Math.Sin(Math.PI * (1 - bumpT)) : 0;
             for (int i = 0; i < 2; i++)
             {
                 int sx = i == 0 ? 1 : -1;
                 double th = paddlePhase + i * Math.PI;
-                var hand = paddleGrip
+                var hand = tool == 14
+                    ? v(sx * (0.26 - 0.2 * up), -0.62 + 0.26 * up + Math.Sin(clock * 1.6 + i) * 0.01 * (1 - up), -0.36 - 0.26 * up)
+                    : paddleGrip
                     ? v(sx * 0.2, -0.42, -0.62)
                     : paddleRate > 0.05
                         ? v(sx * 0.3, -0.52 - 0.12 * Math.Sin(th), -0.32 - 0.4 * Math.Cos(th))

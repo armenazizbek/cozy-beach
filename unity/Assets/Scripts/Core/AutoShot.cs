@@ -1808,6 +1808,106 @@ public class AutoShot : MonoBehaviour
             yield return Wait(0.5f);
         }
 
+        // -autoshot-volley: the court past the nets at the east end; F there starts a game with the dog, a few rallies are
+        // played (the test plays the player's side: under the ball, a hit when it is in reach, back to the dog and then into
+        // the far corner), first to seven; then E, and the dog trots home
+        if (Array.IndexOf(Environment.GetCommandLineArgs(), "-autoshot-volley") >= 0)
+        {
+            double cx = Volleyball.CX, cz = Volleyball.CZ;
+            Debug.Log("[AutoShot] volleyball court: " + game.smokeTestCourt());
+            // from the gap in the cove's side nets, looking out east at it
+            game.smokeTestStandAt(CoveNets.SIDE_X + 4, cz, -Math.PI / 2, -0.04);
+            yield return Wait(1.5f);
+            yield return Shot("35-volley-from-gap.png");
+            // the whole court from a back corner of the player's half
+            game.smokeTestStandAt(cx - 9, cz - 11, Math.Atan2(-(cx - (cx - 9)), -(cz - (cz - 11))), -0.2);
+            yield return Wait(1.2f);
+            yield return Shot("35-volley-court.png");
+            // the net up close, from the side line
+            game.smokeTestStandAt(cx - Volleyball.HW - 2.2, cz - 2.2, Math.Atan2(-(cx - (cx - Volleyball.HW - 2.2)), -(cz - (cz - 2.2))), -0.12);
+            yield return Wait(1);
+            yield return Shot("35-volley-net.png");
+            // walking up to it: F offers a game
+            game.smokeTestStandAt(cx - Volleyball.HW - 6, cz - 4, -Math.PI / 2, -0.1);
+            yield return Wait(0.5f);
+            game.input.held.Add("KeyW");
+            yield return Wait(1.6f);
+            game.input.held.Clear();
+            yield return Wait(0.4f);
+            Debug.Log("[AutoShot] at the court: " + game.smokeTestVolley());
+            yield return Shot("35-volley-prompt.png");
+            game.smokeTestVolley("start");
+            yield return Wait(1.6f);
+            Debug.Log("[AutoShot] game on: " + game.smokeTestVolley());
+            yield return Shot("35-volley-start.png");
+            game.smokeTestVolley("auto:1");
+            float vt0 = Now, lastLog = 0;
+            bool shotServe = false, shotDog = false, shotRally = false, shotPoint = false, shotJump = false, shotRing = false, shotDogPoint = false;
+            string was = "";
+            while (Now - vt0 < 320)
+            {
+                string st = game.smokeTestVolley();
+                if (st.StartsWith("over")) break;
+                // the serve on its way over, the dog's nose on the ball, the ball coming back down to the player, a point
+                if (!shotServe && st.StartsWith("rally") && st.Contains("last me") && st.Contains("rally 1 "))
+                {
+                    shotServe = true;
+                    yield return Wait(0.45f);
+                    yield return Shot("35-volley-serve.png");
+                }
+                if (!shotJump && st.Contains("last me") && game.smokeTestDogHop() > 0.12)
+                {
+                    shotJump = true;
+                    yield return Shot("35-volley-dog-jump.png");
+                }
+                if (!shotDog && st.StartsWith("rally") && st.Contains("last dog") && Now - vt0 > 3)
+                {
+                    shotDog = true;
+                    yield return Shot("35-volley-dog-hit.png");
+                }
+                if (!shotRally && st.StartsWith("rally") && st.Contains("last me") && game.smokeTestVolleyBall() > Volleyball.CZ + 1.5 && Now - vt0 > 6)
+                {
+                    shotRally = true;
+                    yield return Shot("35-volley-rally.png");
+                }
+                if (!shotPoint && st.StartsWith("dead") && !was.StartsWith("dead"))
+                {
+                    shotPoint = true;
+                    yield return Wait(0.3f);
+                    yield return Shot("35-volley-point.png");
+                }
+                if (!shotRing && st.StartsWith("rally") && st.Contains("last dog") && game.smokeTestVolleyRing() && game.smokeTestVolleyBall() < Volleyball.CZ)
+                {
+                    shotRing = true;
+                    yield return Shot("35-volley-ring.png");
+                }
+                if (!shotDogPoint && st.StartsWith("dead") && !was.StartsWith("dead") && st.Contains("The dog's point"))
+                {
+                    shotDogPoint = true;
+                    yield return Wait(0.3f);
+                    yield return Shot("35-volley-dog-point.png");
+                }
+                if (st.StartsWith("dead") && !was.StartsWith("dead")) Debug.Log("[AutoShot] point: " + st);
+                was = st;
+                if (Now - lastLog > 2.5f)
+                {
+                    lastLog = Now;
+                    Debug.Log($"[AutoShot] volley at {Now - vt0:0.0}s: " + st);
+                }
+                yield return Wait(0.05f);
+            }
+            game.smokeTestVolley("auto:0");
+            yield return Wait(0.8f);
+            Debug.Log("[AutoShot] game over: " + game.smokeTestVolley());
+            yield return Shot("35-volley-over.png");
+            // and off: the dog heads home through the gap in the nets
+            game.smokeTestVolley("leave");
+            game.smokeTestLook(Math.PI / 2, -0.05);
+            yield return Wait(2.5f);
+            Debug.Log("[AutoShot] left the court: " + game.smokeTestVolley() + "; " + game.smokeTestWhere());
+            yield return Shot("35-volley-leave.png");
+        }
+
         // -autoshot-brush: the cleaning bench at each cleaning tier; each tier has its own brush
         if (Array.IndexOf(Environment.GetCommandLineArgs(), "-autoshot-brush") >= 0)
         {

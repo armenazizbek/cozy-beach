@@ -555,6 +555,58 @@ public class AudioManager
         }
     }
 
+    /// <summary>
+    /// Volleyball with the dog: the player's bump, a spike and a serve, the dog's nose on the ball, the net catching it, the
+    /// ball landing in the sand (`k` how hard), an empty swing, a point won or lost, and the game won or lost.
+    /// </summary>
+    public void volley(string what, double k = 1)
+    {
+        switch (what)
+        {
+            case "hit":
+                tone(170, 0.1, Wave.Sine, 0.16 * k, 0, 95);
+                noise(0.07, 0.2 * k, Filter.Bandpass, 950, 1.1);
+                break;
+            case "serve":
+                tone(190, 0.1, Wave.Sine, 0.15, 0, 100);
+                noise(0.08, 0.22, Filter.Bandpass, 1100, 1);
+                break;
+            case "spike":
+                tone(150, 0.12, Wave.Sine, 0.2, 0, 70);
+                noise(0.09, 0.32, Filter.Bandpass, 1500, 0.9);
+                break;
+            case "dog":
+                tone(240, 0.08, Wave.Sine, 0.13 * k, 0, 130);
+                noise(0.06, 0.14 * k, Filter.Bandpass, 800, 1.2);
+                break;
+            case "net":
+                noise(0.28, 0.12, Filter.Bandpass, 2200, 1.8, 0, 900);
+                tone(130, 0.18, Wave.Sine, 0.06, 0, 90);
+                break;
+            case "land":
+                noise(0.2, 0.08 + 0.14 * k, Filter.Lowpass, 520, 1, 0, 200);
+                break;
+            case "whiff":
+                noise(0.16, 0.07, Filter.Bandpass, 1700, 0.9, 0, 900);
+                break;
+            case "point":
+                tone(659.25, 0.16, Wave.Triangle, 0.1, 0.08);
+                tone(880, 0.26, Wave.Triangle, 0.09, 0.18);
+                break;
+            case "lost":
+                tone(523.25, 0.18, Wave.Triangle, 0.07, 0.08);
+                tone(440, 0.3, Wave.Triangle, 0.06, 0.2);
+                break;
+            case "win":
+                foreach (var (f, i) in new[] { (523.25, 0), (659.25, 1), (783.99, 2), (1046.5, 3) }) tone(f, 0.5 - i * 0.05, Wave.Triangle, 0.11, 0.35 + i * 0.1);
+                break;
+            case "lose":
+                tone(392, 0.3, Wave.Triangle, 0.08, 0.35);
+                tone(523.25, 0.5, Wave.Triangle, 0.08, 0.5);
+                break;
+        }
+    }
+
     /// <summary>The camera's shutter: a sharp click as it opens and a softer one as it closes, then the little film wind.</summary>
     public void shutter()
     {

@@ -202,8 +202,79 @@ public class Dog
         }
     }
     /// <summary>'rest' | 'run' | 'find' | 'return' | 'shelter' (off to the old house out of the rain) | 'sheltered' (lying
-    /// in it) | 'unshelter' (the rain is over: on the way back)</summary>
+    /// in it) | 'unshelter' (along a way back: from the old house when the rain is over, or from the volleyball court) |
+    /// 'play' (on its side of the volleyball net, steered by Volleyball)</summary>
     public string state = "rest";
+    /// <summary>playing volleyball: where to run to, how fast at most, and which way to face once there (the ball, or the net)</summary>
+    public double playX, playZ, playFace, playSpeed = 4.4;
+    /// <summary>a jump for a high ball: 1 at take-off, down to 0 on landing, and how high it goes</summary>
+    private double hopT = 0, hopAmp = 0;
+
+    /// <summary>How far off the sand the dog is in a jump right now.</summary>
+    public double hopHeight => hopT > 0 ? Math.Sin(Math.PI * (1 - hopT)) * hopAmp : 0;
+
+    /// <summary>Takes its place on its side of the volleyball net (put there at once, under the fade that starts the game).</summary>
+    public void startPlay(double px, double pz, double h)
+    {
+        item = null;
+        path = new List<Waypoint>();
+        pauseT = 0;
+        state = "play";
+        x = playX = px;
+        z = playZ = pz;
+        heading = playFace = h;
+        speed = 0;
+        hopT = 0;
+        place();
+    }
+
+    /// <summary>Jumps for the ball, this high (metres).</summary>
+    public void jump(double amp)
+    {
+        if (hopT > 0.3) return;
+        hopT = 1;
+        hopAmp = amp;
+        kick = 0.6;
+    }
+
+    /// <summary>The game is over: it trots home along these points (out through the gap in the cove's nets), then to its spot.</summary>
+    public void goHomeVia(List<(double x, double z)> via)
+    {
+        path = via.Select(p => new Waypoint { x = p.x, z = p.z, sniff = 0 }).ToList();
+        pauseT = 0;
+        hopT = 0;
+        state = path.Count > 0 ? "unshelter" : "return";
+    }
+
+    /// <summary>On the volleyball court: runs for where the game wants it, turning to face the ball (or its direction on a long dash).</summary>
+    private void updatePlay(double dt, DogEnv env)
+    {
+        double dx = playX - x, dz = playZ - z, d = JS.Hypot(dx, dz);
+        double top = playSpeed * Math.Min(1, d / 0.9);
+        speed += (top - speed) * Math.Min(1, dt * 6);
+        if (d > 0.02)
+        {
+            double step = Math.Min(d, speed * dt);
+            x += dx / d * step;
+            z += dz / d * step;
+        }
+        double want = d > 1.5 && speed > 2 ? Math.Atan2(-dx, -dz) : playFace;
+        double diff = Math.Atan2(Math.Sin(want - heading), Math.Cos(want - heading));
+        heading += Math.Max(-TURN * 1.6 * dt, Math.Min(TURN * 1.6 * dt, diff));
+        gait += dt * (5 + speed * 2.6);
+        hopT = Math.Max(0, hopT - dt / 0.5);
+        stride += speed * dt;
+        if (stride > 0.36 && speed > 0.8 && hopT <= 0)
+        {
+            stride = 0;
+            stepSide = !stepSide;
+            int side = stepSide ? 1 : -1;
+            double fx = -Math.Sin(heading), fz = -Math.Cos(heading);
+            double rx = Math.Cos(heading), rz = -Math.Sin(heading);
+            env.print(x + fx * 0.32 + rx * 0.075 * side, z + fz * 0.32 + rz * 0.075 * side, heading, side < 0);
+            env.print(x - fx * 0.26 - rx * 0.075 * side, z - fz * 0.26 - rz * 0.075 * side, heading, side > 0);
+        }
+    }
     /// <summary>set by the game while it rains: a resting dog goes to the old house and lies there until it stops</summary>
     public bool raining;
     /// <summary>the way to the old house (world points), which way it lies there, and the floor under its paws there</summary>
@@ -562,7 +633,7 @@ public class Dog
         // on the old house's steps, porch or floor, that is what it stands on
         double ground = floorAt?.Invoke(x, z) ?? beach.heightAt(x, z);
         double bob = speed > 0.5 ? Math.Abs(Math.Sin(gait)) * 0.03 * Math.Min(1, speed / TROT) : 0;
-        group.position.set(x, ground - sit * 0.25 - lie * 0.34 + bob, z);
+        group.position.set(x, ground - sit * 0.25 - lie * 0.34 + bob + hopHeight, z);
         group.rotation.y = heading;
     }
 
@@ -570,6 +641,13 @@ public class Dog
     {
         pathT += dt;
         loveT = Math.Max(0, loveT - dt);
+        if (state == "play")
+        {
+            updatePlay(dt, env);
+            pose(dt, t, env, false, false);
+            place();
+            return;
+        }
         // rain: a resting dog trots off to the old house; when it stops, a sheltering dog comes back to the camp
         if (raining && state == "rest" && shelterRoute != null && shelterRoute.Count > 0)
         {
@@ -754,7 +832,9 @@ public class Dog
         double c = Math.Cos(gait);
         double scratch = Math.Sin(t * 20) * 0.9 * dig;
 
-        bodyPivot.rotation.x = s * 0.95 + L * 0.1 - dig * 0.2 + run * 0.03 + Math.Sin(gait * 2) * 0.02 * run;
+        // a jump for the ball rears the front up, nose to the sky
+        double hop = hopHeight;
+        bodyPivot.rotation.x = s * 0.95 + L * 0.1 - dig * 0.2 + run * 0.03 + Math.Sin(gait * 2) * 0.02 * run + hop * 0.9;
         // front legs hang straight when sitting (cancelling the tilt of the body) and swing and fold when walking
         double fSwing = p * 0.75 * run;
         for (int i = 0; i < front.Count; i++)
@@ -789,7 +869,7 @@ public class Dog
         // posing: the sitting dog normally looks well up at someone standing over it; for the camera the head comes down to
         // look into the lens, which is lower in its view the further away the player stands
         double posePitch = P * (Math.Atan2(0.9, Math.Max(1.2, JS.Hypot(env.playerX - x, env.playerZ - z))) - 0.65);
-        headPivot.rotation.x = -s * 0.6 - L * 0.12 - dig * 0.55 - sniffAmt * 0.95 + nose + kick * 0.5 + love * 0.2 * (1 - P) + posePitch;
+        headPivot.rotation.x = -s * 0.6 - L * 0.12 - dig * 0.55 - sniffAmt * 0.95 + nose + kick * 0.5 + love * 0.2 * (1 - P) + posePitch + hop * 1.4;
         // the head tilts to one side for the photo
         headPivot.rotation.z += (P * 0.3 * tiltSide - headPivot.rotation.z) * Math.Min(1, dt * 5);
         double headTurn = look + Math.Sin(t * 2.1) * 0.25 * sniffAmt + Math.Sin(t * 17) * 0.42 * shake;
