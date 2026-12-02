@@ -515,7 +515,8 @@ public class AudioManager
 
     /// <summary>
     /// Out on a surfboard: a wave crashing (`k` how near), a stroke of the arms, the wave taking the board, standing up, the
-    /// nose pushed under and the wave going over, a wipeout, the rail biting in a turn, and the rush of speed.
+    /// nose pushed under and the wave going over, a wipeout, the rail biting in a turn, a snap off the top throwing spray, the
+    /// hollow roar inside the tube, and the rush of speed.
     /// </summary>
     public void surf(string what, double k = 1)
     {
@@ -548,6 +549,13 @@ public class AudioManager
                 break;
             case "carve":
                 noise(0.2, 0.03 + 0.07 * k, Filter.Bandpass, 2300, 1.2, 0, 1500);
+                break;
+            case "snap":
+                noise(0.32, 0.05 + 0.1 * k, Filter.Bandpass, 3200, 1.1, 0, 1700);
+                break;
+            case "tube":
+                noise(0.42, 0.05 * k, Filter.Lowpass, 300, 1.4);
+                noise(0.38, 0.025 * k, Filter.Bandpass, 760, 2.4);
                 break;
             case "rush":
                 noise(0.28, 0.015 + 0.05 * k, Filter.Bandpass, 1200 + 700 * k, 0.8);

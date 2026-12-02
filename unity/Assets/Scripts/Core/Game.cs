@@ -554,6 +554,8 @@ public class Game
         skim.lay(beach);
         Tracked.Place(skim.group, World.Land, skim.Moving);
         Tracked.Place(surf.group, World.Land, surf.Moving, surf.Rewritten);
+        Tracked.PlaceAll(surf.mist.points, World.Land);
+        Tracked.PlaceAll(surf.rooster.points, World.Land);
         volley = new Volleyball { dog = dog };
         volley.groundAt = (x, z) => beach.heightAt(x, z);
         volley.sound = (name, k) =>
@@ -1006,9 +1008,10 @@ public class Game
     internal void smokeTestSurfLeave() => leaveSurf();
 
     /// <summary>
-    /// For the -autoshot-surf test. "place:x:z:yaw" puts the rider there lying down; "wave:ahead:broken[:peakOffset]" sends a
-    /// wave from that far seaward; "fwd:f" and "turn:t" hold the controls (null lets the keys have them again); "dive:1|0"
-    /// holds the dive; "stand" stands up; "look:rel:pitch" turns the head on the board. Returns what is going on.
+    /// For the -autoshot-surf test. "place:x:z:yaw" puts the rider there lying down; "wave:ahead:broken[:peakOffset[:H]]" sends
+    /// a wave (2.6 m unless told) from that far seaward; "fwd:f" and "turn:t" hold the controls (null lets the keys have them
+    /// again); "dive:1|0" holds the dive; "stand" stands up; "look:rel:pitch" turns the head on the board; "profile:dx" gives the
+    /// shape of the nearest wave that far along from the rider. Returns what is going on.
     /// </summary>
     internal string smokeTestSurf(string what = "")
     {
@@ -1018,7 +1021,8 @@ public class Game
         switch (a[0])
         {
             case "place": surf.place(num(1), num(2), num(3)); surfYawWas = surf.yaw; player.yaw = surf.yaw; break;
-            case "wave": surf.sendWave(num(1), a[2] == "1", 1.5, a.Length > 3 ? num(3) : 0); break;
+            case "wave": surf.sendWave(num(1), a[2] == "1", a.Length > 4 ? num(4) : 2.6, a.Length > 3 ? num(3) : 0); break;
+            case "profile": return surf.profileAt(surf.x + num(1));
             case "fwd": surfTestFwd = a[1] == "null" ? (double?)null : num(1); break;
             case "turn": surfTestTurn = a[1] == "null" ? (double?)null : num(1); break;
             case "dive": surfDive = a[1] == "1"; break;
@@ -2994,7 +2998,7 @@ public class Game
         surf.fwd = on ? f : 0;
         surf.turn = on ? side : 0;
         surf.diveHeld = on && surfDive;
-        surf.update(dt, time);
+        using (NativeRender.FrameStats.Time("surf")) surf.update(dt, time);
         moving = false;
         player.x = surf.x;
         player.z = surf.z;
@@ -3006,7 +3010,8 @@ public class Game
         player.pitch = Math.Min(1.1, Math.Max(-1.1, player.pitch));
         eyeY = surf.eyeY;
         camera.position.set(surf.x, surf.eyeY, surf.z);
-        camera.rotation.set(player.pitch + surf.pitchAdd, player.yaw, surf.roll);
+        // on a wave the view also turns toward its wall and tips down the drop, on top of where the player looks
+        camera.rotation.set(Math.Max(-1.3, Math.Min(1.3, player.pitch + surf.pitchAdd + surf.lookPitch)), player.yaw + surf.lookYaw, surf.roll);
         feet.set(surf.x, surf.eyeY - 0.4, surf.z);
         // under the water there is the world under the sea to see (see setSurfUnder): through a wipeout, and while a duck dive
         // has the eye under the surface. Anything that ends those some other way brings the land back.
@@ -3146,8 +3151,8 @@ public class Game
         if (e == "stand")
         {
             surfStood = true;
-            // up on the feet the eye drops to the board and the face of the wave
-            player.pitch = Math.Min(player.pitch, -0.22);
+            // up on the feet the eye drops to the board and the face of the wave (the ride tips it further down the drop)
+            player.pitch = Math.Min(player.pitch, -0.12);
             return;
         }
         if (e == "under")
@@ -5832,9 +5837,10 @@ public class Game
             cancelDraw();
         }
         // a slight tunnel of focus as the bow is drawn
+        // and a little wider with speed on a wave
         double wantFov = binocView && gameState == "EXPLORE"
             ? (zoomIdx == 0 ? 16 : 7)
-            : baseFov - (drawing ? charge * 7 : 0);
+            : baseFov - (drawing ? charge * 7 : 0) + (surfing ? surf.fovAdd : 0);
         if (Math.Abs(camera.fov - wantFov) > 0.05)
         {
             camera.fov += (wantFov - camera.fov) * Math.Min(1, dt * 9);

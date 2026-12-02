@@ -77,6 +77,18 @@ public class ParticleSystem
         }
     }
 
+    /// <summary>Every particle gone at once (and the pool hidden): for leaving the place it was being emitted in.</summary>
+    public void clear()
+    {
+        for (int i = 0; i < max; i++)
+        {
+            life[i] = 0;
+            alpha[i] = 0;
+        }
+        live = 0;
+        points.visible = false;
+    }
+
     public void update(double dt)
     {
         if (live == 0)

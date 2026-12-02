@@ -1856,6 +1856,22 @@ public class AutoShot : MonoBehaviour
             while (Now - st0 < 6 && game.smokeTestSurf().StartsWith("wipe")) yield return Wait(0.1f);
             yield return Wait(1);
             Debug.Log("[AutoShot] back on the inside: " + game.smokeTestSurf());
+            // a big wave breaking along its length toward the rider, seen from just in front of it: the lip throwing out over
+            // the face, the barrel behind it, and the whitewater beyond
+            game.smokeTestSurf("place:30:96:-1.5708");
+            game.smokeTestSurf("wave:14:1:18:3.1");
+            yield return Wait(1.3f);
+            game.smokeTestSurf("look:-0.55:0.16");
+            yield return Wait(0.05f);
+            Debug.Log("[AutoShot] the curl coming: at 9 m " + game.smokeTestSurf("profile:9") + " | at 13 m " + game.smokeTestSurf("profile:13") + " | at 16 m " + game.smokeTestSurf("profile:16"));
+            yield return Shot("33-surf-peel.png");
+            yield return Wait(0.5f);
+            yield return Shot("33-surf-peel-2.png");
+            st0 = Now;
+            while (Now - st0 < 8 && !game.smokeTestSurf().StartsWith("wipe")) yield return Wait(0.1f);
+            st0 = Now;
+            while (Now - st0 < 6 && game.smokeTestSurf().StartsWith("wipe")) yield return Wait(0.1f);
+            yield return Wait(1);
             // out back, facing the beach, a clean wave coming up behind: paddle, catch it, stand and ride it along
             for (int ride = 0; ride < 3; ride++)
             {
@@ -1880,8 +1896,9 @@ public class AutoShot : MonoBehaviour
                 game.smokeTestSurf("stand");
                 game.smokeTestSurf("fwd:null");
                 game.smokeTestSurf("turn:null");
-                // ride as a player would: a safe line on the first, right in the curl on the second, the third left to drift
-                game.smokeTestSurf(ride == 0 ? "auto:4" : ride == 1 ? "auto:0.2" : "auto:null");
+                // ride as a player would: a safe line ahead of the curl on the first, high in the tube behind the curl on the
+                // second, the third left alone to settle into trim
+                game.smokeTestSurf(ride == 0 ? "auto:4" : ride == 1 ? "auto:-2.5" : "auto:null");
                 float rideT0 = Now;
                 bool shotRide = false, shotFace = false, shotCurl = false;
                 while (Now - rideT0 < 25)
@@ -1892,6 +1909,8 @@ public class AutoShot : MonoBehaviour
                     {
                         shotRide = true;
                         yield return Shot("33-surf-ride.png");
+                        // what the waves, their spray and the ride cost a frame, while riding
+                        yield return Measure("surf ride");
                     }
                     if (ride == 0 && !shotFace && Now - rideT0 > 3f)
                     {
