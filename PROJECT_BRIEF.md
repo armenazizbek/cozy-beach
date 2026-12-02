@@ -39,7 +39,7 @@ Tidefinder is a calm first-person PC game about a long beach, a metal detector a
 - **Phones:** possible without a rewrite, using an app wrapper, but touch controls and heat are the main work.
 - **VR:** a good fit but a big job. A quick WebXR test on a real headset would be the first step, after the PC release. Valve's new headset makes this worth another look later.
 - **FSR 1:** possible as an option next to Render Scale, but not needed for now.
-- **Price:** $4.99 launch, with a 10% launch discount.
+- **Price:** $6.99 launch, with a 10% launch discount (raised from $4.99 on 2026-12-03).
 
 ## How I like to work
 
