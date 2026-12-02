@@ -34,6 +34,9 @@ public class Volleyball
 
     public readonly THREE.Group group = new THREE.Group { name = "Volleyball" };
     private readonly THREE.Mesh ball, marker;
+    /// <summary>the painted face of the scoreboard, and what is on it now</summary>
+    private THREE.MeshStandardMaterial boardMat;
+    private string boardKey;
     private readonly THREE.MeshBasicMaterial markerMat;
 
     /// <summary>the height of the sand at a point</summary>
@@ -51,6 +54,8 @@ public class Volleyball
     /// <summary>'off' | 'serve' | 'rally' | 'dead' (the ball is down, a moment before the next serve) | 'over' (someone has won)</summary>
     public string phase = "off";
     public int scoreMe, scoreDog;
+    /// <summary>who won the last game played to the end ('me' or 'dog'), until a new one starts; '' when none was finished</summary>
+    public string lastWinner = "";
     /// <summary>who serves (or served) this point, and who touched the ball last: 'me' or 'dog'</summary>
     public string server = "me", lastHit = "";
     /// <summary>hits so far in this rally (both sides), and the longest rally of this game</summary>
@@ -119,16 +124,46 @@ public class Volleyball
     /// <summary>True on the court or within `margin` metres of its lines.</summary>
     public static bool onCourt(double x, double z, double margin = 0) => Math.Abs(x - CX) < HW + margin && Math.Abs(z - CZ) < HL + margin;
 
-    /// <summary>Where (x, z) stands on the court or close round it (a palm, say), it is moved to just outside; anywhere else it comes back as it was.</summary>
+    /// <summary>
+    /// The scoreboard: on two posts past the far corner of the dog's half, turned to face the player's half, so it is in view
+    /// over the net while playing. Out of the dog's way (it plays up to 2.5 m past the lines).
+    /// </summary>
+    public const double BOARD_X = CX + HW + 3.2, BOARD_Z = CZ + HL + 3.4;
+    /// <summary>how the board is turned: its face looks toward the middle of the player's half</summary>
+    public static readonly double BOARD_YAW = Math.Atan2(CX - BOARD_X, CZ - HL * 0.6 - BOARD_Z);
+    /// <summary>the board's face, and how high its lower edge is off the sand (above the net, seen from the player's half)</summary>
+    private const double BOARD_W = 2.6, BOARD_H = 1.5, BOARD_LOW = 1.55;
+
+    /// <summary>The scoreboard's two posts (world x, z), solid to walk into.</summary>
+    public static IEnumerable<(double x, double z)> boardPosts()
+    {
+        double ax = Math.Cos(BOARD_YAW), az = -Math.Sin(BOARD_YAW), h = BOARD_W / 2 - 0.12;
+        yield return (BOARD_X - ax * h, BOARD_Z - az * h);
+        yield return (BOARD_X + ax * h, BOARD_Z + az * h);
+    }
+
+    /// <summary>Where (x, z) stands on the court or close round it, or by the scoreboard (a palm, say), it is moved to just outside; anywhere else it comes back as it was.</summary>
     public static (double x, double z) clearOfCourt(double x, double z)
     {
         const double M = 4.5;
         double ox = HW + POST_OUT + M, oz = HL + M;
         double dx = x - CX, dz = z - CZ;
-        if (Math.Abs(dx) >= ox || Math.Abs(dz) >= oz) return (x, z);
-        // out through the nearer side
-        if (ox - Math.Abs(dx) < oz - Math.Abs(dz)) return (CX + Math.Sign(dx == 0 ? 1 : dx) * ox, z);
-        return (x, CZ + Math.Sign(dz == 0 ? 1 : dz) * oz);
+        if (Math.Abs(dx) < ox && Math.Abs(dz) < oz)
+        {
+            // out through the nearer side
+            if (ox - Math.Abs(dx) < oz - Math.Abs(dz)) x = CX + Math.Sign(dx == 0 ? 1 : dx) * ox;
+            else z = CZ + Math.Sign(dz == 0 ? 1 : dz) * oz;
+        }
+        // and clear of the scoreboard
+        const double BR = 3.2;
+        double ex = x - BOARD_X, ez = z - BOARD_Z, d = JS.Hypot(ex, ez);
+        if (d < BR)
+        {
+            if (d < 0.01) (ex, ez, d) = (1, 1, Math.Sqrt(2));
+            x = BOARD_X + ex / d * BR;
+            z = BOARD_Z + ez / d * BR;
+        }
+        return (x, z);
     }
 
     /// <summary>Keeps the player in their own half, with a few steps round it to chase a ball that is going out.</summary>
@@ -241,6 +276,108 @@ public class Volleyball
         add(white, new THREE.MeshStandardMaterial { vertexColors = true, roughness = 0.8 });
         add(rope, new THREE.MeshStandardMaterial { color = 0xb8a47c, roughness = 1 });
         add(lines, new THREE.MeshStandardMaterial { color = 0x2f6fb5, roughness = 0.9 });
+        buildBoard();
+    }
+
+    /// <summary>The scoreboard: a slate in a wooden frame on two posts, its face chalked by showBoard.</summary>
+    private void buildBoard()
+    {
+        var wood = new List<THREE.BufferGeometry>();
+        double gy = ground(BOARD_X, BOARD_Z);
+        double nx = Math.Sin(BOARD_YAW), nz = Math.Cos(BOARD_YAW);
+        // the posts stand just behind the board, clear of its face
+        foreach (var (x, z) in boardPosts())
+        {
+            double h = BOARD_LOW + BOARD_H + 0.12;
+            var post = new THREE.BoxGeometry(0.11, h + 0.35, 0.11);
+            post.rotateY(BOARD_YAW);
+            post.translate(x - nx * 0.11, ground(x, z) + h / 2 - 0.175, z - nz * 0.11);
+            wood.Add(Ecology.paint(post, 0x9c8264));
+        }
+        // the frame behind and round the slate, and a little ledge for the chalk along its foot
+        double cy = gy + BOARD_LOW + BOARD_H / 2;
+        var frame = new THREE.BoxGeometry(BOARD_W + 0.16, BOARD_H + 0.16, 0.07);
+        frame.rotateY(BOARD_YAW);
+        frame.translate(BOARD_X - nx * 0.02, cy, BOARD_Z - nz * 0.02);
+        wood.Add(Ecology.paint(frame, 0x8a6a48));
+        var ledge = new THREE.BoxGeometry(BOARD_W + 0.1, 0.05, 0.12);
+        ledge.rotateY(BOARD_YAW);
+        ledge.translate(BOARD_X + nx * 0.05, cy - BOARD_H / 2 - 0.06, BOARD_Z + nz * 0.05);
+        wood.Add(Ecology.paint(ledge, 0x8a6a48));
+        add(wood, new THREE.MeshStandardMaterial { vertexColors = true, roughness = 1 });
+        boardMat = new THREE.MeshStandardMaterial { color = 0xffffff, roughness = 0.95 };
+        var face = new THREE.Mesh(new THREE.PlaneGeometry(BOARD_W, BOARD_H), boardMat);
+        face.position.set(BOARD_X + nx * 0.021, cy, BOARD_Z + nz * 0.021);
+        face.rotation.y = BOARD_YAW;
+        face.receiveShadow = true;
+        group.add(face);
+        showBoard("You", "Dog", 0, 0, "First to " + WIN);
+    }
+
+    /// <summary>
+    /// Chalks the score on the board: the two names over their points (the one ahead in yellow) and a line under them (the
+    /// last point, whose serve it is, who won). Painted again only when something on it changes.
+    /// </summary>
+    public void showBoard(string me, string dogName, int a, int b, string sub)
+    {
+        string key = me + "|" + dogName + "|" + a + "|" + b + "|" + sub;
+        if (key == boardKey) return;
+        boardKey = key;
+        const int W = 1024, H = 590;
+        const string FONT = "px \"Trebuchet MS\", sans-serif";
+        var cv = new TexturePainter(W, H);
+        var c = cv.getContext("2d");
+        var bg = c.createLinearGradient(0, 0, 0, H);
+        bg.addColorStop(0, "#2c3d37");
+        bg.addColorStop(1, "#22312c");
+        c.fillStyle = bg;
+        c.fillRect(0, 0, W, H);
+        // old chalk, wiped off
+        c.fillStyle = "rgba(240,236,220,0.05)";
+        c.beginPath();
+        c.ellipse(300, 330, 260, 90, -0.2, 0, Math.PI * 2);
+        c.fill();
+        c.beginPath();
+        c.ellipse(760, 250, 220, 70, 0.3, 0, Math.PI * 2);
+        c.fill();
+        c.textAlign = "center";
+        c.textBaseline = "middle";
+        void fit(string text, double x, double y, int size, int maxW, string weight)
+        {
+            c.font = weight + " " + size + FONT;
+            while (c.measureText(text).width > maxW && size > 22)
+            {
+                size -= 3;
+                c.font = weight + " " + size + FONT;
+            }
+            c.fillText(text, x, y, maxW);
+        }
+        c.fillStyle = "#efe6cf";
+        fit(me, W * 0.25, 82, 70, 420, "bold");
+        fit(dogName, W * 0.75, 82, 70, 420, "bold");
+        // chalk lines: down the middle, under the names and over the line at the foot
+        c.strokeStyle = "rgba(239,230,207,0.55)";
+        c.lineWidth = 6;
+        c.lineCap = "round";
+        c.beginPath();
+        c.moveTo(W / 2.0, 40);
+        c.lineTo(W / 2.0 + 3, 440);
+        c.moveTo(70, 130);
+        c.lineTo(W - 70, 134);
+        c.moveTo(60, 462);
+        c.lineTo(W - 60, 458);
+        c.stroke();
+        c.font = "bold 250" + FONT;
+        c.fillStyle = a > b ? "#ffd45c" : "#f6f1e2";
+        c.fillText(a.ToString(), W * 0.25, 296);
+        c.fillStyle = b > a ? "#ffd45c" : "#f6f1e2";
+        c.fillText(b.ToString(), W * 0.75, 296);
+        c.fillStyle = "#cfe2d8";
+        fit(sub, W / 2.0, 526, 54, 940, "600");
+        var tex = new THREE.CanvasTexture(cv) { colorSpace = THREE.ColorSpace.SRGBColorSpace, anisotropy = 8 };
+        boardMat.map?.dispose();
+        boardMat.map = tex;
+        boardMat.needsUpdate = true;
     }
 
     private void add(List<THREE.BufferGeometry> parts, THREE.Material mat)
@@ -281,6 +418,7 @@ public class Volleyball
     public void start(bool placeDog = true)
     {
         scoreMe = scoreDog = 0;
+        lastWinner = "";
         bestRally = 0;
         server = "me";
         newPoint();
@@ -290,6 +428,8 @@ public class Volleyball
     /// <summary>The game is left: the ball goes back by the post where it waits.</summary>
     public void stop()
     {
+        // a game left half-way leaves nothing on the board; a finished one stays up until the next
+        if (lastWinner == "") scoreMe = scoreDog = 0;
         phase = "off";
         marker.visible = false;
         rest();
@@ -388,6 +528,7 @@ public class Volleyball
                         phase = "over";
                         phaseT = 0;
                         bool won = scoreMe > scoreDog;
+                        lastWinner = won ? "me" : "dog";
                         sound(won ? "win" : "lose", 1);
                         onEvent(won ? "game:me" : "game:dog");
                     }

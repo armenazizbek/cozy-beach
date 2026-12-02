@@ -1808,6 +1808,50 @@ public class AutoShot : MonoBehaviour
             yield return Wait(0.5f);
         }
 
+        // -autoshot-volley-board: just the scoreboard by the court, without playing a game: as it stands before a game, from
+        // the player's place at the serve, with a score and a point's reason set by the test, at a finished game, and after
+        // leaving (the finished game stays up); and no counter over the view
+        if (Array.IndexOf(Environment.GetCommandLineArgs(), "-autoshot-volley-board") >= 0)
+        {
+            double bx = Volleyball.BOARD_X, bz = Volleyball.BOARD_Z;
+            double yawTo(double fromX, double fromZ) => Math.Atan2(-(bx - fromX), -(bz - fromZ));
+            Debug.Log("[AutoShot] volleyball court: " + game.smokeTestCourt());
+            var (sx, sz, _) = Volleyball.playerStart;
+            game.smokeTestStandAt(sx, sz, Math.PI, -0.02);
+            yield return Wait(1.5f);
+            yield return Shot("36-board-idle.png");
+            // up close, in front of it
+            double ny = Volleyball.BOARD_YAW;
+            double cx2 = bx + Math.Sin(ny) * 4.5, cz2 = bz + Math.Cos(ny) * 4.5;
+            game.smokeTestStandAt(cx2, cz2, yawTo(cx2, cz2), 0.12);
+            yield return Wait(1);
+            yield return Shot("36-board-close.png");
+            game.smokeTestStandAt(sx - 2, sz - 2, Math.PI, -0.05);
+            yield return Wait(0.5f);
+            game.smokeTestVolley("start");
+            yield return Wait(1.8f);
+            game.smokeTestLook(Math.PI, -0.02);
+            yield return Wait(0.4f);
+            Debug.Log("[AutoShot] board at the serve: " + game.smokeTestVolley());
+            yield return Shot("36-board-serve.png");
+            Debug.Log("[AutoShot] board 4-2: " + game.smokeTestVolley("score:4:2:dog_in"));
+            yield return Wait(0.4f);
+            yield return Shot("36-board-point.png");
+            Debug.Log("[AutoShot] board 5-6: " + game.smokeTestVolley("score:5:6:my_out"));
+            game.smokeTestLook(yawTo(sx, sz), 0.04);
+            yield return Wait(0.4f);
+            yield return Shot("36-board-behind.png");
+            Debug.Log("[AutoShot] board over 7-5: " + game.smokeTestVolley("over:7:5"));
+            game.smokeTestLook(Math.PI, -0.02);
+            yield return Wait(0.4f);
+            yield return Shot("36-board-over.png");
+            game.smokeTestVolley("leave");
+            game.smokeTestStandAt(CoveNets.SIDE_X - 3, Volleyball.CZ, -Math.PI / 2, -0.02);
+            yield return Wait(1.2f);
+            Debug.Log("[AutoShot] board after leaving: " + game.smokeTestVolley());
+            yield return Shot("36-board-left.png");
+        }
+
         // -autoshot-volley: the court past the nets at the east end; F there starts a game with the dog, a few rallies are
         // played (the test plays the player's side: under the ball, a hit when it is in reach, back to the dog and then into
         // the far corner), first to seven; then E, and the dog trots home
@@ -1819,6 +1863,12 @@ public class AutoShot : MonoBehaviour
             game.smokeTestStandAt(CoveNets.SIDE_X + 4, cz, -Math.PI / 2, -0.04);
             yield return Wait(1.5f);
             yield return Shot("35-volley-from-gap.png");
+            // the court on the island map (and on the little map in the corner)
+            game.smokeTestOpen("map");
+            yield return Wait(0.8f);
+            yield return Shot("35-volley-map.png");
+            game.smokeTestClose("map");
+            yield return Wait(0.3f);
             // the whole court from a back corner of the player's half
             game.smokeTestStandAt(cx - 9, cz - 11, Math.Atan2(-(cx - (cx - 9)), -(cz - (cz - 11))), -0.2);
             yield return Wait(1.2f);

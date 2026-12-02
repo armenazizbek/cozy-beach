@@ -335,6 +335,7 @@ public class MapView
         this.drawPier(ctx);
         this.drawCamp(ctx, 0, CAMP_Z, 1.8 * MARK);
         this.drawHouse(ctx, OldHouse.X, OldHouse.Z, 1.5 * MARK);
+        this.drawCourt(ctx, Volleyball.CX, Volleyball.CZ, 1.5 * MARK);
         var pulse = 1 + Math.Sin(time * 4) * 0.12;
         if (cart != null) this.drawCart(ctx, cart.x, cart.z, 1.9 * MARK);
         if (boat != null) this.drawBoat(ctx, boat.x, boat.z, 2.0 * MARK);
@@ -392,6 +393,7 @@ public class MapView
         ctx.textAlign = "center";
         ctx.fillText(Loc.T("map.camp", "Camp"), ((0 - cx + half) / (2 * half)) * size, ((CAMP_Z - cz + half) / (2 * half)) * size + 30);
         ctx.fillText(Loc.T("map.old_house", "Old house"), ((OldHouse.X - cx + half) / (2 * half)) * size, ((OldHouse.Z - cz + half) / (2 * half)) * size - 16);
+        ctx.fillText(Loc.T("map.volleyball", "Volleyball"), ((Volleyball.CX - cx + half) / (2 * half)) * size, ((Volleyball.CZ - cz + half) / (2 * half)) * size - 16);
         this.nameIslands(ctx, size);
         if (bottle)
         {
@@ -591,6 +593,39 @@ public class MapView
         ctx.restore();
     }
 
+    /// <summary>The volleyball court past the nets at the east end: a badge like the old house's, with a ball on it.</summary>
+    private void drawCourt(CanvasRenderingContext2D ctx, double x, double z, double scale)
+    {
+        ctx.save();
+        ctx.translate(x, z);
+        ctx.scale(scale, scale);
+        ctx.fillStyle = "#efe2c4";
+        ctx.strokeStyle = "#2a1c14";
+        ctx.lineWidth = 0.5;
+        ctx.beginPath();
+        ctx.arc(0, 0, 2.6, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        // the ball, and its three seams curling out from the middle
+        ctx.fillStyle = "#fbf7ec";
+        ctx.strokeStyle = "#2f6fb5";
+        ctx.lineWidth = 0.32;
+        ctx.beginPath();
+        ctx.arc(0, 0, 1.7, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        ctx.lineWidth = 0.26;
+        for (int i = 0; i < 3; i++)
+        {
+            ctx.beginPath();
+            ctx.moveTo(0, 0);
+            ctx.quadraticCurveTo(1.05, -0.75, 0.45, -1.64);
+            ctx.stroke();
+            ctx.rotate(Math.PI * 2 / 3);
+        }
+        ctx.restore();
+    }
+
     private void arrow(CanvasRenderingContext2D ctx, double px)
     {
         ctx.save();
@@ -654,6 +689,7 @@ public class MapView
         // the camera of this little map turns with the player; the tent is turned back so it stands upright
         this.drawCamp(ctx, 0, CAMP_Z, 1.15, Math.PI / 2 + Math.Atan2(fz, fx));
         this.drawHouse(ctx, OldHouse.X, OldHouse.Z, 1.0, Math.PI / 2 + Math.Atan2(fz, fx));
+        this.drawCourt(ctx, Volleyball.CX, Volleyball.CZ, 1.0);
         if (cart != null) this.drawCart(ctx, cart.x, cart.z, 1.2);
         if (boat != null) this.drawBoat(ctx, boat.x, boat.z, 1.3);
         this.drawFlags(ctx, 2.2);
@@ -734,6 +770,7 @@ public class MapView
         this.drawPier(ctx);
         this.drawCamp(ctx, 0, CAMP_Z, 1.8 * MARK);
         this.drawHouse(ctx, OldHouse.X, OldHouse.Z, 1.5 * MARK);
+        this.drawCourt(ctx, Volleyball.CX, Volleyball.CZ, 1.5 * MARK);
         if (cart != null) this.drawCart(ctx, cart.x, cart.z, 1.9 * MARK);
         if (boat != null) this.drawBoat(ctx, boat.x, boat.z, 2.0 * MARK);
         this.drawFlags(ctx, 3.2 * MARK);
@@ -757,6 +794,7 @@ public class MapView
         ctx.textAlign = "center";
         ctx.fillText(Loc.T("map.camp", "Camp"), ((0 - cx + half) / (2 * half)) * size, ((CAMP_Z - cz + half) / (2 * half)) * size + 30);
         ctx.fillText(Loc.T("map.old_house", "Old house"), ((OldHouse.X - cx + half) / (2 * half)) * size, ((OldHouse.Z - cz + half) / (2 * half)) * size - 16);
+        ctx.fillText(Loc.T("map.volleyball", "Volleyball"), ((Volleyball.CX - cx + half) / (2 * half)) * size, ((Volleyball.CZ - cz + half) / (2 * half)) * size - 16);
         ctx.fillStyle = "#ffffff";
         ctx.fillText(Loc.T("map.sea", "Sea"), size / 2, size - 14);
         ctx.fillStyle = "#6b3a1c";

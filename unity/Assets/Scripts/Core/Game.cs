@@ -567,6 +567,7 @@ public class Game
         Tracked.Place(volley.group, World.Land, volley.Moving);
         // the posts stand in everyone's way
         foreach (var (px, pz) in Volleyball.posts()) camp.obstacles.Add(new Camp.Solid { x = px, z = pz, r = 0.3 });
+        foreach (var (px, pz) in Volleyball.boardPosts()) camp.obstacles.Add(new Camp.Solid { x = px, z = pz, r = 0.3 });
         kite = new Kite(beach);
         Tracked.Place(kite.group, World.Land, kite.Moving);
         void showKite()
@@ -1043,7 +1044,10 @@ public class Game
             lo = Math.Min(lo, h);
             hi = Math.Max(hi, h);
         }
-        return $"middle {cx:0.0}, {cz:0.0}; nearest palm {palm:0.0} m, nearest boulder or net post {stone:0.0} m; sand from {lo:0.00} to {hi:0.00}; dog {dog.state} at {dog.x:0.0}, {dog.z:0.0}";
+        double bx = Volleyball.BOARD_X, bz = Volleyball.BOARD_Z;
+        double bPalm = scenery.trunks.Count > 0 ? scenery.trunks.Min(t => JS.Hypot(t.x - bx, t.z - bz)) : 999;
+        double bStone = stones.colliders.Count > 0 ? stones.colliders.Min(t => JS.Hypot(t.x - bx, t.z - bz)) : 999;
+        return $"middle {cx:0.0}, {cz:0.0}; nearest palm {palm:0.0} m, nearest boulder or net post {stone:0.0} m; sand from {lo:0.00} to {hi:0.00}; dog {dog.state} at {dog.x:0.0}, {dog.z:0.0}; scoreboard at {bx:0.0}, {bz:0.0}: nearest palm {bPalm:0.0} m, boulder {bStone:0.0} m";
     }
 
     /// <summary>For the -autoshot-volley test: how high the dog is off the sand in a jump.</summary>
@@ -1071,7 +1075,24 @@ public class Game
             case "auto": volleyAuto = a[1] == "1"; if (!volleyAuto) volley.testAim = null; break;
             case "hit": volleyHit(); break;
             case "look": player.yaw = num(1); player.pitch = num(2); break;
+            // "score:me:dog[:why]": the score as it stands, and the reason for the last point (volley.why.*)
+            case "score":
+                volley.scoreMe = (int)num(1);
+                volley.scoreDog = (int)num(2);
+                volleyMsg = a.Length > 3 ? Loc.T("volley.why." + a[3]) : null;
+                volleyMsgT = a.Length > 3 ? 30 : 0;
+                break;
+            // "over:me:dog": the game finished at this score
+            case "over":
+                volley.scoreMe = (int)num(1);
+                volley.scoreDog = (int)num(2);
+                volley.lastWinner = volley.scoreMe > volley.scoreDog ? "me" : "dog";
+                volley.phase = "over";
+                volleyMsg = null;
+                volleyMsgT = 0;
+                break;
         }
+        updateVolleyBoard();
         return $"{volley.describe()}; counter '{ui.ScoreNow}'; hint '{ui.HintNow}'; prompt '{interaction?.label}'; games {state.data.volleyGames}, wins {state.data.volleyWins}, best rally {state.data.volleyBestRally}";
     }
 
@@ -3335,15 +3356,31 @@ public class Game
         if (e == "hit:dog" && JS.Random() < 0.12) audio.yip();
     }
 
-    /// <summary>The counter over the view on the court: the score, and under it the last point, whose serve it is, or the rally.</summary>
-    private string volleyScore(out string sub)
+    private int volleyBoardKey = int.MinValue;
+
+    /// <summary>
+    /// The scoreboard by the court (there is no counter over the view for volleyball): the score, and under it the last
+    /// point, whose serve it is, or who won. The last finished game stays up until the next one starts. Worked out from a few
+    /// numbers each frame, and painted again only when they change.
+    /// </summary>
+    private void updateVolleyBoard()
     {
-        if (volleyMsgT > 0 && volleyMsg != null) sub = volleyMsg;
-        else if (volley.phase == "over") sub = volley.scoreMe > volley.scoreDog ? Loc.T("score.volley_won") : Loc.T("score.volley_lost");
-        else if (volley.phase == "serve") sub = volley.server == "me" ? Loc.Hint("score.volley_serve") : Loc.T("score.volley_dog_serve");
-        else if (volley.rally >= 2) sub = Loc.F("score.volley_rally", volley.rally);
-        else sub = Loc.F("score.volley_to", Volleyball.WIN);
-        return Loc.F("score.volley", volley.scoreMe, volley.scoreDog);
+        if (volley == null) return;
+        bool msg = volleyMsgT > 0 && volleyMsg != null;
+        int what = msg ? 1 : volley.lastWinner != "" ? (volley.lastWinner == "me" ? 2 : 3) : volley.phase == "serve" ? (volley.server == "me" ? 4 : 5) : 0;
+        int key = HashCode.Combine(volley.scoreMe, volley.scoreDog, what, msg ? volleyMsg : null, Loc.Current);
+        if (key == volleyBoardKey) return;
+        volleyBoardKey = key;
+        string sub = what switch
+        {
+            1 => volleyMsg,
+            2 => Loc.T("score.volley_won"),
+            3 => Loc.T("score.volley_lost"),
+            4 => Loc.T("volley.board_serve"),
+            5 => Loc.T("score.volley_dog_serve"),
+            _ => Loc.F("score.volley_to", Volleyball.WIN),
+        };
+        volley.showBoard(Loc.T("volley.board_you"), Loc.T("volley.board_dog"), volley.scoreMe, volley.scoreDog, sub);
     }
 
     // ---------------------------------------------------------------- skimming stones
@@ -3481,14 +3518,10 @@ public class Game
     /// <summary>The counter over the view: the skips of the stone out on the water (or the last one), or the ride on a wave.</summary>
     private void updateScore()
     {
+        updateVolleyBoard();
         if (surfing && gameState == "EXPLORE")
         {
             ui.setScore(surfScore(out string sub), sub);
-            return;
-        }
-        if (volleying && gameState == "EXPLORE")
-        {
-            ui.setScore(volleyScore(out string sub), sub);
             return;
         }
         if (gameState == "EXPLORE" && (skim.flying || skimShowT > 0))
