@@ -1184,6 +1184,36 @@ public class Camp
 
     public void setHammockOccupied(bool on) => hammockOccupied = on;
 
+    /// <summary>the two log stumps on the far side of the fire (angles round it, in buildFire), and how far out they stand</summary>
+    private static readonly double[] FIRE_STUMPS = { Math.PI * 0.9, Math.PI * 1.35 };
+    private const double FIRE_STUMP_R = 2;
+
+    /// <summary>
+    /// Where someone sits down by the fire: on whichever of the two stumps beside it is nearer to (px, pz), facing the flames.
+    /// `y` is the eye height sitting down; exitX/exitZ is a step back from the stump, where they stand up again.
+    /// </summary>
+    public HammockSpot fireSeat(double px, double pz)
+    {
+        double best = double.PositiveInfinity, a = FIRE_STUMPS[0];
+        foreach (var s in FIRE_STUMPS)
+        {
+            double d = JS.Hypot(px - Math.Cos(s) * FIRE_STUMP_R, pz - CAMP_Z - Math.Sin(s) * FIRE_STUMP_R);
+            if (d < best)
+            {
+                best = d;
+                a = s;
+            }
+        }
+        double c = Math.Cos(a), sn = Math.Sin(a);
+        double x = c * FIRE_STUMP_R, z = CAMP_Z + sn * FIRE_STUMP_R;
+        return new HammockSpot
+        {
+            x = x, y = CAMP_Y + 0.42 + 0.78, z = z,
+            yaw = Math.Atan2(c * FIRE_STUMP_R, sn * FIRE_STUMP_R),
+            exitX = c * (FIRE_STUMP_R + 1.1), exitZ = CAMP_Z + sn * (FIRE_STUMP_R + 1.1),
+        };
+    }
+
     /// <summary>A leaning post with a blue mailbox. Its red flag goes up when a letter has arrived.</summary>
     private void buildPost()
     {

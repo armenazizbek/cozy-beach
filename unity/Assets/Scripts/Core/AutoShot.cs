@@ -494,6 +494,53 @@ public class AutoShot : MonoBehaviour
         yield return Measure("camp");
         yield return Shot("2-camp.png");
 
+        // -autoshot-campfire: walk up to the camp fire (F sits, E opens the rest tab), F on the keyboard sits down on a stump,
+        // the view settles on the flames, a look away drifts back to them, the same at night; then X on a controller gets up,
+        // and in hard rain F is refused. Then quit: it is a short test
+        if (Array.IndexOf(args, "-autoshot-campfire") >= 0)
+        {
+            game.smokeTestFire("near");
+            yield return Wait(1.2f);
+            Debug.Log("[AutoShot] at the fire: " + game.smokeTestFire());
+            yield return Shot("40-fire-prompt.png");
+            game.smokeTestFire("key:KeyF");
+            yield return Wait(0.5f);
+            Debug.Log("[AutoShot] sitting down: " + game.smokeTestFire());
+            yield return Shot("40-fire-sitting-down.png");
+            yield return Wait(2.5f);
+            Debug.Log("[AutoShot] seated: " + game.smokeTestFire());
+            yield return Shot("40-fire-seated.png");
+            // the tool keys, the wheel and the map do nothing here
+            game.smokeTestFire("key:Digit2");
+            game.smokeTestFire("key:KeyM");
+            yield return Wait(0.3f);
+            Debug.Log("[AutoShot] after 2 and M: " + game.smokeTestFire() + "; " + game.smokeTestKeyState());
+            game.smokeTestFire("turn:1.1:0.15");
+            yield return Wait(0.3f);
+            Debug.Log("[AutoShot] looking away: " + game.smokeTestFire());
+            yield return Shot("40-fire-look-away.png");
+            yield return Wait(6f);
+            Debug.Log("[AutoShot] drifted back: " + game.smokeTestFire());
+            yield return Shot("40-fire-drift-back.png");
+            game.smokeTestFire("light:night");
+            yield return Wait(3f);
+            yield return Shot("40-fire-night.png");
+            game.smokeTestFire("pad:x");
+            yield return Wait(1f);
+            Debug.Log("[AutoShot] got up with X: " + game.smokeTestFire());
+            yield return Shot("40-fire-stood-up.png");
+            game.smokeTestPad(false);
+            game.smokeTestFire("light:rain");
+            game.smokeTestFire("near");
+            yield return Wait(3f);
+            game.smokeTestFire("key:KeyF");
+            yield return Wait(0.4f);
+            Debug.Log("[AutoShot] F in the rain: " + game.smokeTestFire());
+            yield return Shot("40-fire-rain.png");
+            Quit(0);
+            yield break;
+        }
+
         if (Array.IndexOf(args, "-autoshot-walk") >= 0)
         {
             // stand still facing along the beach, then walk the same way, to compare the two

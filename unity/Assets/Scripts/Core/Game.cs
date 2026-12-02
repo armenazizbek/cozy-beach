@@ -1096,6 +1096,43 @@ public class Game
         return $"{volley.describe()}; counter '{ui.ScoreNow}'; hint '{ui.HintNow}'; prompt '{interaction?.label}'; games {state.data.volleyGames}, wins {state.data.volleyWins}, best rally {state.data.volleyBestRally}";
     }
 
+    /// <summary>
+    /// For the -autoshot-campfire test. "near" stands three metres from the fire on the side of its stumps, facing it; "sit"
+    /// runs what F offers there; "key:code" and "pad:button" press a key or a controller button; "light:mode" sets the
+    /// lighting; "turn:dyaw:pitch" turns the view (as the mouse would); "stand" gets up. Returns what the keys offer, the hint
+    /// and where the eye is.
+    /// </summary>
+    internal string smokeTestFire(string what = "")
+    {
+        var a = what.Split(':');
+        var ci = System.Globalization.CultureInfo.InvariantCulture;
+        switch (a[0])
+        {
+            case "near":
+                double ang = Math.PI * 0.9;
+                smokeTestStandAt(Math.Cos(ang) * 3.2, CAMP_Z + Math.Sin(ang) * 3.2, Math.Atan2(Math.Cos(ang), Math.Sin(ang)), -0.2);
+                break;
+            case "sit": interaction?.run?.Invoke(); break;
+            // "key:KeyF" presses a key the way the keyboard does; "pad:x" a controller button (down and up)
+            case "key": padKey(a[1]); break;
+            case "pad":
+                setUsingPad(true);
+                padButton(a[1], true);
+                padButton(a[1], false);
+                break;
+            case "light": state.data.lighting = a[1]; break;
+            // "turn:dyaw:pitch": turns this far from where the view is now
+            case "turn":
+                player.yaw += double.Parse(a[1], ci);
+                player.pitch = double.Parse(a[2], ci);
+                firesideIdle = 0;
+                break;
+            case "stand": leaveFireside(); break;
+        }
+        var c = camera.position;
+        return $"fireside={fireside}; {smokeTestPrompt()}; hint '{ui.HintNow}'; eye {c.x:0.00}, {c.y - Beach.CAMP_Y:0.00} over the camp, {c.z:0.00}; yaw {player.yaw:0.00} (to the fire {fireSeatAt.yaw:0.00}), pitch {player.pitch:0.00}; player {player.x:0.00}, {player.z:0.00}; tool {tool}; rain {rain.amount:0.00}";
+    }
+
     /// <summary>For the -autoshot-fish test: takes the net out underwater and sweeps it, with a very long reach so it always finds something.</summary>
     internal string smokeTestNet()
     {
@@ -1992,6 +2029,11 @@ public class Game
             leaveHammock(false);
             return;
         }
+        if (fireside)
+        {
+            if (button == 0 && gameState == "EXPLORE" && !locked && !usingPad) requestLock(true);
+            return;
+        }
         if (seated)
         {
             if (button == 0 && gameState == "EXPLORE")
@@ -2140,6 +2182,7 @@ public class Game
 
     private void onPointerDown(int button)
     {
+        if (fireside) return;
         if (surfing)
         {
             if (!started || paused || transitioning || gameState != "EXPLORE") return;
@@ -2265,6 +2308,7 @@ public class Game
             return;
         }
         walkTo = null;
+        if (fireside && Math.Abs(dx) + Math.Abs(dy) > 0.5) firesideIdle = 0;
         double zk = camera.fov / baseFov;
         double sens = settings.sensitivity;
         player.yaw -= dx * 0.0022 * zk * sens;
@@ -2330,6 +2374,7 @@ public class Game
     /// <summary>The d-pad's left slot: flags, bow and gun share it, and each press moves to the next one the player has.</summary>
     private void padOtherTool()
     {
+        if (fireside) return;
         // underwater and under the dunes the left slot is the camera
         if (alt)
         {
@@ -2372,7 +2417,7 @@ public class Game
     private void keepToolAllowed()
     {
         // sitting with the rod (on the pier) the rod is in hand; the swap waits until the player stands up
-        if (tool == 0 || seated || stoneHeld || surfing || volleying) return;
+        if (tool == 0 || seated || fireside || stoneHeld || surfing || volleying) return;
         // walking in or out through the nets changes which d-pad slots are lit, even with the same tool in hand
         bool look = lookOnly;
         if (look != wasLookOnly)
@@ -2394,7 +2439,7 @@ public class Game
     private void onWheel(double d)
     {
         double now = JS.Now();
-        if (!started || paused || driving || seated || surfing || volleying || gameState != "EXPLORE" || now - lastWheel < 180) return;
+        if (!started || paused || driving || seated || fireside || surfing || volleying || gameState != "EXPLORE" || now - lastWheel < 180) return;
         lastWheel = now;
         if (alt)
         {
@@ -2534,7 +2579,7 @@ public class Game
         {
             if (mapOpen) setMap(false);
             // not mid-game on the court: the rally would go on behind the map
-            else if (!paused && !alt && !volleying && gameState == "EXPLORE" && !transitioning) setMap(true);
+            else if (!paused && !alt && !volleying && !fireside && gameState == "EXPLORE" && !transitioning) setMap(true);
             return;
         }
         if (p.Is(Act.Pause))
@@ -2581,6 +2626,12 @@ public class Game
             else if (p.Is(Act.Slot2)) setAltTool(altTool == 11 ? 0 : 11);
             else if (p.Is(Act.Slot3)) setAltCamera(!altCamera);
             else if (p.IsSlot) ui.toast(Loc.T("toast.dive_tools"));
+            return;
+        }
+        if (fireside)
+        {
+            // by the fire only getting up is left on the keys (E, or X on a controller)
+            if (p.Is(Act.Use2) && gameState == "EXPLORE" && !transitioning) leaveFireside();
             return;
         }
         if (seated)
@@ -2761,7 +2812,7 @@ public class Game
     /// <summary>Sits down on the bench at the end of the pier, rod in hand.</summary>
     private void sitDown()
     {
-        if (seated || driving || alt || hammock != null || gameState != "EXPLORE" || transitioning) return;
+        if (seated || fireside || driving || alt || hammock != null || gameState != "EXPLORE" || transitioning) return;
         setBinocView(false);
         if (drawing) cancelDraw();
         walkTo = null;
@@ -2859,7 +2910,7 @@ public class Game
     {
         var b = Surfing.BOARDS.FirstOrDefault(x => x.id == boardId) ?? Surfing.BOARDS[0];
         if (gameState == "CAMP") closeCamp();
-        if (transitioning || surfing || driving || vehicle != null || alt || seated || hammock != null) return;
+        if (transitioning || surfing || driving || vehicle != null || alt || seated || fireside || hammock != null) return;
         transitioning = true;
         Page.ExitPointerLock();
         ui.fade(() =>
@@ -3191,7 +3242,7 @@ public class Game
     /// <summary>F at the court: a moment's fade, and the dog is on its side of the net and the player in theirs with the ball.</summary>
     private void startVolley()
     {
-        if (transitioning || volleying || surfing || driving || vehicle != null || alt || seated || hammock != null) return;
+        if (transitioning || volleying || surfing || driving || vehicle != null || alt || seated || fireside || hammock != null) return;
         // the dog has to be free: not keeping out of the rain, and not off after a find
         if (dogRain || dog.sheltered || dog.state == "shelter")
         {
@@ -3388,7 +3439,7 @@ public class Game
     /// <summary>Takes a flat stone from the pile at the water's edge: the beach tool goes away until the skimming is done.</summary>
     private void pickStone()
     {
-        if (seated || driving || alt || vehicle != null || hammock != null || gameState != "EXPLORE" || transitioning) return;
+        if (seated || fireside || driving || alt || vehicle != null || hammock != null || gameState != "EXPLORE" || transitioning) return;
         setBinocView(false);
         if (drawing) cancelDraw();
         walkTo = null;
@@ -3550,7 +3601,7 @@ public class Game
     private void selectSlot(int n)
     {
         if (!started && n != 1) return;
-        if (seated || surfing || volleying) return;
+        if (seated || fireside || surfing || volleying) return;
         if (alt)
         {
             if (n == 3) setAltCamera(!altCamera);
@@ -5784,6 +5835,11 @@ public class Game
             updateHammock(dt);
             return;
         }
+        if (fireside)
+        {
+            updateFireside(dt);
+            return;
+        }
         if (underground)
         {
             updateUnderground(dt);
@@ -6168,7 +6224,7 @@ public class Game
     /// <summary>True where the water is close enough to slip in: the shallow edge of the beach, or the island's coast.</summary>
     private bool canDive()
     {
-        if (vehicle != null || driving || hammock != null || seated || alt || !started) return false;
+        if (vehicle != null || driving || hammock != null || seated || fireside || alt || !started) return false;
         if (onIsland) return beach.heightAt(player.x, player.z) < WATER_LEVEL + 0.8;
         return player.z > SHORE_Z - 8;
     }
@@ -6876,7 +6932,7 @@ public class Game
 
     private void enterHammock()
     {
-        if (hammock != null || driving || gameState != "EXPLORE" || transitioning) return;
+        if (hammock != null || fireside || driving || gameState != "EXPLORE" || transitioning) return;
         setBinocView(false);
         if (drawing) cancelDraw();
         walkTo = null;
@@ -6935,6 +6991,105 @@ public class Game
         feet.set(h.x, h.y - 0.4, h.z);
         // a new day has begun and the light is up: wake up
         if (state.data.day > hm.startDay && dayTime > 0.04) leaveHammock(true);
+    }
+
+    // ---------------------------------------------------------------- sitting by the fire
+
+    /// <summary>set while the player sits on a stump by the camp fire, just watching it; nothing to win, nothing to score</summary>
+    private bool fireside = false;
+    private Camp.HammockSpot fireSeatAt;
+    private double firesideT = 0;
+    /// <summary>seconds since the view was last turned; after a little while it drifts back to the flames</summary>
+    private double firesideIdle = 0;
+    /// <summary>where the eye was when the player sat down: the view sinks from there onto the stump</summary>
+    private readonly THREE.Vector3 fireFrom = new THREE.Vector3();
+    private bool fireRain => rain.amount > 0.35;
+
+    /// <summary>F at the fire: sits down on the nearer stump beside it, the tools put away, the view on the flames.</summary>
+    private void sitByFire()
+    {
+        if (fireside || seated || hammock != null || surfing || volleying || stoneHeld || driving || vehicle != null || alt || gameState != "EXPLORE" || transitioning) return;
+        if (fireRain)
+        {
+            audio.error();
+            ui.toast(Loc.T("toast.fire_rain"));
+            return;
+        }
+        setBinocView(false);
+        if (drawing) cancelDraw();
+        walkTo = null;
+        fireSeatAt = camp.fireSeat(player.x, player.z);
+        fireFrom.copy(camera.position);
+        fireside = true;
+        firesideT = 0;
+        firesideIdle = 99;
+        player.x = fireSeatAt.x;
+        player.z = fireSeatAt.z;
+        view.setTool(0);
+        view.proxy.visible = false;
+        detector.setActive(false);
+        dig.setActive(false);
+        ui.setTool(0);
+        audio.ui();
+    }
+
+    /// <summary>E (X on a controller) gets up again: a step back from the stump, the tool back in hand.</summary>
+    private void leaveFireside(string toastKey = null)
+    {
+        if (!fireside) return;
+        fireside = false;
+        player.x = fireSeatAt.exitX;
+        player.z = fireSeatAt.exitZ;
+        player.yaw = fireSeatAt.yaw;
+        player.pitch = -0.1;
+        eyeY = 0;
+        view.proxy.visible = true;
+        view.setTool(tool);
+        ui.setTool(tool);
+        detector.setActive(tool == 1);
+        dig.setActive(tool == 2);
+        camera.fov = baseFov;
+        camera.updateProjectionMatrix();
+        audio.ui();
+        if (toastKey != null) ui.toast(Loc.T(toastKey));
+    }
+
+    /// <summary>
+    /// The view from the stump: free to look about a little, and left alone it settles back on the flames. A slow breath
+    /// lifts and lowers it. Hard rain sends the player back up.
+    /// </summary>
+    private void updateFireside(double dt)
+    {
+        var p = player;
+        var s = fireSeatAt;
+        firesideT += dt;
+        firesideIdle += dt;
+        moving = false;
+        // looking down into the flames from the stump
+        const double restPitch = -0.24;
+        double rel = Math.Atan2(Math.Sin(p.yaw - s.yaw), Math.Cos(p.yaw - s.yaw));
+        rel = Math.Min(1.4, Math.Max(-1.4, rel));
+        p.pitch = Math.Min(0.6, Math.Max(-0.9, p.pitch));
+        if (firesideIdle > 2.5)
+        {
+            // quickly round to the fire as they sit down, then only a slow drift back after looking away
+            double k = Math.Min(1, dt * (firesideT < 2 ? 3 : 0.6));
+            rel -= rel * k;
+            p.pitch += (restPitch - p.pitch) * k;
+        }
+        p.yaw = s.yaw + rel;
+        p.x = s.x;
+        p.z = s.z;
+        eyeY = s.y;
+        double breath = Math.Sin(firesideT * 0.85);
+        feet.set(p.x, s.y - 1.2, p.z);
+        double e = Math.Min(1, firesideT / 1.1);
+        e = e * e * (3 - 2 * e);
+        camera.position.set(fireFrom.x + (p.x - fireFrom.x) * e, fireFrom.y + (s.y + breath * 0.012 - fireFrom.y) * e, fireFrom.z + (p.z - fireFrom.z) * e);
+        camera.rotation.set(p.pitch + breath * 0.008 + Math.Sin(firesideT * 0.23) * 0.01, p.yaw + Math.Sin(firesideT * 0.17) * 0.015, Math.Sin(firesideT * 0.31) * 0.006);
+        camera.fov += (baseFov - camera.fov) * Math.Min(1, dt * 4);
+        camera.updateProjectionMatrix();
+        if (fireRain && !transitioning) leaveFireside("toast.fire_rain_up");
     }
 
     private bool bookOpen = false;
@@ -7508,6 +7663,12 @@ public class Game
             ui.setPrompt(null);
             return;
         }
+        if (fireside)
+        {
+            // nothing pops up over the flames; the hint line says how to get up
+            ui.setPrompt(null);
+            return;
+        }
         if (seated)
         {
             // no prompt in the middle of the view while fishing; the hint line says how to get up
@@ -7601,6 +7762,12 @@ public class Game
                     string kCopy = kind;
                     interaction = new Interaction { label = campLabel(kCopy), run = () => useCampObject(kCopy) };
                     interaction2 = kCopy == "radio" ? new Interaction { label = Loc.T("prompt.change_song"), run = () => changeSong() } : null;
+                    if (kCopy == "fire")
+                    {
+                        // F sits down beside the fire; the camp's rest tab (a drink, the lighting) moves to the second button
+                        interaction = new Interaction { label = Loc.T("camp.prompt.fire_sit"), run = () => sitByFire() };
+                        interaction2 = new Interaction { label = campLabel(kCopy), run = () => useCampObject(kCopy) };
+                    }
                 }
             }
         }
@@ -7837,7 +8004,7 @@ public class Game
 
     private void updateHover(double dt)
     {
-        bool off = !started || driving || volleying || gameState == "INSPECT" || islands[2].lighthouse?.introActive == true || (campModal.isOpen && isOverPanel()) || underground;
+        bool off = !started || driving || volleying || fireside || gameState == "INSPECT" || islands[2].lighthouse?.introActive == true || (campModal.isOpen && isOverPanel()) || underground;
         // what the pointer is over (finds, camp props) is looked up sixty times a second at most: above that the eye cannot
         // tell, and at high frame rates those raycasts were a good part of the frame. The spot on the sand the tool works
         // on is found every frame, though: looked up 60 times a second at 360 fps, the rings on the sand jumped every few
@@ -8050,6 +8217,13 @@ public class Game
                 ui.setHint(Loc.Hint("hint.cart_drive", kFwd, kBack, kLeft, kRight, kBrake, kUse));
                 ui.setBadgeText("🛺", Loc.T("tool.cart"));
             }
+            ui.setCrosshair(false);
+            return;
+        }
+        if (fireside)
+        {
+            ui.setBinoculars(false, "", "");
+            ui.setHint(gameState == "EXPLORE" ? Loc.Hint("hint.fireside", kUse2) : null);
             ui.setCrosshair(false);
             return;
         }
@@ -8418,7 +8592,7 @@ public class Game
                 using (NativeRender.FrameStats.Time("detector")) detector.update(dt, toolHit, state, spawner, audio, beach);
                 view.setSignal(detector.signal.strength, detector.signal.kind);
                 using (NativeRender.FrameStats.Time("waveform")) detector.drawWaveform(ui.waveCanvas.getContext("2d"), 240, 84, t, state.tier("detector"));
-                bool canVibrate = started && !transitioning && !seated && hammock == null && opening == null
+                bool canVibrate = started && !transitioning && !seated && !fireside && hammock == null && opening == null
                     && islands[2].lighthouse?.introActive != true && usingPad && settings.vibration && !AutoShot.Active;
                 if (canVibrate && detector.signal.strength > 0)
                 {
@@ -8497,7 +8671,9 @@ public class Game
         {
             double fd = JS.Hypot(camera.position.x - camp.group.position.x, camera.position.z - camp.group.position.z);
             double near = Math.Max(0, 1 - fd / 12);
-            if (near > 0 && JS.Random() < dt * (1.5 + near * 4)) audio.crackle(near);
+            // sitting right by it the crackle comes closer and a little more often
+            if (fireside) near = Math.Min(1.25, near * 1.3);
+            if (near > 0 && JS.Random() < dt * (1.5 + near * (fireside ? 5 : 4))) audio.crackle(near);
         }
         using (NativeRender.FrameStats.Time("render(sync)")) renderer.render(scene, camera);
         if (photoPending) capturePhoto();

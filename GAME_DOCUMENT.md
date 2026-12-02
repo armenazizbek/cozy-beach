@@ -170,7 +170,7 @@ The camp sits at the back of the beach, around a campfire.
 
 | Object | What it does |
 |---|---|
-| **Campfire** | Rest to refill Warmth |
+| **Campfire** | F (A) sits down by it; E (X) or a click rests to refill Warmth |
 | **Camper (house on wheels)** | The shop: upgrades, keys, weapons, flags, bones. Has a striped awning, glowing windows and a rounded roof |
 | **Workbench** | Sell finds and assemble shards. Holds the radio, the journal and a shelf for antiques |
 | **Radio** | Plays music; louder the closer you stand. Turn on and off, and change station |
@@ -212,6 +212,9 @@ With the Surfboard Rack bought, press F at it to pick one of three boards (Sunny
 
 ### Beach volleyball
 A volleyball court stands on the open sand past the nets at the east end of the beach, in line with the gap in the side nets (the old house is at the other end): a net on two wooden posts across the middle, blue rope lines pegged out round it and under the net, and the ball waiting by the near post. Walk up to it and press F (A) to play the dog: a quick fade, and the dog is on the sea side of the net and the player on the land side with the ball. Walk about with the usual keys (a little brisker than usual) and hit with F or a click (A or RT) when the ball comes down within reach; it goes over the net the way you are looking, so turning toward the corner away from the dog before the hit wins points, and looking too far to the side sends it out. A soft ring on the sand shows where the dog's shot will land and turns gold while the ball is in reach. A ball hit from very low sometimes squirts off sideways; a high ball near the net is spiked down fast. The dog runs under the ball, now and then a step late or off, and noses it back (jumping for the high ones); it lets balls that are going out drop, and once in a while one comes off its head sideways. A point goes to whoever's opponent lets the ball land in their own half or hits it out; the winner of a point serves the next. First to 7 wins. The dog plays a little sharper while the player is ahead and a little softer while behind. A chalked scoreboard on two posts past the far corner of the dog's half, turned to face the player's half, shows the score (the one ahead in yellow) and under it why the last point went the way it did, whose serve it is, or who won; there is no counter over the view. A finished game stays on the board until the next one starts. E (X) stops playing (the dog trots home through the gap in the nets). Rain, or the dog being off after a find, means no game. Games played, games won and the longest rally are kept with the save.
+
+### Sitting by the fire
+Walk up to the campfire and press F (A) to sit down on the nearer of the two log stumps beside it (E or X still opens the rest tab with the drink and the lighting). The tools are put away and the view sinks onto the stump and settles on the flames, rising and falling with a slow breath. You can look about a little with the mouse or the right stick; left alone for a moment, the view drifts back to the fire. The crackle is closer and a little more frequent while you sit. The tool keys, the wheel and the map do nothing here. E (X) gets up again, a step back from the stump. Hard rain means no sitting out, and if it starts pouring while you sit you get up. There is nothing to win or score: it is a quiet spot to stop for a while, nicest at night.
 
 ---
 
