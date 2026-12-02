@@ -142,6 +142,12 @@ public class ViewModel
     private bool paddleGrip = false;
     /// <summary>volleyball (tool 14): the same two bare arms, low and ready; a bump brings them up together, 1 down to 0</summary>
     private double bumpT = 0;
+    /// <summary>
+    /// sitting by the fire (tool 15): the right arm, bare to the rolled-up sleeve, that reaches over to the dog lying beside the
+    /// stump and rubs its head. Hidden while it is down at the player's side.
+    /// </summary>
+    private readonly THREE.Group petArm = new THREE.Group();
+    private THREE.Mesh petHand;
 
     public ViewModel()
     {
@@ -158,8 +164,9 @@ public class ViewModel
         buildNet();
         buildStone();
         buildPaddleArms();
+        buildPetArm();
         root.add(detector, trowel, gun, binoc, photoCam, bow, flag, bucket, harpoon, rod, net, stone, paddleArms);
-        group.add(root);
+        group.add(root, petArm);
         group.traverse(o => { if (o is THREE.Mesh m) m.frustumCulled = false; });
         buildProxy();
         setTool(1);
@@ -919,6 +926,60 @@ public class ViewModel
         paddleArms.visible = false;
     }
 
+    private void buildPetArm()
+    {
+        // one smooth piece: the open hand and the whole forearm grown out of its wrist, long enough to run out of view
+        petHand = Hand.buildOpen(SKIN, 0.75);
+        petArm.add(petHand);
+        petArm.visible = false;
+    }
+
+    /// <summary>
+    /// Sitting by the fire or standing by the dog: the right hand reaches out from the player's side to `headWorld` (the top
+    /// of the dog's head, in the world) as `reach` goes from 0 to 1, and rubs back and forth over it with `rub` (0..1) at
+    /// time `t`. The arm is one piece that runs back toward the shoulder; the palm stays flat on the head. The camera's world
+    /// matrix must be up to date. With reach 0 the arm is put away. With `left` it is the left arm (the right one mirrored),
+    /// for a dog on the player's left.
+    /// </summary>
+    public void setPet(THREE.Vector3 headWorld, double reach, double rub, double t, bool left)
+    {
+        petArm.visible = tool == 15 && reach > 0.01;
+        if (!petArm.visible) return;
+        petArm.scale.set(left ? -1 : 1, 1, 1);
+        group.updateMatrixWorld(true);
+        // worked out in the arm's own space, so the mirror for the left arm takes care of itself
+        var target = petArm.worldToLocal(headWorld.clone());
+        // which way is up in the world, here in the arm's space: the back of the hand faces it
+        var up = target.clone().sub(petArm.worldToLocal(headWorld.clone().add(v(0, -1, 0)))).normalize();
+        var shoulder = v(0.2, -0.42, 0.12);
+        var rest = v(0.3, -0.85, -0.1);
+        double e = reach * reach * (3 - 2 * reach);
+        // where the middle of the palm goes: just on top of the head, or down at the side while the arm comes and goes
+        var palm = rest.clone().lerp(target.clone().addScaledVector(up, 0.035), e);
+        // the forearm points back at the shoulder; the hand is turned about it so the palm faces down
+        var toShoulder = shoulder.clone().sub(palm);
+        if (toShoulder.lengthSq() < 1e-6) toShoulder.set(0, 0, 1);
+        toShoulder.normalize();
+        var F = Hand.openArmDir;
+        var yl = v(0, 1, 0).addScaledVector(F, -F.y).normalize();
+        var xl = yl.clone().cross(F).normalize();
+        var ut = up.clone().addScaledVector(toShoulder, -toShoulder.dot(up));
+        if (ut.lengthSq() < 1e-6) ut.set(0, 1, 0);
+        ut.normalize();
+        var xt = ut.clone().cross(toShoulder).normalize();
+        var rot = new THREE.Matrix4().makeBasis(xt, ut, toShoulder).multiply(new THREE.Matrix4().makeBasis(xl, yl, F).transpose());
+        var q = new THREE.Quaternion().setFromRotationMatrix(rot);
+        // a slow back-and-forth ruffle across the top of the head, with a little circle in it, and the hand rocking a little
+        var fingers = v(0, 0, -1).applyQuaternion(q);
+        var across = up.clone().cross(fingers).normalize();
+        palm.addScaledVector(across, Math.Sin(t * 6.5) * 0.045 * rub).addScaledVector(fingers, Math.Cos(t * 6.5) * 0.02 * rub);
+        var rock = new THREE.Quaternion().setFromAxisAngle(toShoulder, Math.Sin(t * 6.5 + 0.6) * 0.16 * rub);
+        q = rock.multiply(q);
+        // the hand's origin is its wrist: set it back from the palm, along the fingers
+        petHand.position.copy(palm).addScaledVector(v(0, 0, -1).applyQuaternion(q), -0.07);
+        petHand.quaternion.copy(q);
+    }
+
     /// <summary>Paddling: `rate` how hard (0 still, 1 flat out); `grip` both hands forward on the rails, for a duck dive.</summary>
     public void setPaddle(double rate, bool grip)
     {
@@ -1344,6 +1405,7 @@ public class ViewModel
         net.visible = n == 11;
         stone.visible = n == 12;
         paddleArms.visible = n == 13 || n == 14;
+        if (n != 15) petArm.visible = false;
         group.visible = n != 0 && !((n == 5 || n == 3) && raised);
     }
 

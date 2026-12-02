@@ -211,6 +211,8 @@
   "camp.hint.radio_off.pad": "[[RT]] 关闭收音机",
   "camp.hint.radio_on": "[[Click]] 打开收音机",
   "camp.hint.radio_on.pad": "[[RT]] 打开收音机",
+  "camp.hint.seat": "[[Click]] 坐到篝火旁",
+  "camp.hint.seat.pad": "[[RT]] 坐到篝火旁",
   "camp.hint.sign": "[[Click]] 更换木牌字样",
   "camp.hint.sign.pad": "[[RT]] 更换木牌字样",
   "camp.luxury.bought": "{0}已归你所有。",

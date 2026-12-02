@@ -211,6 +211,8 @@
   "camp.hint.radio_off.pad": "[[RT]] Անջատել ռադիոն",
   "camp.hint.radio_on": "[[Click]] Միացնել ռադիոն",
   "camp.hint.radio_on.pad": "[[RT]] Միացնել ռադիոն",
+  "camp.hint.seat": "[[Click]] Նստել կրակի մոտ",
+  "camp.hint.seat.pad": "[[RT]] Նստել կրակի մոտ",
   "camp.hint.sign": "[[Click]] Փոխել ցուցանակը",
   "camp.hint.sign.pad": "[[RT]] Փոխել ցուցանակը",
   "camp.luxury.bought": "{0}՝ արդեն քոնն է։",

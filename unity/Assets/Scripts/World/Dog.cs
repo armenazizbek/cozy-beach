@@ -546,6 +546,39 @@ public class Dog
 
     public bool away => state != "rest";
 
+    /// <summary>
+    /// set by the game while the player sits by the fire with the dog lying beside them: it stays lying down facing the
+    /// flames however close the player is, and only sits up when it is petted
+    /// </summary>
+    public bool cozy = false;
+
+    /// <summary>The spot the dog goes back to and lies on, and which way it faces there.</summary>
+    public (double x, double z, double heading) homeSpot => home;
+
+    /// <summary>
+    /// Gives the dog a new spot to rest on. A dog that is resting, or already on its way back, trots over to it along `via`
+    /// (world points; round the fire, say) and then straight to the spot. One that is off on a find or out of the rain goes
+    /// there when it comes back. (setHome puts it there at once.)
+    /// </summary>
+    public void comeTo(double hx, double hz, double hheading, List<(double x, double z)> via = null)
+    {
+        home = (hx, hz, hheading);
+        if (state != "rest" && state != "return" && !(state == "unshelter" && !raining)) return;
+        path = (via ?? new List<(double x, double z)>()).Select(p => new Waypoint { x = p.x, z = p.z, sniff = 0 }).ToList();
+        pauseT = 0;
+        state = path.Count > 0 ? "unshelter" : "return";
+    }
+
+    /// <summary>0..1, set by the game while the player's hand rubs the dog's head: it lifts its head into the hand and wags.</summary>
+    public double rubbed = 0;
+
+    /// <summary>The top of the dog's head, in the world, where a hand rests to rub it.</summary>
+    public THREE.Vector3 headTop(THREE.Vector3 into)
+    {
+        group.updateMatrixWorld(true);
+        return headPivot.localToWorld(into.set(0, 0.14, -0.05));
+    }
+
     public void setHome(double hx, double hz, double hheading)
     {
         home = (hx, hz, hheading);
@@ -766,8 +799,8 @@ public class Dog
                 if (pose && !wasPosing) tiltSide = JS.Random() < 0.5 ? -1 : 1;
                 wasPosing = pose;
                 poseAmt += ((pose ? 1 : 0) - poseAmt) * Math.Min(1, dt * 4);
-                if (dist < 5.5 || loveT > 0 || pose) wantSit = true;
-                else if (dist > 8) wantSit = false;
+                if ((dist < 5.5 && !cozy) || loveT > 0 || pose) wantSit = true;
+                else if (dist > 8 || cozy) wantSit = false;
                 double want = wantSit ? Math.Atan2(-dx, -dz) : state == "sheltered" ? shelterHeading : home.heading;
                 double diff = want - heading;
                 diff = Math.Atan2(Math.Sin(diff), Math.Cos(diff));
@@ -869,9 +902,9 @@ public class Dog
         // posing: the sitting dog normally looks well up at someone standing over it; for the camera the head comes down to
         // look into the lens, which is lower in its view the further away the player stands
         double posePitch = P * (Math.Atan2(0.9, Math.Max(1.2, JS.Hypot(env.playerX - x, env.playerZ - z))) - 0.65);
-        headPivot.rotation.x = -s * 0.6 - L * 0.12 - dig * 0.55 - sniffAmt * 0.95 + nose + kick * 0.5 + love * 0.2 * (1 - P) + posePitch + hop * 1.4;
-        // the head tilts to one side for the photo
-        headPivot.rotation.z += (P * 0.3 * tiltSide - headPivot.rotation.z) * Math.Min(1, dt * 5);
+        headPivot.rotation.x = -s * 0.6 - L * 0.12 - dig * 0.55 - sniffAmt * 0.95 + nose + kick * 0.5 + love * 0.2 * (1 - P) + posePitch + hop * 1.4 + rubbed * 0.14;
+        // the head tilts to one side for the photo, and leans slowly from side to side into a hand rubbing it
+        headPivot.rotation.z += (P * 0.3 * tiltSide + rubbed * 0.16 * Math.Sin(t * 1.4) - headPivot.rotation.z) * Math.Min(1, dt * 5);
         double headTurn = look + Math.Sin(t * 2.1) * 0.25 * sniffAmt + Math.Sin(t * 17) * 0.42 * shake;
         headPivot.rotation.y += (headTurn - headPivot.rotation.y) * Math.Min(1, dt * (loveT > 0 ? 22 : 5));
         // mouth: open on a bark, panting while it works
@@ -882,8 +915,8 @@ public class Dog
         // ears flop with the stride
         for (int i = 0; i < ears.Count; i++) ears[i].rotation.x = Math.Sin(gait * 2 + i) * 0.18 * run + kick * 0.25;
         // tail: lazy wag at rest, fast and loose when busy; each segment lags the one before
-        double wag = loveT > 0 ? 19 : resting ? 3.5 + P * 8 : 15;
-        double amp = loveT > 0 ? 0.75 : resting ? 0.3 + P * 0.3 : 0.5;
+        double wag = loveT > 0 ? 19 : resting ? 3.5 + P * 8 + rubbed * 9 : 15;
+        double amp = loveT > 0 ? 0.75 : resting ? 0.3 + P * 0.3 + rubbed * 0.3 : 0.5;
         for (int i = 0; i < tail.Count; i++)
         {
             var seg = tail[i];

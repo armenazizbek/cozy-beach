@@ -211,6 +211,8 @@
   "camp.hint.radio_off.pad": "[[RT]] Выключить радио",
   "camp.hint.radio_on": "[[Click]] Включить радио",
   "camp.hint.radio_on.pad": "[[RT]] Включить радио",
+  "camp.hint.seat": "[[Click]] Сесть у костра",
+  "camp.hint.seat.pad": "[[RT]] Сесть у костра",
   "camp.hint.sign": "[[Click]] Изменить табличку",
   "camp.hint.sign.pad": "[[RT]] Изменить табличку",
   "camp.luxury.bought": "{0} — теперь у тебя.",

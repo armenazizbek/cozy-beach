@@ -312,4 +312,71 @@ public static class Hand
         box.expandByScalar(0.04);
         return new THREE.Mesh(solidSurface(dist, box.min, box.max, 0.004), mat);
     }
+
+    /// <summary>The way the forearm of <see cref="buildOpen"/> runs back from the wrist, in the hand's own space: back and up a little.</summary>
+    public static readonly THREE.Vector3 openArmDir = new THREE.Vector3(0, 0.42, 1).normalize();
+
+    /// <summary>
+    /// A relaxed open right hand, palm down, the way it lies on a dog's head: the fingers reach forward (toward -z) and droop a
+    /// little at the tips, the thumb lies out to the left (-x), the back of the hand faces +y and the wrist is at the origin.
+    /// The forearm grows out of the wrist as part of the same smooth surface, `armLen` long, running back along
+    /// <see cref="openArmDir"/> and filling out toward the elbow (a short stub by default).
+    /// </summary>
+    public static THREE.Mesh buildOpen(THREE.Material mat, double armLen = 0.09)
+    {
+        THREE.Vector3 v(double x, double y, double z) => new THREE.Vector3(x, y, z);
+        var A = openArmDir;
+        var palm = new List<Bone>();
+        if (armLen <= 0.1) palm.Add(bone(v(0, 0, 0), v(0, 0.004, armLen), 0.026, 0.03));
+        else
+        {
+            // the wrist, the muscle of the forearm swelling a third of the way up, and on toward the elbow
+            var w = v(0, 0, 0);
+            var m = A.clone().multiplyScalar(armLen * 0.35);
+            var e = A.clone().multiplyScalar(armLen);
+            palm.Add(bone(w, m, 0.026, 0.036));
+            palm.Add(bone(m, e, 0.036, 0.04));
+        }
+        // the bones across the back of the hand, fanning out from the wrist to the knuckles, and the soft pad of the palm
+        double[] xs = { -0.026, -0.008, 0.01, 0.026 };
+        double[] len = { 0.074, 0.082, 0.077, 0.061 };
+        double[] rad = { 0.0112, 0.0118, 0.0112, 0.0102 };
+        var digits = new List<List<Bone>>();
+        for (int i = 0; i < xs.Length; i++)
+        {
+            double fx = xs[i], L = len[i], r = rad[i];
+            var k = v(fx, 0.004, -0.074 + Math.Abs(fx) * 0.25);
+            palm.Add(bone(v(fx * 0.45, 0.002, -0.008), k, 0.0158, 0.0138));
+            // spread a little, each joint bending a little more over whatever is under the hand
+            double spread = fx * 0.35;
+            var p1 = k.clone().add(v(spread * 0.4, -0.004, -L * 0.45));
+            var p2 = p1.clone().add(v(spread * 0.3, -0.011, -L * 0.3));
+            var tip = p2.clone().add(v(spread * 0.3, -0.013, -L * 0.21));
+            digits.Add(new List<Bone> { bone(k, p1, r, r * 0.96), bone(p1, p2, r * 0.96, r * 0.9), bone(p2, tip, r * 0.9, r * 0.82) });
+        }
+        palm.Add(bone(v(-0.012, -0.009, -0.018), v(0.012, -0.009, -0.056), 0.02, 0.017));
+        // the thumb: from the heel of the hand out to the left and forward, lying a little lower than the fingers
+        var t0 = v(-0.024, -0.007, -0.022);
+        var t1 = v(-0.046, -0.012, -0.042);
+        var t2 = v(-0.058, -0.017, -0.064);
+        palm.Add(bone(v(-0.006, -0.004, 0.004), t0, 0.02, 0.017));
+        var thumb = new List<Bone> { bone(t0, t1, 0.0165, 0.014), bone(t1, t2, 0.014, 0.0115) };
+
+        double dist(double x, double y, double z)
+        {
+            double hand = merged(digits[0], 0.003, x, y, z);
+            for (int i = 1; i < digits.Count; i++) hand = blendShapes(hand, merged(digits[i], 0.003, x, y, z), 0.006);
+            hand = blendShapes(hand, merged(palm, 0.018, x, y, z), 0.012);
+            return blendShapes(hand, merged(thumb, 0.004, x, y, z), 0.012);
+        }
+
+        var box = new THREE.Box3();
+        foreach (var s in palm.Concat(thumb).Concat(digits.SelectMany(d => d)))
+        {
+            box.expandByPoint(v(s.ax, s.ay, s.az));
+            box.expandByPoint(v(s.bx, s.by, s.bz));
+        }
+        box.expandByScalar(0.04);
+        return new THREE.Mesh(solidSurface(dist, box.min, box.max, armLen > 0.1 ? 0.005 : 0.004), mat);
+    }
 }

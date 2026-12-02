@@ -211,6 +211,8 @@
   "camp.hint.radio_off.pad": "[[RT]] 라디오 끄기",
   "camp.hint.radio_on": "[[Click]] 라디오 켜기",
   "camp.hint.radio_on.pad": "[[RT]] 라디오 켜기",
+  "camp.hint.seat": "[[Click]] 모닥불 옆에 앉기",
+  "camp.hint.seat.pad": "[[RT]] 모닥불 옆에 앉기",
   "camp.hint.sign": "[[Click]] 팻말 문구 바꾸기",
   "camp.hint.sign.pad": "[[RT]] 팻말 문구 바꾸기",
   "camp.luxury.bought": "{0}, 이제 당신의 것이에요.",

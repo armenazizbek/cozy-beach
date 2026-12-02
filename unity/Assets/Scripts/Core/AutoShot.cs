@@ -494,22 +494,36 @@ public class AutoShot : MonoBehaviour
         yield return Measure("camp");
         yield return Shot("2-camp.png");
 
-        // -autoshot-campfire: walk up to the camp fire (F sits, E opens the rest tab), F on the keyboard sits down on a stump,
-        // the view settles on the flames, a look away drifts back to them, the same at night; then X on a controller gets up,
-        // and in hard rain F is refused. Then quit: it is a short test
+        // -autoshot-campfire: walk up to a stump by the camp fire (F sits; the fire itself still offers the rest tab), F on the
+        // keyboard sits down, the view settles on the flames, the dog comes over (round the fire) and lies beside the stump,
+        // and the player's hand reaches over and rubs its head (the view turns to it); a look away drifts back; the same at
+        // night; X on a controller gets up and the dog goes home; the other stump (the other hand); and in hard rain F is
+        // refused. Then quit: it is a short test
         if (Array.IndexOf(args, "-autoshot-campfire") >= 0)
         {
-            game.smokeTestFire("near");
+            int pets() => int.Parse(System.Text.RegularExpressions.Regex.Match(game.smokeTestFire(), @"pets (\d+)").Groups[1].Value);
+            game.smokeTestFire("near:0");
             yield return Wait(1.2f);
-            Debug.Log("[AutoShot] at the fire: " + game.smokeTestFire());
+            Debug.Log("[AutoShot] at the stump: " + game.smokeTestFire());
             yield return Shot("40-fire-prompt.png");
             game.smokeTestFire("key:KeyF");
-            yield return Wait(0.5f);
+            yield return Wait(1.0f);
             Debug.Log("[AutoShot] sitting down: " + game.smokeTestFire());
-            yield return Shot("40-fire-sitting-down.png");
-            yield return Wait(2.5f);
+            yield return Wait(2.0f);
             Debug.Log("[AutoShot] seated: " + game.smokeTestFire());
             yield return Shot("40-fire-seated.png");
+            // the dog lies down beside the stump; a few seconds later the hand goes over on its own
+            float dt0 = Now;
+            while (Now - dt0 < 10 && pets() < 1) yield return Wait(0.2f);
+            Debug.Log("[AutoShot] rub starts: " + game.smokeTestFire());
+            yield return Wait(1.5f);
+            Debug.Log("[AutoShot] rubbing: " + game.smokeTestFire());
+            yield return Shot("40-fire-rub.png");
+            yield return Wait(0.25f);
+            yield return Shot("40-fire-rub-2.png");
+            yield return Wait(3.0f);
+            Debug.Log("[AutoShot] after the rub: " + game.smokeTestFire());
+            yield return Shot("40-fire-after-rub.png");
             // the tool keys, the wheel and the map do nothing here
             game.smokeTestFire("key:Digit2");
             game.smokeTestFire("key:KeyM");
@@ -518,20 +532,51 @@ public class AutoShot : MonoBehaviour
             game.smokeTestFire("turn:1.1:0.15");
             yield return Wait(0.3f);
             Debug.Log("[AutoShot] looking away: " + game.smokeTestFire());
-            yield return Shot("40-fire-look-away.png");
             yield return Wait(6f);
             Debug.Log("[AutoShot] drifted back: " + game.smokeTestFire());
             yield return Shot("40-fire-drift-back.png");
             game.smokeTestFire("light:night");
-            yield return Wait(3f);
+            game.smokeTestFire("pet");
+            yield return Wait(2.2f);
             yield return Shot("40-fire-night.png");
+            yield return Wait(2.5f);
             game.smokeTestFire("pad:x");
             yield return Wait(1f);
             Debug.Log("[AutoShot] got up with X: " + game.smokeTestFire());
             yield return Shot("40-fire-stood-up.png");
+            float dh0 = Now;
+            while (Now - dh0 < 8 && !game.smokeTestFire().Contains("dog rest")) yield return Wait(0.3f);
+            Debug.Log($"[AutoShot] dog home after {Now - dh0:0.0} s: " + game.smokeTestFire());
             game.smokeTestPad(false);
+            game.smokeTestFire("light:day");
+            // petting while standing (E at the dog): a step closer, the same hand on its head, then the tool back
+            game.smokeTestFire("dog:2.0");
+            yield return Wait(1.2f);
+            Debug.Log("[AutoShot] standing by the dog: " + game.smokeTestFire());
+            yield return Shot("40-dog-stand-prompt.png");
+            game.smokeTestFire("key:KeyE");
+            yield return Wait(1.7f);
+            Debug.Log("[AutoShot] standing rub: " + game.smokeTestFire());
+            yield return Shot("40-dog-stand-rub.png");
+            yield return Wait(2.6f);
+            Debug.Log("[AutoShot] standing rub over: " + game.smokeTestFire());
+            yield return Shot("40-dog-stand-after.png");
+            // the other stump: the dog has to go round the fire to get there
+            game.smokeTestFire("near:1");
+            yield return Wait(1f);
+            Debug.Log("[AutoShot] at the other stump: " + game.smokeTestFire());
+            yield return Shot("40-fire-prompt-2.png");
+            int had = pets();
+            game.smokeTestFire("key:KeyF");
+            float dw0 = Now;
+            while (Now - dw0 < 12 && pets() <= had) yield return Wait(0.3f);
+            Debug.Log($"[AutoShot] on the other stump, rub after {Now - dw0:0.0} s: " + game.smokeTestFire());
+            yield return Wait(1.5f);
+            yield return Shot("40-fire-rub-other.png");
+            game.smokeTestFire("key:KeyE");
+            yield return Wait(0.5f);
             game.smokeTestFire("light:rain");
-            game.smokeTestFire("near");
+            game.smokeTestFire("near:0");
             yield return Wait(3f);
             game.smokeTestFire("key:KeyF");
             yield return Wait(0.4f);

@@ -1097,8 +1097,8 @@ public class Game
     }
 
     /// <summary>
-    /// For the -autoshot-campfire test. "near" stands three metres from the fire on the side of its stumps, facing it; "sit"
-    /// runs what F offers there; "key:code" and "pad:button" press a key or a controller button; "light:mode" sets the
+    /// For the -autoshot-campfire test. "near:i" stands three metres from the fire behind stump i, facing it; "sit" runs
+    /// what F offers there; "pet" brings the next automatic pet of the dog forward; "key:code" and "pad:button" press a key or a controller button; "light:mode" sets the
     /// lighting; "turn:dyaw:pitch" turns the view (as the mouse would); "stand" gets up. Returns what the keys offer, the hint
     /// and where the eye is.
     /// </summary>
@@ -1108,10 +1108,15 @@ public class Game
         var ci = System.Globalization.CultureInfo.InvariantCulture;
         switch (a[0])
         {
+            // "near:i": three metres out from the fire behind stump i, looking at the stump and the fire
             case "near":
-                double ang = Math.PI * 0.9;
-                smokeTestStandAt(Math.Cos(ang) * 3.2, CAMP_Z + Math.Sin(ang) * 3.2, Math.Atan2(Math.Cos(ang), Math.Sin(ang)), -0.2);
+                double ang = (a.Length > 1 && a[1] == "1" ? 1.35 : 0.9) * Math.PI;
+                smokeTestStandAt(Math.Cos(ang) * 3.2, CAMP_Z + Math.Sin(ang) * 3.2, Math.Atan2(Math.Cos(ang), Math.Sin(ang)), -0.3);
                 break;
+            // "pet": the next automatic pet comes now (once the dog lies beside the stump)
+            case "pet": firePetT = 0; firesideIdle = 99; break;
+            // "dog:dist": standing this far from the resting dog, looking at it
+            case "dog": smokeTestFaceDog(double.Parse(a[1], ci)); break;
             case "sit": interaction?.run?.Invoke(); break;
             // "key:KeyF" presses a key the way the keyboard does; "pad:x" a controller button (down and up)
             case "key": padKey(a[1]); break;
@@ -1130,7 +1135,7 @@ public class Game
             case "stand": leaveFireside(); break;
         }
         var c = camera.position;
-        return $"fireside={fireside}; {smokeTestPrompt()}; hint '{ui.HintNow}'; eye {c.x:0.00}, {c.y - Beach.CAMP_Y:0.00} over the camp, {c.z:0.00}; yaw {player.yaw:0.00} (to the fire {fireSeatAt.yaw:0.00}), pitch {player.pitch:0.00}; player {player.x:0.00}, {player.z:0.00}; tool {tool}; rain {rain.amount:0.00}";
+        return $"fireside={fireside}; {smokeTestPrompt()}; hint '{ui.HintNow}'; eye {c.x:0.00}, {c.y - Beach.CAMP_Y:0.00} over the camp, {c.z:0.00}; yaw {player.yaw:0.00} (to the fire {fireSeatAt.yaw:0.00}), pitch {player.pitch:0.00}; player {player.x:0.00}, {player.z:0.00}; tool {tool}; rain {rain.amount:0.00}; dog {dog.state} at {dog.x:0.00}, {dog.z:0.00}{(fireside ? $" (spot {camp.dogBySeat(fireSeatIdx).x:0.00}, {camp.dogBySeat(fireSeatIdx).z:0.00})" : "")}, cozy {dog.cozy}, pets {firePets}, rub at {firePetAge:0.0} s (hand out {petReach:0.00}, {(firePetLeft ? "left" : "right")}); standing rub at {standPetAge:0.0} s, {JS.Hypot(player.x - dog.x, player.z - dog.z):0.00} m from the dog";
     }
 
     /// <summary>For the -autoshot-fish test: takes the net out underwater and sweeps it, with a very long reach so it always finds something.</summary>
@@ -2183,6 +2188,7 @@ public class Game
     private void onPointerDown(int button)
     {
         if (fireside) return;
+        stopStandPet();
         if (surfing)
         {
             if (!started || paused || transitioning || gameState != "EXPLORE") return;
@@ -2308,7 +2314,7 @@ public class Game
             return;
         }
         walkTo = null;
-        if (fireside && Math.Abs(dx) + Math.Abs(dy) > 0.5) firesideIdle = 0;
+        if (Math.Abs(dx) + Math.Abs(dy) > 0.5) firesideIdle = 0;
         double zk = camera.fov / baseFov;
         double sens = settings.sensitivity;
         player.yaw -= dx * 0.0022 * zk * sens;
@@ -3602,6 +3608,7 @@ public class Game
     {
         if (!started && n != 1) return;
         if (seated || fireside || surfing || volleying) return;
+        stopStandPet();
         if (alt)
         {
             if (n == 3) setAltCamera(!altCamera);
@@ -4443,6 +4450,11 @@ public class Game
         if (kind == "coffee")
         {
             drinkCoffee();
+            return;
+        }
+        if (kind == "seat0" || kind == "seat1")
+        {
+            sitByFire(kind == "seat1" ? 1 : 0);
             return;
         }
         if (kind == "book")
@@ -5872,6 +5884,7 @@ public class Game
             return;
         }
         if (volleying) updateVolley(dt);
+        updateStandPet(dt);
         var p = player;
         moving = false;
         double px0 = p.x;
@@ -6075,6 +6088,11 @@ public class Game
         view.update(dt, moving, feet, p.yaw, p.pitch);
         // binoculars narrow the field of view
         applyToolFov(dt);
+        if (standPetAge >= 0 || petReach > 0)
+        {
+            camera.updateMatrixWorld(true);
+            view.setPet(dogHead, petReach, petRub, time, firePetLeft);
+        }
         if (!onPier) leaveFootprints();
     }
 
@@ -7004,9 +7022,25 @@ public class Game
     /// <summary>where the eye was when the player sat down: the view sinks from there onto the stump</summary>
     private readonly THREE.Vector3 fireFrom = new THREE.Vector3();
     private bool fireRain => rain.amount > 0.35;
+    /// <summary>which stump the player sits on, and where the dog rests the rest of the time (it comes over to the stump)</summary>
+    private int fireSeatIdx = 0;
+    private (double x, double z, double heading) dogHomeAway;
+    /// <summary>seconds until the player next reaches over and rubs the head of the dog lying beside them</summary>
+    private double firePetT = 0;
+    /// <summary>seconds into the current head rub (reach over, rub, draw back), or below 0 between rubs</summary>
+    private double firePetAge = -1;
+    /// <summary>whether the dog lies on the player's left, so the left hand goes over instead of the right</summary>
+    private bool firePetLeft = false;
+    /// <summary>whether the view turns to the dog for this rub (not when the player was looking about themselves)</summary>
+    private bool fireGlance = false;
+    private int firePets = 0;
+    private const double PET_IN = 0.8, PET_RUB = 3.2, PET_OUT = 0.7;
+    private readonly THREE.Vector3 dogHead = new THREE.Vector3();
+    /// <summary>how far the hand is out (0 at the side, 1 on the dog's head) and how hard it is rubbing, both smoothed</summary>
+    private double petReach = 0, petRub = 0;
 
-    /// <summary>F at the fire: sits down on the nearer stump beside it, the tools put away, the view on the flames.</summary>
-    private void sitByFire()
+    /// <summary>F at one of the stumps by the fire: sits down on it, the tools put away, the view on the flames. The dog comes over.</summary>
+    private void sitByFire(int seatIdx)
     {
         if (fireside || seated || hammock != null || surfing || volleying || stoneHeld || driving || vehicle != null || alt || gameState != "EXPLORE" || transitioning) return;
         if (fireRain)
@@ -7018,14 +7052,26 @@ public class Game
         setBinocView(false);
         if (drawing) cancelDraw();
         walkTo = null;
-        fireSeatAt = camp.fireSeat(player.x, player.z);
+        fireSeatIdx = seatIdx;
+        fireSeatAt = camp.fireSeat(seatIdx);
         fireFrom.copy(camera.position);
         fireside = true;
         firesideT = 0;
         firesideIdle = 99;
+        firePetT = 2.5;
+        firePetAge = -1;
+        standPetAge = -1;
+        petReach = petRub = 0;
+        // the dog gets up from its spot and lies down on the sand right beside the stump, going round the fire, not through
+        // it (or goes there when it is back from a find)
+        dogHomeAway = dog.homeSpot;
+        var by = camp.dogBySeat(seatIdx);
+        dog.cozy = true;
+        dog.comeTo(by.x, by.z, by.heading, camp.routeRoundFire(dog.x, dog.z, by.x, by.z, seatIdx));
         player.x = fireSeatAt.x;
         player.z = fireSeatAt.z;
-        view.setTool(0);
+        // tool 15: no tool, just the hand that goes over to the dog
+        view.setTool(15);
         view.proxy.visible = false;
         detector.setActive(false);
         dig.setActive(false);
@@ -7038,6 +7084,12 @@ public class Game
     {
         if (!fireside) return;
         fireside = false;
+        // the dog goes back to its own spot by the fire, round the fire again
+        dog.cozy = false;
+        dog.rubbed = 0;
+        petReach = petRub = 0;
+        firePetAge = -1;
+        dog.comeTo(dogHomeAway.x, dogHomeAway.z, dogHomeAway.heading, camp.routeRoundFire(dog.x, dog.z, dogHomeAway.x, dogHomeAway.z, fireSeatIdx));
         player.x = fireSeatAt.exitX;
         player.z = fireSeatAt.exitZ;
         player.yaw = fireSeatAt.yaw;
@@ -7056,7 +7108,8 @@ public class Game
 
     /// <summary>
     /// The view from the stump: free to look about a little, and left alone it settles back on the flames. A slow breath
-    /// lifts and lowers it. Hard rain sends the player back up.
+    /// lifts and lowers it. While the hand is over on the dog's head the view turns to it and leans over a little. Hard rain
+    /// sends the player back up.
     /// </summary>
     private void updateFireside(double dt)
     {
@@ -7065,17 +7118,30 @@ public class Game
         firesideT += dt;
         firesideIdle += dt;
         moving = false;
-        // looking down into the flames from the stump
-        const double restPitch = -0.24;
+        updateFirePet(dt);
+        dog.headTop(dogHead);
+        // looking down into the flames from the stump; while the dog's head is being rubbed, at it
+        double aimRel = 0, aimPitch = -0.24;
+        bool glance = fireGlance && firePetAge >= 0 && firePetAge < PET_IN + PET_RUB + 0.3;
+        if (glance)
+        {
+            // most of the way round to the dog and down to it, a little above its head: the head and the hand in the lower
+            // part of the view, the edge of the fire beside them
+            double dyaw = Math.Atan2(-(dogHead.x - s.x), -(dogHead.z - s.z));
+            aimRel = 0.85 * Math.Min(1.3, Math.Max(-1.3, Math.Atan2(Math.Sin(dyaw - s.yaw), Math.Cos(dyaw - s.yaw))));
+            aimPitch = Math.Max(-0.9, Math.Atan2(dogHead.y - s.y, Math.Max(0.3, JS.Hypot(dogHead.x - s.x, dogHead.z - s.z))) + 0.1);
+        }
         double rel = Math.Atan2(Math.Sin(p.yaw - s.yaw), Math.Cos(p.yaw - s.yaw));
         rel = Math.Min(1.4, Math.Max(-1.4, rel));
         p.pitch = Math.Min(0.6, Math.Max(-0.9, p.pitch));
         if (firesideIdle > 2.5)
         {
-            // quickly round to the fire as they sit down, then only a slow drift back after looking away
-            double k = Math.Min(1, dt * (firesideT < 2 ? 3 : 0.6));
-            rel -= rel * k;
-            p.pitch += (restPitch - p.pitch) * k;
+            // quickly round to the fire as they sit down, a gentle turn to the dog and back, and only a slow drift back
+            // after the player looked away themselves
+            bool petting = fireGlance && firePetAge >= 0;
+            double k = Math.Min(1, dt * (firesideT < 2 ? 3 : petting ? 2.2 : 0.6));
+            rel += (aimRel - rel) * k;
+            p.pitch += (aimPitch - p.pitch) * k;
         }
         p.yaw = s.yaw + rel;
         p.x = s.x;
@@ -7085,11 +7151,63 @@ public class Game
         feet.set(p.x, s.y - 1.2, p.z);
         double e = Math.Min(1, firesideT / 1.1);
         e = e * e * (3 - 2 * e);
-        camera.position.set(fireFrom.x + (p.x - fireFrom.x) * e, fireFrom.y + (s.y + breath * 0.012 - fireFrom.y) * e, fireFrom.z + (p.z - fireFrom.z) * e);
+        // leaning over toward the dog while the hand is on its head
+        double lean = petReach * petReach * (3 - 2 * petReach);
+        double hx = dogHead.x - s.x, hz = dogHead.z - s.z, hl = Math.Max(0.01, JS.Hypot(hx, hz));
+        camera.position.set(
+            fireFrom.x + (p.x - fireFrom.x) * e + hx / hl * 0.1 * lean,
+            fireFrom.y + (s.y + breath * 0.012 - fireFrom.y) * e - 0.05 * lean,
+            fireFrom.z + (p.z - fireFrom.z) * e + hz / hl * 0.1 * lean);
         camera.rotation.set(p.pitch + breath * 0.008 + Math.Sin(firesideT * 0.23) * 0.01, p.yaw + Math.Sin(firesideT * 0.17) * 0.015, Math.Sin(firesideT * 0.31) * 0.006);
         camera.fov += (baseFov - camera.fov) * Math.Min(1, dt * 4);
         camera.updateProjectionMatrix();
+        camera.updateMatrixWorld(true);
+        view.setPet(dogHead, petReach, petRub, firesideT, firePetLeft);
         if (fireRain && !transitioning) leaveFireside("toast.fire_rain_up");
+    }
+
+    /// <summary>
+    /// Now and then, once the dog lies beside the stump, the player reaches over without being asked and rubs its head for a
+    /// few seconds: the hand comes over, ruffles back and forth on top of the head, and goes back. The dog lifts its head
+    /// into the hand and wags; the view turns to it for the while (unless the player was looking about on their own).
+    /// </summary>
+    private void updateFirePet(double dt)
+    {
+        var by = camp.dogBySeat(fireSeatIdx);
+        bool there = dog.state == "rest" && JS.Hypot(dog.x - by.x, dog.z - by.z) < 0.6;
+        if (firePetAge >= 0)
+        {
+            firePetAge += dt;
+            // the dog got up (rain, say): the hand comes back at once
+            if (!there && firePetAge < PET_IN + PET_RUB) firePetAge = PET_IN + PET_RUB;
+            if (firePetAge >= PET_IN + PET_RUB + PET_OUT)
+            {
+                firePetAge = -1;
+                firePetT = 7 + JS.Random() * 6;
+            }
+        }
+        else if (there)
+        {
+            firePetT -= dt;
+            if (firePetT <= 0)
+            {
+                firePetAge = 0;
+                firePets++;
+                fireGlance = firesideIdle > 2.5;
+                // the hand nearer the dog goes over to it
+                var local = camera.worldToLocal(dogHead.clone());
+                firePetLeft = local.x < 0;
+                discover("dog_pet");
+            }
+        }
+        double a = firePetAge;
+        double wantReach = a < 0 ? 0 : a < PET_IN ? a / PET_IN : a < PET_IN + PET_RUB ? 1 : Math.Max(0, 1 - (a - PET_IN - PET_RUB) / PET_OUT);
+        double wantRub = a >= PET_IN * 0.8 && a < PET_IN + PET_RUB ? 1 : 0;
+        petReach = a < 0 ? Math.Max(0, petReach - dt * 2) : wantReach;
+        petRub += (wantRub - petRub) * Math.Min(1, dt * 5);
+        dog.rubbed += (petRub - dog.rubbed) * Math.Min(1, dt * 3);
+        if (a >= PET_IN + PET_RUB * 0.5 && a - dt < PET_IN + PET_RUB * 0.5)
+            hearts.burst(dogHead.clone().add(new THREE.Vector3(0, 0.15, 0)), 3, 0.3, 0.6, 1.6, new THREE.Color(0xff4d6d));
     }
 
     private bool bookOpen = false;
@@ -7554,11 +7672,105 @@ public class Game
 
     private int petCount = 0;
 
+    /// <summary>Using a tool or taking another one cuts a head rub short: the hand comes back.</summary>
+    private void stopStandPet()
+    {
+        if (standPetAge >= 0 && standPetAge < STAND_IN + STAND_RUB) standPetAge = STAND_IN + STAND_RUB;
+    }
+
+    /// <summary>
+    /// The head rub while standing: a step closer if needed, the hand over onto the dog's head, a few seconds of rubbing
+    /// (the view turns down to the dog unless the player looks about), and the hand back, the tool in it again. Walking
+    /// off, another tool, a menu or the dog getting up stops it early.
+    /// </summary>
+    private void updateStandPet(double dt)
+    {
+        if (fireside) return;
+        if (standPetAge < 0)
+        {
+            petReach = Math.Max(0, petReach - dt * 2);
+            petRub = 0;
+            dog.rubbed += (0 - dog.rubbed) * Math.Min(1, dt * 3);
+            return;
+        }
+        standPetAge += dt;
+        firesideIdle += dt;
+        var k = input;
+        bool walking = k.Held(Act.Forward) || k.Held(Act.Backward) || k.Held(Act.Left) || k.Held(Act.Right) || pad.move.x != 0 || pad.move.y != 0;
+        // (while still stepping over, anywhere the pet prompt reaches counts as near enough)
+        bool dogThere = (dog.state == "rest" || dog.sheltered) && JS.Hypot(player.x - dog.x, player.z - dog.z) < (standPetAge < STAND_IN ? 3.5 : 1.8);
+        if ((walking || !dogThere || gameState != "EXPLORE" || driving || alt) && standPetAge < STAND_IN + STAND_RUB)
+            standPetAge = STAND_IN + STAND_RUB;
+        double a = standPetAge;
+        if (a < STAND_IN && !walking)
+        {
+            // the step over to the dog
+            double e = a / STAND_IN;
+            e = e * e * (3 - 2 * e);
+            player.x = standFromX + (standToX - standFromX) * e;
+            player.z = standFromZ + (standToZ - standFromZ) * e;
+        }
+        dog.headTop(dogHead);
+        if (a < STAND_IN + STAND_RUB && firesideIdle > 1.5)
+        {
+            // look down at the dog's head, a little above it
+            double hx = dogHead.x - player.x, hz = dogHead.z - player.z;
+            double wantYaw = Math.Atan2(-hx, -hz);
+            double eye = beach.heightAt(player.x, player.z) + 1.65;
+            double wantPitch = Math.Max(-1.2, Math.Atan2(dogHead.y - eye, Math.Max(0.3, JS.Hypot(hx, hz))) - 0.05);
+            double kk = Math.Min(1, dt * 3);
+            player.yaw += Math.Atan2(Math.Sin(wantYaw - player.yaw), Math.Cos(wantYaw - player.yaw)) * kk;
+            player.pitch += (wantPitch - player.pitch) * kk;
+        }
+        petReach = a < STAND_IN ? a / STAND_IN : a < STAND_IN + STAND_RUB ? 1 : Math.Max(0, 1 - (a - STAND_IN - STAND_RUB) / STAND_OUT);
+        double wantRub = a >= STAND_IN * 0.8 && a < STAND_IN + STAND_RUB ? 1 : 0;
+        petRub += (wantRub - petRub) * Math.Min(1, dt * 5);
+        dog.rubbed += (petRub - dog.rubbed) * Math.Min(1, dt * 3);
+        if (a >= STAND_IN + STAND_RUB + STAND_OUT)
+        {
+            standPetAge = -1;
+            petReach = petRub = 0;
+            // the tool comes back into the hand (unless something else has taken over the view since)
+            if (!fireside && !seated && !surfing && !volleying && !stoneHeld && !driving && !alt && hammock == null)
+            {
+                view.setTool(tool);
+                detector.setActive(tool == 1);
+                dig.setActive(tool == 2);
+            }
+        }
+    }
+
     /// <summary>A bit of love for the dog: it shakes its head and wags, and little hearts float up.</summary>
+    /// <summary>seconds into a head rub while standing (E at the dog), or below 0 when there is none</summary>
+    private double standPetAge = -1;
+    private const double STAND_IN = 0.8, STAND_RUB = 2.6, STAND_OUT = 0.6;
+    /// <summary>where the player stood when they reached for the dog, and the step they take to it when it was a little far</summary>
+    private double standFromX, standFromZ, standToX, standToZ;
+
     private void petDog()
     {
         if (dog.state != "rest" && !dog.sheltered) return;
-        dog.pet();
+        if (standPetAge >= 0 || fireside) return;
+        // the hand goes over and rubs the dog's head (the same as by the fire); a step closer first if it is out of reach
+        standPetAge = 0;
+        standFromX = standToX = player.x;
+        standFromZ = standToZ = player.z;
+        double dx = player.x - dog.x, dz = player.z - dog.z, d = JS.Hypot(dx, dz);
+        if (d > 1.0)
+        {
+            standToX = dog.x + dx / d * 0.95;
+            standToZ = dog.z + dz / d * 0.95;
+        }
+        dog.headTop(dogHead);
+        var local = camera.worldToLocal(dogHead.clone());
+        firePetLeft = local.x < -0.15;
+        firesideIdle = 99;
+        setBinocView(false);
+        if (drawing) cancelDraw();
+        walkTo = null;
+        view.setTool(15);
+        detector.setActive(false);
+        dig.setActive(false);
         discover("dog_pet");
         audio.yip();
         rumble("pet dog", 0.1, 0.04, 0.22, 1);
@@ -7581,7 +7793,7 @@ public class Game
     {
         { "fire", 3.2 }, { "bin", 2.4 }, { "board", 2.8 }, { "bench", 2.4 }, { "lantern", 2.2 }, { "camper", 3.6 },
         { "radio", 2.6 }, { "coffee", 2.2 }, { "book", 2.6 }, { "post", 2.6 }, { "hammock", 2.8 }, { "sign", 2.6 }, { "photos", 2.8 }, { "aquarium", 2.8 },
-        { "surf", 2.6 },
+        { "surf", 2.6 }, { "seat0", 2.0 }, { "seat1", 2.0 },
     };
 
     /// <summary>whether it is raining hard enough for the dog to keep to the old house (with some give, so it does not dither)</summary>
@@ -7753,21 +7965,16 @@ public class Game
                 // aim at the prop's middle, not its foot (Camp.mark sets how high that is)
                 tmpPos.y += obj.userData.Num("aimY");
                 double score = JS.Hypot(player.x - tmpPos.x, player.z - tmpPos.z) / reach[kind];
-                // the radio sits on the workbench, so it wins ties when you stand right next to it
+                // the radio sits on the workbench, so it wins ties when you stand right next to it; the stumps stand in front of
+                // the fire, so they win over it when you walk up to one
                 double? aimVal = score < 1 ? aim(tmpPos.x, tmpPos.y, tmpPos.z, Math.Max(0.7, reach[kind] * 0.4)) : null;
-                double rank = (kind == "radio" || kind == "coffee" || kind == "book" || kind == "post" ? score * 0.6 : score) * (aimVal ?? 0);
+                double rank = (kind == "radio" || kind == "coffee" || kind == "book" || kind == "post" || kind == "seat0" || kind == "seat1" ? score * 0.6 : score) * (aimVal ?? 0);
                 if (aimVal != null && rank < best)
                 {
                     best = rank;
                     string kCopy = kind;
                     interaction = new Interaction { label = campLabel(kCopy), run = () => useCampObject(kCopy) };
                     interaction2 = kCopy == "radio" ? new Interaction { label = Loc.T("prompt.change_song"), run = () => changeSong() } : null;
-                    if (kCopy == "fire")
-                    {
-                        // F sits down beside the fire; the camp's rest tab (a drink, the lighting) moves to the second button
-                        interaction = new Interaction { label = Loc.T("camp.prompt.fire_sit"), run = () => sitByFire() };
-                        interaction2 = new Interaction { label = campLabel(kCopy), run = () => useCampObject(kCopy) };
-                    }
                 }
             }
         }
@@ -7968,6 +8175,8 @@ public class Game
         switch (kind)
         {
             case "fire": return Loc.T("camp.prompt.fire");
+            case "seat0":
+            case "seat1": return Loc.T("camp.prompt.fire_sit");
             case "bin": return Loc.T("camp.prompt.bin");
             case "board": return Loc.T("camp.prompt.board");
             case "aquarium": return state.aquarium.Count > 0 ? Loc.F("camp.prompt.aquarium_count", state.aquarium.Count, Catches.ALL.Length) : Loc.T("camp.prompt.aquarium");
@@ -8115,6 +8324,8 @@ public class Game
         switch (kind)
         {
             case "fire": return Loc.Hint("camp.hint.fire");
+            case "seat0":
+            case "seat1": return Loc.Hint("camp.hint.seat");
             case "bin": return Loc.Hint("camp.hint.bin");
             case "board": return Loc.Hint("camp.hint.board");
             case "bench": return Loc.Hint("camp.hint.bench");
@@ -8571,7 +8782,7 @@ public class Game
             return;
         }
 
-        audio.detectorEnabled = gameState == "EXPLORE" && tool == 1 && !driving && !alt;
+        audio.detectorEnabled = gameState == "EXPLORE" && tool == 1 && !driving && !alt && !fireside && standPetAge < 0;
         if (opening != null) updateOpening(dt);
         else if (islands[2].lighthouse != null && islands[2].lighthouse.introActive) updateLighthouseIntro(dt);
         else if (gameState == "MENU") updateMenuCamera(dt);
@@ -8586,6 +8797,10 @@ public class Game
             if (driving || alt)
             {
                 /* hands are on the wheel, or on the harpoon */
+            }
+            else if (fireside || standPetAge >= 0)
+            {
+                /* the tool is put down: sitting by the fire, or a hand on the dog's head */
             }
             else if (tool == 1)
             {

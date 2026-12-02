@@ -211,6 +211,8 @@
   "camp.hint.radio_off.pad": "[[RT]] Radio ausschalten",
   "camp.hint.radio_on": "[[Click]] Radio einschalten",
   "camp.hint.radio_on.pad": "[[RT]] Radio einschalten",
+  "camp.hint.seat": "[[Click]] Am Feuer sitzen",
+  "camp.hint.seat.pad": "[[RT]] Am Feuer sitzen",
   "camp.hint.sign": "[[Click]] Schild ändern",
   "camp.hint.sign.pad": "[[RT]] Schild ändern",
   "camp.luxury.bought": "Jetzt in deinem Besitz: {0}.",

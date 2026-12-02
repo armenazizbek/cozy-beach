@@ -211,6 +211,8 @@
   "camp.hint.radio_off.pad": "[[RT]] Desligar o rádio",
   "camp.hint.radio_on": "[[Click]] Ligar o rádio",
   "camp.hint.radio_on.pad": "[[RT]] Ligar o rádio",
+  "camp.hint.seat": "[[Click]] Sentar perto da fogueira",
+  "camp.hint.seat.pad": "[[RT]] Sentar perto da fogueira",
   "camp.hint.sign": "[[Click]] Mudar a placa",
   "camp.hint.sign.pad": "[[RT]] Mudar a placa",
   "camp.luxury.bought": "Você adquiriu: {0}.",

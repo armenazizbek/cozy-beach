@@ -372,11 +372,17 @@ public class Camp
         cup.position.set(1.7, 0, 0.9);
         mark(cup, "coffee", 0.4, 0.5);
         group.add(cup);
-        foreach (var a in new[] { Math.PI * 0.9, Math.PI * 1.35 })
+        // the two stumps to sit on, each a thing of its own to walk up to ("seat0", "seat1"; see fireSeat)
+        for (int i = 0; i < FIRE_STUMPS.Length; i++)
         {
+            double a = FIRE_STUMPS[i];
+            var seat = new THREE.Group();
             var s = cyl(0.32, 0.36, 0.42, wood(0x7a5538), 14);
-            s.position.set(Math.Cos(a) * 2, 0.21, Math.Sin(a) * 2);
-            g.add(s);
+            s.position.y = 0.21;
+            seat.add(s);
+            seat.position.set(Math.Cos(a) * FIRE_STUMP_R, 0, Math.Sin(a) * FIRE_STUMP_R);
+            mark(seat, "seat" + i, 0.5, 0.3);
+            group.add(seat);
         }
         mark(g, "fire");
         group.add(g);
@@ -1189,21 +1195,12 @@ public class Camp
     private const double FIRE_STUMP_R = 2;
 
     /// <summary>
-    /// Where someone sits down by the fire: on whichever of the two stumps beside it is nearer to (px, pz), facing the flames.
-    /// `y` is the eye height sitting down; exitX/exitZ is a step back from the stump, where they stand up again.
+    /// Where someone sits down by the fire on stump `i` (0 or 1), facing the flames. `y` is the eye height sitting down;
+    /// exitX/exitZ is a step back from the stump, where they stand up again.
     /// </summary>
-    public HammockSpot fireSeat(double px, double pz)
+    public HammockSpot fireSeat(int i)
     {
-        double best = double.PositiveInfinity, a = FIRE_STUMPS[0];
-        foreach (var s in FIRE_STUMPS)
-        {
-            double d = JS.Hypot(px - Math.Cos(s) * FIRE_STUMP_R, pz - CAMP_Z - Math.Sin(s) * FIRE_STUMP_R);
-            if (d < best)
-            {
-                best = d;
-                a = s;
-            }
-        }
+        double a = FIRE_STUMPS[Math.Max(0, Math.Min(FIRE_STUMPS.Length - 1, i))];
         double c = Math.Cos(a), sn = Math.Sin(a);
         double x = c * FIRE_STUMP_R, z = CAMP_Z + sn * FIRE_STUMP_R;
         return new HammockSpot
@@ -1212,6 +1209,51 @@ public class Camp
             yaw = Math.Atan2(c * FIRE_STUMP_R, sn * FIRE_STUMP_R),
             exitX = c * (FIRE_STUMP_R + 1.1), exitZ = CAMP_Z + sn * (FIRE_STUMP_R + 1.1),
         };
+    }
+
+    /// <summary>
+    /// Where the dog lies while the player sits on stump `i`: right beside the stump, within arm's reach, on the side away
+    /// from the other stump, lying the same way as the player looks (at the fire), its head by the player's knee. World x, z
+    /// and heading. The spot stays outside the ring the dog keeps from the fire (Game.resolveCart).
+    /// </summary>
+    public (double x, double z, double heading) dogBySeat(int i)
+    {
+        i = Math.Max(0, Math.Min(FIRE_STUMPS.Length - 1, i));
+        double a = FIRE_STUMPS[i];
+        double side = a < FIRE_STUMPS[1 - i] ? -1 : 1;
+        double c = Math.Cos(a), sn = Math.Sin(a);
+        // toward the fire, and along the ring of the stumps toward the chosen side
+        double fx = -c, fz = -sn, tx = -sn * side, tz = c * side;
+        double x = c * FIRE_STUMP_R + tx * 0.55 - fx * 0.45, z = sn * FIRE_STUMP_R + tz * 0.55 - fz * 0.45;
+        return (x, CAMP_Z + z, Math.Atan2(c * FIRE_STUMP_R, sn * FIRE_STUMP_R));
+    }
+
+    /// <summary>
+    /// A way for the dog from (fromX, fromZ) to (toX, toZ) that goes round the fire instead of into it: when the straight line
+    /// runs close by the fire, points along a ring outside the stumps, the way round that passes behind stump `seat` (the open
+    /// sand on that side). Empty when the straight line is clear. World points.
+    /// </summary>
+    public List<(double x, double z)> routeRoundFire(double fromX, double fromZ, double toX, double toZ, int seat)
+    {
+        var route = new List<(double x, double z)>();
+        double ax = fromX, az = fromZ - CAMP_Z, bx = toX, bz = toZ - CAMP_Z;
+        double dx = bx - ax, dz = bz - az, l2 = dx * dx + dz * dz;
+        double t = l2 > 0 ? Math.Max(0, Math.Min(1, -(ax * dx + az * dz) / l2)) : 0;
+        if (JS.Hypot(ax + dx * t, az + dz * t) > 2.4) return route;
+        const double R = 2.9, STEP = 0.45;
+        double a0 = Math.Atan2(az, ax), a1 = Math.Atan2(bz, bx), via = FIRE_STUMPS[Math.Max(0, Math.Min(FIRE_STUMPS.Length - 1, seat))];
+        double wrap(double x) => ((x % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2);
+        // going up (anticlockwise) from a0, is the seat passed before a1? If not, go the other way
+        double span = wrap(a1 - a0);
+        int dir = wrap(via - a0) <= span ? 1 : -1;
+        double total = dir > 0 ? span : Math.PI * 2 - span;
+        int n = (int)Math.Ceiling(total / STEP);
+        for (int k = 1; k < n; k++)
+        {
+            double a = a0 + dir * total * k / n;
+            route.Add((Math.Cos(a) * R, CAMP_Z + Math.Sin(a) * R));
+        }
+        return route;
     }
 
     /// <summary>A leaning post with a blue mailbox. Its red flag goes up when a letter has arrived.</summary>

@@ -211,6 +211,8 @@
   "camp.hint.radio_off.pad": "[[RT]] ラジオを消す",
   "camp.hint.radio_on": "[[Click]] ラジオをつける",
   "camp.hint.radio_on.pad": "[[RT]] ラジオをつける",
+  "camp.hint.seat": "[[Click]] 焚き火のそばに座る",
+  "camp.hint.seat.pad": "[[RT]] 焚き火のそばに座る",
   "camp.hint.sign": "[[Click]] 看板の文字を変える",
   "camp.hint.sign.pad": "[[RT]] 看板の文字を変える",
   "camp.luxury.bought": "{0}を手に入れました。",
