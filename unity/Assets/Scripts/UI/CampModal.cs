@@ -18,6 +18,8 @@ public class CampHooks
     public Action<string> toast;
     /// <summary>a board has been chosen from the rack: paddle out on it</summary>
     public Action<string> onSurf;
+    /// <summary>a line has been chosen on the dartboard's page (0 close, 1 the pub's, 2 far): step up to it</summary>
+    public Action<int> onDarts;
 }
 
 public class CampModal
@@ -109,8 +111,8 @@ public class CampModal
     /// <summary>Moves to the next page along (a controller's bumpers).</summary>
     public void stepTab(int dir)
     {
-        // the surfboard rack is a page of its own, with no others beside it
-        if (this.tab == "surf") return;
+        // the surfboard rack and the dartboard are pages of their own, with no others beside them
+        if (this.tab == "surf" || this.tab == "darts") return;
         var ids = TABS.Select(t => t[0]).Where(id => id != "luxury" || this.state.data.hoardTaken).ToList();
         this.tab = ids[(ids.IndexOf(this.tab) + dir + ids.Count) % ids.Count];
         this.audio.ui();
@@ -151,6 +153,12 @@ public class CampModal
         {
             this.body.Clear();
             this.renderSurf();
+            return;
+        }
+        if (this.tab == "darts")
+        {
+            this.body.Clear();
+            this.renderDarts();
             return;
         }
         // the tabs wrap between the two keys that turn the pages
@@ -411,6 +419,44 @@ public class CampModal
         stats.Add(this.row(Loc.T("camp.surf.waves"), d.surfRides.ToString()));
         stats.Add(this.row(Loc.T("camp.surf.ducks"), d.surfDucks.ToString()));
         this.body.Add(stats, this.p(Loc.Hint("camp.surf.how"), "faint"));
+    }
+
+    /// <summary>
+    /// The dartboard: the three lines on the sand to throw from, how far each is and the best round thrown from it, and a button
+    /// to step up to it; and how the darts have gone so far.
+    /// </summary>
+    private void renderDarts()
+    {
+        var d = this.state.data;
+        var h = new UiNode("h3");
+        h.Text = "🎯 " + Loc.T("camp.darts.title");
+        this.body.Add(h, this.p(Loc.T("camp.darts.intro")));
+        string[] ids = { "close", "pub", "far" };
+        var grid = new UiNode("div");
+        grid.ClassName = "section";
+        for (int i = 0; i < Darts.LINES.Length; i++)
+        {
+            int li = i;
+            var c = new UiNode("div");
+            c.ClassName = "ucell";
+            var name = new UiNode("b");
+            name.Text = Loc.T("camp.darts." + ids[i] + ".name");
+            int best = d.dartsBestAt != null && i < d.dartsBestAt.Length ? d.dartsBestAt[i] : 0;
+            c.Add(
+                name,
+                this.p(Loc.T("camp.darts." + ids[i] + ".desc"), "faint"),
+                this.p(Loc.F("camp.darts.tag", Darts.LINES[i].ToString("0.##", Loc.Culture), best > 0 ? best.ToString() : "—"), "tag"),
+                this.btn("🎯 " + Loc.T("camp.darts.go"), () => this.hooks.onDarts?.Invoke(li), "small")
+            );
+            grid.Add(this.pictured(c, "darts_line_" + i));
+        }
+        this.body.Add(grid);
+        var stats = new UiNode("div");
+        stats.ClassName = "list";
+        stats.Add(this.row(Loc.T("camp.darts.best"), d.dartsBest > 0 ? d.dartsBest.ToString() : "—"));
+        stats.Add(this.row(Loc.T("camp.darts.rounds"), d.dartsRounds.ToString()));
+        stats.Add(this.row(Loc.T("camp.darts.bulls"), d.dartsBulls.ToString()));
+        this.body.Add(stats, this.p(Loc.Hint("camp.darts.how"), "faint"));
     }
 
     /// <summary>The camera's album: every photo, newest first, to look at, pin to the board by the fire, or throw away.</summary>

@@ -527,6 +527,85 @@ public class AutoShot : MonoBehaviour
             yield break;
         }
 
+        // -autoshot-darts: the dartboard in the shop; bought, standing on its post at the camp's east edge with its three lines; its page
+        // to pick a line from; a look from the far line; from the pub's line a round of five thrown at the treble twenty, the bull
+        // (one of them let go too soon, which drops low) and the treble nineteen, the darts in the board and the round's total;
+        // then the next round, and stepping away. Also the performance overlay with letters waiting at the post: it sits under
+        // their plate, not over it. Then quit
+        if (Array.IndexOf(args, "-autoshot-darts") >= 0)
+        {
+            var ci = System.Globalization.CultureInfo.InvariantCulture;
+            PerfOverlay.Enabled = true;
+            game.smokeTestLettersArrive(2);
+            yield return Wait(1.2f);
+            yield return Shot("45-perf-letters.png");
+            PerfOverlay.Enabled = false;
+            // the decorations are at the foot of the camper's shop
+            game.smokeTestOpen("camp:upgrades");
+            yield return Wait(1.5f);
+            for (int i = 0; i < 3; i++)
+            {
+                game.smokeTestCampScroll(1900 + i * 500);
+                yield return Wait(0.8f);
+                yield return Shot($"45-darts-shop-{i}.png");
+            }
+            game.smokeTestClose("camp:upgrades");
+            yield return Wait(0.5f);
+            Debug.Log("[AutoShot] darts bought: " + game.smokeTestDarts("own"));
+            Debug.Log("[AutoShot] darts: " + game.smokeTestDarts("look"));
+            yield return Wait(1.5f);
+            Debug.Log("[AutoShot] darts by the board: " + game.smokeTestDarts());
+            yield return Shot("45-darts-board.png");
+            // F at the board: its page, to pick a line from
+            game.smokeTestOpen("camp:darts");
+            yield return Wait(1.2f);
+            yield return Shot("45-darts-pick.png");
+            game.smokeTestClose("camp:darts");
+            yield return Wait(0.4f);
+            // the far line, for a look, then the pub's for a round
+            game.smokeTestDarts("start:2");
+            yield return Wait(1.6f);
+            Debug.Log("[AutoShot] darts, the far line: " + game.smokeTestDarts());
+            yield return Shot("45-darts-far.png");
+            game.smokeTestDarts("leave");
+            yield return Wait(0.6f);
+            game.smokeTestDarts("start:1");
+            yield return Wait(1.6f);
+            Debug.Log("[AutoShot] darts, from the pub line: " + game.smokeTestDarts());
+            // the treble twenty is 0.103 m above the bull on a pub board, a quarter more on this one; the treble nineteen's middle
+            // is at the same distance, down and to the left
+            var plan = new (double u, double v, double power, string shot)[]
+            {
+                (0, 0.129, 0.9, "45-darts-aim.png"),
+                (0, 0.129, 0.9, null),
+                (0, 0, 0.9, null),
+                (0, 0, 0.55, null),
+                (-0.04, -0.122, 0.9, null),
+            };
+            foreach (var (u, v, power, shot) in plan)
+            {
+                game.smokeTestDarts($"aim:{u.ToString(ci)}:{v.ToString(ci)}");
+                yield return Wait(0.5f);
+                if (shot != null) yield return Shot(shot);
+                game.smokeTestDarts("throw:" + power.ToString(ci));
+                yield return Wait(0.8f);
+                Debug.Log($"[AutoShot] dart at {u.ToString(ci)},{v.ToString(ci)} let go at {power.ToString(ci)}: " + game.smokeTestDarts());
+            }
+            yield return Wait(0.3f);
+            Debug.Log("[AutoShot] round over: " + game.smokeTestDarts());
+            game.smokeTestDarts("aim:0:0.04");
+            yield return Wait(0.4f);
+            yield return Shot("45-darts-round.png");
+            yield return Wait(3.4f);
+            Debug.Log("[AutoShot] next round: " + game.smokeTestDarts());
+            yield return Shot("45-darts-next.png");
+            game.smokeTestDarts("leave");
+            yield return Wait(1);
+            Debug.Log("[AutoShot] stepped away: " + game.smokeTestDarts());
+            Quit(0);
+            yield break;
+        }
+
         // -autoshot-campfire: walk up to a stump by the camp fire (F sits; the fire itself still offers the rest tab), F on the
         // keyboard sits down, the view settles on the flames, the dog comes over (round the fire) and lies beside the stump,
         // and the player's hand reaches over and rubs its head (the view turns to it); a look away drifts back; the same at

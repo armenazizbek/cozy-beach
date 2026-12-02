@@ -135,6 +135,16 @@ public class ViewModel
     public readonly THREE.Object3D stoneHand = new THREE.Object3D();
     private double stoneWind = 0, stoneThrowT = 0, stoneWindAtRelease = 0;
     private bool stoneInHand = true;
+    /// <summary>
+    /// darts (tool 16): a dart pinched in the right hand up by the cheek, pointing at the board. Winding up draws the hand back
+    /// toward the face; letting go pushes it out at the board, and it comes back for the next dart.
+    /// </summary>
+    private readonly THREE.Group dartTool = new THREE.Group(), dartSwing = new THREE.Group();
+    private THREE.Group dartHeld;
+    /// <summary>where the dart leaves the hand, for its flight to start from</summary>
+    public readonly THREE.Object3D dartHand = new THREE.Object3D();
+    private double dartWind = 0, dartThrowT = 0;
+    private bool dartInHand = true;
     /// <summary>lying on a surfboard (tool 13): two bare arms stroking the water in turn, or holding the rails for a duck dive</summary>
     private readonly THREE.Group paddleArms = new THREE.Group();
     private readonly THREE.Mesh[] paddleFore = new THREE.Mesh[2], paddleHand = new THREE.Mesh[2];
@@ -165,7 +175,8 @@ public class ViewModel
         buildStone();
         buildPaddleArms();
         buildPetArm();
-        root.add(detector, trowel, gun, binoc, photoCam, bow, flag, bucket, harpoon, rod, net, stone, paddleArms);
+        buildDartHand();
+        root.add(detector, trowel, gun, binoc, photoCam, bow, flag, bucket, harpoon, rod, net, stone, paddleArms, dartTool);
         group.add(root, petArm);
         group.traverse(o => { if (o is THREE.Mesh m) m.frustumCulled = false; });
         buildProxy();
@@ -1002,6 +1013,41 @@ public class ViewModel
     /// <summary>A fresh stone in the hand (true), or the hand empty (false).</summary>
     public void setStoneInHand(bool on) => stoneInHand = on;
 
+    /// <summary>The dart held between thumb and fingers by the right cheek, level and pointing ahead, with the forearm running down out of view.</summary>
+    private void buildDartHand()
+    {
+        dartTool.add(dartSwing);
+        // low and to the right of the middle of the view, at arm's length (the view is narrowed at the line, which brings the
+        // hand closer: the hands' root sits 0.2 above the eye and 0.1 behind it), the dart pointing in at the board ahead
+        var grip = v(0.17, -0.34, -0.6);
+        // angled in and up toward the middle of the view, so the barrel and the flights show beside the fingers
+        var dir = v(-0.23, 0.19, -0.95).normalize();
+        dartHeld = Darts.buildDart(0xe8604a);
+        dartHeld.quaternion.setFromUnitVectors(v(0, 0, -1), dir);
+        // pinched on top of the fingers: the tip out in front of them, the barrel over the knuckles and the flights back over the
+        // wrist, where the eye sees them from behind
+        dartHeld.position.copy(grip).addScaledVector(dir, 0.075).add(v(-0.004, 0.03, 0));
+        dartSwing.add(dartHeld);
+        dartHand.position.copy(dartHeld.position);
+        dartSwing.add(dartHand);
+        armOn(dartSwing, grip, dir, v(0.4, -0.85, -0.3), 1, 0.005, 1, BARE, HANDSHAKE);
+        dartTool.visible = false;
+    }
+
+    /// <summary>How far the dart is wound back, 0..1 (held down), for the hand to draw back toward the face.</summary>
+    public void setDartWind(double w) => dartWind = Math.Max(0, Math.Min(1, w));
+
+    /// <summary>The dart has left the hand: the hand pushes out at the board and comes back empty.</summary>
+    public void throwDart()
+    {
+        dartWind = 0;
+        dartThrowT = 1;
+        dartInHand = false;
+    }
+
+    /// <summary>A dart ready in the hand (true), or none (between rounds, or all five thrown).</summary>
+    public void setDartInHand(bool on) => dartInHand = on;
+
     /// <summary>A diver's hand net: a short pole, a steel hoop and a soft bag of netting trailing from it.</summary>
     private void buildNet()
     {
@@ -1404,6 +1450,7 @@ public class ViewModel
         rod.visible = n == 10;
         net.visible = n == 11;
         stone.visible = n == 12;
+        dartTool.visible = n == 16;
         paddleArms.visible = n == 13 || n == 14;
         if (n != 15) petArm.visible = false;
         group.visible = n != 0 && !((n == 5 || n == 3) && raised);
@@ -1498,6 +1545,26 @@ public class ViewModel
             }
             stoneSwing.rotation.set(-0.1 * stoneWind, ry, rz);
             stoneHeld.visible = stoneInHand && stoneThrowT <= 0.001;
+        }
+        if (tool == 16)
+        {
+            // wound up: drawn back toward the cheek; let go: a quick push out at the board, then back for the next dart
+            double back, up;
+            if (dartThrowT > 0)
+            {
+                dartThrowT = Math.Max(0, dartThrowT - dt / 0.4);
+                double k = 1 - dartThrowT;
+                double push = k < 0.3 ? Math.Sin(k / 0.3 * Math.PI / 2) : 1 - (k - 0.3) / 0.7;
+                back = -0.13 * push;
+                up = -0.025 * push;
+            }
+            else
+            {
+                back = 0.07 * dartWind;
+                up = 0.015 * dartWind;
+            }
+            dartSwing.position.set(0, up, back);
+            dartHeld.visible = dartInHand && dartThrowT <= 0.001;
         }
         proxy.position.copy(feet);
         proxy.rotation.y = yaw;

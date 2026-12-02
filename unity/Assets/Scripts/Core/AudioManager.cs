@@ -563,6 +563,28 @@ public class AudioManager
         }
     }
 
+    /// <summary>Darts: one leaving the hand, sticking in the board with a thunk, hitting the wooden backboard, and dropping into the sand.</summary>
+    public void darts(string what)
+    {
+        switch (what)
+        {
+            case "throw":
+                noise(0.12, 0.05, Filter.Bandpass, 1900, 1.3, 0, 900);
+                break;
+            case "thunk":
+                tone(150, 0.07, Wave.Sine, 0.16, 0, 90);
+                noise(0.05, 0.14, Filter.Bandpass, 1300, 1.5);
+                break;
+            case "clack":
+                tone(380, 0.06, Wave.Triangle, 0.1, 0, 300);
+                noise(0.05, 0.12, Filter.Bandpass, 2600, 1.6);
+                break;
+            case "miss":
+                noise(0.16, 0.08, Filter.Lowpass, 520, 0.9, 0, 260);
+                break;
+        }
+    }
+
     /// <summary>
     /// Volleyball with the dog: the player's bump, a spike and a serve, the dog's nose on the ball, the net catching it, the
     /// ball landing in the sand (`k` how hard), an empty swing, a point won or lost, and the game won or lost.

@@ -135,6 +135,11 @@ public class GameData
     public List<string> surfBoards = new List<string>();
     /// <summary>volleyball with the dog: games finished, games won, and the longest rally (hits, both sides)</summary>
     public int volleyGames = 0, volleyWins = 0, volleyBestRally = 0;
+    /// <summary>darts at the camp: the best round of five (from any line), rounds thrown, and bullseyes hit</summary>
+    public int dartsBest = 0, dartsRounds = 0, dartsBulls = 0;
+    /// <summary>the best round from each of the three throwing lines (Darts.LINES), and the line picked last</summary>
+    public int[] dartsBestAt = new int[3];
+    public int dartsLine = 1;
     /// <summary>bounties paid for a shot with the pistol or the bow: crabs, gulls, sharks and fish in the shallows</summary>
     public int bounties = 0;
     /// <summary>
@@ -199,6 +204,7 @@ public class StateManager
         new DecorDef { id = "palms", name = "Potted Palms", cost = 250, blurb = "Two little palms in clay pots, one at each end of the camp." },
         new DecorDef { id = "umbrella", name = "Beach Umbrella", cost = 350, blurb = "A striped parasol with a folding lounger underneath it, for doing absolutely nothing." },
         new DecorDef { id = "surf", name = "Surfboard Rack", cost = 400, blurb = "A driftwood rack holding three colourful boards. Take one down and paddle out: the waves break at the east end of the beach." },
+        new DecorDef { id = "darts", name = "Dartboard", cost = 300, blurb = "A cork dartboard on a post out on the open sand at the camp's east edge, with five darts and three lines in the sand: close, pub and far. Pick a line and throw a round of five." },
         new DecorDef { id = "tiki", name = "Tiki Torches", cost = 500, blurb = "Two bamboo torches with dancing flames to light the way up from the water." },
     };
 

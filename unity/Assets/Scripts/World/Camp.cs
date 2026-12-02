@@ -738,6 +738,44 @@ public class Camp
             clickables.Remove(g);
         }
 
+        // a dartboard on a post at the camp's east edge, with three throwing lines laid on the sand in front of it
+        // (Mechanics/Darts.cs knows where it hangs, how its rings lie and how far out the lines are)
+        {
+            var g = new THREE.Group();
+            var (bx, bz, brot) = Darts.AT;
+            var post = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.075, 2.3, 8), woodM);
+            post.position.set(0, 1.15, -0.1);
+            post.castShadow = true;
+            var back = new THREE.Mesh(new THREE.BoxGeometry(Darts.BACK_HALF * 2, Darts.BACK_HALF * 2, 0.04), new THREE.MeshStandardMaterial { color = 0x4e3420, roughness = 0.95 });
+            back.position.set(0, Darts.BULL_Y, -0.02);
+            back.castShadow = true;
+            // the board: a black disc, and its face painted on the front of it
+            var disc = new THREE.Mesh(new THREE.CylinderGeometry(Darts.RIM, Darts.RIM, Darts.FACE - 0.001, 48), new THREE.MeshStandardMaterial { color = 0x161616, roughness = 0.9 });
+            disc.rotation.x = Math.PI / 2;
+            disc.position.set(0, Darts.BULL_Y, (Darts.FACE - 0.001) / 2);
+            disc.castShadow = true;
+            var face = new THREE.Mesh(new THREE.CircleGeometry(Darts.RIM, 72), new THREE.MeshStandardMaterial { map = paintDartboard(), roughness = 0.8 });
+            face.position.set(0, Darts.BULL_Y, Darts.FACE);
+            face.receiveShadow = true;
+            g.add(post, back, disc, face);
+            // the lines: strips of driftwood laid on the sand, close, the pub's own (a little longer) and far
+            // (each laid on the sand where it is: the ground slopes a little out here)
+            foreach (var d in Darts.LINES)
+            {
+                var line = new THREE.Mesh(new THREE.BoxGeometry(d == Darts.LINE ? 0.8 : 0.6, 0.035, 0.07), woodM);
+                double lz = Darts.FACE + d - 0.12;
+                double sand = baseHeight(bx + Math.Sin(brot) * lz, CAMP_Z + bz + Math.Cos(brot) * lz);
+                line.position.set(0, sand - Darts.Ground + 0.012, lz);
+                g.add(line);
+            }
+            g.position.set(bx, Darts.Ground - CAMP_Y, bz);
+            g.rotation.y = brot;
+            addExtra("darts", g, new[] { (bx, bz, 0.35) });
+            // walked up to like the camp's other props once it is bought
+            mark(g, "darts", 0.85, Darts.BULL_Y);
+            clickables.Remove(g);
+        }
+
         // tiki torches
         {
             var g = new THREE.Group();
@@ -1024,6 +1062,79 @@ public class Camp
         }
     }
 
+    /// <summary>
+    /// The face of the dartboard, filling the square of the board's rim: twenty wedges in black and cream, the treble and double
+    /// rings in red and green, the green outer bull and the red bullseye, the wires between them, and the numbers in white on the
+    /// black rim, the 20 at the top.
+    /// </summary>
+    private static THREE.CanvasTexture paintDartboard()
+    {
+        const int S = 1024;
+        var cv = new TexturePainter(S, S);
+        var c = cv.getContext("2d");
+        double mid = S / 2.0, k = mid / Darts.RIM;
+        double R(double r) => r * Darts.SCALE * k;
+        c.fillStyle = "#161616";
+        c.fillRect(0, 0, S, S);
+        const double deg = Math.PI / 180;
+        for (int i = 0; i < 20; i++)
+        {
+            // canvas angles run clockwise from the right; the wedges are counted clockwise from the top, the 20 a dark one
+            double a0 = (i * 18 - 9 - 90) * deg, a1 = a0 + 18 * deg;
+            bool dark = i % 2 == 0;
+            void band(double r0, double r1, string col)
+            {
+                c.fillStyle = col;
+                c.beginPath();
+                c.arc(mid, mid, R(r1), a0, a1);
+                c.arc(mid, mid, R(r0), a1, a0, true);
+                c.closePath();
+                c.fill();
+            }
+            band(Darts.OUTER_BULL, Darts.TREBLE_IN, dark ? "#1b1b1b" : "#eee0bd");
+            band(Darts.TREBLE_IN, Darts.TREBLE_OUT, dark ? "#cf3a2c" : "#2e8a4b");
+            band(Darts.TREBLE_OUT, Darts.DOUBLE_IN, dark ? "#1b1b1b" : "#eee0bd");
+            band(Darts.DOUBLE_IN, Darts.DOUBLE_OUT, dark ? "#cf3a2c" : "#2e8a4b");
+        }
+        c.fillStyle = "#2e8a4b";
+        c.beginPath();
+        c.arc(mid, mid, R(Darts.OUTER_BULL), 0, Math.PI * 2);
+        c.fill();
+        c.fillStyle = "#cf3a2c";
+        c.beginPath();
+        c.arc(mid, mid, R(Darts.BULL), 0, Math.PI * 2);
+        c.fill();
+        // the wires: round each ring, and out along each wedge's edges
+        c.strokeStyle = "#c8cbcd";
+        c.lineWidth = 2;
+        foreach (var r in new[] { Darts.BULL, Darts.OUTER_BULL, Darts.TREBLE_IN, Darts.TREBLE_OUT, Darts.DOUBLE_IN, Darts.DOUBLE_OUT })
+        {
+            c.beginPath();
+            c.arc(mid, mid, R(r), 0, Math.PI * 2);
+            c.stroke();
+        }
+        for (int i = 0; i < 20; i++)
+        {
+            double a = (i * 18 - 9 - 90) * deg;
+            c.beginPath();
+            c.moveTo(mid + Math.Cos(a) * R(Darts.OUTER_BULL), mid + Math.Sin(a) * R(Darts.OUTER_BULL));
+            c.lineTo(mid + Math.Cos(a) * R(Darts.DOUBLE_OUT), mid + Math.Sin(a) * R(Darts.DOUBLE_OUT));
+            c.stroke();
+        }
+        // the numbers, round the black rim
+        c.fillStyle = "#f4f4f0";
+        c.textAlign = "center";
+        c.textBaseline = "middle";
+        c.font = "bold 58px Georgia, serif";
+        double rn = (R(Darts.DOUBLE_OUT) + mid) / 2;
+        for (int i = 0; i < 20; i++)
+        {
+            double a = (i * 18 - 90) * deg;
+            c.fillText(Darts.ORDER[i].ToString(), mid + Math.Cos(a) * rn, mid + Math.Sin(a) * rn);
+        }
+        return new THREE.CanvasTexture(cv) { colorSpace = THREE.ColorSpace.SRGBColorSpace, anisotropy = 8 };
+    }
+
     /// <summary>Shows the decorations the player has bought, and what the sign says.</summary>
     public void setDecor(IList<string> owned, string text)
     {
@@ -1035,11 +1146,13 @@ public class Camp
         bool has = clickables.Contains(signGroup);
         if (sign && !has) clickables.Add(signGroup);
         if (!sign && has) clickables.Remove(signGroup);
-        if (extras.TryGetValue("surf", out var rack))
+        // the surfboard rack and the dartboard are walked up to and used once they are bought
+        foreach (var id in new[] { "surf", "darts" })
         {
-            bool surf = owned.Contains("surf"), listed = clickables.Contains(rack.group);
-            if (surf && !listed) clickables.Add(rack.group);
-            if (!surf && listed) clickables.Remove(rack.group);
+            if (!extras.TryGetValue(id, out var ex)) continue;
+            bool own = owned.Contains(id), listed = clickables.Contains(ex.group);
+            if (own && !listed) clickables.Add(ex.group);
+            if (!own && listed) clickables.Remove(ex.group);
         }
         void set(string key, bool on)
         {

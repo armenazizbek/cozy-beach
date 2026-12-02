@@ -279,6 +279,39 @@ public static class ShopArt
             "<path d='M18 20C12 15 15 9 18 4C19 9 24 11 22 17C21 19 20 20 18 20Z' fill='#f08a2c'/><path d='M18 19C16 17 17 13 18.5 11C19 14 21 15 20 18Z' fill='#ffd86b'/>" +
             "<path d='M46 20C40 15 43 9 46 4C47 9 52 11 50 17C49 19 48 20 46 20Z' fill='#f08a2c'/><path d='M46 19C44 17 45 13 46.5 11C47 14 49 15 48 18Z' fill='#ffd86b'/>",
 
+        ["decor_darts"] =
+            "<path d='M32 52V62' stroke='#7a5538' stroke-width='3.4' stroke-linecap='round'/>" +
+            "<rect x='8' y='6' width='48' height='48' rx='3' fill='#6a4628' stroke='#4a2f1a' stroke-width='1.4'/>" +
+            "<circle cx='32' cy='30' r='21.5' fill='#1a1a1a'/><circle cx='32' cy='30' r='17' fill='#ece0bf'/>" +
+            "<path d='M32 30L29.5 14.2L34.5 14.2ZM32 30L39.3 15.7L43.3 18.7ZM32 30L46.3 22.7L47.8 27.5ZM32 30L47.8 32.5L46.3 37.3ZM32 30L43.3 41.3L39.3 44.3ZM32 30L34.5 45.8L29.5 45.8ZM32 30L24.7 44.3L20.7 41.3ZM32 30L17.7 37.3L16.2 32.5ZM32 30L16.2 27.5L17.7 22.7ZM32 30L20.7 18.7L24.7 15.7Z' fill='#1c1c1c'/>" +
+            "<path d='M29.6 15.0L29.3 13.2L34.7 13.2L34.4 15.0ZM30.6 20.9L30.3 19.3L33.7 19.3L33.4 20.9ZM38.9 16.5L39.7 14.9L44.0 18.0L42.7 19.3ZM36.2 21.8L36.9 20.4L39.6 22.4L38.5 23.5ZM45.5 23.1L47.1 22.3L48.8 27.3L47.0 27.6ZM40.2 25.8L41.6 25.1L42.7 28.3L41.1 28.6ZM47.0 32.4L48.8 32.7L47.1 37.7L45.5 36.9ZM41.1 31.4L42.7 31.7L41.6 34.9L40.2 34.2ZM42.7 40.7L44.0 42.0L39.7 45.1L38.9 43.5ZM38.5 36.5L39.6 37.6L36.9 39.6L36.2 38.2ZM34.4 45.0L34.7 46.8L29.3 46.8L29.6 45.0ZM33.4 39.1L33.7 40.7L30.3 40.7L30.6 39.1ZM25.1 43.5L24.3 45.1L20.0 42.0L21.3 40.7ZM27.8 38.2L27.1 39.6L24.4 37.6L25.5 36.5ZM18.5 36.9L16.9 37.7L15.2 32.7L17.0 32.4ZM23.8 34.2L22.4 34.9L21.3 31.7L22.9 31.4ZM17.0 27.6L15.2 27.3L16.9 22.3L18.5 23.1ZM22.9 28.6L21.3 28.3L22.4 25.1L23.8 25.8ZM21.3 19.3L20.0 18.0L24.3 14.9L25.1 16.5ZM25.5 23.5L24.4 22.4L27.1 20.4L27.8 21.8Z' fill='#cf3a2c'/>" +
+            "<path d='M34.4 15.0L34.7 13.2L39.7 14.9L38.9 16.5ZM33.4 20.9L33.7 19.3L36.9 20.4L36.2 21.8ZM42.7 19.3L44.0 18.0L47.1 22.3L45.5 23.1ZM38.5 23.5L39.6 22.4L41.6 25.1L40.2 25.8ZM47.0 27.6L48.8 27.3L48.8 32.7L47.0 32.4ZM41.1 28.6L42.7 28.3L42.7 31.7L41.1 31.4ZM45.5 36.9L47.1 37.7L44.0 42.0L42.7 40.7ZM40.2 34.2L41.6 34.9L39.6 37.6L38.5 36.5ZM38.9 43.5L39.7 45.1L34.7 46.8L34.4 45.0ZM36.2 38.2L36.9 39.6L33.7 40.7L33.4 39.1ZM29.6 45.0L29.3 46.8L24.3 45.1L25.1 43.5ZM30.6 39.1L30.3 40.7L27.1 39.6L27.8 38.2ZM21.3 40.7L20.0 42.0L16.9 37.7L18.5 36.9ZM25.5 36.5L24.4 37.6L22.4 34.9L23.8 34.2ZM17.0 32.4L15.2 32.7L15.2 27.3L17.0 27.6ZM22.9 31.4L21.3 31.7L21.3 28.3L22.9 28.6ZM18.5 23.1L16.9 22.3L20.0 18.0L21.3 19.3ZM23.8 25.8L22.4 25.1L24.4 22.4L25.5 23.5ZM25.1 16.5L24.3 14.9L29.3 13.2L29.6 15.0ZM27.8 21.8L27.1 20.4L30.3 19.3L30.6 20.9Z' fill='#2e8a4b'/>" +
+            "<circle cx='32' cy='30' r='2.6' fill='#2e8a4b'/><circle cx='32' cy='30' r='1.2' fill='#cf3a2c'/>" +
+            "<path d='M35 27L46 17' stroke='#b9c0c6' stroke-width='1.8' stroke-linecap='round'/>" +
+            "<path d='M45 18L49 11M46 19L53 16M44 17L50 14' stroke='#e8604a' stroke-width='2.2' stroke-linecap='round'/>",
+
+        ["darts_line_0"] =
+            "<rect x='2' y='48' width='60' height='12' rx='3' fill='#ead8b0'/>" +
+            "<path d='M48 8V50' stroke='#7a5538' stroke-width='3' stroke-linecap='round'/>" +
+            "<rect x='38' y='4' width='20' height='20' rx='2' fill='#5a3d26'/>" +
+            "<circle cx='48' cy='14' r='8.5' fill='#1a1a1a'/><circle cx='48' cy='14' r='6.2' fill='#ece0bf'/><circle cx='48' cy='14' r='4' fill='#cf3a2c'/><circle cx='48' cy='14' r='2.2' fill='#ece0bf'/><circle cx='48' cy='14' r='1.1' fill='#2e8a4b'/>" +
+            "<path d='M27 52H37' stroke='#7a5538' stroke-width='3.4' stroke-linecap='round'/>" +
+            "<circle cx='33.1' cy='36.8' r='1.3' fill='#e8604a'/><circle cx='34.2' cy='29.1' r='1.3' fill='#e8604a'/><circle cx='35.4' cy='23.0' r='1.3' fill='#e8604a'/><circle cx='36.5' cy='18.5' r='1.3' fill='#e8604a'/><circle cx='37.6' cy='15.5' r='1.3' fill='#e8604a'/><circle cx='38.8' cy='14.1' r='1.3' fill='#e8604a'/><circle cx='39.9' cy='14.3' r='1.3' fill='#e8604a'/>",
+        ["darts_line_1"] =
+            "<rect x='2' y='48' width='60' height='12' rx='3' fill='#ead8b0'/>" +
+            "<path d='M48 8V50' stroke='#7a5538' stroke-width='3' stroke-linecap='round'/>" +
+            "<rect x='38' y='4' width='20' height='20' rx='2' fill='#5a3d26'/>" +
+            "<circle cx='48' cy='14' r='8.5' fill='#1a1a1a'/><circle cx='48' cy='14' r='6.2' fill='#ece0bf'/><circle cx='48' cy='14' r='4' fill='#cf3a2c'/><circle cx='48' cy='14' r='2.2' fill='#ece0bf'/><circle cx='48' cy='14' r='1.1' fill='#2e8a4b'/>" +
+            "<path d='M17 52H27' stroke='#7a5538' stroke-width='3.4' stroke-linecap='round'/>" +
+            "<circle cx='24.4' cy='36.8' r='1.3' fill='#e8604a'/><circle cx='26.8' cy='29.1' r='1.3' fill='#e8604a'/><circle cx='29.1' cy='23.0' r='1.3' fill='#e8604a'/><circle cx='31.5' cy='18.5' r='1.3' fill='#e8604a'/><circle cx='33.9' cy='15.5' r='1.3' fill='#e8604a'/><circle cx='36.2' cy='14.1' r='1.3' fill='#e8604a'/><circle cx='38.6' cy='14.3' r='1.3' fill='#e8604a'/>",
+        ["darts_line_2"] =
+            "<rect x='2' y='48' width='60' height='12' rx='3' fill='#ead8b0'/>" +
+            "<path d='M48 8V50' stroke='#7a5538' stroke-width='3' stroke-linecap='round'/>" +
+            "<rect x='38' y='4' width='20' height='20' rx='2' fill='#5a3d26'/>" +
+            "<circle cx='48' cy='14' r='8.5' fill='#1a1a1a'/><circle cx='48' cy='14' r='6.2' fill='#ece0bf'/><circle cx='48' cy='14' r='4' fill='#cf3a2c'/><circle cx='48' cy='14' r='2.2' fill='#ece0bf'/><circle cx='48' cy='14' r='1.1' fill='#2e8a4b'/>" +
+            "<path d='M3 52H13' stroke='#7a5538' stroke-width='3.4' stroke-linecap='round'/>" +
+            "<circle cx='12.1' cy='36.8' r='1.3' fill='#e8604a'/><circle cx='16.2' cy='29.1' r='1.3' fill='#e8604a'/><circle cx='20.4' cy='23.0' r='1.3' fill='#e8604a'/><circle cx='24.5' cy='18.5' r='1.3' fill='#e8604a'/><circle cx='28.6' cy='15.5' r='1.3' fill='#e8604a'/><circle cx='32.8' cy='14.1' r='1.3' fill='#e8604a'/><circle cx='36.9' cy='14.3' r='1.3' fill='#e8604a'/>",
+
         // ---------------------------------------------------------------- the Marigold's gold
         ["gold_cart"] = cart("#e8b93a", "#efe3c4", "#d8a830") +
             "<path d='M50 34L51 36.4L53.4 37.4L51 38.4L50 40.8L49 38.4L46.6 37.4L49 36.4Z' fill='#fff6c8'/>",

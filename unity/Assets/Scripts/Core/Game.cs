@@ -220,6 +220,16 @@ public class Game
     /// <summary>surfing at the east end of the beach: the waves, the board and the rider (see Mechanics/Surfing.cs)</summary>
     private readonly Surfing surf = new Surfing();
     private bool surfing => surf.active;
+    /// <summary>darts at the camp (see Mechanics/Darts.cs): five to a round, thrown from the line in front of the board by the aquarium</summary>
+    private readonly Darts darts = new Darts();
+    private bool dartsOn => darts.active;
+    /// <summary>the dart in hand is being wound back (held down), for how long, and how hard it would go now</summary>
+    private bool dartWinding = false;
+    private double dartWindT = 0, dartCharge = 0;
+    /// <summary>the round just thrown was a new best (from that line)</summary>
+    private bool dartsNewBest = false;
+    /// <summary>where the player stands at the line</summary>
+    private double dartsX, dartsZ;
     /// <summary>where the player stood before paddling out, for a save made out in the water</summary>
     private PlayerPose surfReturn = null;
     /// <summary>the dive button (right-click or LT) is held</summary>
@@ -512,6 +522,7 @@ public class Game
             onLuxury = () => applyLuxury(),
             toast = m => ui.toast(m),
             onSurf = id => startSurf(id),
+            onDarts = i => startDarts(i),
         });
 
         yield return null;
@@ -556,6 +567,11 @@ public class Game
         Tracked.Place(surf.group, World.Land, surf.Moving, surf.Rewritten);
         Tracked.PlaceAll(surf.mist.points, World.Land);
         Tracked.PlaceAll(surf.rooster.points, World.Land);
+        darts.groundAt = (x, z) => beach.heightAt(x, z);
+        darts.sound = n => audio.darts(n);
+        darts.onHit = (p, k, n) => onDartHit(p, k, n);
+        darts.onRound = t => onDartsRound(t);
+        Tracked.Place(darts.group, World.Land, darts.Moving);
         volley = new Volleyball { dog = dog };
         volley.groundAt = (x, z) => beach.heightAt(x, z);
         volley.sound = (name, k) =>
@@ -1034,6 +1050,77 @@ public class Game
     }
 
     internal string smokeTestSurfPhase() => surf.phase;
+
+    /// <summary>
+    /// For the -autoshot-darts test. "own" puts the dartboard in the camp; "look" stands back from it where the whole board shows;
+    /// "start:i" steps up to line i (0 close, 1 the pub's, 2 far), as its button on the board's page does;
+    /// "aim:u:v" looks at that spot on the board (metres right of and above the bullseye);
+    /// "throw:power" throws the next dart that hard (0..1); "leave" steps away. Returns what is going on.
+    /// </summary>
+    internal string smokeTestDarts(string what = "")
+    {
+        var a = what.Split(':');
+        var ci = System.Globalization.CultureInfo.InvariantCulture;
+        double num(int i) => double.Parse(a[i], ci);
+        var c = Darts.Centre;
+        switch (a[0])
+        {
+            case "own":
+                if (!state.data.decor.Contains("darts"))
+                {
+                    state.data.decor = new List<string>(state.data.decor) { "darts" };
+                    state.emit();
+                }
+                break;
+            case "look":
+            {
+                // back past the far line and a little to the side, looking down the lines to the board
+                var n = Darts.Normal;
+                var r = Darts.Right;
+                double sx = c.x + n.x * 5.4 + r.x * 0.8, sz = c.z + n.z * 5.4 + r.z * 0.8;
+                smokeTestStandAt(sx, sz, Math.Atan2(-(c.x - sx), -(c.z - sz)), -0.25);
+                // how far each line's strip of wood sits above (or under) the sand it lies on
+                var lines = new List<string>();
+                for (int i = 0; i < Darts.LINES.Length; i++)
+                {
+                    var (ax, az) = Darts.LineAt(i);
+                    double fx = ax - n.x * 0.12, fz = az - n.z * 0.12;
+                    lines.Add((baseHeight(fx, fz) + 0.03 - beach.heightAt(fx, fz)).ToString("0.000", ci));
+                }
+                // and how much room there is: the nearest solid thing (not the board's own post) to the board and to each line
+                string room(double px, double pz) => camp.obstacles.Concat(coveNets.colliders.Concat(stones.colliders).Select(cc => new Camp.Solid { x = cc.x, z = cc.z, r = cc.r }))
+                    .Where(o => JS.Hypot(o.x - Darts.AT.x, o.z - (CAMP_Z + Darts.AT.z)) > 0.5)
+                    .Select(o => JS.Hypot(o.x - px, o.z - pz) - o.r).DefaultIfEmpty(99).Min().ToString("0.0", ci);
+                var rooms = new List<string> { "board " + room(c.x, c.z) };
+                for (int i = 0; i < Darts.LINES.Length; i++)
+                {
+                    var (ax, az) = Darts.LineAt(i);
+                    rooms.Add($"line {i} {room(ax, az)}");
+                }
+                rooms.Add($"cart {JS.Hypot(cart.x - c.x, cart.z - c.z):0.0}");
+                return "line strips' tops above the sand: " + string.Join(", ", lines) + "; room (m): " + string.Join(", ", rooms);
+            }
+            case "start": startDarts(a.Length > 1 ? (int)num(1) : state.data.dartsLine); break;
+            case "aim":
+            {
+                var t = c.clone().addScaledVector(Darts.Right, num(1));
+                t.y += num(2);
+                var (lx, lz) = darts.Line;
+                double ey = beach.heightAt(lx, lz) + DART_EYE;
+                player.yaw = Math.Atan2(-(t.x - lx), -(t.z - lz));
+                player.pitch = Math.Atan2(t.y - ey, JS.Hypot(t.x - lx, t.z - lz));
+                break;
+            }
+            case "throw":
+                dartCharge = num(1);
+                dartWindT = 1;
+                dartWinding = true;
+                throwDartNow();
+                break;
+            case "leave": leaveDarts(); break;
+        }
+        return $"{darts.describe()}; best {state.data.dartsBest} ({string.Join("/", state.data.dartsBestAt ?? new int[0])}), rounds {state.data.dartsRounds}, bulls {state.data.dartsBulls}; counter '{ui.ScoreNow}'; hint '{ui.HintNow}'; prompt '{interaction?.label ?? "none"}'; DARTS_BULL={achievements.has("DARTS_BULL")} DARTS_T20={achievements.has("DARTS_T20")} DARTS_TON={achievements.has("DARTS_TON")} DARTS_150={achievements.has("DARTS_150")}";
+    }
 
     /// <summary>For the -autoshot-volley test: how clear the court is (the nearest palm, boulder or post of the cove's nets) and the sand under it.</summary>
     internal string smokeTestCourt()
@@ -2094,6 +2181,13 @@ public class Game
             if (button == 0 && gameState == "EXPLORE" && !locked && !usingPad) requestLock(true);
             return;
         }
+        if (dartsOn)
+        {
+            // at the line the dart goes on press and release (onPointerDown / onPointerUp); right-click lets the wind-up go
+            if (button == 0 && gameState == "EXPLORE" && !locked && !usingPad) requestLock(true);
+            if (button == 2 && dartWinding) cancelDartWind();
+            return;
+        }
         if (stoneHeld && gameState == "EXPLORE")
         {
             // the throw goes on press and release (onPointerDown / onPointerUp); right-click lets the wind-up go, or puts the stone back
@@ -2207,6 +2301,18 @@ public class Game
             if (button == 0) volleyHit();
             return;
         }
+        if (dartsOn)
+        {
+            if (button != 0 || !started || paused || transitioning || gameState != "EXPLORE") return;
+            // the wind-up
+            if (darts.ready && !dartWinding)
+            {
+                dartWinding = true;
+                dartWindT = 0;
+                dartCharge = 0;
+            }
+            return;
+        }
         if (stoneHeld)
         {
             if (button == 0 && stoneReady && !stoneWinding && started && !paused && !transitioning && gameState == "EXPLORE")
@@ -2244,6 +2350,11 @@ public class Game
         if (button == 0 && stoneWinding)
         {
             throwStone();
+            return;
+        }
+        if (button == 0 && dartWinding)
+        {
+            throwDartNow();
             return;
         }
         if (button != 0 || !drawing) return;
@@ -2428,7 +2539,7 @@ public class Game
     private void keepToolAllowed()
     {
         // sitting with the rod (on the pier) the rod is in hand; the swap waits until the player stands up
-        if (tool == 0 || seated || fireside || stoneHeld || surfing || volleying) return;
+        if (tool == 0 || seated || fireside || stoneHeld || surfing || volleying || dartsOn) return;
         // walking in or out through the nets changes which d-pad slots are lit, even with the same tool in hand
         bool look = lookOnly;
         if (look != wasLookOnly)
@@ -2450,7 +2561,7 @@ public class Game
     private void onWheel(double d)
     {
         double now = JS.Now();
-        if (!started || paused || driving || seated || fireside || surfing || volleying || gameState != "EXPLORE" || now - lastWheel < 180) return;
+        if (!started || paused || driving || seated || fireside || surfing || volleying || dartsOn || gameState != "EXPLORE" || now - lastWheel < 180) return;
         lastWheel = now;
         if (alt)
         {
@@ -2590,7 +2701,7 @@ public class Game
         {
             if (mapOpen) setMap(false);
             // not mid-game on the court: the rally would go on behind the map
-            else if (!paused && !alt && !volleying && !fireside && gameState == "EXPLORE" && !transitioning) setMap(true);
+            else if (!paused && !alt && !volleying && !fireside && !dartsOn && gameState == "EXPLORE" && !transitioning) setMap(true);
             return;
         }
         if (p.Is(Act.Pause))
@@ -2657,6 +2768,13 @@ public class Game
             if (gameState != "EXPLORE" || transitioning) return;
             if (p.Is(Act.Use2)) leaveSurf();
             else if (p.Is(Act.Use)) surf.standUp();
+            return;
+        }
+        if (dartsOn)
+        {
+            // at the line: E steps away from the board
+            if (gameState != "EXPLORE" || transitioning) return;
+            if (p.Is(Act.Use2)) leaveDarts();
             return;
         }
         if (volleying)
@@ -2921,7 +3039,7 @@ public class Game
     {
         var b = Surfing.BOARDS.FirstOrDefault(x => x.id == boardId) ?? Surfing.BOARDS[0];
         if (gameState == "CAMP") closeCamp();
-        if (transitioning || surfing || driving || vehicle != null || alt || seated || fireside || hammock != null) return;
+        if (transitioning || surfing || dartsOn || driving || vehicle != null || alt || seated || fireside || hammock != null) return;
         transitioning = true;
         Page.ExitPointerLock();
         ui.fade(() =>
@@ -3254,7 +3372,7 @@ public class Game
     /// <summary>F at the court: a moment's fade, and the dog is on its side of the net and the player in theirs with the ball.</summary>
     private void startVolley()
     {
-        if (transitioning || volleying || surfing || driving || vehicle != null || alt || seated || fireside || hammock != null) return;
+        if (transitioning || volleying || surfing || dartsOn || driving || vehicle != null || alt || seated || fireside || hammock != null) return;
         // the dog has to be free: not keeping out of the rain, and not off after a find
         if (dogRain || dog.sheltered || dog.state == "shelter")
         {
@@ -3446,6 +3564,207 @@ public class Game
         volley.showBoard(Loc.T("volley.board_you"), Loc.T("volley.board_dog"), volley.scoreMe, volley.scoreDog, sub);
     }
 
+    // ---------------------------------------------------------------- darts
+
+    /// <summary>A line picked on the dartboard's page: a moment's fade, and the player is at it with a dart in hand, looking at the board.</summary>
+    private void startDarts(int line)
+    {
+        if (gameState == "CAMP") closeCamp();
+        if (transitioning || dartsOn || surfing || volleying || driving || vehicle != null || alt || seated || fireside || hammock != null) return;
+        transitioning = true;
+        ui.fade(() =>
+        {
+            leaveSkimming(false);
+            setBinocView(false);
+            if (drawing) cancelDraw();
+            stopStandPet();
+            walkTo = null;
+            dartWinding = false;
+            dartCharge = 0;
+            dartsNewBest = false;
+            darts.start(line);
+            state.data.dartsLine = darts.line;
+            var (lx, lz) = darts.Line;
+            dartsX = lx;
+            dartsZ = lz;
+            player.x = lx;
+            player.z = lz;
+            var c = Darts.Centre;
+            player.yaw = Math.Atan2(-(c.x - lx), -(c.z - lz));
+            player.pitch = Math.Atan2(c.y - (beach.heightAt(lx, lz) + DART_EYE), JS.Hypot(c.x - lx, c.z - lz));
+            eyeY = 0;
+            detector.setActive(false);
+            dig.setActive(false);
+            view.setTool(16);
+            view.setDartInHand(true);
+            ui.setTool(0);
+            ui.setBadgeText("🎯", Loc.T("darts.badge"));
+            audio.ui();
+            grabMouse();
+            GameTimers.After(350, () => transitioning = false);
+        });
+        if (state.data.dartsRounds == 0) ui.toast(Loc.Hint("toast.darts_how"));
+    }
+
+    /// <summary>E at the line: the darts come out of the board, and the tool comes back into the hands.</summary>
+    private void leaveDarts()
+    {
+        if (!dartsOn || transitioning) return;
+        darts.stop();
+        cancelDartWind();
+        view.setTool(tool);
+        ui.setTool(tool);
+        detector.setActive(tool == 1);
+        dig.setActive(tool == 2);
+        audio.ui();
+    }
+
+    /// <summary>the eye's height above the sand at the line</summary>
+    private const double DART_EYE = 1.62;
+
+    /// <summary>
+    /// At the line: the feet stay put and the eyes look about the board (a hair unsteady, a little more with the dart wound right
+    /// back); the dart winds up while the button is held.
+    /// </summary>
+    private void updateDarts(double dt)
+    {
+        darts.update(dt);
+        moving = false;
+        var p = player;
+        // at the line picked (a step or two along to it, should it change)
+        var (lx, lz) = darts.Line;
+        double gx = lx - dartsX, gz = lz - dartsZ, gap = JS.Hypot(gx, gz);
+        if (gap > 1e-4)
+        {
+            double go = Math.Min(gap, dt * 2.6);
+            dartsX += gx / gap * go;
+            dartsZ += gz / gap * go;
+        }
+        p.x = dartsX;
+        p.z = dartsZ;
+        var c = Darts.Centre;
+        double toBoard = Math.Atan2(-(c.x - dartsX), -(c.z - dartsZ));
+        double rel = Math.Atan2(Math.Sin(p.yaw - toBoard), Math.Cos(p.yaw - toBoard));
+        p.yaw = toBoard + Math.Max(-0.8, Math.Min(0.8, rel));
+        p.pitch = Math.Max(-0.7, Math.Min(0.6, p.pitch));
+        if (dartWinding)
+        {
+            dartWindT += dt;
+            dartCharge = windCharge(dartWindT);
+            view.setDartWind(dartCharge);
+            ui.setDraw(Math.Max(0.02, dartCharge));
+        }
+        double ground = beach.heightAt(dartsX, dartsZ);
+        eyeY = ground + DART_EYE;
+        double sway = 1 + 0.6 * dartCharge;
+        double sx = (Math.Sin(time * 1.31) * 0.0019 + Math.Sin(time * 2.9 + 1.3) * 0.0009) * sway;
+        double sy = (Math.Sin(time * 1.07 + 0.4) * 0.0016 + Math.Sin(time * 3.4) * 0.0008) * sway;
+        camera.position.set(dartsX, eyeY, dartsZ);
+        camera.rotation.set(p.pitch + sy, p.yaw + sx, 0);
+        feet.set(dartsX, ground, dartsZ);
+        view.setDartInHand(darts.ready);
+        view.update(dt, false, feet, p.yaw, p.pitch);
+        applyToolFov(dt);
+    }
+
+    private void cancelDartWind()
+    {
+        dartWinding = false;
+        dartCharge = 0;
+        view.setDartWind(0);
+        ui.setDraw(0);
+    }
+
+    /// <summary>Lets the dart go at the board, as hard as the wind-up was at that moment.</summary>
+    private void throwDartNow()
+    {
+        double power = dartCharge;
+        bool twitch = dartWindT < 0.12;
+        cancelDartWind();
+        // a twitch of the button is not a throw
+        if (!darts.ready || twitch) return;
+        camera.updateMatrixWorld(true);
+        var eye = new THREE.Vector3();
+        camera.getWorldPosition(eye);
+        camera.getWorldDirection(aimDir);
+        var from = new THREE.Vector3();
+        view.dartHand.getWorldPosition(from);
+        if (darts.throwDart(eye, aimDir.clone(), from, power) == null) return;
+        view.throwDart();
+        rumble("dart", 0.03, 0.06, 0.08);
+    }
+
+    /// <summary>A dart has landed: the bullseye and the treble twenty earn their achievements, and a good one gets a chime.</summary>
+    private void onDartHit(int points, string kind, int number)
+    {
+        if (kind == "bullseye")
+        {
+            state.data.dartsBulls++;
+            achievements.unlock("DARTS_BULL");
+        }
+        if (kind == "treble" && number == 20) achievements.unlock("DARTS_T20");
+        if (points >= 50 || (kind == "treble" && number >= 15)) audio.coin();
+    }
+
+    /// <summary>All five darts are in: the round is counted, a new best is noted, and the round's achievements are earned.</summary>
+    private void onDartsRound(int total)
+    {
+        var d = state.data;
+        d.dartsRounds++;
+        if (d.dartsBestAt == null || d.dartsBestAt.Length < Darts.LINES.Length)
+        {
+            var a = new int[Darts.LINES.Length];
+            if (d.dartsBestAt != null) Array.Copy(d.dartsBestAt, a, d.dartsBestAt.Length);
+            d.dartsBestAt = a;
+        }
+        // the best round is kept for each line (and over all of them)
+        int li = darts.line;
+        dartsNewBest = total > d.dartsBestAt[li];
+        if (dartsNewBest)
+        {
+            d.dartsBestAt[li] = total;
+            if (d.dartsRounds > 1) ui.toast("🎯 " + Loc.F("toast.darts_best", total));
+        }
+        d.dartsBest = Math.Max(d.dartsBest, total);
+        if (total >= 100) achievements.unlock("DARTS_TON");
+        if (total >= 150) achievements.unlock("DARTS_150");
+        state.emit();
+    }
+
+    /// <summary>What a dart hit, for the counter: "Treble 20 · 60", "Bullseye! 50", "Missed the board".</summary>
+    private static string dartHitName(string kind, int number, int points) => kind switch
+    {
+        "bullseye" => Loc.T("darts.hit.bullseye"),
+        "bull" => Loc.T("darts.hit.bull"),
+        "treble" => Loc.F("darts.hit.treble", number, points),
+        "double" => Loc.F("darts.hit.double", number, points),
+        "single" => Loc.F("darts.hit.single", number),
+        "miss" => Loc.T("darts.hit.miss"),
+        _ => Loc.T("darts.hit.out"),
+    };
+
+    /// <summary>The counter over the view at the line: what the last dart hit (for a moment) or the round so far, and the darts left; at the end of a round, its total.</summary>
+    private string dartsScore(out string sub)
+    {
+        var d = state.data;
+        int best = dartsBestAt(darts.line);
+        if (darts.phase == "round")
+        {
+            sub = dartsNewBest && d.dartsRounds > 1 ? Loc.T("score.new_best") : Loc.F("score.best", best);
+            return Loc.F("score.darts_round", darts.roundScore);
+        }
+        sub = Loc.F("score.darts_left", Darts.DARTS - darts.thrown, best);
+        if (darts.lastKind != null && darts.sinceLanded < 1.4) return dartHitName(darts.lastKind, darts.lastNumber, darts.lastPoints);
+        return Loc.F("score.darts_points", darts.roundScore);
+    }
+
+    /// <summary>The best round thrown from line `i`.</summary>
+    private int dartsBestAt(int i)
+    {
+        var a = state.data.dartsBestAt;
+        return a != null && i >= 0 && i < a.Length ? a[i] : 0;
+    }
+
     // ---------------------------------------------------------------- skimming stones
 
     /// <summary>Takes a flat stone from the pile at the water's edge: the beach tool goes away until the skimming is done.</summary>
@@ -3582,6 +3901,11 @@ public class Game
     private void updateScore()
     {
         updateVolleyBoard();
+        if (dartsOn && gameState == "EXPLORE")
+        {
+            ui.setScore(dartsScore(out string dsub), dsub);
+            return;
+        }
         if (surfing && gameState == "EXPLORE")
         {
             ui.setScore(surfScore(out string sub), sub);
@@ -3613,7 +3937,7 @@ public class Game
     private void selectSlot(int n)
     {
         if (!started && n != 1) return;
-        if (seated || fireside || surfing || volleying) return;
+        if (seated || fireside || surfing || volleying || dartsOn) return;
         stopStandPet();
         if (alt)
         {
@@ -4451,7 +4775,7 @@ public class Game
             { "fire", "rest" }, { "bin", "recycle" }, { "board", "board" }, { "bench", "sell" },
             { "lantern", null }, { "camper", "upgrades" }, { "radio", null }, { "coffee", null },
             { "book", null }, { "post", null }, { "hammock", null }, { "sign", null }, { "photos", "photos" }, { "aquarium", "aquarium" },
-            { "surf", "surf" },
+            { "surf", "surf" }, { "darts", "darts" },
         };
         if (kind == "coffee")
         {
@@ -5837,9 +6161,10 @@ public class Game
             cancelDraw();
         }
         // a slight tunnel of focus as the bow is drawn
-        // and a little wider with speed on a wave
+        // a little wider with speed on a wave; narrower at the dartboard's line, so the board fills more of the view
         double wantFov = binocView && gameState == "EXPLORE"
             ? (zoomIdx == 0 ? 16 : 7)
+            : dartsOn ? baseFov * 0.64
             : baseFov - (drawing ? charge * 7 : 0) + (surfing ? surf.fovAdd : 0);
         if (Math.Abs(camera.fov - wantFov) > 0.05)
         {
@@ -5889,6 +6214,11 @@ public class Game
         if (surfing)
         {
             updateSurf(dt);
+            return;
+        }
+        if (dartsOn)
+        {
+            updateDarts(dt);
             return;
         }
         if (volleying) updateVolley(dt);
@@ -7252,7 +7582,7 @@ public class Game
     /// <summary>F at one of the stumps by the fire: sits down on it, the tools put away, the view on the flames. The dog comes over.</summary>
     private void sitByFire(int seatIdx)
     {
-        if (fireside || seated || hammock != null || surfing || volleying || stoneHeld || driving || vehicle != null || alt || gameState != "EXPLORE" || transitioning) return;
+        if (fireside || seated || hammock != null || surfing || volleying || dartsOn || stoneHeld || driving || vehicle != null || alt || gameState != "EXPLORE" || transitioning) return;
         if (fireRain)
         {
             audio.error();
@@ -7941,7 +8271,7 @@ public class Game
             standPetAge = -1;
             petReach = petRub = 0;
             // the tool comes back into the hand (unless something else has taken over the view since)
-            if (!fireside && !seated && !surfing && !volleying && !stoneHeld && !driving && !alt && hammock == null)
+            if (!fireside && !seated && !surfing && !volleying && !dartsOn && !stoneHeld && !driving && !alt && hammock == null)
             {
                 view.setTool(tool);
                 detector.setActive(tool == 1);
@@ -8003,7 +8333,7 @@ public class Game
     {
         { "fire", 3.2 }, { "bin", 2.4 }, { "board", 2.8 }, { "bench", 2.4 }, { "lantern", 2.2 }, { "camper", 3.6 },
         { "radio", 2.6 }, { "coffee", 2.2 }, { "book", 2.6 }, { "post", 2.6 }, { "hammock", 2.8 }, { "sign", 2.6 }, { "photos", 2.8 }, { "aquarium", 2.8 },
-        { "surf", 2.6 }, { "seat0", 2.0 }, { "seat1", 2.0 },
+        { "surf", 2.6 }, { "seat0", 2.0 }, { "seat1", 2.0 }, { "darts", 2.8 },
     };
 
     /// <summary>whether it is raining hard enough for the dog to keep to the old house (with some give, so it does not dither)</summary>
@@ -8101,6 +8431,11 @@ public class Game
         if (surfing)
         {
             // out on the board the hint along the bottom names the keys; nothing pops up in the middle of the waves
+            ui.setPrompt(null);
+            return;
+        }
+        if (dartsOn)
+        {
             ui.setPrompt(null);
             return;
         }
@@ -8399,6 +8734,7 @@ public class Game
             case "hammock": return Loc.T("camp.prompt.hammock");
             case "sign": return Loc.T("camp.prompt.sign");
             case "surf": return Loc.T("camp.prompt.surf");
+            case "darts": return Loc.T("camp.prompt.darts");
             case "post": return (state.data.unreadLetters?.Count ?? 0) > 0 ? Loc.F("camp.prompt.post_new", state.data.unreadLetters.Count) : Loc.T("camp.prompt.post");
             case "book": return (state.data.unreadPages?.Count ?? 0) > 0 ? Loc.F("camp.prompt.book_new", state.data.unreadPages.Count) : Loc.T("camp.prompt.book");
             default: return null;
@@ -8423,7 +8759,7 @@ public class Game
 
     private void updateHover(double dt)
     {
-        bool off = !started || driving || volleying || fireside || gameState == "INSPECT" || islands[2].lighthouse?.introActive == true || (campModal.isOpen && isOverPanel()) || underground;
+        bool off = !started || driving || volleying || dartsOn || fireside || gameState == "INSPECT" || islands[2].lighthouse?.introActive == true || (campModal.isOpen && isOverPanel()) || underground;
         // what the pointer is over (finds, camp props) is looked up sixty times a second at most: above that the eye cannot
         // tell, and at high frame rates those raycasts were a good part of the frame. The spot on the sand the tool works
         // on is found every frame, though: looked up 60 times a second at 360 fps, the rings on the sand jumped every few
@@ -8664,6 +9000,15 @@ public class Game
                 : surf.phase == "paddle" || surf.phase == "duck" ? Loc.Hint("hint.surf_paddle", kFwd, kLeft, kRight, kUse2)
                 : null);
             ui.setCrosshair(false);
+            return;
+        }
+        if (dartsOn)
+        {
+            ui.setBinoculars(false, "", "");
+            ui.setHint(gameState != "EXPLORE" || darts.phase == "round" ? null
+                : dartWinding ? Loc.Hint("hint.skim_wind")
+                : Loc.Hint("hint.darts", kUse2));
+            ui.setCrosshair(darts.ready);
             return;
         }
         if (volleying)
@@ -8992,7 +9337,7 @@ public class Game
             return;
         }
 
-        audio.detectorEnabled = gameState == "EXPLORE" && tool == 1 && !driving && !alt && !fireside && standPetAge < 0;
+        audio.detectorEnabled = gameState == "EXPLORE" && tool == 1 && !driving && !alt && !fireside && !dartsOn && standPetAge < 0;
         if (opening != null) updateOpening(dt);
         else if (islands[2].lighthouse != null && islands[2].lighthouse.introActive) updateLighthouseIntro(dt);
         else if (gameState == "MENU") updateMenuCamera(dt);
@@ -9008,9 +9353,9 @@ public class Game
             {
                 /* hands are on the wheel, or on the harpoon */
             }
-            else if (fireside || standPetAge >= 0)
+            else if (fireside || standPetAge >= 0 || dartsOn)
             {
-                /* the tool is put down: sitting by the fire, or a hand on the dog's head */
+                /* the tool is put down: sitting by the fire, a hand on the dog's head, or a dart in hand at the line */
             }
             else if (tool == 1)
             {
