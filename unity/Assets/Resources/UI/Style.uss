@@ -670,8 +670,9 @@
   font-size: 19px;
 }
 
-/* the performance overlay (Settings, Graphics): top left, under the warmth meter, where no menu or camp panel reaches;
-   on a plate like the chips; never takes the mouse */
+/* the performance overlay (Settings, Graphics): top left, under the warmth meter and the unread letters (UI/PerfOverlay.cs
+   moves it down below whichever plates show), where no menu or camp panel reaches; on a plate like the chips; never takes
+   the mouse */
 .perf {
   position: absolute;
   top: 156px;

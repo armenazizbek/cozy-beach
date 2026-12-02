@@ -1,11 +1,13 @@
 using System;
 using UnityEngine;
+using UnityEngine.UIElements;
 
 /// <summary>
 /// A small readout at the top of the screen of how fast the game runs, switched on in Settings (Graphics, Performance
 /// overlay): pictures a second, the average and the slowest frame, and how long the processor and the graphics chip took
 /// over a frame (FrameTimingManager; the GPU's time shows only where the driver reports it). Refreshed twice a second, so
-/// the numbers can be read. GameHost.Update ticks it once a Unity frame, from the loading screen on.
+/// the numbers can be read. It sits just under the plates at the top left, however many of them show, so it never covers
+/// one (the unread letters' plate comes and goes). GameHost.Update ticks it once a Unity frame, from the loading screen on.
 /// </summary>
 public static class PerfOverlay
 {
@@ -15,6 +17,8 @@ public static class PerfOverlay
     private const double REFRESH_MS = 500;
 
     private static UiNode box;
+    /// <summary>the plates at the top left (coins, warmth, and unread letters while there are some) that the readout goes under</summary>
+    private static VisualElement stats;
     private static readonly FrameTiming[] timing = new FrameTiming[1];
     private static double frameMs, worstMs, cpuMs, gpuMs;
     private static int frames, timed, gpuTimed;
@@ -39,6 +43,7 @@ public static class PerfOverlay
             box.MountIn(page.ve);
             box.Text = "…";
             Reset();
+            place(page.ve);
         }
 
         FrameTimingManager.CaptureFrameTimings();
@@ -66,7 +71,31 @@ public static class PerfOverlay
             if (gpuTimed > 0) text += $"   GPU {gpuMs / gpuTimed:0.0} ms";
         }
         box.Text = text;
+        place(Page.Body.ve);
         Reset();
+    }
+
+    /// <summary>
+    /// Just under the plates at the top left, however many show; where none show (the menus, the loading screen), where they
+    /// would be.
+    /// </summary>
+    private static void place(VisualElement page)
+    {
+        if (stats == null || stats.panel == null) stats = page.Q(className: "stats");
+        float top = 156;
+        if (stats != null && stats.panel != null && shown(stats))
+        {
+            var b = stats.worldBound;
+            if (b.height > 1 && !float.IsNaN(b.yMax)) top = b.yMax - page.worldBound.yMin;
+        }
+        if (Math.Abs(box.resolvedStyle.top - top) > 0.5f) box.style.top = top;
+    }
+
+    private static bool shown(VisualElement e)
+    {
+        for (var v = e; v != null; v = v.parent)
+            if (v.resolvedStyle.display == DisplayStyle.None || v.resolvedStyle.visibility == Visibility.Hidden) return false;
+        return true;
     }
 
     private static void Reset()
