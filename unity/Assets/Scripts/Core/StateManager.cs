@@ -128,6 +128,10 @@ public class GameData
     public int stonesThrown = 0;
     /// <summary>bought the kite, which flies over the camp from then on</summary>
     public bool ownsKite;
+    /// <summary>bought the flying disc, which lies on the workbench when it is not being thrown for the dog</summary>
+    public bool ownsDisc;
+    /// <summary>the flying disc: throws, catches the dog made in the air, and the most in a row</summary>
+    public int discThrows = 0, discCatches = 0, discBestRun = 0;
     /// <summary>surfing: the longest ride and the longest time inside the curl (seconds), waves ridden, duck dives, wipeouts</summary>
     public double surfBestRide = 0, surfBestTube = 0;
     public int surfRides = 0, surfDucks = 0, surfWipeouts = 0;
@@ -193,6 +197,7 @@ public class StateManager
     public const double BUCKET_COST = 40;
     public const double DIVE_COST = 1500;
     public const double KITE_COST = 120;
+    public const double DISC_COST = 60;
 
     /// <summary>Things to make the camp feel like home. Each is bought once and appears at a fixed place in the camp.</summary>
     public static readonly DecorDef[] DECOR =
@@ -585,6 +590,15 @@ public class StateManager
         if (data.ownsKite || data.coins < KITE_COST) return false;
         data.coins -= KITE_COST;
         data.ownsKite = true;
+        emit();
+        return true;
+    }
+
+    public bool buyDisc()
+    {
+        if (data.ownsDisc || data.coins < DISC_COST) return false;
+        data.coins -= DISC_COST;
+        data.ownsDisc = true;
         emit();
         return true;
     }

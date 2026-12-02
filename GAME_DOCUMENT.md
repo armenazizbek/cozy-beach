@@ -69,7 +69,7 @@ The game switches to controller wording the moment you touch the pad: prompts sh
 ## 3. The core loop
 
 1. **Sweep** the sand with the detector and listen for the beep. It gets faster and brighter the closer you are.
-2. **Dig** with the trowel where the signal is strongest. Digging costs Warmth.
+2. **Dig** with the trowel where the signal is strongest. Digging costs Warmth. A find within the trowel's reach (its width, plus about a third of a metre) comes up in the middle of the hole once the hole is as deep as the find lies, so a hole dug a little to one side still finds it, and it always lies where you can see it.
 3. **Pick up** the find and take it to the workbench view to **clean** it by scrubbing.
 4. **Keep, sell or deliver.** Coins and jewelry sell; trash is recycled; shards combine into antiques; Lost & Found items go back to their owners for a reward.
 5. **Spend** coins at the camper shop on upgrades, vehicles, weapons and more.
@@ -204,6 +204,10 @@ Digging uses Warmth (6 per dig at the start, down to 2 with upgrades); wet sand 
 | Marker flags | 15g for 5 | Buy as often as you like |
 | Dog bone | 8g | Only 16 in the shop for the whole game |
 | Kite | 120g | Flies over the camp on a line tied to a stake, from the moment it is bought |
+| Flying disc | 60g | Lies on the workbench; take it and throw it for the dog to fetch |
+
+### Flying disc
+The Flying Disc (60g, from the camper's shop) lies on the workbench, at the other end from the radio. Press F (A) at it to take it: the beach tool goes away, the disc is in the right hand, and the dog, if it is free, gets up and comes to your side, trotting along a step ahead on your right wherever you walk and sitting when you stop. Hold the use button to wind up (the meter swells and ebbs, as for a skimming stone; the dog drops into a play bow, ready to go) and let go: the disc goes out a little above where you look, harder the fuller the meter. A disc glides: fast, it lifts and sails; as it slows it fades to the left and drifts down. The dog runs flat out for where it will come down; if it gets under it in time it leaps and takes it out of the air, and if not it picks it up off the sand where it landed. One that lands in the sea floats and washes in to the water's edge, and the dog wades out for it. Either way it trots back, sits in front of you holding the disc up, and a moment later it is in your hand for the next throw. Right-click (LT) eases off a wind-up. A counter over the view says caught in the air or fetched, with the catches in a row. If the dog is off on a find you can still throw the disc and fetch it yourself (F at it on the sand), and the dog joins in when it is back; one it gives up on (over a net, say) you fetch the same way. In the rain the dog keeps to the old house and the disc stays on the workbench (a toast says why); if rain starts mid-game, the dog runs for the house and the disc goes back on the workbench. E (X) stops playing at any moment, and F at the workbench with the disc in hand puts it back too; while you play, the tool keys, the wheel and the tool bar do nothing (a toast says to press E first). Opening the camp's pages, getting into the cart or the boat, sitting by the fire, surfing, darts or volleyball put it away too. Wherever the disc is at that moment (in the hand, in the air, on the sand or in the dog's mouth) it is back on the workbench, so it can never be left lying somewhere and lost, and the dog goes back to its spot. Throws, catches in the air and the best run of catches are kept with the save.
 
 ### Skimming stones
 Three piles of flat stones lie at the water's edge in the cove. Press F beside one to pick up a stone, hold the use button to wind up (the meter swells and ebbs), and let go. A hard, level throw skips best; each skip costs speed, more so when the throw was aimed up or down. A counter over the view shows the skips and the best so far, which is kept with the save. Achievements at 1, 5 and 10 skips.
@@ -270,6 +274,8 @@ A **golden retriever** lives at the camp.
 - **Rarely** (about 6% of trips) the dog's nose finds a wanted Lost & Found item instead, and the game says it has caught "a very special scent".
 - A trip in progress is saved with your game.
 - **Volleyball:** press F at the court past the nets at the east end and the dog plays you, first to 7 (see Beach volleyball in section 7).
+- **Fetch:** take the Flying Disc from the workbench and the dog follows you; throw it and it chases it down, catches it in a leap or picks it up off the sand, and brings it back (see Flying disc in section 7).
+- **Gaits:** the dog walks and trots with its legs swinging in turn; once it runs fast (racing to a find, after the disc, bringing it back) it gallops instead, blending over as it speeds up: the hind legs reach in under its belly and push, the front legs reach far out ahead, it is off the sand between bounds, its back rocks with each one, its head stretches out low, its ears blow back and its tail streams out behind.
 
 ---
 

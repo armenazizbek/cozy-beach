@@ -10,6 +10,11 @@ public class DogEnv
     public double playerX, playerZ;
     /// <summary>keeps the dog out of palms, camp props and the sea</summary>
     public Func<double, double, (double x, double z)> resolve;
+    /// <summary>
+    /// the same, while it plays with the flying disc: then it may run out onto the wet sand at the water's edge (null: as
+    /// `resolve`)
+    /// </summary>
+    public Func<double, double, (double x, double z)> resolveWet;
     /// <summary>distance from the player, for the volume</summary>
     public Action<double> bark;
     public Action<THREE.Vector3> dust;
@@ -182,7 +187,7 @@ public class Dog
     public void Place()
     {
         live = Realizer.Realize(group, World.Land, World.Layer);
-        var parts = new List<THREE.Object3D> { group, bodyPivot, headPivot, jaw, tongue };
+        var parts = new List<THREE.Object3D> { group, bodyPivot, headPivot, jaw, tongue, mouthDisc };
         parts.AddRange(ears);
         foreach (var leg in front.Concat(hind)) parts.AddRange(new THREE.Object3D[] { leg.top, leg.knee, leg.paw });
         parts.AddRange(tail);
@@ -200,11 +205,156 @@ public class Dog
             if (t.gameObject.activeSelf != o.visible) t.gameObject.SetActive(o.visible);
             if (o.visible) Realizer.Pose(o, t);
         }
+        // the Golden Bone is put down while the disc is in its mouth
+        if (goldBone != null)
+        {
+            var gt = goldBoneT ?? live[goldBone];
+            if (gt != null && gt.gameObject.activeSelf != goldBone.visible) gt.gameObject.SetActive(goldBone.visible);
+        }
     }
     /// <summary>'rest' | 'run' | 'find' | 'return' | 'shelter' (off to the old house out of the rain) | 'sheltered' (lying
     /// in it) | 'unshelter' (along a way back: from the old house when the rain is over, or from the volleyball court) |
-    /// 'play' (on its side of the volleyball net, steered by Volleyball)</summary>
+    /// 'play' (on its side of the volleyball net, steered by Volleyball) | the flying disc, steered by the game: 'heel' (at
+    /// the player's side), 'chase' (after the disc) and 'bring' (bringing it back)</summary>
     public string state = "rest";
+
+    /// <summary>playing with the flying disc: the spot the game wants the dog at (beside the player, under the disc, or in front of the player)</summary>
+    public double fetchX, fetchZ;
+    /// <summary>which way to look once it stands still on a chase (at the disc)</summary>
+    public double fetchFaceX, fetchFaceZ;
+    /// <summary>set by the game while the player winds up a throw: the dog drops into a play bow, ready to go</summary>
+    public bool eager;
+    /// <summary>the flying disc in its mouth, and the Golden Bone (if it has one), which it puts down meanwhile</summary>
+    private readonly THREE.Group mouthDisc;
+    private THREE.Group goldBone;
+    private UnityEngine.Transform goldBoneT;
+    /// <summary>seconds left of a dip of the head to pick the disc up off the sand, and how far down the head is now</summary>
+    private double grabT = 0, grabAmt = 0, bowAmt = 0;
+    /// <summary>heel: trotting over to the spot beside the player (it lets them get a little way off before it follows)</summary>
+    private bool heelGo = false;
+    private const double CHASE = 9.5;
+
+    /// <summary>True while it plays with the flying disc.</summary>
+    public bool fetching => state == "heel" || state == "chase" || state == "bring";
+
+    /// <summary>True while it has the disc in its mouth.</summary>
+    public bool carrying => mouthDisc.visible;
+
+    /// <summary>The player has taken the disc: it gets up and comes to their side, whatever it was resting from.</summary>
+    public void startHeel()
+    {
+        item = null;
+        path = new List<Waypoint>();
+        pauseT = 0;
+        heelGo = true;
+        kick = 0.6;
+        state = "heel";
+    }
+
+    /// <summary>The disc is away: after it.</summary>
+    public void chase()
+    {
+        eager = false;
+        kick = 0.8;
+        state = "chase";
+    }
+
+    /// <summary>Got it (out of the air, or off the sand): it is in its mouth and it trots back with it.</summary>
+    public void bring()
+    {
+        carry(true);
+        state = "bring";
+    }
+
+    /// <summary>It puts the disc into the player's hand, and waits at their side for the next throw.</summary>
+    public void handOver()
+    {
+        carry(false);
+        heelGo = false;
+        kick = 0.5;
+        loveT = Math.Max(loveT, 0.9);
+        state = "heel";
+    }
+
+    /// <summary>The game is over (the disc put away, or rain): it lets go of the disc, if it has it, and goes back to its spot.</summary>
+    public void endFetch()
+    {
+        carry(false);
+        eager = false;
+        hopT = 0;
+        path = new List<Waypoint>();
+        pauseT = 0;
+        state = "return";
+    }
+
+    /// <summary>A dip of the head to take the disc off the sand.</summary>
+    public void grab() => grabT = 0.4;
+
+    private void carry(bool on)
+    {
+        mouthDisc.visible = on;
+        if (goldBone != null) goldBone.visible = !on;
+    }
+
+    /// <summary>Where its mouth is, in the world (where it catches the disc).</summary>
+    public THREE.Vector3 mouth(THREE.Vector3 into)
+    {
+        group.updateMatrixWorld(true);
+        return jaw.localToWorld(into.set(0, 0, -0.17));
+    }
+
+    /// <summary>
+    /// Playing with the flying disc: it runs straight for the spot the game gives it (flat out on a chase, at a trot to heel or
+    /// to bring the disc back), and once there it turns to the player (or to the disc on a chase). It leaves paw prints, and
+    /// a jump for the disc rises and falls as on the volleyball court.
+    /// </summary>
+    private void updateFetch(double dt, DogEnv env)
+    {
+        hopT = Math.Max(0, hopT - dt / 0.55);
+        grabT = Math.Max(0, grabT - dt);
+        double dx = fetchX - x, dz = fetchZ - z, d = JS.Hypot(dx, dz);
+        double top;
+        if (state == "chase") top = CHASE * Math.Min(1, 0.25 + d / 1.5);
+        else if (state == "bring") top = TROT * Math.Min(1, d / 1.2);
+        else
+        {
+            // at heel it waits until the player has got a little way off, then trots over (faster the further it has fallen behind)
+            if (d > 1.6) heelGo = true;
+            else if (d < 0.25) heelGo = false;
+            top = heelGo ? Math.Min(CHASE, TROT * (0.8 + d / 8)) * Math.Min(1, d / 1.0 + 0.15) : 0;
+        }
+        // a dip to pick the disc up, or a jump for it, stops its feet for a moment
+        if (grabT > 0) top = 0;
+        speed += (top - speed) * Math.Min(1, dt * (state == "chase" ? 6 : 4));
+        if (d > 0.02 && speed > 0.01)
+        {
+            double step = Math.Min(d, speed * dt);
+            x += dx / d * step;
+            z += dz / d * step;
+            var r = (env.resolveWet ?? env.resolve)(x, z);
+            x = r.x;
+            z = r.z;
+        }
+        // running: it looks where it goes; standing: at the player, or at the disc on a chase
+        double want;
+        if (speed > 1.2 && d > 0.4) want = Math.Atan2(-dx, -dz);
+        else if (state == "chase") want = Math.Atan2(-(fetchFaceX - x), -(fetchFaceZ - z));
+        else want = Math.Atan2(-(env.playerX - x), -(env.playerZ - z));
+        double diff = Math.Atan2(Math.Sin(want - heading), Math.Cos(want - heading));
+        heading += Math.Max(-TURN * 1.8 * dt, Math.Min(TURN * 1.8 * dt, diff));
+        gait += dt * (5 + speed * 2.6);
+        stride += speed * dt;
+        if (stride > 0.36 && speed > 0.8 && hopT <= 0)
+        {
+            stride = 0;
+            stepSide = !stepSide;
+            int side = stepSide ? 1 : -1;
+            double fx = -Math.Sin(heading), fz = -Math.Cos(heading);
+            double rx = Math.Cos(heading), rz = -Math.Sin(heading);
+            env.print(x + fx * 0.32 + rx * 0.075 * side, z + fz * 0.32 + rz * 0.075 * side, heading, side < 0);
+            env.print(x - fx * 0.26 - rx * 0.075 * side, z - fz * 0.26 - rz * 0.075 * side, heading, side > 0);
+        }
+    }
     /// <summary>playing volleyball: where to run to, how fast at most, and which way to face once there (the ball, or the net)</summary>
     public double playX, playZ, playFace, playSpeed = 4.4;
     /// <summary>a jump for a high ball: 1 at take-off, down to 0 on landing, and how high it goes</summary>
@@ -229,9 +379,13 @@ public class Dog
     }
 
     /// <summary>Jumps for the ball, this high (metres).</summary>
+    /// <summary>jumps made, all told (for the smoke test)</summary>
+    public int jumps = 0;
+
     public void jump(double amp)
     {
         if (hopT > 0.3) return;
+        jumps++;
         hopT = 1;
         hopAmp = amp;
         kick = 0.6;
@@ -289,6 +443,25 @@ public class Dog
 
     private (double x, double z, double heading) home = (0, 0, 0);
     private double speed = 0, gait = 0, sit = 0, lie = 1;
+
+    // ---- the gallop: past a brisk trot the dog stops swinging its legs in turn and bounds. The hind pair reach in under the belly
+    // almost together and push, then the front pair reach out ahead and pull, with the dog off the ground between; its back
+    // rocks nose up and nose down with each bound. `galAmt` blends it in with speed; `galPhase` runs 0..1 a bound.
+    private double galPhase = 0, galAmt = 0;
+    private const double GALLOP_FROM = 3.8, GALLOP_FULL = 5.0;
+
+    /// <summary>A leg's swing in the gallop (forward is +), `lag` of a bound behind the lead hind leg.</summary>
+    private double galSwing(double lag) => Math.Sin(2 * Math.PI * (galPhase - lag));
+
+    /// <summary>How fast that leg is swinging forward (+) or back (-) at this point of the bound, from -1 to 1.</summary>
+    private double galSweep(double lag) => Math.Cos(2 * Math.PI * (galPhase - lag));
+
+    // the lead hind leg, the other a beat after it; the front pair half a bound later, a beat apart
+    private const double LAG_HIND_LEAD = 0, LAG_HIND_TRAIL = 0.09, LAG_FRONT_TRAIL = 0.47, LAG_FRONT_LEAD = 0.56;
+
+    /// <summary>How high the bound carries the body: highest gathered up (all four under it), a smaller lift stretched out.</summary>
+    private double galLift => 0.075 * Math.Pow(Math.Max(0, Math.Sin(2 * Math.PI * (galPhase - 0.02))), 1.6)
+        + 0.03 * Math.Pow(Math.Max(0, -Math.Sin(2 * Math.PI * (galPhase - 0.02))), 2);
     /// <summary>true while the player is close enough that the dog sits up; it lies down again when they leave</summary>
     private bool wantSit = false;
     /// <summary>seconds left of the happy reaction to being petted</summary>
@@ -333,6 +506,12 @@ public class Dog
         this.beach = beach;
         tongue = new THREE.Mesh(new THREE.SphereGeometry(0.03, 8, 6), new THREE.MeshStandardMaterial { color = 0xe0707a, roughness = 0.6 });
         build();
+        // the flying disc, held by its rim at the front of the mouth, out to the side of the muzzle and tipped a little
+        mouthDisc = FlyingDisc.build();
+        mouthDisc.position.set(0.1, 0.005, -0.17);
+        mouthDisc.rotation.set(0.12, 0.3, 0.32);
+        mouthDisc.visible = false;
+        jaw.add(mouthDisc);
     }
 
     private void build()
@@ -539,9 +718,11 @@ public class Dog
             bone.add(knob);
         }
         bone.position.set(0, 0.01, -0.13);
+        bone.visible = !mouthDisc.visible;
         jaw.add(bone);
+        goldBone = bone;
         // bought after the dog was placed: its GameObjects go into the jaw's now
-        if (live?[jaw] != null) Realizer.Realize(bone, live[jaw], World.Layer);
+        if (live?[jaw] != null) goldBoneT = Realizer.Realize(bone, live[jaw], World.Layer)[bone];
     }
 
     public bool away => state != "rest";
@@ -665,7 +846,7 @@ public class Dog
     {
         // on the old house's steps, porch or floor, that is what it stands on
         double ground = floorAt?.Invoke(x, z) ?? beach.heightAt(x, z);
-        double bob = speed > 0.5 ? Math.Abs(Math.Sin(gait)) * 0.03 * Math.Min(1, speed / TROT) : 0;
+        double bob = speed > 0.5 ? Math.Abs(Math.Sin(gait)) * 0.03 * Math.Min(1, speed / TROT) * (1 - galAmt) + galLift * galAmt : 0;
         group.position.set(x, ground - sit * 0.25 - lie * 0.34 + bob + hopHeight, z);
         group.rotation.y = heading;
     }
@@ -677,6 +858,13 @@ public class Dog
         if (state == "play")
         {
             updatePlay(dt, env);
+            pose(dt, t, env, false, false);
+            place();
+            return;
+        }
+        if (fetching)
+        {
+            updateFetch(dt, env);
             pose(dt, t, env, false, false);
             place();
             return;
@@ -849,9 +1037,16 @@ public class Dog
     private void pose(double dt, double t, DogEnv env, bool digging, bool sniffing)
     {
         bool resting = state == "rest" || state == "sheltered";
+        // with the disc: it sits at the player's side, or in front of them with the disc held up, as soon as it stands still;
+        // while they wind up a throw it drops into a play bow instead, ready to go
+        bool still = (state == "heel" || state == "bring") && speed < 0.6;
+        bool waiting = still && !(eager && state == "heel");
         if (!resting) poseAmt = Math.Max(0, poseAmt - dt * 4);
         double P = resting ? poseAmt * Math.Min(1, sit * 1.4) : 0;
-        sit += ((resting && wantSit ? 1 : 0) - sit) * Math.Min(1, dt * 3.5);
+        sit += (((resting && wantSit) || waiting ? 1 : 0) - sit) * Math.Min(1, dt * 3.5);
+        bowAmt += ((still && eager && state == "heel" ? 1 : 0) - bowAmt) * Math.Min(1, dt * 6);
+        grabAmt += ((grabT > 0 ? 1 : 0) - grabAmt) * Math.Min(1, dt * 12);
+        double bow = bowAmt, grabbing = grabAmt;
         lie += ((resting && !wantSit ? 1 : 0) - lie) * Math.Min(1, dt * 3);
         double L = lie;
         double love = Math.Min(1, loveT * 2);
@@ -861,23 +1056,38 @@ public class Dog
         kick = Math.Max(0, kick - dt * 4);
         double s = sit;
         double run = Math.Min(1, speed / TROT);
+        // a bound takes a little less time the faster it goes (about two and a half a second at a trot's pace, over three flat out)
+        galPhase = (galPhase + dt * (2.0 + speed * 0.13)) % 1.0;
+        double gWant = Math.Max(0, Math.Min(1, (speed - GALLOP_FROM) / (GALLOP_FULL - GALLOP_FROM)));
+        galAmt += (gWant * gWant * (3 - 2 * gWant) - galAmt) * Math.Min(1, dt * 6);
+        // sitting, lying or digging, there is no gallop in the legs
+        double G = galAmt * (1 - s) * (1 - L) * (1 - dig);
+        double W = 1 - G;
+        // the back rocks: nose up as the front legs push off, down as they land
+        double galPitch = -0.1 * galSwing(LAG_FRONT_TRAIL + 0.05) * G;
         double p = Math.Sin(gait);
         double c = Math.Cos(gait);
         double scratch = Math.Sin(t * 20) * 0.9 * dig;
 
         // a jump for the ball rears the front up, nose to the sky
         double hop = hopHeight;
-        bodyPivot.rotation.x = s * 0.95 + L * 0.1 - dig * 0.2 + run * 0.03 + Math.Sin(gait * 2) * 0.02 * run + hop * 0.9;
+        // a play bow drops the chest toward the sand; a dip for the disc tips the body forward a little
+        bodyPivot.rotation.x = s * 0.95 + L * 0.1 - dig * 0.2 + run * 0.03 + Math.Sin(gait * 2) * 0.02 * run * W + galPitch + hop * 0.9 - bow * 0.18 - grabbing * 0.15;
         // front legs hang straight when sitting (cancelling the tilt of the body) and swing and fold when walking
         double fSwing = p * 0.75 * run;
         for (int i = 0; i < front.Count; i++)
         {
             var leg = front[i];
             double sign = i == 0 ? 1 : -1;
-            // lying: the front legs stretch out ahead along the sand
-            leg.top.rotation.x = -s * 0.95 + L * 1.4 + dig * 0.2 + fSwing * sign + scratch * sign;
-            leg.knee.rotation.x = -Math.Max(0, c * sign) * 0.9 * run - Math.Max(0, dig * Math.Sin(t * 20) * sign) * 0.8 - L * 0.15;
-            leg.paw.rotation.x = L * 0.3;
+            // galloping: reaching far out ahead to land, sweeping back under the chest, then folded up tight at the wrist
+            // as it comes forward again (against the pitch of the back, so it reaches level with the sand)
+            double lag = i == 0 ? LAG_FRONT_LEAD : LAG_FRONT_TRAIL;
+            double gTop = 0.12 + galSwing(lag) * 0.95 - galPitch;
+            double fold = Math.Max(0, galSweep(lag));
+            // lying: the front legs stretch out ahead along the sand (and in a play bow, forward of the chest)
+            leg.top.rotation.x = -s * 0.95 + L * 1.4 + dig * 0.2 + fSwing * sign * W + gTop * G + scratch * sign + bow * 0.55 + grabbing * 0.15;
+            leg.knee.rotation.x = -Math.Max(0, c * sign) * 0.9 * run * W - fold * 1.35 * G - Math.Max(0, dig * Math.Sin(t * 20) * sign) * 0.8 - L * 0.15;
+            leg.paw.rotation.x = L * 0.3 - fold * 0.7 * G;
             leg.top.rotation.z = 0;
         }
         // hind legs fold under the dog when sitting: thigh forward, shin back down, paw flat on the ground
@@ -887,9 +1097,15 @@ public class Dog
             var leg = hind[i];
             double sign = i == 0 ? -1 : 1;
             // lying: the hind legs fold under and out to the sides
-            leg.top.rotation.x = s * 0.62 + L * 1.15 + hSwing * sign + 0.1;
-            leg.knee.rotation.x = -s * 1.5 - L * 2.0 + Math.Max(0, c * -sign) * 0.8 * run - 0.15;
-            leg.paw.rotation.x = s * 1.35 + L * 0.9;
+            // galloping: swung in far under the belly together, then driving back and out straight behind; the hock
+            // tucks up as the leg comes forward and opens out on the push
+            double lag = i == 0 ? LAG_HIND_LEAD : LAG_HIND_TRAIL;
+            double gTop = 0.05 + galSwing(lag) * 0.85 - galPitch;
+            double tuck = Math.Max(0, galSweep(lag));
+            double push = Math.Max(0, -galSwing(lag));
+            leg.top.rotation.x = s * 0.62 + L * 1.15 + hSwing * sign * W + gTop * G + 0.1;
+            leg.knee.rotation.x = -s * 1.5 - L * 2.0 + Math.Max(0, c * -sign) * 0.8 * run * W + (-tuck * 0.9 + push * 0.3) * G - 0.15;
+            leg.paw.rotation.x = s * 1.35 + L * 0.9 + (tuck * 0.6 + push * 0.35) * G;
             leg.top.rotation.z = L * (i == 0 ? -0.4 : 0.4);
         }
 
@@ -897,12 +1113,13 @@ public class Dog
         double bearing = Math.Atan2(-(env.playerX - x), -(env.playerZ - z)) - heading;
         double rel = Math.Atan2(Math.Sin(bearing), Math.Cos(bearing));
         // posing: the head turns all the way to the camera, from as far as it notices one
-        double look = resting && sit > 0.6 && JS.Hypot(env.playerX - x, env.playerZ - z) < (P > 0.1 ? POSE_RANGE + 2 : 9) ? Math.Max(-0.7, Math.Min(0.7, rel * (0.6 + P * 0.4))) : 0;
+        double look = (resting && sit > 0.6 || still) && JS.Hypot(env.playerX - x, env.playerZ - z) < (P > 0.1 ? POSE_RANGE + 2 : 9) ? Math.Max(-0.7, Math.Min(0.7, rel * (0.6 + P * 0.4))) : 0;
         double nose = Math.Sin(t * 13) * 0.07 * sniffAmt;
         // posing: the sitting dog normally looks well up at someone standing over it; for the camera the head comes down to
         // look into the lens, which is lower in its view the further away the player stands
         double posePitch = P * (Math.Atan2(0.9, Math.Max(1.2, JS.Hypot(env.playerX - x, env.playerZ - z))) - 0.65);
-        headPivot.rotation.x = -s * 0.6 - L * 0.12 - dig * 0.55 - sniffAmt * 0.95 + nose + kick * 0.5 + love * 0.2 * (1 - P) + posePitch + hop * 1.4 + rubbed * 0.14;
+        // galloping, the head reaches out low and level, and stays steady against the rocking of the back
+        headPivot.rotation.x = -0.22 * G - galPitch * 0.8 - s * 0.6 - L * 0.12 - dig * 0.55 - sniffAmt * 0.95 + nose + kick * 0.5 + love * 0.2 * (1 - P) + posePitch + hop * 1.4 + rubbed * 0.14 + bow * 0.3 - grabbing * 0.95;
         // the head tilts to one side for the photo, and leans slowly from side to side into a hand rubbing it
         headPivot.rotation.z += (P * 0.3 * tiltSide + rubbed * 0.16 * Math.Sin(t * 1.4) - headPivot.rotation.z) * Math.Min(1, dt * 5);
         double headTurn = look + Math.Sin(t * 2.1) * 0.25 * sniffAmt + Math.Sin(t * 17) * 0.42 * shake;
@@ -911,17 +1128,22 @@ public class Dog
         double pant = resting ? 0.0 : 0.5 + Math.Sin(t * 14) * 0.15;
         // posing: a happy open mouth with the tongue out
         jaw.rotation.x = JS.Max(kick * 0.55, pant * 0.35 * (1 - sniffAmt * 0.6), love * 0.22, P * (0.2 + Math.Sin(t * 9) * 0.04));
-        tongue.visible = (!resting && sniffAmt < 0.5) || love > 0.3 || P > 0.5;
+        // the disc in its mouth: jaws closed round the rim
+        if (carrying) jaw.rotation.x = 0.1;
+        tongue.visible = !carrying && ((!resting && sniffAmt < 0.5) || love > 0.3 || P > 0.5);
         // ears flop with the stride
-        for (int i = 0; i < ears.Count; i++) ears[i].rotation.x = Math.Sin(gait * 2 + i) * 0.18 * run + kick * 0.25;
+        // ...and blow back flat in a gallop, lifting with each bound
+        for (int i = 0; i < ears.Count; i++)
+            ears[i].rotation.x = Math.Sin(gait * 2 + i) * 0.18 * run * W + (-0.55 + Math.Sin(2 * Math.PI * galPhase + i) * 0.2) * G + kick * 0.25;
         // tail: lazy wag at rest, fast and loose when busy; each segment lags the one before
         double wag = loveT > 0 ? 19 : resting ? 3.5 + P * 8 + rubbed * 9 : 15;
-        double amp = loveT > 0 ? 0.75 : resting ? 0.3 + P * 0.3 + rubbed * 0.3 : 0.5;
+        double amp = (loveT > 0 ? 0.75 : resting ? 0.3 + P * 0.3 + rubbed * 0.3 : 0.5) * (1 - 0.6 * G);
         for (int i = 0; i < tail.Count; i++)
         {
             var seg = tail[i];
             seg.rotation.z = Math.Sin(t * wag - i * 0.7) * amp * (1 - i * 0.2);
-            seg.rotation.x = i == 0 ? 0.7 - run * 0.35 : 0.2;
+            // streaming out behind in a gallop, rising and falling with the bounds
+            seg.rotation.x = (i == 0 ? 0.7 - run * 0.35 : 0.2) + (i == 0 ? 0.8 : 0.05) * G + Math.Sin(2 * Math.PI * galPhase - 1 - i * 0.6) * 0.12 * G;
         }
     }
 }

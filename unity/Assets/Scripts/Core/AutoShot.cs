@@ -527,6 +527,199 @@ public class AutoShot : MonoBehaviour
             yield break;
         }
 
+        // -autoshot-disc: the flying disc in the camper's shop; bought, lying on the workbench; picked up (the dog comes to the
+        // player's side); out on the open sand, a short throw the dog should take out of the air, and a long one it picks up
+        // off the sand, each brought back to the hand; one into the sea from the water's edge, which washes in for the dog;
+        // then put back on the workbench. Then quit
+        // -autoshot-deepdig: a deep find dug up in the rain with the first shovel, a little off its middle as a player would, a
+        // scoop every 0.7 s, then looked at from where the player stands and from its rim (with -autoshot-dry: in clear weather).
+        // Then quit
+        if (Array.IndexOf(args, "-autoshot-deepdig") >= 0)
+        {
+            bool wet = Array.IndexOf(args, "-autoshot-dry") < 0;
+            // where the scoops go, from the find: "dig:x" or "dig:x:z" (-autoshot-dig-at x:z)
+            int ai = Array.IndexOf(args, "-autoshot-dig-at");
+            string digAt = ai >= 0 && ai + 1 < args.Length ? "dig:" + args[ai + 1] : "dig:0.25";
+            if (wet) game.smokeTestDisc("rain:on");
+            yield return Wait(wet ? 25f : 2f);
+            Debug.Log("[AutoShot] deep find: " + game.smokeTestDeepDig("find"));
+            yield return Wait(1f);
+            yield return Shot("51-deep-before.png");
+            for (int i = 0; i < 60; i++)
+            {
+                string s = game.smokeTestDeepDig(digAt);
+                Debug.Log($"[AutoShot] deep scoop {i + 1}: " + s);
+                yield return Wait(0.7f);
+                if (s.Contains("revealed True")) break;
+            }
+            yield return Wait(1.5f);
+            Debug.Log("[AutoShot] deep after: " + game.smokeTestDeepDig("status"));
+            yield return Shot("51-deep-found.png");
+            yield return Wait(6f);
+            Debug.Log("[AutoShot] deep 6 s later: " + game.smokeTestDeepDig("status"));
+            yield return Shot("51-deep-later.png");
+            Debug.Log("[AutoShot] deep from the rim: " + game.smokeTestDeepDig("over"));
+            yield return Wait(0.5f);
+            yield return Shot("51-deep-rim.png");
+            Quit(0);
+            yield break;
+        }
+
+        // -autoshot-gallop: the dog's gallop seen from the side, out and back after a long disc throw (a burst of frames as it
+        // passes in front of the player, standing 5 m off its line), then its trot and walk to compare. Then quit
+        if (Array.IndexOf(args, "-autoshot-gallop") >= 0)
+        {
+            var ci = System.Globalization.CultureInfo.InvariantCulture;
+            var dogAt = new System.Text.RegularExpressions.Regex(@"dog (\w+) at (-?[0-9.]+), (-?[0-9.]+) \(camp z\)");
+            game.smokeTestDisc("own");
+            game.smokeTestDisc("take");
+            game.smokeTestDisc("stand:-8:12:" + Math.PI.ToString(ci));
+            yield return Wait(4f);
+            Debug.Log("[AutoShot] gallop throw: " + game.smokeTestDisc("throw:1:0.12"));
+            yield return Wait(0.05f);
+            // off to the side of the line it runs along, looking across it
+            game.smokeTestDisc("stand:-3:39:" + (Math.PI / 2).ToString(ci));
+            int shots = 0;
+            for (int i = 0; i < 6000 && shots < 18; i++)
+            {
+                yield return null;
+                string s = game.smokeTestDisc();
+                var m = dogAt.Match(s);
+                if (!m.Success) continue;
+                double dz = double.Parse(m.Groups[3].Value, ci);
+                if (dz > 35.5 && dz < 43 && (shots < 14 ? m.Groups[1].Value == "chase" : m.Groups[1].Value == "bring"))
+                {
+                    Debug.Log($"[AutoShot] gallop frame {shots}: " + s);
+                    yield return Shot($"50-gallop-{shots:00}.png");
+                    shots++;
+                }
+            }
+            Quit(0);
+            yield break;
+        }
+
+        if (Array.IndexOf(args, "-autoshot-disc") >= 0)
+        {
+            var ci = System.Globalization.CultureInfo.InvariantCulture;
+            Debug.Log("[AutoShot] disc bought: " + game.smokeTestDisc("own"));
+            game.smokeTestOpen("camp:upgrades");
+            yield return Wait(1.5f);
+            for (int i = 0; i < 2; i++)
+            {
+                game.smokeTestCampScroll(1300 + i * 400);
+                yield return Wait(0.8f);
+                yield return Shot($"46-disc-shop-{i}.png");
+            }
+            game.smokeTestClose("camp:upgrades");
+            yield return Wait(0.5f);
+            game.smokeTestDisc("bench");
+            yield return Wait(1.2f);
+            Debug.Log("[AutoShot] disc on the bench: " + game.smokeTestDisc());
+            yield return Shot("46-disc-bench.png");
+            Debug.Log("[AutoShot] disc taken: " + game.smokeTestDisc("take"));
+            yield return Wait(1.0f);
+            yield return Shot("46-disc-hand.png");
+            // out on the open sand west of the camp, facing down the beach toward the sea (+z)
+            game.smokeTestDisc("stand:-8:12:" + Math.PI.ToString(ci));
+            yield return Wait(4f);
+            Debug.Log("[AutoShot] at the player's side: " + game.smokeTestDisc());
+            yield return Shot("46-disc-heel.png");
+            // a short, floaty throw for a catch in the air, then a long low one that lands on the sand
+            var throws = new (double power, double pitch, string name)[] { (0.35, 0.22, "short"), (1.0, 0.12, "long"), (0.3, 0.3, "lob") };
+            foreach (var (power, pitch, name) in throws)
+            {
+                game.smokeTestDisc("stand:-8:12:" + Math.PI.ToString(ci));
+                yield return Wait(2.5f);
+                Debug.Log($"[AutoShot] disc {name} throw: " + game.smokeTestDisc($"throw:{power.ToString(ci)}:{pitch.ToString(ci)}"));
+                bool shotBring = false;
+                for (int i = 0; i < 48; i++)
+                {
+                    yield return Wait(0.25f);
+                    string s = game.smokeTestDisc();
+                    Debug.Log($"[AutoShot] disc {name} +{(i + 1) * 0.25f:0.00}s: " + s);
+                    if (i == 3 || i == 7) yield return Shot($"46-disc-{name}-{i}.png");
+                    // the dog coming in with the disc in its mouth, a few steps off
+                    var m = System.Text.RegularExpressions.Regex.Match(s, @"carrying True, leaps \d+, ([0-9.]+) m from the player");
+                    if (!shotBring && m.Success && double.Parse(m.Groups[1].Value, ci) < 4)
+                    {
+                        shotBring = true;
+                        yield return Shot($"46-disc-{name}-bring.png");
+                    }
+                    if (s.StartsWith("disc hand") && i > 2)
+                    {
+                        yield return Shot($"46-disc-{name}-back.png");
+                        break;
+                    }
+                }
+            }
+            // from the water's edge, out over the sea
+            game.smokeTestDisc("stand:-20:96:" + Math.PI.ToString(ci));
+            yield return Wait(4f);
+            Debug.Log("[AutoShot] disc at the water's edge: " + game.smokeTestDisc("throw:0.5:0.1"));
+            for (int i = 0; i < 80; i++)
+            {
+                yield return Wait(0.25f);
+                string s = game.smokeTestDisc();
+                Debug.Log($"[AutoShot] disc sea +{(i + 1) * 0.25f:0.00}s: " + s);
+                if (i == 7) yield return Shot("46-disc-sea.png");
+                if (s.StartsWith("disc hand")) break;
+            }
+            Debug.Log("[AutoShot] disc put back: " + game.smokeTestDisc("back"));
+            yield return Wait(3f);
+            Debug.Log("[AutoShot] disc after: " + game.smokeTestDisc());
+
+            // while the disc is out (in the air, then in the dog's mouth) a tool key and the wheel are refused; E stops playing: the disc is
+            // back on the workbench either way, and the dog goes back to its spot
+            foreach (var (name, power, pitch, waitFor) in new[] { ("in the air", 0.95, 0.35, ""), ("in the dog's mouth", 0.25, 0.15, "carrying True") })
+            {
+                game.smokeTestDisc("take");
+                game.smokeTestDisc("stand:-8:12:" + Math.PI.ToString(ci));
+                yield return Wait(2.5f);
+                game.smokeTestDisc($"throw:{power.ToString(ci)}:{pitch.ToString(ci)}");
+                for (int i = 0; i < 40; i++)
+                {
+                    yield return Wait(0.25f);
+                    string s = game.smokeTestDisc();
+                    if (waitFor == "" ? i >= 3 : s.Contains(waitFor)) break;
+                }
+                Debug.Log($"[AutoShot] disc {name}, before: " + game.smokeTestDisc());
+                // a tool key and the wheel do nothing while playing (a toast says to press E first)
+                Debug.Log($"[AutoShot] disc {name}, key 1 pressed: " + game.smokeTestDisc("slot:1"));
+                yield return Wait(0.2f);
+                Debug.Log($"[AutoShot] disc {name}, wheel turned: " + game.smokeTestDisc("wheel"));
+                if (waitFor == "")
+                {
+                    yield return Wait(0.3f);
+                    yield return Shot("47-disc-tools-locked.png");
+                }
+                Debug.Log($"[AutoShot] disc {name}, E pressed: " + game.smokeTestDisc("stop"));
+                yield return Wait(2f);
+                Debug.Log($"[AutoShot] disc {name}, 2 s later: " + game.smokeTestDisc());
+            }
+
+            // the rain sends the dog to the old house mid-game: the disc goes back on the workbench, with a word why; and while it
+            // rains, it cannot be taken
+            game.smokeTestDisc("take");
+            Debug.Log("[AutoShot] disc taken before the rain: " + game.smokeTestDisc("rain:on"));
+            for (int i = 0; i < 120; i++)
+            {
+                yield return Wait(0.5f);
+                if (!game.smokeTestDisc().Contains("held True")) break;
+            }
+            Debug.Log("[AutoShot] disc when the rain came: " + game.smokeTestDisc());
+            yield return Wait(0.3f);
+            yield return Shot("48-disc-rain-stop.png");
+            yield return Wait(4f);
+            game.smokeTestDisc("bench");
+            yield return Wait(0.5f);
+            Debug.Log("[AutoShot] disc taken in the rain: " + game.smokeTestDisc("take"));
+            yield return Wait(0.3f);
+            yield return Shot("49-disc-rain-refused.png");
+            game.smokeTestDisc("rain:off");
+            Quit(0);
+            yield break;
+        }
+
         // -autoshot-darts: the dartboard in the shop; bought, standing on its post at the camp's east edge with its three lines; its page
         // to pick a line from; a look from the far line; from the pub's line a round of five thrown at the treble twenty, the bull
         // (one of them let go too soon, which drops low) and the treble nineteen, the darts in the board and the round's total;

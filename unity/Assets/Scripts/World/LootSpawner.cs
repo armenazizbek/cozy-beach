@@ -351,9 +351,38 @@ public class LootSpawner
         return best;
     }
 
-    /// <summary>Reveals any item whose hole is now deep enough. Returns the newly revealed.</summary>
-    public List<BuriedItem> checkReveals()
+    /// <summary>
+    /// Reveals any item whose hole is now deep enough. Returns the newly revealed. With a scoop given (where the shovel just
+    /// went in, and how wide it digs), a find within its reach also comes up once the hole there is as deep as the find lies,
+    /// and it comes up in the middle of that hole: dug a little to one side, it would otherwise either never come up (the
+    /// sand thrown out of the hole piles on top of it) or come up on the near wall, under the rim, where it cannot be seen.
+    /// </summary>
+    public List<BuriedItem> checkReveals(double? scoopX = null, double? scoopZ = null, double scoopR = 0)
     {
+        if (scoopX != null && scoopZ != null)
+        {
+            double sx = scoopX.Value, sz = scoopZ.Value, hole = beach.depthAt(sx, sz);
+            BuriedItem slid = null;
+            double best = scoopR;
+            foreach (var it in items)
+            {
+                if (it.revealed || it.collected || locked(it) || it.targetDepth < 0) continue;
+                // the chest and the hatch are wide and have their own way of coming up; a find already deep enough comes up where it is
+                if (it.def.id == "treasure_cache" || it.def.id == "captain_chest" || beach.depthAt(it.x, it.z) >= it.targetDepth) continue;
+                double d = JS.Hypot(it.x - sx, it.z - sz);
+                if (d < best && hole >= it.targetDepth && !inKeepOut(sx, sz, it))
+                {
+                    best = d;
+                    slid = it;
+                }
+            }
+            // only the nearest one moves, so two finds never end up in the same spot
+            if (slid != null)
+            {
+                slid.x = sx;
+                slid.z = sz;
+            }
+        }
         var fresh = new List<BuriedItem>();
         foreach (var it in items)
         {

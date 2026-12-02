@@ -193,6 +193,18 @@ public static class ShopArt
             "<path d='M34 46C30 50 38 53 33 57C29 60 34 62 31 64' fill='none' stroke='#6b6f75' stroke-width='1'/>" +
             "<path d='M31 50.5L27 48.5V52.5ZM31 50.5L35 48.5V52.5Z' fill='#2fa8a0'/><path d='M33 57L29 55V59ZM33 57L37 55V59Z' fill='#e0503c'/>" +
             "<path d='M34 26C20 34 10 46 4 62' fill='none' stroke='#e4e8ec' stroke-width='1.2'/>",
+        ["disc"] =
+            // an orange flying disc seen from a little above, with its white ring and little yellow sun, sailing over the sand
+            // with a few lines of speed behind it, and a paw print below
+            "<ellipse cx='36' cy='50' rx='17' ry='3.2' fill='#000' opacity='0.12'/>" +
+            "<ellipse cx='36' cy='27' rx='24' ry='10.5' fill='#c24a1a'/>" +
+            "<ellipse cx='36' cy='24' rx='24' ry='10.5' fill='#f2662a'/>" +
+            "<ellipse cx='36' cy='23' rx='16' ry='6.8' fill='none' stroke='#faf4e6' stroke-width='2'/>" +
+            "<ellipse cx='42' cy='22.5' rx='4' ry='1.8' fill='#ffd23f'/>" +
+            "<ellipse cx='30' cy='19.5' rx='9' ry='2.2' fill='#fff' opacity='0.35'/>" +
+            "<path d='M3 20H10M2 26H8M5 32H11' stroke='#9fb4c2' stroke-width='1.8' stroke-linecap='round'/>" +
+            "<g fill='#a8875f'><ellipse cx='16' cy='55' rx='3.2' ry='2.6'/><circle cx='12' cy='50.5' r='1.3'/><circle cx='15' cy='49' r='1.3'/>" +
+            "<circle cx='18.5' cy='49.2' r='1.3'/><circle cx='21' cy='51.2' r='1.3'/></g>",
         ["board_log"] =
             "<g transform='rotate(-38 32 32)'><path d='M32 3C41 12 43 30 42 46C41 56 37 61 32 61C27 61 23 56 22 46C21 30 23 12 32 3Z' fill='#f2c23a' stroke='#a07d1f' stroke-width='1.6'/>" +
             "<path d='M32 6V58' stroke='#f6f1e4' stroke-width='2.4'/><path d='M32 52L29 60H35Z' fill='#2a2f36'/></g>",

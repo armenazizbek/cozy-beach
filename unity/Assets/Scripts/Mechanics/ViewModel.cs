@@ -145,6 +145,16 @@ public class ViewModel
     public readonly THREE.Object3D dartHand = new THREE.Object3D();
     private double dartWind = 0, dartThrowT = 0;
     private bool dartInHand = true;
+    /// <summary>
+    /// the flying disc (tool 17): held flat by its rim in the right hand, low in front, as for a backhand. Winding up curls the
+    /// arm across to the left; letting go sweeps it out to the right, and it comes back empty until the dog brings the disc.
+    /// </summary>
+    private readonly THREE.Group discTool = new THREE.Group(), discSwing = new THREE.Group();
+    private THREE.Group discHeld;
+    /// <summary>where the disc leaves the hand, for its flight to start from</summary>
+    public readonly THREE.Object3D discHand = new THREE.Object3D();
+    private double discWind = 0, discThrowT = 0, discWindAtRelease = 0;
+    private bool discInHand = true;
     /// <summary>lying on a surfboard (tool 13): two bare arms stroking the water in turn, or holding the rails for a duck dive</summary>
     private readonly THREE.Group paddleArms = new THREE.Group();
     private readonly THREE.Mesh[] paddleFore = new THREE.Mesh[2], paddleHand = new THREE.Mesh[2];
@@ -176,7 +186,8 @@ public class ViewModel
         buildPaddleArms();
         buildPetArm();
         buildDartHand();
-        root.add(detector, trowel, gun, binoc, photoCam, bow, flag, bucket, harpoon, rod, net, stone, paddleArms, dartTool);
+        buildDiscHand();
+        root.add(detector, trowel, gun, binoc, photoCam, bow, flag, bucket, harpoon, rod, net, stone, paddleArms, dartTool, discTool);
         group.add(root, petArm);
         group.traverse(o => { if (o is THREE.Mesh m) m.frustumCulled = false; });
         buildProxy();
@@ -1048,6 +1059,47 @@ public class ViewModel
     /// <summary>A dart ready in the hand (true), or none (between rounds, or all five thrown).</summary>
     public void setDartInHand(bool on) => dartInHand = on;
 
+    /// <summary>
+    /// The flying disc held flat by its rim, thumb on top, low and a little right of the middle of the view, the disc reaching
+    /// in toward the middle. The arm swings from a pivot in front of the chest, so the backhand wind-up curls it across to the
+    /// left and the throw sweeps it out to the right.
+    /// </summary>
+    private void buildDiscHand()
+    {
+        discTool.add(discSwing);
+        discSwing.position.set(0.05, -0.55, 0.15);
+        var inner = new THREE.Group();
+        inner.position.set(-0.05, 0.55, -0.15);
+        discSwing.add(inner);
+        // held down by the hip: only the near part of it shows at the foot of the view
+        var grip = v(0.29, -0.45, -0.5);
+        var up = v(0, 1, -0.1).normalize();
+        discHeld = FlyingDisc.build();
+        // its rim on top of the fist, the rest of it reaching in to the left and a little ahead, tipped down at the far edge
+        discHeld.position.copy(grip).add(v(-0.11, 0.028, -0.05));
+        discHeld.rotation.set(0.22, 0.3, 0.12);
+        inner.add(discHeld);
+        discHand.position.copy(discHeld.position);
+        inner.add(discHand);
+        armOn(inner, grip, up, v(0.55, -0.95, 0.15), 1, 0.012);
+        discTool.visible = false;
+    }
+
+    /// <summary>How far the disc is wound up, 0..1 (held down), for the arm to curl across.</summary>
+    public void setDiscWind(double w) => discWind = Math.Max(0, Math.Min(1, w));
+
+    /// <summary>The disc has left the hand: the arm sweeps out to the right and comes back empty.</summary>
+    public void throwDisc()
+    {
+        discWindAtRelease = discWind;
+        discWind = 0;
+        discThrowT = 1;
+        discInHand = false;
+    }
+
+    /// <summary>The disc in the hand (true), or the hand empty while it is out (false).</summary>
+    public void setDiscInHand(bool on) => discInHand = on;
+
     /// <summary>A diver's hand net: a short pole, a steel hoop and a soft bag of netting trailing from it.</summary>
     private void buildNet()
     {
@@ -1451,6 +1503,7 @@ public class ViewModel
         net.visible = n == 11;
         stone.visible = n == 12;
         dartTool.visible = n == 16;
+        discTool.visible = n == 17;
         paddleArms.visible = n == 13 || n == 14;
         if (n != 15) petArm.visible = false;
         group.visible = n != 0 && !((n == 5 || n == 3) && raised);
@@ -1545,6 +1598,26 @@ public class ViewModel
             }
             stoneSwing.rotation.set(-0.1 * stoneWind, ry, rz);
             stoneHeld.visible = stoneInHand && stoneThrowT <= 0.001;
+        }
+        if (tool == 17)
+        {
+            // wound up: curled across to the left and a little down; let go: a quick sweep out to the right, then back to rest
+            double ry, rz;
+            if (discThrowT > 0)
+            {
+                discThrowT = Math.Max(0, discThrowT - dt / 0.5);
+                double k = 1 - discThrowT;
+                double from = 0.75 * discWindAtRelease;
+                ry = k < 0.28 ? from + (-0.85 - from) * Math.Sin(k / 0.28 * Math.PI / 2) : -0.85 * (1 - (k - 0.28) / 0.72);
+                rz = 0;
+            }
+            else
+            {
+                ry = 0.75 * discWind;
+                rz = -0.12 * discWind;
+            }
+            discSwing.rotation.set(0.08 * discWind, ry, rz);
+            discHeld.visible = discInHand && discThrowT <= 0.001;
         }
         if (tool == 16)
         {

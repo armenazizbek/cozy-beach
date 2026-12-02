@@ -122,7 +122,7 @@ public class Camp
         foreach (var f in tikiFlames) posed.Add((f, Got(f)));
         foreach (var o in new THREE.Object3D[] { mailFlag, hammockCloth, radioAntenna, fireLight }) posed.Add((o, Got(o)));
         // what switches on and off
-        foreach (var o in new THREE.Object3D[] { rugGroup, lightsGroup, signGroup, fireLight, lanternLight, camperLight })
+        foreach (var o in new THREE.Object3D[] { rugGroup, lightsGroup, signGroup, fireLight, lanternLight, camperLight, benchDisc })
             switched.Add((o, Got(o)));
         foreach (var kv in extras) switched.Add((kv.Value.group, Got(kv.Value.group)));
         foreach (var g in gearModels) switched.Add((g, Got(g)));
@@ -202,6 +202,8 @@ public class Camp
     private readonly THREE.Group radio = new THREE.Group();
     private readonly THREE.MeshStandardMaterial radioLed = new THREE.MeshStandardMaterial { color = 0x401010, emissive = 0xff3a2a, emissiveIntensity = 0 };
     private readonly THREE.Group radioAntenna = new THREE.Group();
+    /// <summary>the flying disc from the shop, lying on the workbench while nobody is throwing it</summary>
+    private readonly THREE.Group benchDisc = new THREE.Group();
     private bool radioOn = false;
     private readonly THREE.MeshStandardMaterial bookCover = new THREE.MeshStandardMaterial { color = 0x7b2d26, roughness = 0.7, emissive = 0xffb347, emissiveIntensity = 0 };
     private bool bookNew = false;
@@ -406,6 +408,14 @@ public class Camp
         g.rotation.y = -0.5;
         buildRadio(g);
         buildBook(g);
+        // the flying disc, at the other end of the bench from the radio (shown once it is bought, and while it is not out)
+        benchDisc.add(FlyingDisc.build());
+        benchDisc.position.set(-0.68, 1.076, 0.12);
+        benchDisc.rotation.y = 0.4;
+        benchDisc.visible = false;
+        mark(benchDisc, "disc", 0.32, 0.02);
+        clickables.Remove(benchDisc);
+        g.add(benchDisc);
         mark(g, "bench");
         group.add(g);
     }
@@ -1134,6 +1144,18 @@ public class Camp
         }
         return new THREE.CanvasTexture(cv) { colorSpace = THREE.ColorSpace.SRGBColorSpace, anisotropy = 8 };
     }
+
+    /// <summary>Shows the flying disc on the workbench (bought, and not out being thrown), where F picks it up.</summary>
+    public void setDisc(bool on)
+    {
+        benchDisc.visible = on;
+        bool listed = clickables.Contains(benchDisc);
+        if (on && !listed) clickables.Add(benchDisc);
+        if (!on && listed) clickables.Remove(benchDisc);
+    }
+
+    /// <summary>Where the disc lies on the workbench, in the world.</summary>
+    public THREE.Vector3 discOnBench(THREE.Vector3 into) => benchDisc.getWorldPosition(into);
 
     /// <summary>Shows the decorations the player has bought, and what the sign says.</summary>
     public void setDecor(IList<string> owned, string text)

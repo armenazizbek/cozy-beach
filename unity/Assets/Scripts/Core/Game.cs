@@ -230,6 +230,27 @@ public class Game
     private bool dartsNewBest = false;
     /// <summary>where the player stands at the line</summary>
     private double dartsX, dartsZ;
+    /// <summary>the flying disc from the camper's shop (see Mechanics/FlyingDisc.cs), thrown for the dog to fetch</summary>
+    private readonly FlyingDisc disc = new FlyingDisc();
+    /// <summary>where the disc is: 'bench' (on the workbench), 'hand', 'world' (in flight, on the sea or on the sand) or 'dog' (in its mouth)</summary>
+    private string discAt = "bench";
+    /// <summary>playing with the disc: it is out instead of the beach tool (in the hand, or thrown and not yet back)</summary>
+    private bool discHeld = false;
+    /// <summary>the throw button is held: the strength swells and ebbs until it is let go</summary>
+    private bool discWinding = false;
+    private double discWindT = 0, discCharge = 0;
+    /// <summary>how long the dog has been after the disc (it gives up on one it cannot get to), the dip to take it off the
+    /// sand, and how long it has sat in front of the player holding it up</summary>
+    private double discChaseT = 0, discGrabT = -1, discOfferT = 0;
+    /// <summary>how long the disc has been in the air since it left the hand (the dog at the player's side does not snatch it as it goes)</summary>
+    private double discFlightT = 0;
+    /// <summary>the dog has made its leap for this throw (one leap a throw: a miss and it picks the disc up where it lands)</summary>
+    private bool discLeapt = false;
+    /// <summary>catches out of the air in a row, and the line over the view after a catch, for a moment</summary>
+    private int discRun = 0;
+    private double discShowT = 0;
+    private bool discShowAir = false;
+    private readonly THREE.Vector3 dogMouth = new THREE.Vector3();
     /// <summary>where the player stood before paddling out, for a save made out in the water</summary>
     private PlayerPose surfReturn = null;
     /// <summary>the dive button (right-click or LT) is held</summary>
@@ -505,7 +526,11 @@ public class Game
 
         ui = new UIManager(uiRoot, state, new UIHooks
         {
-            onTool = n => selectSlot(n),
+            onTool = n =>
+            {
+                if (discHeld) discToolsLocked();
+                else selectSlot(n);
+            },
             onInstantClean = () => station.instantClean(),
             onInspectBack = () => exitInspect(),
             onContinue = () => exitInspect(),
@@ -572,6 +597,13 @@ public class Game
         darts.onHit = (p, k, n) => onDartHit(p, k, n);
         darts.onRound = t => onDartsRound(t);
         Tracked.Place(darts.group, World.Land, darts.Moving);
+        disc.groundAt = (x, z) => beach.heightAt(x, z);
+        disc.waterAt = (x, z) => ocean.heightAt(x, z);
+        disc.edgeZ = x => discEdgeZ(x);
+        disc.sound = (n, k) => audio.disc(n, k);
+        Tracked.Place(disc.group, World.Land, disc.Moving);
+        state.subscribe(showDiscOnBench);
+        showDiscOnBench();
         volley = new Volleyball { dog = dog };
         volley.groundAt = (x, z) => beach.heightAt(x, z);
         volley.sound = (name, k) =>
@@ -668,7 +700,15 @@ public class Game
                 // at the old house the dog keeps to its way in (the steps, the porch, the door), which the cart's rough
                 // circles round the house would block
                 if (oldHouse.near(x, z)) return (x, z);
-                var r = resolveCart(x, z, 0.35);
+                // back from the water's edge after a game with the disc, it walks up out of the wet as it comes
+                var r = resolveCart(x, z, 0.35, z > SHORE_Z - 4 ? discEdgeZ(x) - 0.55 : SHORE_Z - 4);
+                return (r.x, r.z);
+            },
+            // after the disc it may run out onto the wet sand, as far as the disc can lie
+            resolveWet = (x, z) =>
+            {
+                if (oldHouse.near(x, z)) return (x, z);
+                var r = resolveCart(x, z, 0.35, discEdgeZ(x) - 0.55);
                 return (r.x, r.z);
             },
             bark = d => audio.bark(d),
@@ -1633,6 +1673,45 @@ public class Game
     }
 
     /// <summary>For the -autoshot-land test: stands somewhere, looking this way.</summary>
+    private BuriedItem smokeDeep;
+
+    /// <summary>
+    /// For the -autoshot-deepdig test. "find" picks the still-buried deep find nearest the camp that can be dug and stands the
+    /// player 1.8 m from it, looking down at it; "dig:off" digs once with the shovel, as a click does, `off` metres to the side
+    /// of it; "over" stands right at its hole's rim looking straight down. Returns how it stands.
+    /// </summary>
+    internal string smokeTestDeepDig(string what)
+    {
+        var a = what.Split(':');
+        var ci = System.Globalization.CultureInfo.InvariantCulture;
+        switch (a[0])
+        {
+            case "find":
+                state.data.warmth = state.maxWarmth;
+                smokeDeep = spawner.items
+                    .Where(i => i.def.signature == "deep" && !i.revealed && !i.collected && i.def.id != "captain_chest" && i.def.id != "treasure_cache"
+                        && !under.contains(i.x, i.z) && beach.canDig(i.x, i.z) && i.z < SHORE_Z - 6)
+                    .OrderBy(i => JS.Hypot(i.x, i.z - CAMP_Z)).FirstOrDefault();
+                if (smokeDeep == null) return "no deep find to dig";
+                smokeTestStandAt(smokeDeep.x, smokeDeep.z - 1.8, Math.PI, -0.75);
+                selectSlot(2);
+                break;
+            case "dig":
+                state.data.warmth = state.maxWarmth;
+                tryDig(new THREE.Vector3(smokeDeep.x + double.Parse(a[1], ci), 0, smokeDeep.z + (a.Length > 2 ? double.Parse(a[2], ci) : 0)));
+                break;
+            case "over":
+                smokeTestStandAt(smokeDeep.x, smokeDeep.z - 0.9, Math.PI, -1.3);
+                break;
+        }
+        var it = smokeDeep;
+        if (it == null) return "none";
+        var m = it.mesh;
+        return $"{it.def.id} at {it.x:0.0}, {it.z - CAMP_Z:0.0} (camp z), needs {it.targetDepth:0.00} m, hole {beach.depthAt(it.x, it.z):0.00} m; revealed {it.revealed}, "
+            + $"mesh {(m == null ? "none" : $"visible {m.visible}, y {m.position.y - beach.heightAt(it.x, it.z):0.00} over the floor, scale {m.scale.x:0.00}")}; "
+            + $"rain {rain.amount:0.00}; prompt '{interaction?.label ?? "none"}'; hint '{ui.HintNow}'";
+    }
+
     internal void smokeTestStandAt(double x, double z, double yaw, double pitch)
     {
         player.x = x;
@@ -2188,6 +2267,13 @@ public class Game
             if (button == 2 && dartWinding) cancelDartWind();
             return;
         }
+        if (discHeld && gameState == "EXPLORE")
+        {
+            // the throw goes on press and release (onPointerDown / onPointerUp); right-click lets the wind-up go
+            if (button == 0 && !locked && !usingPad) requestLock(true);
+            if (button == 2 && discWinding) cancelDiscWind();
+            return;
+        }
         if (stoneHeld && gameState == "EXPLORE")
         {
             // the throw goes on press and release (onPointerDown / onPointerUp); right-click lets the wind-up go, or puts the stone back
@@ -2313,6 +2399,16 @@ public class Game
             }
             return;
         }
+        if (discHeld)
+        {
+            if (button == 0 && discAt == "hand" && !discWinding && started && !paused && !transitioning && gameState == "EXPLORE")
+            {
+                discWinding = true;
+                discWindT = 0;
+                discCharge = 0;
+            }
+            return;
+        }
         if (stoneHeld)
         {
             if (button == 0 && stoneReady && !stoneWinding && started && !paused && !transitioning && gameState == "EXPLORE")
@@ -2355,6 +2451,11 @@ public class Game
         if (button == 0 && dartWinding)
         {
             throwDartNow();
+            return;
+        }
+        if (button == 0 && discWinding)
+        {
+            throwDiscNow();
             return;
         }
         if (button != 0 || !drawing) return;
@@ -2497,6 +2598,11 @@ public class Game
     private void padOtherTool()
     {
         if (fireside) return;
+        if (discHeld)
+        {
+            discToolsLocked();
+            return;
+        }
         // underwater and under the dunes the left slot is the camera
         if (alt)
         {
@@ -2539,7 +2645,7 @@ public class Game
     private void keepToolAllowed()
     {
         // sitting with the rod (on the pier) the rod is in hand; the swap waits until the player stands up
-        if (tool == 0 || seated || fireside || stoneHeld || surfing || volleying || dartsOn) return;
+        if (tool == 0 || seated || fireside || stoneHeld || discHeld || surfing || volleying || dartsOn) return;
         // walking in or out through the nets changes which d-pad slots are lit, even with the same tool in hand
         bool look = lookOnly;
         if (look != wasLookOnly)
@@ -2563,6 +2669,11 @@ public class Game
         double now = JS.Now();
         if (!started || paused || driving || seated || fireside || surfing || volleying || dartsOn || gameState != "EXPLORE" || now - lastWheel < 180) return;
         lastWheel = now;
+        if (discHeld)
+        {
+            discToolsLocked();
+            return;
+        }
         if (alt)
         {
             // down there the wheel goes round what there is: the harpoon, the net and the camera
@@ -2784,6 +2895,21 @@ public class Game
             if (p.Is(Act.Use2)) leaveVolley();
             else if (p.Is(Act.Use)) volleyHit();
             return;
+        }
+        if (discHeld && gameState == "EXPLORE")
+        {
+            // playing with the disc: E stops (the disc goes back on the workbench, wherever it is); the tools stay away till then
+            if (transitioning) return;
+            if (p.Is(Act.Use2))
+            {
+                stopDisc();
+                return;
+            }
+            if (p.IsSlot || p.Is(Act.ToolSwap))
+            {
+                discToolsLocked();
+                return;
+            }
         }
         if (driving && !p.Is(Act.Use, Act.Use2)) return;
         if (p.Is(Act.Use))
@@ -3045,6 +3171,7 @@ public class Game
         ui.fade(() =>
         {
             leaveSkimming(false);
+            leaveDisc(false);
             setBinocView(false);
             if (drawing) cancelDraw();
             surfReturn = new PlayerPose { x = player.x, z = player.z, yaw = player.yaw, pitch = player.pitch };
@@ -3390,6 +3517,7 @@ public class Game
         ui.fade(() =>
         {
             leaveSkimming(false);
+            leaveDisc(false);
             setBinocView(false);
             if (drawing) cancelDraw();
             walkTo = null;
@@ -3575,6 +3703,7 @@ public class Game
         ui.fade(() =>
         {
             leaveSkimming(false);
+            leaveDisc(false);
             setBinocView(false);
             if (drawing) cancelDraw();
             stopStandPet();
@@ -3897,6 +4026,360 @@ public class Game
         if (!skim.flying) skimShowT = Math.Max(0, skimShowT - dt);
     }
 
+    // ---------------------------------------------------------------- the flying disc
+
+    /// <summary>How far out toward the sea the disc may lie at this x (and the dog run for it): a step short of the water's edge, where the player can reach it too.</summary>
+    private double discEdgeZ(double x) => Math.Min(SHORE_Z - 2.2, beach.shoreZ(x, WATER_LEVEL) - 0.4);
+
+    /// <summary>The disc lies on the workbench once it is bought, while it is not out.</summary>
+    private void showDiscOnBench() => camp.setDisc(state.data.ownsDisc && discAt == "bench");
+
+    /// <summary>
+    /// F at the disc (on the workbench, or lying out on the sand): it is in the right hand instead of the beach tool, and the
+    /// dog, if it is free, gets up and comes to the player's side.
+    /// </summary>
+    private void takeDisc()
+    {
+        if (seated || fireside || driving || alt || vehicle != null || hammock != null || surfing || volleying || dartsOn || gameState != "EXPLORE" || transitioning) return;
+        if (discAt != "bench" && discAt != "world") return;
+        bool fromBench = discAt == "bench";
+        // the dog will not play in the rain: it is keeping dry in the old house
+        if (fromBench && (dogRain || dog.sheltered || dog.state == "shelter"))
+        {
+            audio.error();
+            ui.toast(Loc.T("toast.disc_dog_rain"));
+            return;
+        }
+        if (stoneHeld) leaveSkimming(false);
+        setBinocView(false);
+        if (drawing) cancelDraw();
+        stopStandPet();
+        walkTo = null;
+        disc.take();
+        discAt = "hand";
+        // picked up before the dog got to it: it comes back to the player's side
+        if (dog.state == "chase") dog.handOver();
+        discHeld = true;
+        discWinding = false;
+        discCharge = 0;
+        discGrabT = -1;
+        showDiscOnBench();
+        detector.setActive(false);
+        dig.setActive(false);
+        view.setTool(17);
+        view.setDiscInHand(true);
+        view.setDiscWind(0);
+        ui.setTool(0);
+        ui.setBadgeText("🐾", Loc.T("tool.disc"));
+        audio.ui();
+        if (!fromBench) return;
+        if (state.data.discThrows == 0) ui.toast(Loc.Hint("toast.disc_how"));
+        // the dog has to be free to play: not off after a find
+        if (dog.state == "run" || dog.state == "find") ui.toast(Loc.T("toast.disc_dog_busy"));
+    }
+
+    /// <summary>E while playing: the game is over, the disc is back on the workbench (wherever it was) and the beach tool in hand.</summary>
+    private void stopDisc()
+    {
+        if (!discHeld) return;
+        leaveDisc(true);
+        audio.ui();
+    }
+
+    private double discLockToastAt = -1e9;
+
+    /// <summary>A tool key (or the wheel, or the tool bar) while playing with the disc: no tool till the game is stopped, and a word on how.</summary>
+    private void discToolsLocked()
+    {
+        audio.error();
+        double now = JS.Now();
+        if (now - discLockToastAt < 2500) return;
+        discLockToastAt = now;
+        ui.toast(Loc.Hint("toast.disc_tools_locked", Controls.KeyName(Act.Use2)));
+    }
+
+    /// <summary>F at the workbench with the disc in hand: it goes back where it lives, the beach tool comes back, and the dog goes back to its spot.</summary>
+    private void putDiscBack()
+    {
+        if (!discHeld || discAt != "hand") return;
+        leaveDisc(true);
+        audio.ui();
+    }
+
+    /// <summary>
+    /// Done with the disc: wherever it is (in the hand, in the air, out on the sand or in the dog's mouth) it is back on the
+    /// workbench, so it can never be left lying somewhere and lost, and the dog goes back to its spot. `restore` puts the beach
+    /// tool back in view.
+    /// </summary>
+    private void leaveDisc(bool restore)
+    {
+        if (!discHeld) return;
+        discHeld = false;
+        cancelDiscWind();
+        stopFetch();
+        disc.take();
+        discAt = "bench";
+        showDiscOnBench();
+        if (!restore) return;
+        view.setTool(tool);
+        ui.setTool(tool);
+        detector.setActive(tool == 1 && gameState == "EXPLORE");
+        dig.setActive(tool == 2 && gameState == "EXPLORE");
+    }
+
+    /// <summary>The dog stops playing and goes back to its spot (the disc, if it had it, is put back on the workbench by `leaveDisc`).</summary>
+    private void stopFetch()
+    {
+        discGrabT = -1;
+        discOfferT = 0;
+        if (dog.fetching) dog.endFetch();
+    }
+
+    private void cancelDiscWind()
+    {
+        discWinding = false;
+        discCharge = 0;
+        view.setDiscWind(0);
+        ui.setDraw(0);
+    }
+
+    /// <summary>Lets the disc go, along the look and from the hand, as hard as the wind-up was at that moment.</summary>
+    private void throwDiscNow()
+    {
+        double power = discCharge;
+        bool twitch = discWindT < 0.12;
+        cancelDiscWind();
+        // a twitch of the button is not a throw
+        if (!discHeld || discAt != "hand" || twitch) return;
+        camera.updateMatrixWorld(true);
+        var from = new THREE.Vector3();
+        view.discHand.getWorldPosition(from);
+        camera.getWorldDirection(aimDir);
+        view.throwDisc();
+        disc.release(from, aimDir.clone(), power);
+        discAt = "world";
+        discFlightT = 0;
+        discLeapt = false;
+        discShowT = 0;
+        state.data.discThrows++;
+        rumble("disc", 0.03, 0.06 + 0.08 * power, 0.1);
+    }
+
+    /// <summary>
+    /// Each frame: the wind-up, the disc in flight, and the dog's part. Going off to do something else (the camp's pages, the
+    /// cart, the boat, a dive) puts the disc away; so does the rain, which sends the dog off to the old house.
+    /// </summary>
+    private void updateDisc(double dt)
+    {
+        if (discHeld && (gameState != "EXPLORE" || driving || vehicle != null || alt || seated || hammock != null || fireside || surfing || volleying || dartsOn || opening != null))
+            leaveDisc(false);
+        if (discHeld && dogRain && !transitioning)
+        {
+            ui.toast(Loc.T("toast.disc_rain_stop"));
+            leaveDisc(true);
+        }
+        if (discWinding)
+        {
+            discWindT += dt;
+            discCharge = windCharge(discWindT);
+            view.setDiscWind(discCharge);
+            ui.setDraw(Math.Max(0.02, discCharge));
+        }
+        disc.update(dt);
+        if (disc.flying) discFlightT += dt;
+        discShowT = Math.Max(0, discShowT - dt);
+        steerDog(dt);
+    }
+
+    /// <summary>
+    /// The dog's game with the disc. While the player has it, the dog (when it is free) stays at their side, a step ahead on the
+    /// right, and drops into a play bow while they wind up. Once it is thrown the dog runs for where it will come down; as it
+    /// comes in overhead it jumps and takes it out of the air, or it picks it up off the sand where it landed (or where the
+    /// waves have washed it in), trots back, sits in front of the player holding it up, and the disc is in their hand again.
+    /// </summary>
+    private void steerDog(double dt)
+    {
+        bool play = discHeld;
+        if (!play)
+        {
+            stopFetch();
+            return;
+        }
+        if (!dog.fetching)
+        {
+            // it joins in when it is free: at its spot, or on its way back to it
+            if (dog.state != "rest" && dog.state != "return") return;
+            dog.startHeel();
+        }
+        double fx = -Math.Sin(player.yaw), fz = -Math.Cos(player.yaw);
+        double rx = Math.Cos(player.yaw), rz = -Math.Sin(player.yaw);
+        dog.mouth(dogMouth);
+        switch (dog.state)
+        {
+            case "heel":
+                dog.eager = discWinding;
+                dog.fetchX = player.x + rx * 1.25 + fx * 0.5;
+                dog.fetchZ = player.z + rz * 1.25 + fz * 0.5;
+                // the disc is out: after it
+                if (discAt == "world")
+                {
+                    dog.chase();
+                    discChaseT = 0;
+                    discGrabT = -1;
+                }
+                break;
+            case "chase":
+            {
+                discChaseT += dt;
+                if (discAt != "world")
+                {
+                    dog.handOver();
+                    break;
+                }
+                // the mouth is ahead of the body: the body stops short of the spot, on the dog's side of it
+                void runTo(double gx, double gz)
+                {
+                    double ax = dog.x - gx, az = dog.z - gz, al = JS.Hypot(ax, az);
+                    double back = Math.Min(0.8, al);
+                    dog.fetchX = gx + (al > 1e-3 ? ax / al : 0) * back;
+                    dog.fetchZ = gz + (al > 1e-3 ? az / al : 0) * back;
+                    dog.fetchFaceX = disc.x;
+                    dog.fetchFaceZ = disc.z;
+                }
+                if (disc.flying)
+                {
+                    // for where it will be at about the height of its head as it comes down (or where it lands)
+                    disc.predict(0.95, out double tx, out double tz, out _);
+                    runTo(tx, tz);
+                    double h = disc.height;
+                    double hd = JS.Hypot(disc.x - dogMouth.x, disc.z - dogMouth.z);
+                    double d3 = Math.Sqrt(hd * hd + (disc.y - dogMouth.y) * (disc.y - dogMouth.y));
+                    // coming in overhead: a leap for it, timed to meet it at the top (once it is well away from the hand)
+                    bool away = discFlightT > 0.4 && JS.Hypot(disc.x - player.x, disc.z - player.z) > 2.5;
+                    // (only as it comes down, and only once: running along under a disc still high in the air, it kept hopping)
+                    if (away && !discLeapt && disc.falling && h > 0.8 && h < 2.3 && hd < 0.5 + disc.speed * 0.25)
+                    {
+                        discLeapt = true;
+                        dog.jump(Math.Max(0.18, Math.Min(0.9, h - 0.72)));
+                    }
+                    if (away && d3 < 0.5) catchDisc(true);
+                }
+                else
+                {
+                    // on the sand, or washing in: over to it, and a dip of the head to take it
+                    runTo(disc.x, disc.z);
+                    double hd = JS.Hypot(disc.x - dogMouth.x, disc.z - dogMouth.z);
+                    if (discGrabT < 0 && disc.lying && hd < 0.4)
+                    {
+                        dog.grab();
+                        discGrabT = 0.28;
+                    }
+                    else if (discGrabT >= 0)
+                    {
+                        discGrabT -= dt;
+                        if (discGrabT < 0) catchDisc(false);
+                    }
+                }
+                // one it cannot get to (over a net, say): it gives up and comes back, and the player fetches it
+                if (dog.state == "chase" && discChaseT > 16) dog.handOver();
+                break;
+            }
+            case "bring":
+            {
+                // to a step in front of the player, then it sits and holds it up, and a moment later it is in their hand
+                dog.fetchX = player.x + fx * 1.15 + rx * 0.2;
+                dog.fetchZ = player.z + fz * 1.15 + rz * 0.2;
+                bool there = JS.Hypot(dog.x - dog.fetchX, dog.z - dog.fetchZ) < 0.35 || JS.Hypot(dog.x - player.x, dog.z - player.z) < 1.3;
+                discOfferT = there ? discOfferT + dt : 0;
+                if (discOfferT > 0.55) handDiscOver();
+                break;
+            }
+        }
+    }
+
+    /// <summary>The dog has the disc: out of the air (`air`), or off the sand. Catches in the air in a row are counted.</summary>
+    private void catchDisc(bool air)
+    {
+        disc.take();
+        discAt = "dog";
+        discGrabT = -1;
+        discOfferT = 0;
+        dog.bring();
+        audio.disc("catch");
+        var d = state.data;
+        if (air)
+        {
+            d.discCatches++;
+            discRun++;
+            d.discBestRun = Math.Max(d.discBestRun, discRun);
+            if (d.discCatches == 1) ui.toast(Loc.T("toast.disc_first_catch"));
+            audio.yip();
+            rumble("disc catch", 0.05, 0.05, 0.12);
+        }
+        else discRun = 0;
+        discShowAir = air;
+        discShowT = 2.4;
+        state.emit();
+    }
+
+    /// <summary>The dog sits in front of the player holding the disc up: it is in their hand again, ready for the next throw.</summary>
+    private void handDiscOver()
+    {
+        dog.handOver();
+        discAt = "hand";
+        discOfferT = 0;
+        view.setDiscInHand(true);
+        audio.ui();
+    }
+
+    /// <summary>
+    /// For the -autoshot-disc test. "own" puts the disc in the camper's shop's list of things bought (it lies on the workbench);
+    /// "bench" stands beside the workbench looking at it; "take" picks it up (as F does); "stand:x:z:yaw" puts the player there
+    /// (z from the camp's middle); "throw:power:pitch" throws it that hard, looking that far up; "back" puts it back on the
+    /// workbench. Returns what is going on.
+    /// </summary>
+    internal string smokeTestDisc(string what = "")
+    {
+        var a = what.Split(':');
+        var ci = System.Globalization.CultureInfo.InvariantCulture;
+        double num(int i) => double.Parse(a[i], ci);
+        switch (a[0])
+        {
+            case "own":
+                state.data.ownsDisc = true;
+                state.emit();
+                break;
+            case "bench":
+            {
+                var at = camp.discOnBench(new THREE.Vector3());
+                double sx = at.x - 1.3, sz = at.z + 0.9;
+                smokeTestStandAt(sx, sz, Math.Atan2(-(at.x - sx), -(at.z - sz)), -0.45);
+                break;
+            }
+            case "take": takeDisc(); break;
+            case "stand":
+                smokeTestStandAt(num(1), CAMP_Z + num(2), num(3), -0.05);
+                break;
+            case "throw":
+                player.pitch = num(2);
+                discCharge = num(1);
+                discWindT = 1;
+                discWinding = true;
+                // the camera follows the look before the disc goes, as it would have over the wind-up
+                camera.rotation.set(player.pitch, player.yaw, 0);
+                camera.updateMatrixWorld(true);
+                throwDiscNow();
+                break;
+            case "back": putDiscBack(); break;
+            // a tool key (refused while playing) and E (stops playing)
+            case "slot": onKey(Controls.Default("Digit" + a[1])); break;
+            case "wheel": onWheel(1); break;
+            case "stop": onKey(Controls.Default("KeyE")); break;
+            case "rain": state.data.lighting = a[1] == "on" ? "rain" : "cycle"; break;
+        }
+        return $"disc {discAt}, {disc.describe()}; held {discHeld}; rain {dogRain}; dog {dog.state} at {dog.x:0.0}, {dog.z - CAMP_Z:0.0} (camp z), carrying {dog.carrying}, leaps {dog.jumps}, {JS.Hypot(dog.x - player.x, dog.z - player.z):0.0} m from the player; player at {player.x:0.0}, {player.z - CAMP_Z:0.0}; throws {state.data.discThrows}, catches {state.data.discCatches}, best run {state.data.discBestRun}; counter '{ui.ScoreNow}'; hint '{ui.HintNow}'; prompt '{interaction?.label ?? "none"}'";
+    }
+
     /// <summary>The counter over the view: the skips of the stone out on the water (or the last one), or the ride on a wave.</summary>
     private void updateScore()
     {
@@ -3909,6 +4392,13 @@ public class Game
         if (surfing && gameState == "EXPLORE")
         {
             ui.setScore(surfScore(out string sub), sub);
+            return;
+        }
+        if (gameState == "EXPLORE" && discShowT > 0)
+        {
+            var dd = state.data;
+            ui.setScore(discShowAir ? Loc.T("score.disc_air") : Loc.T("score.disc_fetch"),
+                discShowAir && discRun > 1 ? Loc.F("score.disc_run", discRun, dd.discBestRun) : Loc.F("score.disc_catches", dd.discCatches));
             return;
         }
         if (gameState == "EXPLORE" && (skim.flying || skimShowT > 0))
@@ -3977,6 +4467,7 @@ public class Game
         if (gameState == "INSPECT" || transitioning) return;
         if (gameState == "CAMP") closeCamp();
         if (stoneHeld) leaveSkimming(false);
+        if (discHeld) leaveDisc(false);
         tool = n;
         setBinocView(false);
         view.setTool(n);
@@ -4276,7 +4767,8 @@ public class Game
         view.doSwing();
         audio.crunch();
         rumble("scoop", 0.16, 0.06, 0.09);
-        var fresh = spawner.checkReveals();
+        // a find a little to the side of the scoop (just past its edge, even) comes up in the middle of the hole once it is deep enough
+        var fresh = spawner.checkReveals(hit.x, hit.z, state.digRadius + 0.35);
         grass.trimDug();
         if (fresh.Count > 0) rumble("find revealed", 0.1, 0.28, 0.18);
         foreach (var it in fresh)
@@ -4780,6 +5272,11 @@ public class Game
         if (kind == "coffee")
         {
             drinkCoffee();
+            return;
+        }
+        if (kind == "disc")
+        {
+            takeDisc();
             return;
         }
         if (kind == "seat0" || kind == "seat1")
@@ -6838,7 +7335,7 @@ public class Game
     // ---------------------------------------------------------------- golf cart
 
     /// <summary>Keeps a round vehicle out of palms, camp props, the fire and the sea.</summary>
-    private Resolved resolveCart(double x, double z, double radius)
+    private Resolved resolveCart(double x, double z, double radius, double maxZ = SHORE_Z - 4)
     {
         bool hit = false;
         void push(double cx, double cz, double r)
@@ -6857,7 +7354,7 @@ public class Game
         foreach (var o in camp.obstacles) push(o.x, o.z, o.r + radius * 0.7);
         foreach (var o in oldHouse.cartSolids) push(o.x, o.z, o.r + radius * 0.7);
         push(0, CAMP_Z, 1.6 + radius * 0.6);
-        double nx = x, nz = Math.Min(SHORE_Z - 4, z);
+        double nx = x, nz = Math.Min(maxZ, z);
         scenery.keepOnLand(ref nx, ref nz, radius);
         if (nx != x || nz != z) hit = true;
         return new Resolved { x = nx, z = nz, hit = hit };
@@ -7589,6 +8086,8 @@ public class Game
             ui.toast(Loc.T("toast.fire_rain"));
             return;
         }
+        // the disc goes back on the workbench, so the dog is free to come and lie by the fire
+        leaveDisc(false);
         setBinocView(false);
         if (drawing) cancelDraw();
         walkTo = null;
@@ -8271,7 +8770,7 @@ public class Game
             standPetAge = -1;
             petReach = petRub = 0;
             // the tool comes back into the hand (unless something else has taken over the view since)
-            if (!fireside && !seated && !surfing && !volleying && !dartsOn && !stoneHeld && !driving && !alt && hammock == null)
+            if (!fireside && !seated && !surfing && !volleying && !dartsOn && !stoneHeld && !discHeld && !driving && !alt && hammock == null)
             {
                 view.setTool(tool);
                 detector.setActive(tool == 1);
@@ -8333,7 +8832,7 @@ public class Game
     {
         { "fire", 3.2 }, { "bin", 2.4 }, { "board", 2.8 }, { "bench", 2.4 }, { "lantern", 2.2 }, { "camper", 3.6 },
         { "radio", 2.6 }, { "coffee", 2.2 }, { "book", 2.6 }, { "post", 2.6 }, { "hammock", 2.8 }, { "sign", 2.6 }, { "photos", 2.8 }, { "aquarium", 2.8 },
-        { "surf", 2.6 }, { "seat0", 2.0 }, { "seat1", 2.0 }, { "darts", 2.8 },
+        { "surf", 2.6 }, { "seat0", 2.0 }, { "seat1", 2.0 }, { "darts", 2.8 }, { "disc", 2.4 },
     };
 
     /// <summary>whether it is raining hard enough for the dog to keep to the old house (with some give, so it does not dither)</summary>
@@ -8513,7 +9012,7 @@ public class Game
                 // the radio sits on the workbench, so it wins ties when you stand right next to it; the stumps stand in front of
                 // the fire, so they win over it when you walk up to one
                 double? aimVal = score < 1 ? aim(tmpPos.x, tmpPos.y, tmpPos.z, Math.Max(0.7, reach[kind] * 0.4)) : null;
-                double rank = (kind == "radio" || kind == "coffee" || kind == "book" || kind == "post" || kind == "seat0" || kind == "seat1" ? score * 0.6 : score) * (aimVal ?? 0);
+                double rank = (kind == "radio" || kind == "coffee" || kind == "book" || kind == "post" || kind == "seat0" || kind == "seat1" || kind == "disc" ? score * 0.6 : score) * (aimVal ?? 0);
                 if (aimVal != null && rank < best)
                 {
                     best = rank;
@@ -8581,7 +9080,7 @@ public class Game
         }
         {
             double score = JS.Hypot(player.x - dog.x, player.z - dog.z) / 2.8;
-            double? aimVal = (!dog.away || dog.sheltered) && score < 1 ? aim(dog.x, dog.group.position.y + 0.4, dog.z, 0.8) : null;
+            double? aimVal = (!dog.away || dog.sheltered) && !discHeld && score < 1 ? aim(dog.x, dog.group.position.y + 0.4, dog.z, 0.8) : null;
             if (aimVal != null && score * 0.8 * aimVal.Value < best)
             {
                 best = score * 0.8 * aimVal.Value;
@@ -8670,7 +9169,30 @@ public class Game
                     : new Interaction { label = Loc.T("prompt.clean_find"), run = () => enterInspect(itemCopy) };
             }
         }
-        if (!stoneReady && !skim.flying)
+        if (discHeld && discAt == "hand")
+        {
+            // back on the workbench, from beside it
+            camp.discOnBench(tmpPos);
+            double score = JS.Hypot(player.x - tmpPos.x, player.z - tmpPos.z) / CAMP_REACH["disc"];
+            if (score < 1 && score * 0.5 < best)
+            {
+                best = score * 0.5;
+                interaction = new Interaction { label = Loc.T("prompt.disc_back"), run = () => putDiscBack() };
+                interaction2 = null;
+            }
+        }
+        if (discAt == "world" && !disc.flying)
+        {
+            // lying on the sand (or washing in at the water's edge): it counts even when not looked at, a little less than when it is
+            double score = JS.Hypot(player.x - disc.x, player.z - disc.z) / FlyingDisc.REACH;
+            double aimK = score < 1 ? aim(disc.x, disc.y, disc.z, 0.8) ?? 1.6 : 9;
+            if (score < 1 && score * 0.6 * aimK < best)
+            {
+                best = score * 0.6 * aimK;
+                interaction = new Interaction { label = Loc.T("prompt.disc_pick"), run = () => takeDisc() };
+            }
+        }
+        if (!stoneReady && !skim.flying && !discHeld)
         {
             int pi = skim.nearestPile(player.x, player.z);
             if (pi >= 0)
@@ -8686,7 +9208,7 @@ public class Game
                 }
             }
         }
-        if (!stoneHeld && Volleyball.onCourt(player.x, player.z, 2.5) && 0.4 < best)
+        if (!stoneHeld && !discHeld && Volleyball.onCourt(player.x, player.z, 2.5) && 0.4 < best)
         {
             best = 0.4;
             interaction = new Interaction { label = Loc.T("prompt.volley"), run = () => startVolley() };
@@ -8706,7 +9228,7 @@ public class Game
                     },
                 };
         }
-        if (interaction == null && !stoneHeld && canDive())
+        if (interaction == null && !stoneHeld && !discHeld && canDive())
         {
             interaction = new Interaction { label = state.data.ownsDiveGear ? Loc.T("prompt.dive") : Loc.T("prompt.dive_needs_gear"), run = () => enterDive() };
         }
@@ -8735,6 +9257,7 @@ public class Game
             case "sign": return Loc.T("camp.prompt.sign");
             case "surf": return Loc.T("camp.prompt.surf");
             case "darts": return Loc.T("camp.prompt.darts");
+            case "disc": return Loc.T("camp.prompt.disc");
             case "post": return (state.data.unreadLetters?.Count ?? 0) > 0 ? Loc.F("camp.prompt.post_new", state.data.unreadLetters.Count) : Loc.T("camp.prompt.post");
             case "book": return (state.data.unreadPages?.Count ?? 0) > 0 ? Loc.F("camp.prompt.book_new", state.data.unreadPages.Count) : Loc.T("camp.prompt.book");
             default: return null;
@@ -9018,6 +9541,18 @@ public class Game
                 : volley.phase == "over" ? Loc.Hint("hint.volley_over", kUse, kUse2)
                 : Loc.Hint("hint.volley", kFwd, kLeft, kBack, kRight, kUse, kUse2));
             ui.setCrosshair(false);
+            return;
+        }
+        if (discHeld && gameState == "EXPLORE")
+        {
+            ui.setBinoculars(false, "", "");
+            ui.setHint(discWinding ? Loc.Hint("hint.skim_wind")
+                : discAt == "hand" ? Loc.Hint("hint.disc_ready", kUse2)
+                : discAt == "dog" ? Loc.Hint("hint.disc_bring", kUse2)
+                : disc.flying ? Loc.Hint("hint.disc_fly", kUse2)
+                : dog.state == "chase" ? Loc.Hint("hint.disc_chase", kUse2)
+                : Loc.Hint("hint.disc_pick", kUse, kUse2));
+            ui.setCrosshair(discAt == "hand");
             return;
         }
         if (stoneHeld && gameState == "EXPLORE")
@@ -9312,6 +9847,7 @@ public class Game
                 ui.toast("📬 " + Loc.F("toast.letter_arrived", from));
             }
         }
+        updateDisc(dt);
         if (!alt) using (NativeRender.FrameStats.Time("dog")) updateDog(dt, t);
         if (gameState != "EXPLORE") ui.setPrompt(null);
         audio.detectorEnabled = false;

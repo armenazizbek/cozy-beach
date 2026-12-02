@@ -890,6 +890,8 @@ public class CampModal
             this.state.data.ownsNet, Catches.NET_COST, () => this.state.buyNet(), Loc.T("shop.net.bought"));
         var kiteCell = gearCell("kite", Loc.T("shop.kite.name"), Loc.T("shop.kite.desc"),
             this.state.data.ownsKite, KITE_COST, () => this.state.buyKite(), Loc.T("shop.kite.bought"));
+        var discCell = gearCell("disc", Loc.T("shop.disc.name"), Loc.Hint("shop.disc.desc"),
+            this.state.data.ownsDisc, DISC_COST, () => this.state.buyDisc(), Loc.T("shop.disc.bought"));
         var boneCell = new UiNode("div");
         boneCell.ClassName = "ucell";
         var boneName = new UiNode("b");
@@ -921,7 +923,7 @@ public class CampModal
         this.pictured(diveCell, "dive");
         this.pictured(boneCell, "bone");
         this.pictured(cell, "gun");
-        fun.Add(fh, keyCell, boatCell, bowCell, flagCell, bucketCell, kiteCell, rodCell, diveCell, netCell);
+        fun.Add(fh, keyCell, boatCell, bowCell, flagCell, bucketCell, kiteCell, discCell, rodCell, diveCell, netCell);
         foreach (var dc in decorCells) fun.Add(dc);
         fun.Add(boneCell, cell);
         this.body.Add(fun);

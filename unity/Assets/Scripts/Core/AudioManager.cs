@@ -563,6 +563,31 @@ public class AudioManager
         }
     }
 
+    /// <summary>
+    /// The flying disc: the whoosh as it leaves the hand, it coming down on the sand or into the sea (`k` how hard), and the
+    /// dog's jaws snapping shut on it.
+    /// </summary>
+    public void disc(string what, double k = 1)
+    {
+        switch (what)
+        {
+            case "throw":
+                noise(0.22, 0.05 + 0.04 * k, Filter.Bandpass, 700, 1.1, 0, 1500);
+                break;
+            case "sand":
+                noise(0.1, 0.04 + 0.08 * k, Filter.Lowpass, 600, 0.8, 0, 300);
+                tone(120, 0.06, Wave.Sine, 0.05 + 0.05 * k, 0, 80);
+                break;
+            case "splash":
+                noise(0.25, 0.06 + 0.08 * k, Filter.Bandpass, 1100, 0.9, 0, 500);
+                break;
+            case "catch":
+                tone(260, 0.05, Wave.Triangle, 0.09, 0, 200);
+                noise(0.04, 0.09, Filter.Bandpass, 1800, 1.4);
+                break;
+        }
+    }
+
     /// <summary>Darts: one leaving the hand, sticking in the board with a thunk, hitting the wooden backboard, and dropping into the sand.</summary>
     public void darts(string what)
     {
