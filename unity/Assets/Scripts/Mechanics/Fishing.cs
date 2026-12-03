@@ -163,9 +163,14 @@ public class Fishing
             var (root, _) = makeFish(s);
             int i = inBucket.Count;
             root.scale.setScalar(0.3);
-            root.position.copy(Pier.BUCKET).add(tmp.set(Math.Cos(i * 1.9) * 0.07, 0.2, Math.Sin(i * 1.9) * 0.07));
-            // nose down, leaning on the rim
-            root.rotation.set(Math.PI / 2 + 0.25, i * 1.9, 0);
+            double a = i * 1.9;
+            root.position.copy(Pier.BUCKET).add(tmp.set(Math.Cos(a) * 0.08, 0.2, Math.Sin(a) * 0.08));
+            // nose down, the tail leaning out toward the rim it sits beside. The tilt comes first and the turn about the
+            // upright after it (YXZ): in the default order the turn came first and the tilt then laid every fish but the
+            // first on its side, sunk under the water with an eye and a fin through the surface and its nose through the pail.
+            // A quarter roll about its length turns its flank to the middle, so the fins of the fish beside it don't cross it.
+            root.rotation.order = "YXZ";
+            root.rotation.set(Math.PI / 2 + 0.25, Math.PI / 2 - a, Math.PI / 2);
             group.add(root);
             inBucket.Add(root);
         }

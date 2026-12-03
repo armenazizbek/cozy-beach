@@ -165,10 +165,25 @@ public class Pier
         pailFloor.position.set(BUCKET.x, BUCKET.y + 0.01, BUCKET.z);
         var pailWater = new THREE.Mesh(new THREE.CylinderGeometry(0.175, 0.175, 0.01, 16), water);
         pailWater.position.set(BUCKET.x, BUCKET.y + 0.24, BUCKET.z);
-        var handle = new THREE.Mesh(new THREE.TorusGeometry(0.19, 0.008, 5, 16, Math.PI), iron);
-        handle.position.set(BUCKET.x, BUCKET.y + 0.32, BUCKET.z);
-        handle.rotation.set(0.5, 0.4, 0);
-        group.add(pail, pailFloor, pailWater, handle);
+        // a rolled lip round the top, so the rim is not a paper-thin edge
+        var lip = new THREE.Mesh(new THREE.TorusGeometry(0.19, 0.009, 5, 16), iron);
+        lip.position.set(BUCKET.x, BUCKET.y + 0.32, BUCKET.z);
+        lip.rotation.x = Math.PI / 2;
+        // the handle hangs from two lugs on opposite sides of the rim, tipped back. Tipped about the line between its ends and
+        // then turned (YXZ), so both ends stay on the lugs: turned first, the tip lifted one end off the rim and sank the
+        // other into the water.
+        const double handleYaw = 0.4;
+        var handle = new THREE.Mesh(new THREE.TorusGeometry(0.2, 0.008, 5, 16, Math.PI), iron);
+        handle.position.set(BUCKET.x, BUCKET.y + 0.3, BUCKET.z);
+        handle.rotation.order = "YXZ";
+        handle.rotation.set(0.5, handleYaw, 0);
+        group.add(pail, pailFloor, pailWater, lip, handle);
+        foreach (var side in new[] { -1, 1 })
+        {
+            var lug = box(0.014, 0.05, 0.035, iron, BUCKET.x + side * 0.195 * Math.Cos(handleYaw), BUCKET.y + 0.295, BUCKET.z - side * 0.195 * Math.Sin(handleYaw));
+            lug.rotation.y = handleYaw;
+            group.add(lug);
+        }
 
         // everything here stands still, so pieces of the same wood become one mesh each
         Merge.mergeStatic(group);

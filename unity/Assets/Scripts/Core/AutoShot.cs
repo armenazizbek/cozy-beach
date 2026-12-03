@@ -2017,6 +2017,12 @@ public class AutoShot : MonoBehaviour
             game.smokeTestLook(Math.PI - 0.9, -0.8);
             yield return Wait(1.5f);
             yield return Shot("7-fish-4-bucket.png");
+            // the catch in the pail, close up: a narrow view from the same seat
+            game.smokeTestLook(Math.PI - 0.9, -0.6);
+            game.smokeFov = 18;
+            yield return Wait(1.2f);
+            yield return Shot("7-fish-5-bucket-close.png");
+            game.smokeFov = 0;
             game.smokeTestStand();
             yield return Wait(1);
             Debug.Log("[AutoShot] stood up: " + game.smokeTestWhere());

@@ -120,7 +120,9 @@ public class Game
     private double lookOffset = 0;
     private double dustTimer = 0;
     /// <summary>the view angle when nothing zooms or widens it; the player sets it in Settings</summary>
-    private double baseFov => Math.Max(GameSettings.FOV_MIN, Math.Min(GameSettings.FOV_MAX, settings.fov));
+    private double baseFov => smokeFov > 0 ? smokeFov : Math.Max(GameSettings.FOV_MIN, Math.Min(GameSettings.FOV_MAX, settings.fov));
+    /// <summary>For autoshot close-ups only: a view angle past the settings' range; 0 leaves the setting in charge.</summary>
+    internal double smokeFov;
     private Waypoint waypoint = null;
     private THREE.Mesh beam;
     public Ecology ecology;
