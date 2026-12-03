@@ -127,6 +127,9 @@ Add `-autoshot-dog` to photograph the dog at camp in the morning and at noon (`5
 hidden: from about where a new game begins and from its side while it lies by the fire, then close and face to face once it
 has sat up for the player. For judging its look.
 
+Add `-autoshot-glow` to photograph the camp at noon and at night with the colour grade and glow off and on, on the
+handheld preset and on high (`52-glow-<preset>-h<hour>-<off|on>.png`), timing three seconds of each: the log gives what they cost.
+
 Add `-autoshot-holes` to dig three deep holes (up the beach, on the wet sand, at the water's edge) and park the golf cart
 across one: no hole may show water, and the log says how far the cart sits below flat sand.
 

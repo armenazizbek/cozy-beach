@@ -91,6 +91,10 @@ namespace NativeRender
             // posts and palms, bright edges in the shading) are smoothed over the finished picture by SMAA. Not on low or
             // the Deck, where the extra full-screen pass costs more than it gives.
             EdgeSmoothing = q == "high" ? AntialiasingQuality.High : q == "medium" ? AntialiasingQuality.Medium : (AntialiasingQuality?)null;
+            // the colour grade and the glow: not on low; a cheaper glow on the Deck and medium
+            Grade = q != "low";
+            cheapGlow = q == "handheld" || q == "medium";
+            ApplyGlow();
             SetSoftShadowQuality(a, softQuality);
             SetShadowDistance(reach);
             if (a.msaaSampleCount != msaa) a.msaaSampleCount = msaa;
@@ -132,6 +136,72 @@ namespace NativeRender
         public static AntialiasingQuality? EdgeSmoothing = AntialiasingQuality.High;
 
         /// <summary>
+        /// The colour grade and the soft glow round the brightest things (fire, lamps, lit windows, the sun on the water), on
+        /// every preset but low (SetQuality). A light touch: a little more contrast and colour, a touch warmer, shadows a
+        /// little cool and highlights a little warm. The glow is for dusk and night only (SetGlowMood).
+        /// </summary>
+        public static bool Grade = true;
+        private static Volume gradeVolume;
+        private static Bloom bloom;
+        /// <summary>the glow at a quarter of the screen's size, with fewer steps (the Deck, medium)</summary>
+        private static bool cheapGlow;
+        private static float glowNight;
+
+        private static void EnsureGrade()
+        {
+            if (gradeVolume != null) return;
+            var go = new GameObject("Colour grade and glow");
+            UnityEngine.Object.DontDestroyOnLoad(go);
+            gradeVolume = go.AddComponent<Volume>();
+            gradeVolume.isGlobal = true;
+            var p = ScriptableObject.CreateInstance<VolumeProfile>();
+            var adjust = p.Add<ColorAdjustments>(true);
+            adjust.contrast.Override(6f);
+            adjust.saturation.Override(8f);
+            p.Add<WhiteBalance>(true).temperature.Override(2f);
+            var tone = p.Add<SplitToning>(true);
+            tone.shadows.Override(new UnityEngine.Color(0.45f, 0.5f, 0.62f));
+            tone.highlights.Override(new UnityEngine.Color(0.56f, 0.53f, 0.49f));
+            bloom = p.Add<Bloom>(true);
+            bloom.scatter.Override(0.65f);
+            bloom.tint.Override(new UnityEngine.Color(1f, 0.93f, 0.82f));
+            bloom.highQualityFiltering.Override(false);
+            bloom.threshold.Override(0.95f);
+            bloom.intensity.Override(0f);
+            bloom.downscale.Override(BloomDownscaleMode.Half);
+            bloom.maxIterations.Override(6);
+            gradeVolume.sharedProfile = p;
+            ApplyGlow();
+        }
+
+        /// <summary>The colour grade and glow on or off whatever the preset (for the -autoshot-glow test, which times both).</summary>
+        public static void SetGrade(bool on)
+        {
+            Grade = on;
+            ApplyGlow();
+        }
+
+        /// <summary>0 by day, 1 at night: the glow is a night thing (by day the white sand is as bright as the lights), starting lower as it grows.</summary>
+        public static void SetGlowMood(double night)
+        {
+            float n = Mathf.Clamp01((float)night);
+            if (Mathf.Abs(n - glowNight) < 0.002f) return;
+            glowNight = n;
+            ApplyGlow();
+        }
+
+        private static void ApplyGlow()
+        {
+            if (bloom == null) return;
+            gradeVolume.enabled = Grade;
+            bloom.threshold.value = Mathf.Lerp(0.95f, 0.72f, glowNight);
+            // by day the white sand is as bright as any lamp, so there is no glow: it would only haze the sand
+            bloom.intensity.value = Mathf.Lerp(0f, 0.65f, glowNight * glowNight);
+            bloom.downscale.value = cheapGlow ? BloomDownscaleMode.Quarter : BloomDownscaleMode.Half;
+            bloom.maxIterations.value = cheapGlow ? 4 : 6;
+        }
+
+        /// <summary>
         /// Turns SMAA on or off for a camera. A camera that draws a picture of its own on the screen gets it; one stacked
         /// over another is smoothed with the picture underneath (URP takes the stack's smoothing from its base camera).
         /// </summary>
@@ -143,8 +213,10 @@ namespace NativeRender
             var mode = on ? AntialiasingMode.SubpixelMorphologicalAntiAliasing : AntialiasingMode.None;
             if (data.antialiasing != mode) data.antialiasing = mode;
             if (on && data.antialiasingQuality != EdgeSmoothing.Value) data.antialiasingQuality = EdgeSmoothing.Value;
-            // URP runs its smoothing as part of the post-processing pass; nothing else is in it (the game has no Volume)
-            if (data.renderPostProcessing != on) data.renderPostProcessing = on;
+            // URP runs its smoothing in the post-processing pass, with the colour grade and the glow (the one Volume)
+            bool post = on || onScreen && Grade;
+            if (post && Grade) EnsureGrade();
+            if (data.renderPostProcessing != post) data.renderPostProcessing = post;
         }
 
         public static void SetupCamera(UnityEngine.Camera cam)

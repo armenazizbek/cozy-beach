@@ -481,5 +481,7 @@ public class Sky
             env = 1;
         }
         scene.environmentIntensity = envFull * env;
+        // the soft glow round the lights grows as the stars come out
+        NativeRender.UrpSettings.SetGlowMood(starAmount);
     }
 }

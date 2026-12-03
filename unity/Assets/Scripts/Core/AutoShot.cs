@@ -524,6 +524,34 @@ public class AutoShot : MonoBehaviour
             yield break;
         }
 
+        // -autoshot-glow: the colour grade and the glow off and on, at noon and at night, on the Deck's preset and on high: a
+        // picture of each and three seconds timed, so the log says what they cost. HUD hidden. Then quit
+        if (Array.IndexOf(args, "-autoshot-glow") >= 0)
+        {
+            var ui = UiRoot.Root;
+            if (ui != null) ui.style.display = UnityEngine.UIElements.DisplayStyle.None;
+            foreach (var q in new[] { "handheld", "high" })
+            {
+                NativeRender.UrpSettings.SetQuality(q);
+                foreach (double hour in new[] { 0.28, 0.78 })
+                {
+                    foreach (bool on in new[] { false, true })
+                    {
+                        NativeRender.UrpSettings.SetGrade(on);
+                        game.smokeTestHour(hour, 0, Beach.CAMP_Z + 9, 0, -0.12);
+                        yield return Wait(1.5f);
+                        string name = $"glow {q} h{hour:0.00} {(on ? "on" : "off")}";
+                        yield return Measure(name);
+                        yield return Shot($"52-glow-{q}-h{hour:0.00}-{(on ? "on" : "off")}.png");
+                    }
+                }
+            }
+            if (ui != null) ui.style.display = UnityEngine.UIElements.DisplayStyle.Flex;
+            game.smokeHour = null;
+            Quit(0);
+            yield break;
+        }
+
         // -autoshot-dog: the dog at camp from four places, in the morning and at noon, with the HUD hidden: from about where
         // a new game begins and from its open side while it lies by the fire, then close and face to face once it has sat up
         // for the player. Then quit

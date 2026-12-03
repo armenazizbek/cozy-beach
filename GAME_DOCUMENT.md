@@ -96,6 +96,7 @@ A large procedural beach (140 m wide) with dunes behind, wet sand and shoreline 
 - Mornings are misty: a soft blue sky over a cream haze, with a warm apricot glow low over the sea and the far mountains fading into the haze. The glow comes up before dawn and is gone by noon.
 - The far mountains take the colours of the sky at every hour: soft blue in the morning, mauve at sunset, dark blue at night.
 - Nights are dark blue and moonlit, with a deep blue sky, so the campfire, lanterns and lit windows stand out. Underwater and in the stone room under the dunes the light stays as it was.
+- A light colour grade over everything (a little more contrast and colour, slightly cool shadows and warm highlights), and from dusk a soft glow round the campfire, lamps, lit windows and the lighthouse. Off on the Low graphics setting; a cheaper glow on the Steam Deck and Medium.
 - Fire and lantern light grow at night; camper windows glow.
 - The lantern (top gear tier) can freeze the sky at any time of day or let the cycle run.
 
