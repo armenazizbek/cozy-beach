@@ -6068,7 +6068,7 @@ public class Game
     {
         var st = settings;
         UiRoot.UiScale = Math.Max(1, Math.Min(1.5, st.uiScale));
-        audio.setVolumes(st.master, st.music, st.ambience);
+        audio.setVolumes(st.master, st.music, st.ambience, st.effects);
         if (!st.vibration) pad.stopRumble();
         NativeRender.UrpSettings.SetQuality(st.quality);
         ocean?.setReceiveShadow(st.quality != "handheld" && st.quality != "low");

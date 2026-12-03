@@ -14,7 +14,7 @@ public class AudioManager
     private bool muted = false;
     /// <summary>Whether N has muted the game (for the -autoshot-keys test).</summary>
     internal bool isMuted => muted;
-    private double masterVol = 1, musicScale = 1, ambScale = 1;
+    private double masterVol = 1, musicScale = 1, ambScale = 1, fxVol = 1;
     private double lastOcean = 0.06;
     private double rainLevel = 0;
     private double lastBrush = -1;
@@ -35,6 +35,7 @@ public class AudioManager
         host.owner = this;
         host.master.Set(muted ? 0 : 0.8 * masterVol, 0);
         host.ocean.Set(0.06 * ambScale, 0);
+        host.fxScale = (float)fxVol;
         startMusicSlots();
     }
 
@@ -258,10 +259,12 @@ public class AudioManager
         host?.ocean.Target(v * ambScale, 0.4);
     }
 
-    /// <summary>The three volume sliders from the settings screen, each 0..1.</summary>
-    public void setVolumes(double master, double music, double ambience)
+    /// <summary>The four volume sliders from the settings screen, each 0..1.</summary>
+    public void setVolumes(double master, double music, double ambience, double effects)
     {
         masterVol = master;
+        fxVol = effects;
+        if (host != null) host.fxScale = (float)effects;
         musicScale = music;
         ambScale = ambience;
         if (host == null) return;
@@ -853,6 +856,8 @@ internal class SynthHost : MonoBehaviour
         }
     }
 
+    /// <summary>the Effects slider, 0..1: the detector, digs, tools, engines, the dog and every other one-shot</summary>
+    internal volatile float fxScale = 1;
     internal readonly Smooth master = new Smooth(), ocean = new Smooth(), rain = new Smooth(), musicGain = new Smooth();
     internal readonly Smooth engGain = new Smooth(), engNoise = new Smooth(), engFreq1 = new Smooth(), engFreq2 = new Smooth();
     internal volatile bool engineRunning;
@@ -1007,7 +1012,8 @@ internal class SynthHost : MonoBehaviour
             if (rain.value > 1e-5 || rain.TargetValue > 0)
                 mix += rainLp.Process(rainHp.Process(noiseBuf[rainPos])) * rain.value;
             rainPos = (rainPos + 1) % noiseBuf.Length;
-            // the engine
+            // the engine and the one-shots are the effects, under their own slider
+            double fx = 0;
             if (engineRunning)
             {
                 engGain.value += (engGain.TargetValue - engGain.value) * egC;
@@ -1017,8 +1023,8 @@ internal class SynthHost : MonoBehaviour
                 engPhase1 = (engPhase1 + engFreq1.value / fs) % 1;
                 engPhase2 = (engPhase2 + engFreq2.value / fs) % 1;
                 double saw = 2 * engPhase1 - 1, sine = Math.Sin(2 * Math.PI * engPhase2);
-                mix += engLp.Process(saw + sine) * engGain.value;
-                mix += engBp.Process(noiseBuf[enginePos]) * engNoise.value;
+                fx += engLp.Process(saw + sine) * engGain.value;
+                fx += engBp.Process(noiseBuf[enginePos]) * engNoise.value;
                 enginePos = (enginePos + 1) % noiseBuf.Length;
             }
             // one-shots
@@ -1028,8 +1034,9 @@ internal class SynthHost : MonoBehaviour
                 if (f < v.start) continue;
                 if (f >= v.end) { voices.RemoveAt(k); continue; }
                 double lt = (f - v.start) / fs;
-                mix += VoiceSample(v, lt, fs, (i & 31) == 0);
+                fx += VoiceSample(v, lt, fs, (i & 31) == 0);
             }
+            mix += fx * fxScale;
             master.value += (master.TargetValue - master.value) * mCoef;
             float s = (float)(mix * master.value);
             for (int c = 0; c < channels; c++) data[i * channels + c] += s;

@@ -20,15 +20,15 @@ Tidefinder is a calm first-person PC game about a long beach, a metal detector a
 
 ## Where things stand
 
-- Steam achievements (67), cloud saves through files, store text and art are prepared. See `STEAM.md`, `steam/STORE_PAGE.md` and `steam/UPLOAD_CHECKLIST.md`.
-- Tested on a ROG Ally at 10 W: a flat 60 FPS with the cap on, before the loading screen was added. Shadows and Sharp picture on together fell a few FPS short.
-- The newest build still needs testing on the Ally.
+- 71 achievements in the game. Steam's side (the real App ID, achievements, store page and art) waits for the Steamworks account; see `STEAM.md`, `steam/STORE_PAGE.md` and `steam/UPLOAD_CHECKLIST.md`.
+- Tested on a real Steam Deck (2026-11-28): a steady 60 FPS everywhere. Graphics presets Low, Medium, High and Handheld (the Deck's), each with its own antialiasing and shadow detail; a light colour grade and a soft night glow on all but Low.
+- Also playable on keyboard and mouse or any controller, in 10 languages (the translations are AI-made and say so).
 
 ### Still to do
 
-- Play the full ending on the Ally, and confirm it stays smooth.
-- Make icons for the 34 achievements that have none yet (listed in `steam/UPLOAD_CHECKLIST.md`).
-- Consider an Antialiasing setting if the Ally needs more headroom.
+- Wire up the real Steam App ID once Steamworks approves the account (`SteamService.cs` uses the test app 480).
+- Retake the store screenshots, capsules and trailer from the polished build.
+- Play the whole game through by hand before the upload.
 - Polish the view from the cave mouth if it still looks flat.
 
 ## Decisions already made

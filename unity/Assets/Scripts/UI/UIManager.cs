@@ -583,6 +583,7 @@ public class UIManager
         "master" => s.master,
         "music" => s.music,
         "ambience" => s.ambience,
+        "effects" => s.effects,
         "sensitivity" => s.sensitivity,
         "vibrationSensitivity" => s.vibrationSensitivity,
         "fov" => s.fov,
@@ -597,6 +598,7 @@ public class UIManager
             case "master": s.master = v; break;
             case "music": s.music = v; break;
             case "ambience": s.ambience = v; break;
+            case "effects": s.effects = v; break;
             case "sensitivity": s.sensitivity = v; break;
             case "vibrationSensitivity": s.vibrationSensitivity = v; break;
             case "fov": s.fov = v; break;
@@ -736,6 +738,7 @@ public class UIManager
         slider(Loc.T("settings.master"), "master", 0, 1, 0.05, pct);
         slider(Loc.T("settings.music"), "music", 0, 1, 0.05, pct);
         slider(Loc.T("settings.ambience"), "ambience", 0, 1, 0.05, pct);
+        slider(Loc.T("settings.effects"), "effects", 0, 1, 0.05, pct);
         rows.Add(node("h3", "caps", Loc.T("settings.sec.controls")));
         slider(Loc.T("settings.sensitivity"), "sensitivity", 0.4, 2.5, 0.05, v => $"{JS.ToFixed(v, 2)}x");
         toggle(Loc.T("settings.invert_mouse"), Loc.T("settings.invert_mouse_hint"), "invertMouse");
@@ -780,10 +783,11 @@ public class UIManager
         rows.Add(node("h3", "caps", Loc.T("settings.sec.graphics")));
         choice(Loc.T("settings.quality"), new[]
         {
-            new[] { "handheld", Loc.T("settings.qual_handheld") },
-            new[] { "high", Loc.T("settings.qual_high") },
-            new[] { "medium", Loc.T("settings.qual_medium") },
+            // lowest to highest, then the Steam Deck's own preset
             new[] { "low", Loc.T("settings.qual_low") },
+            new[] { "medium", Loc.T("settings.qual_medium") },
+            new[] { "high", Loc.T("settings.qual_high") },
+            new[] { "handheld", Loc.T("settings.qual_handheld") },
         }, () => settings.quality, v => settings.quality = v);
         toggle(Loc.T("settings.shadows"), Loc.T("settings.shadows_hint"), "shadows");
         toggle(Loc.T("settings.sharp"), Loc.T("settings.sharp_hint"), "sharp");

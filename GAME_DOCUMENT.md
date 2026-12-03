@@ -12,7 +12,7 @@ Made by **Armen Azizbekyan**, solo developer and creator.
 |---|---|
 | **Genre** | Relaxed first-person exploration and collecting |
 | **Pace** | Slow, calm, no fail state, no timer pressure |
-| **Goal** | Find every item on the Lost & Found list and return it. The game then ends with a thank-you card |
+| **Goal** | Dig, return lost belongings and build up the camp; the story ends when the two antiques open the great door under the dunes and the gold is found in the sea cave. Play carries on after it |
 | **Length (target)** | Several hours; the economy is tuned so upgrades come over hours, not minutes (see section 8) |
 | **Platforms** | Windows (Steam), with Steam Deck as the next target |
 | **Input** | Keyboard and mouse, or a game controller |
@@ -74,7 +74,7 @@ The game switches to controller wording the moment you touch the pad: prompts sh
 4. **Keep, sell or deliver.** Coins and jewelry sell; trash is recycled; shards combine into antiques; Lost & Found items go back to their owners for a reward.
 5. **Spend** coins at the camper shop on upgrades, vehicles, weapons and more.
 6. **Rest** at the fire or drink coffee to refill Warmth, and carry on.
-7. **Finish** by returning every Lost & Found item.
+7. **Follow the story** to its end: the two antiques open the great door under the dunes, and the gold lies in the sea cave beyond it.
 
 ---
 
@@ -165,7 +165,7 @@ Picking a find opens a close-up view. Scrub the crust away with the mouse (or th
 | Professor Plum | Roman denarius | 105g |
 
 ### The ending
-When the last note is delivered and you close the result card, the game shows **The End**, thanks the player, credits **Armen Azizbekyan** as a solo developer and creator, and returns to the main menu (by button or automatically after 20 seconds).
+Returning every note on the board earns the Everything Back Home achievement; the game goes on. The story ends elsewhere: with the Pirate Medallion and the Ancient Astrolabe assembled, the great door in the stone room under the dunes opens at midday, when sunlight comes down a shaft onto its lock. Stairs lead down to a sea cave with a dead monster's skeleton round 30,000g of gold. Taking it shows an ending card (days played, finds cleaned, the gold), then play continues and a Luxury tab opens in the shop.
 
 ---
 
@@ -194,9 +194,9 @@ Digging uses Warmth (6 per dig at the start, down to 2 with upgrades); wet sand 
 | Track | Tier 1 | Tier 2 (250g) | Tier 3 (800g) |
 |---|---|---|---|
 | **Detector** | Rusty Wand, 2.0 m radius | Dual-Frequency Coil, 3.8 m, tells trash from gold | Ground Penetrating Radar, 5.5 m, heat map |
-| **Digging** | Plastic Scoop, 0.7 m | Trench Trowel, 1.2 m, cheaper dig | Heavy Sand Sifter, 1.8 m, finds in 1 to 2 clicks |
-| **Cleaning** | Old Toothbrush | Brass brush, wider, +25% sale value | Ultrasonic Bath, widest, Instant Clean |
-| **Gear** | Tin Mug, 100 Warmth | Thermos, 180 Warmth, boots | Espresso Flask, 300 Warmth, lantern |
+| **Digging** | Garden Trowel, 0.7 m | Sand Scoop, 1.2 m, cheaper dig | Heavy-Duty Beach Shovel, 1.8 m, finds in 1 to 2 clicks |
+| **Cleaning** | Old Toothbrush, small brush | Horsehair & Brass Brush, wide, +25% sale value | Camp Ultrasonic Bath, widest, Instant Clean |
+| **Gear** | Tin Mug (Coffee), 100 Warmth | Insulated Thermos (Spiced Chai), 180 Warmth, boots | Brass Espresso Flask, 300 Warmth, lantern |
 
 ### Shop items
 | Item | Price | Notes |
@@ -235,7 +235,7 @@ The Dartboard (300g, among the camp's decorations) hangs on a post out on the op
 - You start with **250 coins**.
 - Finds sell for about 55% of list prices (for example a penny 8g, a ruby band 66g). All sellable finds together are worth roughly 3,200g; with Lost & Found rewards, shard antiques and sea chests the whole game offers roughly 5,300g.
 - Buying every upgrade, key and weapon costs about the same, so affording everything means clearing most of the beach.
-- Designed so the first upgrade comes after roughly 20 to 30 minutes of digging and the top tiers after several hours. Prices and the value multiplier are easy constants to tune (`VALUE_SCALE` in `items.ts`, costs in `StateManager.ts`).
+- Designed so the first upgrade comes after roughly 20 to 30 minutes of digging and the top tiers after several hours. Prices and the value multiplier are easy constants to tune (`VALUE_SCALE` in `Core/Items.cs`, `TIER_COSTS` in `Core/StateManager.cs`).
 - **Small bounties** (hunting): crab 1g, gull 2g, fish 1g, coconut 0.5g, shark 5g (two hits).
 - **Sea treasure chests**: three chests out at sea, 175g each, hauled in with the boat.
 
@@ -293,7 +293,7 @@ A book lies on the workbench next to the radio. Walk up and press F (A) to read 
 - **8 pages are there from the start**: the camper, the fire, the radio, the workbench, the dog, the dog's bones, the beach, Lost and Found.
 - **The rest are written in automatically** the first time you do things: your first dig, finding trash, a coin, jewelry or a shard, delivering a lost item, shooting a crab, gull, shark, fish or coconut, driving the cart or boat, hauling a chest, opening the map, using binoculars, planting a flag, firing the gun or bow, turning on the radio, changing the song, drinking coffee, giving the dog a bone, the dog finding something, a special find, petting the dog, the first rain, the first night.
 - **It doubles as a guide**: every page is shown, and pages you have not earned yet are tagged "To discover". New pages are tagged "New", and a toast announces each one.
-- `BOOK_SHOW_ALL` in `Journal.ts` switches to showing only discovered pages.
+- `BOOK_SHOW_ALL` in `Core/Journal.cs` switches to showing only discovered pages.
 
 ---
 
@@ -336,10 +336,11 @@ Resume, Save, Load, Settings, New game, Main menu. A card lists the controls. Th
 Unlimited named save slots stored on the player's machine (in the desktop app they live in the app's data folder and persist between runs). A save keeps your coins, upgrades, inventory, holes, finds, flags, vehicles' positions, the dog's current trip, the radio station, journal pages, bones bought, time of day and the day count.
 
 ### Settings
-- **Sound**: master volume, radio music, sea and wind.
-- **Controls**: mouse look speed (also used by the right stick).
-- **Display**: screen mode (Fullscreen, Windowed, Windowed with no border) and window size (up to your screen size). A change of border takes effect after the next launch.
-- **Graphics**: shadows on or off, sharp picture (full pixel density) on or off.
+- **Language**: English, Russian, Armenian, German, Spanish, French, Brazilian Portuguese, Simplified Chinese, Japanese, Korean.
+- **Sound**: master volume, radio music, sea and wind, sound effects (detector, digging, tools, engines, the dog).
+- **Controls**: look speed (mouse and right stick), invert for the mouse and for the stick, controller vibration and its strength, and the keyboard's keys (rebinding, with a reset).
+- **Display**: interface size, screen mode (Fullscreen, Windowed, Windowed with no border), window size, field of view (40 to 70 degrees), VSync and a frame limit.
+- **Graphics**: quality preset (Low, Medium, High, and Handheld for the Steam Deck), shadows, sharp picture (full pixel density), render scale, and a frame-rate overlay.
 
 ---
 
@@ -365,7 +366,8 @@ Unlimited named save slots stored on the player's machine (in the desktop app th
 - `World/`: beach, sky, ocean, camp, scenery, stones, grass, wildlife, vehicles, dog, rain, tracks, flags, loot spawner
 - `Mechanics/`: detector, trowel, bullets, arrows, first-person view model, cleaning station
 - `UI/`: HUD, menus, camp modal, maps, controller wording helper
-- `Three/`, `Dom/`: the C# copy of Three.js and the helpers that stand in for the browser
+- `Three/`: the C# copy of Three.js the game's models are described with
+- `Native/`: draws them with Unity (realiser, tracked parts, URP settings, the renderer)
 
 ### Building
 Open `unity/` in Unity Hub with `6000.3.28f1`, or, with the editor closed:
@@ -384,4 +386,4 @@ See `steam/STORE_PAGE.md` (System requirements).
 
 - Pacing and prices are tuned on paper; real playtesting will refine them.
 - Windows only for now; the exe is unsigned.
-- Ideas under consideration: fishing, tides, camp decoration, visitors, photo mode, achievements and Steam integration, more dog tricks, rainy-day events, a collection book of all creatures and finds.
+- Ideas under consideration: tides, visitors, more dog tricks, rainy-day events, cutting trees down, a collection book of all creatures and finds. (Fishing, camp decorations, photos and achievements are in.)

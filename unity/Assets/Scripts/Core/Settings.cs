@@ -12,6 +12,8 @@ public class GameSettings
     public double music = 0.4;
     /// <summary>0..1 sea and wind</summary>
     public double ambience = 1;
+    /// <summary>0..1 sound effects: the detector, digging, tools, engines, the dog</summary>
+    public double effects = 1;
     /// <summary>mouse-look speed multiplier</summary>
     public double sensitivity = 1;
     /// <summary>pushing the mouse forward looks down instead of up</summary>

@@ -217,6 +217,9 @@ namespace NativeRender
             bool post = on || onScreen && Grade;
             if (post && Grade) EnsureGrade();
             if (data.renderPostProcessing != post) data.renderPostProcessing = post;
+            // a faint noise over the finished picture breaks up the steps in smooth gradients (the sky at dusk and night
+            // showed bands); free once the post-processing pass runs
+            if (data.dithering != post) data.dithering = post;
         }
 
         public static void SetupCamera(UnityEngine.Camera cam)
