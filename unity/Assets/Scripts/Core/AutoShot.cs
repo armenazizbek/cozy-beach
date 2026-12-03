@@ -494,6 +494,71 @@ public class AutoShot : MonoBehaviour
         yield return Measure("camp");
         yield return Shot("2-camp.png");
 
+        // -autoshot-hours: the same three views at eight hours of the day, with the HUD hidden and no rain, for judging the
+        // light and colour of each hour (and for store pictures): the camp from where a new game begins, the sea from the
+        // shore, and the dunes and the mountains from the middle of the beach. Then quit
+        if (Array.IndexOf(args, "-autoshot-hours") >= 0)
+        {
+            var ui = UiRoot.Root;
+            if (ui != null) ui.style.display = UnityEngine.UIElements.DisplayStyle.None;
+            var views = new (string name, double x, double z, double yaw, double pitch)[]
+            {
+                ("camp", 0, Beach.CAMP_Z + 9, 0, -0.12),
+                ("sea", 0, 28, Math.PI, -0.03),
+                ("dunes", 0, -5, 0, 0.08),
+            };
+            foreach (double hour in new[] { 0.0, 0.08, 0.28, 0.45, 0.56, 0.62, 0.78, 0.95 })
+            {
+                foreach (var v in views)
+                {
+                    game.smokeTestHour(hour, v.x, v.z, v.yaw, v.pitch);
+                    yield return Wait(v.name == "camp" ? 1.5f : 0.8f);
+                    // asked again once the hour has been drawn, so the light it reports is that hour's
+                    if (v.name == "camp") Debug.Log("[AutoShot] " + game.smokeTestHour(hour, v.x, v.z, v.yaw, v.pitch));
+                    yield return Shot($"50-h{hour:0.00}-{v.name}.png");
+                }
+            }
+            if (ui != null) ui.style.display = UnityEngine.UIElements.DisplayStyle.Flex;
+            game.smokeHour = null;
+            Quit(0);
+            yield break;
+        }
+
+        // -autoshot-dog: the dog at camp from four places, in the morning and at noon, with the HUD hidden: from about where
+        // a new game begins and from its open side while it lies by the fire, then close and face to face once it has sat up
+        // for the player. Then quit
+        if (Array.IndexOf(args, "-autoshot-dog") >= 0)
+        {
+            var ui = UiRoot.Root;
+            if (ui != null) ui.style.display = UnityEngine.UIElements.DisplayStyle.None;
+            // nearer than 5.5 m it sits up and turns to the player, so the views from afar come first
+            var views = new (string name, double dist, double around, double pitch, float wait)[]
+            {
+                ("camp", 6, -2.5, -0.2, 1.5f),
+                ("side", 6.5, -Math.PI / 2, -0.2, 1.5f),
+                ("close", 2.6, 0, -0.36, 3f),
+                ("face", 1.6, 0, -0.5, 1.5f),
+            };
+            foreach (double hour in new[] { 0.06, 0.28 })
+            {
+                // first well away, so it lies down by the fire again (it only does once the player is 8 m off)
+                game.smokeTestDogView(hour, 12, 0, 0);
+                yield return Wait(3f);
+                foreach (var v in views)
+                {
+                    game.smokeTestDogView(hour, v.dist, v.around, v.pitch);
+                    yield return Wait(v.wait);
+                    // placed again once the dog has settled, in case it turned
+                    Debug.Log("[AutoShot] " + game.smokeTestDogView(hour, v.dist, v.around, v.pitch));
+                    yield return Shot($"51-dog-h{hour:0.00}-{v.name}.png");
+                }
+            }
+            if (ui != null) ui.style.display = UnityEngine.UIElements.DisplayStyle.Flex;
+            game.smokeHour = null;
+            Quit(0);
+            yield break;
+        }
+
         // -autoshot-trees: palms come up on the open beach as the days go by (four in three days), each from a sapling to a
         // grown palm in five days, with coconuts only once grown. The trees' clock is run on by the test and the palms
         // counted, and the new palms shown on the map. Then, with no more coming up, the youngest is watched from one spot

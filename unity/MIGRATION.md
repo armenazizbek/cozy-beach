@@ -119,6 +119,14 @@ filling and the castle washing away.
 
 Add `-autoshot-pier` to photograph the walk down to the pier, which must be free of palms.
 
+Add `-autoshot-hours` to photograph the same three views (the camp where a new game begins, the sea from the shore, and the
+dunes and the mountains from the middle of the beach) at eight hours of the day (`50-h<hour>-<view>.png`), with the HUD
+hidden and no rain, for judging the light and colour of each hour. The log gives the sun, the stars and the exposure at each.
+
+Add `-autoshot-dog` to photograph the dog at camp in the morning and at noon (`51-dog-h<hour>-<view>.png`), with the HUD
+hidden: from about where a new game begins and from its side while it lies by the fire, then close and face to face once it
+has sat up for the player. For judging its look.
+
 Add `-autoshot-holes` to dig three deep holes (up the beach, on the wet sand, at the water's edge) and park the golf cart
 across one: no hole may show water, and the log says how far the cart sits below flat sand.
 

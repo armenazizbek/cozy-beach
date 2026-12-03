@@ -516,16 +516,21 @@ public class Dog
 
     private void build()
     {
-        // a golden retriever: smooth golden coat, lighter underneath and on the feathering, a broad head, long muzzle, soft hanging ears
-        const int GOLD = 0xd39a45;
+        // a golden retriever: a rich golden coat (deep enough to stand out on the pale sand), lighter underneath and on the chest
+        // and feathering, a cream chin, ears and brows a shade darker, a broad head, long muzzle, soft hanging ears, and dark eyes
+        // and nose that still show from across the camp. The ruff on the chest keeps the underside's colour: any other shows its
+        // edge as a bib
+        const int GOLD = 0xc98a3a;
         const int PALE = 0xf0cd8a;
-        const int DEEP = 0xb9792b;
+        const int CREAM = 0xf8e6c2;
+        const int DEEP = 0xa86a2c;
+        const int EAR = 0x95592a;
         THREE.MeshStandardMaterial coat() => new THREE.MeshStandardMaterial { color = 0xffffff, vertexColors = true, roughness = 0.92, side = THREE.Side.DoubleSide };
         var furMat = coat();
         var earMat = coat();
         var deepMat = new THREE.MeshStandardMaterial { color = DEEP, roughness = 0.95 };
         var black = new THREE.MeshStandardMaterial { color = 0x17120e, roughness = 0.3 };
-        var brown = new THREE.MeshStandardMaterial { color = 0x3a2412, roughness = 0.3 };
+        var eyeMat = new THREE.MeshStandardMaterial { color = 0x1d130c, roughness = 0.3 };
         var shine = new THREE.MeshBasicMaterial { color = 0xffffff };
         THREE.Mesh mesh(THREE.Object3D parent, THREE.BufferGeometry geo, THREE.Material mat, double px = 0, double py = 0, double pz = 0)
         {
@@ -590,15 +595,16 @@ public class Dog
             new Ring(0.0, -0.01, 0.045, 0.02),
             new Ring(-0.1, -0.012, 0.05, 0.02),
             new Ring(-0.2, -0.005, 0.04, 0.018),
-        }, PALE, PALE, 4, 14), furMat);
+        }, CREAM, CREAM, 4, 14), furMat);
         tongue.position.set(0, 0.0, -0.1);
         tongue.scale.set(0.9, 0.3, 2.2);
         jaw.add(tongue);
         tongue.visible = false;
         foreach (var s in new[] { -1, 1 })
         {
-            ball(h, 0.02, brown, s * 0.064, 0.055, -0.115);
-            ball(h, 0.0055, shine, s * 0.06, 0.063, -0.131);
+            // dark eyes, a little proud of the head so they show from across the camp, each with a glint of light
+            ball(h, 0.023, eyeMat, s * 0.066, 0.055, -0.115);
+            ball(h, 0.006, shine, s * 0.059, 0.064, -0.134);
             ball(h, 0.018, deepMat, s * 0.06, 0.088, -0.11, 1.5, 0.6, 1.0);
             // soft ears that hang from the top of the head, close to the cheeks
             var ear = new THREE.Group();
@@ -610,7 +616,7 @@ public class Dog
                 new Ring(-0.06, 0.0, 0.02, 0.07),
                 new Ring(-0.12, 0.0, 0.012, 0.07),
                 new Ring(-0.17, 0.0, 0.006, 0.04),
-            }, GOLD, DEEP, 5, 16), earMat);
+            }, DEEP, EAR, 5, 16), earMat);
             h.add(ear);
             ears.Add(ear);
         }

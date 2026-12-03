@@ -125,7 +125,8 @@ public class Scenery
         }
     }
     private readonly THREE.Color tmp = new THREE.Color();
-    private readonly THREE.Color tint = new THREE.Color(0x6f8fa6);
+    /// <summary>false until the rows' haze has been set once</summary>
+    private bool hazeSet;
     /// <summary>the clock the fronds sway by, in their shader</summary>
     private readonly THREE.Uniform swayTime = new THREE.Uniform(0.0);
     private THREE.MeshStandardMaterial frondMatRef;
@@ -741,16 +742,18 @@ public class Scenery
         }
     }
 
-    public void update(double t, THREE.Color fog, double dt = 0, double camX = 0, double camZ = 0)
+    /// <param name="hills">the far mountains' colour at this hour (Sky.hills); each row is hazed from it toward the fog</param>
+    public void update(double t, THREE.Color fog, THREE.Color hills, double dt = 0, double camX = 0, double camZ = 0)
     {
         updateNuts(dt);
-        double lum = Math.Min(1, 0.2126 * fog.r + 0.7152 * fog.g + 0.0722 * fog.b);
-        double light = 0.32 + 0.68 * Math.Min(1, lum / 0.75);
         for (int r = 0; r < rowHaze.Length; r++)
         {
-            tmp.copy(tint).lerp(fog, ROW_HAZE[r] * 0.22).multiplyScalar(light);
-            rowHaze[r].lerp(tmp, 0.04);
+            tmp.copy(hills).lerp(fog, ROW_HAZE[r] * 0.22);
+            // eased, so a change of light is not a jump; the first time (a game starting or loading) it is taken as it is
+            if (hazeSet) rowHaze[r].lerp(tmp, 0.04);
+            else rowHaze[r].copy(tmp);
         }
+        hazeSet = true;
         foreach (var m in mountains)
         {
             // far off, a flat shape in the colour of the haze, as it always was; within a hundred metres or so it comes up as

@@ -1639,6 +1639,40 @@ public class Game
         return $"bird at {bird.x:0.0}, {bird.y:0.0}, {bird.z:0.0}; its shadow should fall at {gx:0.0}, {gz:0.0}";
     }
 
+    /// <summary>For the -autoshot-hours tour: the hour the clock is held at (0..1), with no rain; null lets the day run.</summary>
+    internal double? smokeHour;
+
+    /// <summary>
+    /// For the -autoshot-hours tour: holds the clock at `hour` and stands the player at (x, z), looking along `yaw` and
+    /// `pitch`. Returns the light at that hour.
+    /// </summary>
+    internal string smokeTestHour(double hour, double x, double z, double yaw, double pitch)
+    {
+        smokeHour = hour;
+        player.x = x;
+        player.z = z;
+        player.yaw = yaw;
+        player.pitch = pitch;
+        eyeY = 0;
+        return $"hour {hour:0.00}: sun {sky.sun.intensity:0.00}, stars {sky.starAmount:0.00}, exposure {renderer.toneMappingExposure:0.00}";
+    }
+
+    /// <summary>
+    /// For the -autoshot-dog tour: holds the clock at `hour` and stands the player `dist` from the dog, `around` radians round
+    /// from its nose (0 in front of it, π/2 at its side), looking at it with `pitch`. Returns where the dog is and what it does.
+    /// </summary>
+    internal string smokeTestDogView(double hour, double dist, double around, double pitch)
+    {
+        smokeHour = hour;
+        double a = dog.heading + around;
+        player.x = dog.x - Math.Sin(a) * dist;
+        player.z = dog.z - Math.Cos(a) * dist;
+        player.yaw = Math.Atan2(-(dog.x - player.x), -(dog.z - player.z));
+        player.pitch = pitch;
+        eyeY = 0;
+        return $"dog at {dog.x:0.0}, {dog.z:0.0}, heading {dog.heading:0.00}, {dog.state}";
+    }
+
     /// <summary>
     /// For the -autoshot-ships test: night at sea, and horizon ship `idx` held still `dist` ahead of the boat, turned `turn` from
     /// the boat's heading (so we see her broadside or three-quarters), lit `lit` (0..1) as if the lighthouse beam were on her.
@@ -5411,6 +5445,14 @@ public class Game
         else if (islands[2].lighthouse != null && islands[2].lighthouse.introActive)
         {
             dayTime = islands[2].lighthouse.introDayTime;
+            raining = false;
+            rain.amount = 0;
+            wasRaining = false;
+        }
+        else if (smokeHour.HasValue)
+        {
+            // the -autoshot-hours tour holds the clock at one hour, with no rain
+            dayTime = smokeHour.Value;
             raining = false;
             rain.amount = 0;
             wasRaining = false;
@@ -9793,7 +9835,7 @@ public class Game
             using (NativeRender.FrameStats.Time("camp")) camp.update(dt, sky.fireBoost, lanternOn, sky.starAmount);
             if (JS.Hypot(player.x - Aquarium.AT.x, player.z - CAMP_Z - Aquarium.AT.z) < 28) aquarium.update(dt, time);
             using (NativeRender.FrameStats.Time("ecology")) ecology.update(dt, player.x, player.z);
-            using (NativeRender.FrameStats.Time("scenery")) scenery.update(t, sky.fog.color, dt, camera.position.x, camera.position.z);
+            using (NativeRender.FrameStats.Time("scenery")) scenery.update(t, sky.fog.color, sky.hills, dt, camera.position.x, camera.position.z);
             using (NativeRender.FrameStats.Time("grass")) grass.update(t);
             coveNets.update(t);
             using (NativeRender.FrameStats.Time("birds")) birds.update(dt, t, player.x, player.z, gullCry);

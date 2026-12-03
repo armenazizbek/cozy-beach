@@ -93,6 +93,9 @@ A large procedural beach (140 m wide) with dunes behind, wet sand and shoreline 
 ### Day and night
 - A full day lasts **5 minutes**. A day counter and a time icon sit at the top right.
 - Smooth cycle: dawn, golden morning, midday, sunset, night with stars and moon.
+- Mornings are misty: a soft blue sky over a cream haze, with a warm apricot glow low over the sea and the far mountains fading into the haze. The glow comes up before dawn and is gone by noon.
+- The far mountains take the colours of the sky at every hour: soft blue in the morning, mauve at sunset, dark blue at night.
+- Nights are dark blue and moonlit, with a deep blue sky, so the campfire, lanterns and lit windows stand out. Underwater and in the stone room under the dunes the light stays as it was.
 - Fire and lantern light grow at night; camper windows glow.
 - The lantern (top gear tier) can freeze the sky at any time of day or let the cycle run.
 
@@ -266,6 +269,7 @@ Each of these also writes a story into the journal the first time.
 
 A **golden retriever** lives at the camp.
 
+- **Looks:** a rich golden coat, paler underneath, on the chest and on the legs and tail, with a cream chin, ears and brows a shade darker, and dark eyes and nose, so it stands out on the pale sand even from across the camp.
 - **At rest** it lies by the fire. When you come within about 5 m it sits up, turns to face you and watches. When you leave it lies down again.
 - **Petting:** press E (X on a controller) beside it. You take a step closer if it is a little out of reach, put the tool down, and your hand reaches over and rubs the top of its head for a few seconds while the view looks down at it (the same hand as by the fire); then the tool is back in hand. The dog lifts its head into your hand and wags, yips, and little hearts float up. A friendly line appears each time. Walking off, clicking or taking another tool stops it early.
 - **Bones:** buy bones at the camper shop (8g each, 16 for the whole game). Press F (A) beside the dog to give one.

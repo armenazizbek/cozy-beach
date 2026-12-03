@@ -8,17 +8,24 @@ public class Sky
 {
     private class Preset
     {
-        public int top, bottom, fog, sun, hemiSky, hemiGround;
-        public double fogDensity, sunIntensity, hemiIntensity, exposure, stars, fire;
+        public int top, bottom, fog, sun, hemiSky, hemiGround, hills;
+        public double fogDensity, sunIntensity, hemiIntensity, exposure, stars, fire, env;
         public double[] sunPos;
+        /// <summary>a warm band low on the horizon (shown darker than written, like `top` and `bottom`), and how strong it is</summary>
+        public int horizon = 0xfee0c5;
+        public double horizonGlow;
     }
 
+    // `top` and `bottom` are the dome's colours, which it shows darker than written (as Three did: see Cozy/SkyDome).
+    // `hills` is the far mountains' colour (lit by nothing, tone mapped): each hour has its own, so they stay in the sky's
+    // colours. `env` scales the soft white environment light, which otherwise lit the night as brightly as the day.
+    // `horizonGlow` is the morning's apricot glow low over the sea; it fades in before dawn and is gone by noon.
     private static readonly Dictionary<string, Preset> PRESETS = new Dictionary<string, Preset>
     {
-        { "golden", new Preset { top = 0x8fb6c9, bottom = 0xffd9a0, fog = 0xf3d9b8, fogDensity = 0.018, sun = 0xffc27a, sunIntensity = 1.9, sunPos = new double[] { -14, 13, -22 }, hemiSky = 0xcfe3ee, hemiGround = 0xc9a27a, hemiIntensity = 0.55, exposure = 0.85, stars = 0, fire = 0.6 } },
-        { "day", new Preset { top = 0x5fa8e0, bottom = 0xcfeaf5, fog = 0xece9df, fogDensity = 0.0042, sun = 0xfff4de, sunIntensity = 3.2, sunPos = new double[] { 10, 32, 6 }, hemiSky = 0xcfe8ff, hemiGround = 0xe2cfa8, hemiIntensity = 1.1, exposure = 1.0, stars = 0, fire = 0.3 } },
-        { "sunset", new Preset { top = 0x4a4a8a, bottom = 0xff8a5c, fog = 0xe9a38a, fogDensity = 0.02, sun = 0xff7a3d, sunIntensity = 2.2, sunPos = new double[] { -6, 5, 34 }, hemiSky = 0xb99ac8, hemiGround = 0xa5694e, hemiIntensity = 0.7, exposure = 0.95, stars = 0.2, fire = 1.0 } },
-        { "night", new Preset { top = 0x070b24, bottom = 0x20305a, fog = 0x18223f, fogDensity = 0.022, sun = 0x8fa6ff, sunIntensity = 0.55, sunPos = new double[] { 14, 24, 20 }, hemiSky = 0x3a4a85, hemiGround = 0x1b1b2e, hemiIntensity = 0.55, exposure = 1.0, stars = 1, fire = 1.8 } },
+        { "golden", new Preset { top = 0xb3d4f0, bottom = 0xfff2d7, fog = 0xeed8b6, fogDensity = 0.016, sun = 0xffc27a, sunIntensity = 2.2, sunPos = new double[] { -14, 13, -22 }, hemiSky = 0xe6e0d4, hemiGround = 0xc9a27a, hemiIntensity = 0.7, exposure = 0.9, stars = 0, fire = 0.6, hills = 0x7f90b0, env = 1.0, horizonGlow = 0.7 } },
+        { "day", new Preset { top = 0x5fa8e0, bottom = 0xcfeaf5, fog = 0xece9df, fogDensity = 0.0042, sun = 0xfff4de, sunIntensity = 3.2, sunPos = new double[] { 10, 32, 6 }, hemiSky = 0xcfe8ff, hemiGround = 0xe2cfa8, hemiIntensity = 1.1, exposure = 1.0, stars = 0, fire = 0.3, hills = 0x6f8fa6, env = 1.0 } },
+        { "sunset", new Preset { top = 0x4a4a8a, bottom = 0xff8a5c, fog = 0xe9a38a, fogDensity = 0.02, sun = 0xff7a3d, sunIntensity = 2.2, sunPos = new double[] { -6, 5, 34 }, hemiSky = 0xb99ac8, hemiGround = 0xa5694e, hemiIntensity = 0.7, exposure = 0.95, stars = 0.2, fire = 1.0, hills = 0x60465e, env = 1.0 } },
+        { "night", new Preset { top = 0x313d67, bottom = 0x697ba0, fog = 0x1e294d, fogDensity = 0.022, sun = 0x8fa6ff, sunIntensity = 0.8, sunPos = new double[] { 14, 24, 20 }, hemiSky = 0x3a4a85, hemiGround = 0x1b1b2e, hemiIntensity = 1.5, exposure = 1.0, stars = 1, fire = 1.8, hills = 0x2b3350, env = 0.14 } },
     };
 
     /// <summary>One full day: morning, noon, sunset, dusk, night, and back to morning.</summary>
@@ -115,6 +122,11 @@ public class Sky
     public readonly THREE.DirectionalLight sun;
     public readonly THREE.HemisphereLight hemi;
     public readonly THREE.FogExp2 fog;
+    /// <summary>the far mountains' colour at this hour (Scenery hazes each row of the range toward the fog from it)</summary>
+    public readonly THREE.Color hills = new THREE.Color(0x6f8fa6);
+    /// <summary>the scene whose environment light follows the hour, and that light's full (daytime) strength</summary>
+    private readonly THREE.Scene scene;
+    private readonly double envFull;
     /// <summary>0.3..1.8 multiplier for the campfire/lantern lights</summary>
     public double fireBoost = 0.6;
 
@@ -131,9 +143,12 @@ public class Sky
     {
         { "uTop", new THREE.Uniform(new THREE.Color()) },
         { "uBottom", new THREE.Uniform(new THREE.Color()) },
+        { "uHorizon", new THREE.Uniform(new THREE.Color()) },
+        { "uHorizonGlow", new THREE.Uniform(0.0) },
     };
     private THREE.Color uTop => (THREE.Color)uniforms["uTop"].value;
     private THREE.Color uBottom => (THREE.Color)uniforms["uBottom"].value;
+    private THREE.Color uHorizon => (THREE.Color)uniforms["uHorizon"].value;
     private readonly THREE.Color tmp = new THREE.Color(), tmpB = new THREE.Color();
     private readonly THREE.Sprite moonGlow, moonCore;
     private readonly THREE.Vector3 sunPos = new THREE.Vector3(), moonPos = new THREE.Vector3(), lightPos = new THREE.Vector3();
@@ -151,6 +166,8 @@ public class Sky
     public Sky(NativeRender.GameRenderer renderer, THREE.Scene scene)
     {
         this.renderer = renderer;
+        this.scene = scene;
+        envFull = scene.environmentIntensity;
         fog = new THREE.FogExp2(PRESETS["golden"].fog, PRESETS["golden"].fogDensity);
         scene.fog = fog;
 
@@ -364,6 +381,8 @@ public class Sky
 
         uTop.copy(mixCol(tmp, a.top, b.top));
         uBottom.copy(mixCol(tmp, a.bottom, b.bottom));
+        uHorizon.copy(mixCol(tmp, a.horizon, b.horizon));
+        double horizonGlow = num(a.horizonGlow, b.horizonGlow);
         fog.color.copy(mixCol(tmp, a.fog, b.fog));
         fog.density = num(a.fogDensity, b.fogDensity);
         sun.color.copy(mixCol(tmp, a.sun, b.sun));
@@ -375,6 +394,8 @@ public class Sky
         starAmount = num(a.stars, b.stars);
         stars.material.opacity = starAmount;
         fireBoost = num(a.fire, b.fire);
+        hills.copy(mixCol(tmp, a.hills, b.hills));
+        double env = num(a.env, b.env);
 
         // the sun climbs from one side to the other; the moon does the same, over the sea
         double s = t / 0.62;
@@ -404,9 +425,11 @@ public class Sky
         moonCore.material.opacity = moonVis;
         moonGlow.material.opacity = moonVis * 0.55;
 
-        // clouds pick up the haze colour and fade with the light
-        double light = Math.Max(sun.intensity * (1 - w), 0.55);
-        cloudTint.copy(uBottom).lerp(tmp.set(0xffffff), 0.55).multiplyScalar(Math.Min(1, 0.22 + light / 2.4));
+        // clouds pick up the haze colour and fade with the light; at night they keep more of the sky's blue and dim with the
+        // stars coming out (which, unlike the sun-to-moon handover, has no jump at midnight), a moonlit grey a little lighter
+        // than the sky rather than white
+        double cloudLight = Math.Min(1, 0.22 + sun.intensity / 2.4) * (1 - 0.55 * starAmount);
+        cloudTint.copy(uBottom).lerp(tmp.set(0xffffff), 0.55 * (1 - 0.7 * starAmount)).multiplyScalar(cloudLight);
         foreach (var m in cloudMats) m.color.copy(cloudTint);
 
         // rain: grey, dim and close
@@ -416,8 +439,11 @@ public class Sky
             var grey = tmp.set(0x6f7882).multiplyScalar(0.35 + 0.65 * Math.Min(1, sun.intensity / 2.2));
             uTop.lerp(grey, r * 0.85);
             uBottom.lerp(grey, r * 0.9);
+            horizonGlow *= 1 - r;
             fog.color.lerp(grey, r * 0.9);
             fog.density *= 1 + r * 0.9;
+            // the mountains go grey with the sky, a shade darker than it
+            hills.lerp(grey, r * 0.85).multiplyScalar(1 - r * 0.35);
             sun.intensity *= 1 - r * 0.78;
             hemi.intensity *= 1 - r * 0.18;
             fireBoost = Math.Max(fireBoost, 0.6 + r * 0.5);
@@ -431,6 +457,7 @@ public class Sky
             }
         }
         else foreach (var m in cloudMats) m.opacity = 0.92;
+        uniforms["uHorizonGlow"].value = horizonGlow;
         if (underground)
         {
             double kk = openAir;
@@ -438,6 +465,8 @@ public class Sky
             tmp.copy(fog.color);
             fog.color.set(0x0c0907).lerp(tmp, kk);
             fog.density = 0.02 + (fog.density * 0.6 - 0.02) * kk;
+            // the stone room keeps the same soft light at every hour; the sea cave takes the hour's, as the daylight comes in
+            env = 1 + (env - 1) * kk;
         }
         if (underwater)
         {
@@ -448,6 +477,9 @@ public class Sky
             hemi.color.set(0x9fdcf0);
             hemi.groundColor.set(0x3b7f8f);
             hemi.intensity = Math.Max(hemi.intensity, 1.15) * (0.4 + 0.6 * day);
+            // the sea floor dims at night in its own way (above), so its environment light stays as it was
+            env = 1;
         }
+        scene.environmentIntensity = envFull * env;
     }
 }
