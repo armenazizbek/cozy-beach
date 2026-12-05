@@ -43,7 +43,7 @@ Each TypeScript file and where it stands in the Unity port (`6000.3.28f1`, URP).
 | `core/AudioManager.ts` | `Core/AudioManager.cs` | ported (procedural WebAudio graph on `OnAudioFilterRead` + `Resources/Music` MP3s) |
 | `core/InputManager.ts` | `Core/InputManager.cs` | ported (Input System polling -> DOM key/mouse events) |
 | `core/GamepadInput.ts` | `Core/GamepadInput.cs` | ported |
-| `core/Game.ts` | `Core/Game.cs` | ported |
+| `core/Game.ts` | `Core/Game.cs` (split by topic over `Core/Game.*.cs`) | ported |
 | `mechanics/LootGenerator.ts` | `Mechanics/LootGenerator.cs` | ported |
 | `mechanics/DetectorTool.ts` | `Mechanics/DetectorTool.cs` | ported |
 | `mechanics/DigTool.ts` | `Mechanics/DigTool.cs` | ported |

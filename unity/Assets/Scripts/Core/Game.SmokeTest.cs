@@ -1,0 +1,1349 @@
+using System;
+using VisualElement = UnityEngine.UIElements.VisualElement;
+using System.Collections;
+using System.Collections.Generic;
+using System.Globalization;
+using System.Linq;
+using System.Text.RegularExpressions;
+using System.Threading.Tasks;
+using Newtonsoft.Json;
+using UnityEngine;
+using static Achievements;
+using static Beach;
+using static ItemPhotos;
+using static Items;
+using static Journal;
+using static Mail;
+using static MapView;
+using static Rain;
+using static Sandcastles;
+using static SaveGame;
+using static SeaCave;
+using static SeaTreasure;
+using static Settings;
+using static StateManager;
+using static Story;
+using static Underground;
+using static Underwater;
+
+// Game: hooks for the -autoshot smoke test (Core/AutoShot.cs). The fields shared by every part, and the setup, are in Game.cs.
+
+public partial class Game
+{
+    /// <summary>For the -autoshot smoke test (Core/AutoShot.cs): skips the title menu and intro card, as Begin would.</summary>
+    internal void smokeTestBegin()
+    {
+        ui.hideMainMenu();
+        beginPlay();
+    }
+
+    /// <summary>For the -autoshot smoke test: opens the achievements list (the screen with the most emoji).</summary>
+    internal void smokeTestAchievements() => showAchievements();
+
+    /// <summary>For the -autoshot-photo test: picks up the camera and raises it.</summary>
+    internal void smokeTestRaiseCamera()
+    {
+        selectSlot(3);
+        setCamView(true);
+    }
+
+    /// <summary>For the -autoshot-photo test: takes a photo, as a click with the camera raised does.</summary>
+    internal void smokeTestTakePhoto()
+    {
+        lastPhoto = -10000;
+        takePhoto();
+    }
+
+    internal void smokeTestLowerCamera() => setBinocView(false);
+
+    /// <summary>For the -autoshot-perf tour: takes the binoculars and raises them (true), or lowers them (false).</summary>
+    /// <summary>
+    /// For the -autoshot-post test: stands `dist` metres in front of the camp's post box and looks at the point `y` metres up
+    /// it (call it twice: the second call aims from the camera height the first one settled at). Returns what is hovered and
+    /// what the F prompt offers.
+    /// </summary>
+    internal string smokeTestPostAim(double y, double dist = 2)
+    {
+        var post = camp.clickables.First(o => o.userData.Str("kind") == "post");
+        var at = new THREE.Vector3();
+        post.getWorldPosition(at);
+        double dx = -at.x, dz = CAMP_Z - at.z, len = Math.Max(1e-6, JS.Hypot(dx, dz));
+        player.x = at.x + dx / len * dist;
+        player.z = at.z + dz / len * dist;
+        player.yaw = Math.Atan2(player.x - at.x, player.z - at.z);
+        player.pitch = -Math.Atan2(camera.position.y - (at.y + y), dist);
+        return $"post y={y:0.00}: camera y={camera.position.y:0.00}, hovered={hoveredCamp ?? "nothing"}, prompt={interaction?.label ?? "none"}";
+    }
+
+    /// <summary>For the -autoshot-mail test: `n` letters arrive at the post, all unread (only in the test's own save).</summary>
+    internal void smokeTestLettersArrive(int n)
+    {
+        state.data.letters ??= new List<string>();
+        state.data.unreadLetters ??= new List<string>();
+        foreach (var l in LETTERS.Where(l => !state.data.letters.Contains(l.id)).Take(n))
+        {
+            state.data.letters.Add(l.id);
+            state.data.unreadLetters.Add(l.id);
+        }
+        state.emit();
+    }
+
+    internal int smokeTestUnreadLetters => state.data.unreadLetters?.Count ?? 0;
+
+    /// <summary>For the -autoshot-mail test: the post opened, a page turned (1: an older letter) or closed.</summary>
+    internal void smokeTestMail(int turn)
+    {
+        if (turn == 0) openMail();
+        else if (turn > 0) ui.bookTurn(1);
+        else closeBook();
+    }
+
+    /// <summary>For the -autoshot-binoc test: the binoculars held in the hands (lowered), or the detector back.</summary>
+    internal void smokeTestHoldBinoculars(bool on) => selectSlot(on ? 5 : 1);
+
+    internal void smokeTestBinoculars(bool on)
+    {
+        if (on) selectSlot(5);
+        setBinocView(on);
+        // lowered: the detector back in hand, as the tour began
+        if (!on) selectSlot(1);
+    }
+
+    internal int smokeTestPhotoCount => state.photos.Count;
+
+    /// <summary>For the -autoshot-photo test: stands a few steps from the dog, looking at it.</summary>
+    internal void smokeTestFaceDog(double dist)
+    {
+        // from the sea side, so the fire and the camp are behind the dog
+        player.x = dog.x + 0.6;
+        player.z = dog.z + dist;
+        player.yaw = Math.Atan2(-(dog.x - player.x), -(dog.z - player.z));
+        player.pitch = -0.22;
+    }
+
+    /// <summary>For the -autoshot-photo-alt test: goes under the sea or under the dunes, or back out, as the game does.</summary>
+    internal void smokeTestGo(string where)
+    {
+        if (where == "dive")
+        {
+            state.data.ownsDiveGear = true;
+            enterDive();
+        }
+        else if (where == "underground") enterUnderground();
+        else if (diving) leaveDive();
+        else if (underground) leaveUnderground();
+    }
+
+    /// <summary>For the tests: the hint along the bottom as it reads now.</summary>
+    internal string smokeTestHint() => ui.HintNow;
+
+    /// <summary>
+    /// For the -autoshot-photo-alt test: under the dunes, at the top of the ladder looking up the shaft (null: as high as the
+    /// ladder goes). Reports the hint and what F does there.
+    /// </summary>
+    internal string smokeTestLadderTop()
+    {
+        player.x = 7.4;
+        player.z = -4;
+        ladderY = cellar.ladderH;
+        player.yaw = -Math.PI / 2;
+        player.pitch = 0.9;
+        return $"ladder {ladderY:0.00} m up, eye {eyeY - UG.y:0.00} m over the floor; F: {interaction?.label ?? "nothing"}; hint: {ui.HintNow}";
+    }
+
+    /// <summary>For the -autoshot-photo-alt test: takes the camera out down there and raises it, or puts it away.</summary>
+    internal void smokeTestAltCamera(bool on)
+    {
+        setAltCamera(on);
+        if (on) setCamView(true);
+    }
+
+    /// <summary>For the -autoshot-settings test: changes the view angle for this run only (nothing is saved).</summary>
+    internal void smokeTestFov(double fov)
+    {
+        settings.fov = fov;
+        applySettings();
+    }
+
+    /// <summary>For the -autoshot-settings test: how far the same push forward tilts the view, plain and inverted, for the mouse and the stick.</summary>
+    internal string smokeTestInvert()
+    {
+        double tilt(bool stick, bool invert)
+        {
+            bool m = settings.invertMouse, s = settings.invertStick;
+            settings.invertMouse = settings.invertStick = invert;
+            double before = player.pitch;
+            applyLook(0, -40, stick);
+            double moved = player.pitch - before;
+            player.pitch = before;
+            settings.invertMouse = m;
+            settings.invertStick = s;
+            return moved;
+        }
+        return $"mouse forward: plain {tilt(false, false):0.000}, inverted {tilt(false, true):0.000}; stick forward: plain {tilt(true, false):0.000}, inverted {tilt(true, true):0.000}";
+    }
+
+    internal void smokeTestSettings(bool open)
+    {
+        if (open) openSettings();
+        else ui.closeSettings();
+    }
+
+    /// <summary>For the -autoshot-fish test: stands on the pier at this distance along it, looking this way.</summary>
+    internal void smokeTestOnPier(double z, double yaw, double pitch)
+    {
+        if (seated) standUp();
+        player.x = Pier.X;
+        player.z = z;
+        player.yaw = yaw;
+        player.pitch = pitch;
+    }
+
+    /// <summary>For the -autoshot-fish test: a place on the beach to look at the pier and the boat from.</summary>
+    internal void smokeTestSeePier()
+    {
+        player.x = Pier.X + 9;
+        player.z = SHORE_Z - 6;
+        player.yaw = Math.Atan2(-(Pier.X - 3 - player.x), -(Pier.Z0 + 12 - player.z));
+        player.pitch = -0.08;
+    }
+
+    /// <summary>For the -autoshot-fish test: gets a rod and sits down on the bench.</summary>
+    internal void smokeTestSit()
+    {
+        state.data.ownsRod = true;
+        player.x = Pier.STAND.x;
+        player.z = Pier.STAND.z;
+        sitDown();
+    }
+
+    /// <summary>For the -autoshot-fish test: fishes as a player would: casts, strikes at the bite and reels in. Returns what is going on.</summary>
+    internal string smokeTestFish()
+    {
+        if (!seated) return "not seated";
+        if (fishing.phase == "idle" || fishing.phase == "bite") fishClick();
+        fishHeld = fishing.phase == "reel";
+        return $"{fishing.phase} {fishing.progress:0.00}, caught {state.data.fishCaught}, tank {state.aquarium.Count}";
+    }
+
+    internal void smokeTestStand() => standUp();
+
+    /// <summary>For the -autoshot-skim test: stands a step back from pile `i` of flat stones, looking out over it to sea.</summary>
+    internal string smokeTestSkimSpot(int i, double pitch = -0.3)
+    {
+        var pile = skim.piles[Math.Max(0, Math.Min(skim.piles.Count - 1, i))];
+        player.x = pile.x + 0.4;
+        player.z = pile.z - 1.1;
+        player.yaw = Math.PI;
+        player.pitch = pitch;
+        return $"pile at {pile.x:0.0}, {pile.z:0.0} (sand {pile.y:0.00}, sea from z {beach.shoreZ(pile.x, WATER_LEVEL):0.0}); {smokeTestPrompt()}";
+    }
+
+    internal void smokeTestPickStone() => pickStone();
+
+    /// <summary>For the -autoshot-skim test: winds up to `power` (held, not let go), as the meter would stand at that moment.</summary>
+    internal void smokeTestWind(double power)
+    {
+        stoneWinding = true;
+        stoneWindT = 0.13 + power * 0.75;
+    }
+
+    /// <summary>For the -autoshot-skim test: lets a stone go with this strength, looking `pitch` up (negative: down).</summary>
+    internal void smokeTestThrow(double power, double pitch)
+    {
+        if (!stoneReady) return;
+        player.pitch = pitch;
+        camera.rotation.set(pitch, player.yaw, 0);
+        camera.updateMatrixWorld(true);
+        stoneWinding = true;
+        stoneWindT = 0.5;
+        stoneCharge = power;
+        throwStone();
+    }
+
+    internal string smokeTestSkim() => $"{skim.phase}, skips {skim.skips}, ending '{skim.ending}', stone at {skim.at.x:0.0}, {skim.at.y:0.00}, {skim.at.z:0.0}, speed {skim.speedAlong:0.0}; held {stoneHeld}, ready {stoneReady}; best {state.data.skipBest}, thrown {state.data.stonesThrown}; counter '{ui.ScoreNow}'; SKIM={achievements.has("SKIM")} SKIM_5={achievements.has("SKIM_5")} SKIM_10={achievements.has("SKIM_10")}";
+
+    /// <summary>For the -autoshot-kite test: owns the kite (or not), and looks up at it from `where` ('camp' or 'beach').</summary>
+    internal string smokeTestKite(bool own, string where)
+    {
+        state.data.ownsKite = own;
+        state.emit();
+        if (where == "camp")
+        {
+            player.x = 2;
+            player.z = CAMP_Z + 13;
+            player.yaw = Math.Atan2(-(Kite.STAKE.x - 2), -(CAMP_Z + Kite.STAKE.z - 14 - player.z));
+            player.pitch = 0.62;
+        }
+        else
+        {
+            player.x = -4;
+            player.z = 10;
+            player.yaw = 0.12;
+            player.pitch = 0.2;
+        }
+        return $"kite owned {state.data.ownsKite}; journal kite_up {state.data.pages.Contains("kite_up")}";
+    }
+
+    /// <summary>For the -autoshot-surf test: owns the rack, stands in front of it and says what F offers.</summary>
+    internal string smokeTestRack()
+    {
+        if (!state.data.decor.Contains("surf"))
+        {
+            state.data.decor = new List<string>(state.data.decor) { "surf" };
+            state.emit();
+        }
+        // in front of the boards: the rack is turned -0.9 about the vertical, and its boards face its own +z
+        double rx = 8.6, rz = CAMP_Z - 0.4;
+        player.x = rx + Math.Sin(-0.9) * 2.2;
+        player.z = rz + Math.Cos(-0.9) * 2.2;
+        player.yaw = Math.Atan2(player.x - rx, player.z - rz);
+        player.pitch = -0.15;
+        return smokeTestPrompt();
+    }
+
+    internal void smokeTestSurfStart(string id) => startSurf(id);
+
+    internal void smokeTestSurfLeave() => leaveSurf();
+
+    /// <summary>
+    /// For the -autoshot-surf test. "place:x:z:yaw" puts the rider there lying down; "wave:ahead:broken[:peakOffset[:H]]" sends
+    /// a wave (2.6 m unless told) from that far seaward; "fwd:f" and "turn:t" hold the controls (null lets the keys have them
+    /// again); "dive:1|0" holds the dive; "stand" stands up; "look:rel:pitch" turns the head on the board; "profile:dx" gives the
+    /// shape of the nearest wave that far along from the rider. Returns what is going on.
+    /// </summary>
+    internal string smokeTestSurf(string what = "")
+    {
+        var a = what.Split(':');
+        var ci = System.Globalization.CultureInfo.InvariantCulture;
+        double num(int i) => double.Parse(a[i], ci);
+        switch (a[0])
+        {
+            case "place": surf.place(num(1), num(2), num(3)); surfYawWas = surf.yaw; player.yaw = surf.yaw; break;
+            case "wave": surf.sendWave(num(1), a[2] == "1", a.Length > 4 ? num(4) : 2.6, a.Length > 3 ? num(3) : 0); break;
+            case "profile": return surf.profileAt(surf.x + num(1));
+            case "fwd": surfTestFwd = a[1] == "null" ? (double?)null : num(1); break;
+            case "turn": surfTestTurn = a[1] == "null" ? (double?)null : num(1); break;
+            case "dive": surfDive = a[1] == "1"; break;
+            case "stand": surf.standUp(); break;
+            case "look": player.yaw = surf.yaw + num(1); player.pitch = num(2); break;
+            case "auto": surf.autopilot = a[1] == "null" ? (double?)null : num(1); break;
+        }
+        return $"{surf.describe()}; cue {surf.cue ?? "-"}; counter '{ui.ScoreNow}'; hint '{ui.HintNow}'; rides {state.data.surfRides}, ducks {state.data.surfDucks}, wipeouts {state.data.surfWipeouts}, best {state.data.surfBestRide:0.0}/{state.data.surfBestTube:0.0}";
+    }
+
+    internal string smokeTestSurfPhase() => surf.phase;
+
+    /// <summary>
+    /// For the -autoshot-darts test. "own" puts the dartboard in the camp; "look" stands back from it where the whole board shows;
+    /// "start:i" steps up to line i (0 close, 1 the pub's, 2 far), as its button on the board's page does;
+    /// "aim:u:v" looks at that spot on the board (metres right of and above the bullseye);
+    /// "throw:power" throws the next dart that hard (0..1); "leave" steps away. Returns what is going on.
+    /// </summary>
+    internal string smokeTestDarts(string what = "")
+    {
+        var a = what.Split(':');
+        var ci = System.Globalization.CultureInfo.InvariantCulture;
+        double num(int i) => double.Parse(a[i], ci);
+        var c = Darts.Centre;
+        switch (a[0])
+        {
+            case "own":
+                if (!state.data.decor.Contains("darts"))
+                {
+                    state.data.decor = new List<string>(state.data.decor) { "darts" };
+                    state.emit();
+                }
+                break;
+            case "look":
+            {
+                // back past the far line and a little to the side, looking down the lines to the board
+                var n = Darts.Normal;
+                var r = Darts.Right;
+                double sx = c.x + n.x * 5.4 + r.x * 0.8, sz = c.z + n.z * 5.4 + r.z * 0.8;
+                smokeTestStandAt(sx, sz, Math.Atan2(-(c.x - sx), -(c.z - sz)), -0.25);
+                // how far each line's strip of wood sits above (or under) the sand it lies on
+                var lines = new List<string>();
+                for (int i = 0; i < Darts.LINES.Length; i++)
+                {
+                    var (ax, az) = Darts.LineAt(i);
+                    double fx = ax - n.x * 0.12, fz = az - n.z * 0.12;
+                    lines.Add((baseHeight(fx, fz) + 0.03 - beach.heightAt(fx, fz)).ToString("0.000", ci));
+                }
+                // and how much room there is: the nearest solid thing (not the board's own post) to the board and to each line
+                string room(double px, double pz) => camp.obstacles.Concat(coveNets.colliders.Concat(stones.colliders).Select(cc => new Camp.Solid { x = cc.x, z = cc.z, r = cc.r }))
+                    .Where(o => JS.Hypot(o.x - Darts.AT.x, o.z - (CAMP_Z + Darts.AT.z)) > 0.5)
+                    .Select(o => JS.Hypot(o.x - px, o.z - pz) - o.r).DefaultIfEmpty(99).Min().ToString("0.0", ci);
+                var rooms = new List<string> { "board " + room(c.x, c.z) };
+                for (int i = 0; i < Darts.LINES.Length; i++)
+                {
+                    var (ax, az) = Darts.LineAt(i);
+                    rooms.Add($"line {i} {room(ax, az)}");
+                }
+                rooms.Add($"cart {JS.Hypot(cart.x - c.x, cart.z - c.z):0.0}");
+                return "line strips' tops above the sand: " + string.Join(", ", lines) + "; room (m): " + string.Join(", ", rooms);
+            }
+            case "start": startDarts(a.Length > 1 ? (int)num(1) : state.data.dartsLine); break;
+            case "aim":
+            {
+                var t = c.clone().addScaledVector(Darts.Right, num(1));
+                t.y += num(2);
+                var (lx, lz) = darts.Line;
+                double ey = beach.heightAt(lx, lz) + DART_EYE;
+                player.yaw = Math.Atan2(-(t.x - lx), -(t.z - lz));
+                player.pitch = Math.Atan2(t.y - ey, JS.Hypot(t.x - lx, t.z - lz));
+                break;
+            }
+            case "throw":
+                dartCharge = num(1);
+                dartWindT = 1;
+                dartWinding = true;
+                throwDartNow();
+                break;
+            case "leave": leaveDarts(); break;
+        }
+        return $"{darts.describe()}; best {state.data.dartsBest} ({string.Join("/", state.data.dartsBestAt ?? new int[0])}), rounds {state.data.dartsRounds}, bulls {state.data.dartsBulls}; counter '{ui.ScoreNow}'; hint '{ui.HintNow}'; prompt '{interaction?.label ?? "none"}'; DARTS_BULL={achievements.has("DARTS_BULL")} DARTS_T20={achievements.has("DARTS_T20")} DARTS_TON={achievements.has("DARTS_TON")} DARTS_150={achievements.has("DARTS_150")}";
+    }
+
+    /// <summary>For the -autoshot-volley test: how clear the court is (the nearest palm, boulder or post of the cove's nets) and the sand under it.</summary>
+    internal string smokeTestCourt()
+    {
+        double cx = Volleyball.CX, cz = Volleyball.CZ;
+        double palm = scenery.trunks.Count > 0 ? scenery.trunks.Min(t => JS.Hypot(t.x - cx, t.z - cz)) : 999;
+        double stone = stones.colliders.Count > 0 ? stones.colliders.Min(t => JS.Hypot(t.x - cx, t.z - cz)) : 999;
+        double lo = double.MaxValue, hi = double.MinValue;
+        for (double x = cx - Volleyball.HW; x <= cx + Volleyball.HW; x += 0.5)
+        for (double z = cz - Volleyball.HL; z <= cz + Volleyball.HL; z += 0.5)
+        {
+            double h = beach.heightAt(x, z);
+            lo = Math.Min(lo, h);
+            hi = Math.Max(hi, h);
+        }
+        double bx = Volleyball.BOARD_X, bz = Volleyball.BOARD_Z;
+        double bPalm = scenery.trunks.Count > 0 ? scenery.trunks.Min(t => JS.Hypot(t.x - bx, t.z - bz)) : 999;
+        double bStone = stones.colliders.Count > 0 ? stones.colliders.Min(t => JS.Hypot(t.x - bx, t.z - bz)) : 999;
+        return $"middle {cx:0.0}, {cz:0.0}; nearest palm {palm:0.0} m, nearest boulder or net post {stone:0.0} m; sand from {lo:0.00} to {hi:0.00}; dog {dog.state} at {dog.x:0.0}, {dog.z:0.0}; scoreboard at {bx:0.0}, {bz:0.0}: nearest palm {bPalm:0.0} m, boulder {bStone:0.0} m";
+    }
+
+    /// <summary>For the -autoshot-volley test: how high the dog is off the sand in a jump.</summary>
+    internal double smokeTestDogHop() => dog.hopHeight;
+
+    /// <summary>For the -autoshot-volley test: how far along (z) the ball is.</summary>
+    internal double smokeTestVolleyBall() => volley.bz;
+
+    /// <summary>For the -autoshot-volley test: whether the ring on the sand shows where the dog's shot will land.</summary>
+    internal bool smokeTestVolleyRing() => volley.markerShown;
+
+    /// <summary>
+    /// For the -autoshot-volley test. "start" presses F at the court; "leave" presses E; "auto:1" lets the test play the
+    /// player's side; "hit" presses F once; "look:yaw:pitch" turns the view. Returns the game and the counter, hint and prompt.
+    /// </summary>
+    internal string smokeTestVolley(string what = "")
+    {
+        var a = what.Split(':');
+        var ci = System.Globalization.CultureInfo.InvariantCulture;
+        double num(int i) => double.Parse(a[i], ci);
+        switch (a[0])
+        {
+            case "start": startVolley(); break;
+            case "leave": leaveVolley(); break;
+            case "auto": volleyAuto = a[1] == "1"; if (!volleyAuto) volley.testAim = null; break;
+            case "hit": volleyHit(); break;
+            case "look": player.yaw = num(1); player.pitch = num(2); break;
+            // "score:me:dog[:why]": the score as it stands, and the reason for the last point (volley.why.*)
+            case "score":
+                volley.scoreMe = (int)num(1);
+                volley.scoreDog = (int)num(2);
+                volleyMsg = a.Length > 3 ? Loc.T("volley.why." + a[3]) : null;
+                volleyMsgT = a.Length > 3 ? 30 : 0;
+                break;
+            // "over:me:dog": the game finished at this score
+            case "over":
+                volley.scoreMe = (int)num(1);
+                volley.scoreDog = (int)num(2);
+                volley.lastWinner = volley.scoreMe > volley.scoreDog ? "me" : "dog";
+                volley.phase = "over";
+                volleyMsg = null;
+                volleyMsgT = 0;
+                break;
+        }
+        updateVolleyBoard();
+        return $"{volley.describe()}; counter '{ui.ScoreNow}'; hint '{ui.HintNow}'; prompt '{interaction?.label}'; games {state.data.volleyGames}, wins {state.data.volleyWins}, best rally {state.data.volleyBestRally}";
+    }
+
+    /// <summary>
+    /// For the -autoshot-campfire test. "near:i" stands three metres from the fire behind stump i, facing it; "sit" runs
+    /// what F offers there; "pet" brings the next automatic pet of the dog forward; "key:code" and "pad:button" press a key or a controller button; "light:mode" sets the
+    /// lighting; "turn:dyaw:pitch" turns the view (as the mouse would); "stand" gets up. Returns what the keys offer, the hint
+    /// and where the eye is.
+    /// </summary>
+    internal string smokeTestFire(string what = "")
+    {
+        var a = what.Split(':');
+        var ci = System.Globalization.CultureInfo.InvariantCulture;
+        switch (a[0])
+        {
+            // "near:i": three metres out from the fire behind stump i, looking at the stump and the fire
+            case "near":
+                double ang = (a.Length > 1 && a[1] == "1" ? 1.35 : 0.9) * Math.PI;
+                smokeTestStandAt(Math.Cos(ang) * 3.2, CAMP_Z + Math.Sin(ang) * 3.2, Math.Atan2(Math.Cos(ang), Math.Sin(ang)), -0.3);
+                break;
+            // "pet": the next automatic pet comes now (once the dog lies beside the stump)
+            case "pet": firePetT = 0; firesideIdle = 99; break;
+            // "dog:dist": standing this far from the resting dog, looking at it
+            case "dog": smokeTestFaceDog(double.Parse(a[1], ci)); break;
+            case "sit": interaction?.run?.Invoke(); break;
+            // "key:KeyF" presses a key the way the keyboard does; "pad:x" a controller button (down and up)
+            case "key": padKey(a[1]); break;
+            case "pad":
+                setUsingPad(true);
+                padButton(a[1], true);
+                padButton(a[1], false);
+                break;
+            case "light": state.data.lighting = a[1]; break;
+            // "turn:dyaw:pitch": turns this far from where the view is now
+            case "turn":
+                player.yaw += double.Parse(a[1], ci);
+                player.pitch = double.Parse(a[2], ci);
+                firesideIdle = 0;
+                break;
+            case "stand": leaveFireside(); break;
+        }
+        var c = camera.position;
+        return $"fireside={fireside}; {smokeTestPrompt()}; hint '{ui.HintNow}'; eye {c.x:0.00}, {c.y - Beach.CAMP_Y:0.00} over the camp, {c.z:0.00}; yaw {player.yaw:0.00} (to the fire {fireSeatAt.yaw:0.00}), pitch {player.pitch:0.00}; player {player.x:0.00}, {player.z:0.00}; tool {tool}; rain {rain.amount:0.00}; dog {dog.state} at {dog.x:0.00}, {dog.z:0.00}{(fireside ? $" (spot {camp.dogBySeat(fireSeatIdx).x:0.00}, {camp.dogBySeat(fireSeatIdx).z:0.00})" : "")}, cozy {dog.cozy}, pets {firePets}, rub at {firePetAge:0.0} s (hand out {petReach:0.00}, {(firePetLeft ? "left" : "right")}); standing rub at {standPetAge:0.0} s, {JS.Hypot(player.x - dog.x, player.z - dog.z):0.00} m from the dog";
+    }
+
+    /// <summary>For the -autoshot-fish test: takes the net out underwater and sweeps it, with a very long reach so it always finds something.</summary>
+    internal string smokeTestNet()
+    {
+        state.data.ownsNet = true;
+        setAltTool(11);
+        camera.getWorldDirection(aimDir);
+        var got = under.scoop(camera.position, aimDir, 60);
+        if (got != null) state.addToAquarium(got.id);
+        return $"net in hand: {altTool == 11}, caught: {got?.name ?? "nothing"}";
+    }
+
+    /// <summary>For the -autoshot-fish test: fills the aquarium (in the test's own save) and stands in front of it.</summary>
+    internal void smokeTestAquarium(bool fill)
+    {
+        if (fill) foreach (var s in Catches.ALL) state.addToAquarium(s.id);
+        double r = Aquarium.AT.rot;
+        player.x = Aquarium.AT.x + Math.Sin(r) * 2.3;
+        player.z = CAMP_Z + Aquarium.AT.z + Math.Cos(r) * 2.3;
+        player.yaw = r;
+        player.pitch = -0.2;
+    }
+
+    /// <summary>
+    /// For the -autoshot-fish test: stands `dist` from the aquarium, `side` radians round from straight in front, looking at
+    /// the middle of the tank with nothing in hand (null: hands back and the view as it was).
+    /// </summary>
+    internal void smokeTestAquariumClose(double? dist, double side = 0)
+    {
+        if (dist == null)
+        {
+            view.group.visible = true;
+            return;
+        }
+        double a = Aquarium.AT.rot + side;
+        player.x = Aquarium.AT.x + Math.Sin(a) * dist.Value;
+        player.z = CAMP_Z + Aquarium.AT.z + Math.Cos(a) * dist.Value;
+        player.yaw = a;
+        player.pitch = -Math.Atan2(0.45, dist.Value);
+        view.group.visible = false;
+    }
+
+    /// <summary>For the -autoshot-fish test: where the one golden fish is, and whether a net held a metre from it would take it.</summary>
+    internal string smokeTestGold()
+    {
+        var at = under.goldAt();
+        if (at == null) return "no golden fish in the sea";
+        var seen = under.goldAt();
+        var got = under.scoop(seen.clone().add(new THREE.Vector3(1, 0, 0)), new THREE.Vector3(-1, 0, 0), 2.6);
+        if (got != null && got.id == "goldfish") state.addToAquarium(got.id);
+        return $"golden fish at {at.x - 1200:0.0}, {at.y:0.0}, {at.z - 1200:0.0}; net a metre away took: {got?.name ?? "nothing"}";
+    }
+
+    /// <summary>For the -autoshot-sealife test: holds a leaping shark, a cruising one and a jumping fish in front of the pier, and looks at them.</summary>
+    internal void smokeTestSeaLife(double yawOff, double pitch, double dist)
+    {
+        sea.smokeHold = (Pier.X + 0.5, Pier.Z1 + dist);
+        player.x = Pier.X;
+        player.z = Pier.Z1 - 1.5;
+        player.yaw = Math.PI + yawOff;
+        player.pitch = pitch;
+    }
+
+    internal string smokeTestExportPhoto() => state.photos.Count > 0 ? Photos.export(state.photos[state.photos.Count - 1].id) : null;
+
+    /// <summary>For the -autoshot-photo test: saves the game under a fixed id, so it can be loaded again.</summary>
+    internal bool smokeTestSave(string id) => writeSave(snapshot(), "Photo test", id) != null;
+
+    /// <summary>For the -autoshot-photo test: stands in front of the photo board, looking at it.</summary>
+    internal void smokeTestFacePhotoBoard()
+    {
+        var at = camp.photoBoardFront(3.2);
+        player.x = at.x;
+        player.z = at.z;
+        player.yaw = at.yaw;
+        player.pitch = -0.08;
+    }
+
+    /// <summary>
+    /// For the -autoshot-tour smoke test: opens one of the text-heavy screens ("camp:board", "camp:sell", "book", "mail",
+    /// "help", "credits") so it can be photographed, and closes it again with <see cref="smokeTestClose"/>.
+    /// </summary>
+    /// <summary>For the -autoshot-shop test: scrolls the camp's page, and opens the Luxury shop with gold to spend.</summary>
+    internal void smokeTestCampScroll(double y) => campModal.smokeScroll(y);
+
+    internal void smokeTestRich()
+    {
+        state.data.hoardTaken = true;
+        state.data.coins = 5000;
+    }
+
+    internal void smokeTestOpen(string what)
+    {
+        if (what.StartsWith("camp:")) openCamp(what.Substring(5), false);
+        else if (what == "book") openBook();
+        else if (what == "mail")
+        {
+            // a new game has no letters yet; post a few so the reader has something to show (only in the test's own save)
+            state.data.letters ??= new List<string>();
+            foreach (var l in LETTERS.Take(4)) if (!state.data.letters.Contains(l.id)) state.data.letters.Add(l.id);
+            openMail();
+        }
+        else if (what == "help") ui.showHelp();
+        else if (what == "credits") ui.showCredits();
+        else if (what == "pause") setPaused(true);
+        else if (what == "settings") openSettings();
+        else if (what == "saves") ui.openSaves("save", saveHooks());
+        else if (what == "saves-load") ui.openSaves("load", saveHooks());
+        else if (what == "achievements") showAchievements();
+        else if (what == "map") setMap(true);
+        else if (what == "result") ui.showResult("Silver Locket", "Somebody carried this close for a long time. The hinge still works.", "Worth 85g", "Jewelry");
+        else if (what == "inspect")
+        {
+            ui.showInspect("Silver Locket");
+            ui.setProgress(0.4);
+        }
+        else if (what == "intro") ui.showIntro(() => { });
+        else if (what == "toast")
+        {
+            ui.toast("🏆 Achievement: First Find");
+            ui.setPrompt("Open the camper");
+        }
+    }
+
+    /// <summary>
+    /// For the -autoshot-holes test: digs a hole as deep as the trowel can make one, well below the water line, and stands
+    /// the player beside it looking in. Returns how deep it is and how far its floor lies under the sea's surface.
+    /// </summary>
+    internal string smokeTestHole(double x, double z)
+    {
+        for (int i = 0; i < 8; i++) beach.digAt(x, z, 1.3, 0.5);
+        player.x = x;
+        player.z = z - 3.2;
+        player.yaw = Math.PI;
+        player.pitch = -0.62;
+        return $"hole at z {z:0}: {beach.depthAt(x, z):0.00} m deep, floor {ocean.surfaceY - beach.heightAt(x, z):0.00} m under the sea's surface";
+    }
+
+    /// <summary>For the -autoshot-holes test: parks the cart on a hole and says how far it sits below the sand around it.</summary>
+    /// <summary>
+    /// For the -autoshot-smash test. Watch: a finished castle at (x, z), the player a few metres to the side, and the cart
+    /// going through it from the right at 7 m/s. Drive: two castles in a line ahead of the cart, the player at the wheel.
+    /// </summary>
+    internal string smokeTestSmash(string what, double x, double z)
+    {
+        if (what == "watch")
+        {
+            var c = castles.add(x, z, 3);
+            player.x = x;
+            player.z = z + 5.5;
+            player.yaw = 0;
+            player.pitch = -0.12;
+            eyeY = 0;
+            return $"castle at {x:0.0}, {z:0.0}, style {c.style}";
+        }
+        if (what == "burst")
+        {
+            var hit = castles.smashAt(x, z, 1.5, Math.PI / 2, 7);
+            if (hit != null) foreach (var k in hit) onCartSmash(k, 7);
+            return $"smashed {hit?.Count ?? 0}, castles left standing {castles.count}";
+        }
+        if (what == "drive")
+        {
+            castles.add(x, z + 7, 3);
+            castles.add(x + 0.4, z + 13, 3);
+            state.data.ownsCartKey = true;
+            cart.x = x;
+            cart.z = z;
+            cart.heading = Math.PI;
+            cart.speed = 0;
+            enterVehicle("cart");
+            return $"cart at {cart.x:0.0}, {cart.z:0.0}, {castles.count} castles standing ahead";
+        }
+        return $"cart at {cart.x:0.0}, {cart.z:0.0} going {cart.speed:0.0} m/s, {castles.count} castles standing";
+    }
+
+    internal string smokeTestCartOnHole(double x, double z)
+    {
+        cart.x = x;
+        cart.z = z;
+        cart.heading = 0;
+        cart.speed = 0;
+        cart.update(0, null, (px, pz) => new Resolved { x = px, z = pz, hit = false });
+        player.x = x + 4.5;
+        player.z = z;
+        player.yaw = Math.PI / 2;
+        player.pitch = -0.2;
+        return $"cart over a {beach.depthAt(x, z):0.00} m hole sits {Beach.baseHeight(x, z) - 0.02 - cart.group.position.y:0.00} m lower than on flat sand";
+    }
+
+    /// <summary>
+    /// For the -autoshot-birds test: fires a real bullet at a gull that is standing or flying, from a few metres off, and says
+    /// what the purse held before. The shot lands within a frame or two; the test then reads the purse again.
+    /// </summary>
+    internal string smokeTestShootBird(bool flying)
+    {
+        var hit = birds.targets().FirstOrDefault(t => birds.standing(t.owner) != flying);
+        if (hit == null) return $"no {(flying ? "flying" : "standing")} gull around";
+        var at = new THREE.Vector3();
+        hit.Where(at);
+        var from = at.clone().add(new THREE.Vector3(0.5, flying ? -2.5 : 1.5, -4));
+        bullets.spawn(from, at.clone().sub(from).normalize());
+        return $"shot at a {(flying ? "flying" : "standing")} gull; coins before: {state.data.coins}";
+    }
+
+    internal double smokeTestCoins => state.data.coins;
+
+    private static readonly string[] NEW_ACHIEVEMENTS =
+    {
+        "JEWEL", "RECYCLE", "TOP_TIER", "KITE", "PHOTO", "MONTH", "BOOK", "CASTLE_GRAND", "COCONUT", "GULL", "SHARK", "BOUNTY",
+        "DOG_LOST", "CART", "DOLPHINS", "LAGOON", "EMBER", "FISH_FIRST", "FISH_25", "GOLDFISH", "AQUARIUM_ALL", "GILDED",
+    };
+
+    /// <summary>
+    /// For the -autoshot-ach test. "status" says which of the newer achievements are earned and the bounty count; "pages" writes in
+    /// the journal pages that earn them; "counts" brings every counter to its mark (in the test's own save) and checks them.
+    /// </summary>
+    internal string smokeTestAchievements(string step)
+    {
+        var d = state.data;
+        if (step == "pages")
+        {
+            foreach (var p in new[] { "find_jewel", "kite_up", "photo_first", "castle_grand", "coconut", "bird_shot", "shark_shot", "dog_lost", "cart_drive", "dolphins", "lagoon_first", "ember_first", "fish_first" })
+                discover(p);
+        }
+        else if (step == "counts")
+        {
+            d.day = 30;
+            d.ecology = 50;
+            foreach (var k in new[] { "detector", "digging", "cleaning", "gear" }) d.tiers[k] = 3;
+            d.bounties = Math.Max(d.bounties, 50);
+            d.fishCaught = 25;
+            foreach (var s in Catches.ALL) state.addToAquarium(s.id);
+            foreach (var p in JOURNAL_PAGES) discover(p.id);
+            d.hoardTaken = true;
+            d.luxury = LUXURY.Select(l => l.id).ToList();
+            checkAchievements();
+        }
+        var have = NEW_ACHIEVEMENTS.Where(achievements.has).ToList();
+        return $"bounties {d.bounties}; {have.Count}/{NEW_ACHIEVEMENTS.Length} earned: {string.Join(" ", have)}; missing: {string.Join(" ", NEW_ACHIEVEMENTS.Except(have))}";
+    }
+
+    /// <summary>
+    /// For the -autoshot-rain test: digs a deep hole and builds a finished sandcastle beside it, up the beach where the sea
+    /// cannot reach them, then sets it raining (or back to the day cycle). Returns how deep the hole is and how many castles stand.
+    /// </summary>
+    internal string smokeTestRain(bool start)
+    {
+        for (int i = 0; i < 6; i++) beach.digAt(RAIN_TEST_X, RAIN_TEST_Z, 1.1, 0.5);
+        holes.Add(new[] { RAIN_TEST_X, RAIN_TEST_Z });
+        castles.add(RAIN_TEST_X - 3.5, RAIN_TEST_Z, 3);
+        player.x = RAIN_TEST_X - 1;
+        player.z = RAIN_TEST_Z - 6;
+        player.yaw = Math.PI - 0.25;
+        player.pitch = -0.45;
+        state.data.lighting = "rain";
+        return smokeTestRainStatus();
+    }
+
+    private const double RAIN_TEST_X = 10, RAIN_TEST_Z = -10;
+
+    internal string smokeTestRainStatus() =>
+        $"hole {beach.depthAt(RAIN_TEST_X, RAIN_TEST_Z):0.00} m deep, {castles.castles.Count} castle(s), {holes.Count} hole mark(s) on the map";
+
+    internal void smokeTestRainStop() => state.data.lighting = "cycle";
+
+    /// <summary>For the -autoshot-crust test: takes a find of this kind to the workbench, still in its sand, or back out (null).</summary>
+    internal void smokeTestCrust(string defId)
+    {
+        if (defId == null)
+        {
+            exitInspect();
+            return;
+        }
+        var def = Items.ITEM_DEFS.First(d => d.id == defId);
+        // the find comes out of a hole dug just ahead of the player, which shows behind it while it is cleaned
+        double hx = player.x - Math.Sin(player.yaw) * 1.8, hz = player.z - Math.Cos(player.yaw) * 1.8;
+        if (crustHole == null)
+        {
+            crustHole = new[] { hx, hz };
+            // as the first trowel digs a find out: a few scoops of its width and depth
+            for (int i = 0; i < 4; i++) beach.digAt(hx, hz, StateManager.DIG_RADIUS[0], StateManager.DIG_STEP[0]);
+            holes.Add(crustHole);
+        }
+        enterInspect(new BuriedItem { id = -1, def = def, x = crustHole[0], z = crustHole[1], targetDepth = 0.3, revealed = true });
+    }
+
+    private double[] crustHole;
+
+    /// <summary>For the -autoshot-brush test: sets the cleaning tier (only in the test's own save) and opens the bench on a find with the brush hovering over it.</summary>
+    internal void smokeTestBrushTier(int tier)
+    {
+        state.data.tiers["cleaning"] = tier;
+        smokeTestCrust("pocket_watch");
+        station.pointer(new THREE.Vector2(0.04, 0.02), false, 0);
+    }
+
+    /// <summary>For the -autoshot-crust test: brushes a band across the middle of the find, as a held mouse would. Returns how clean it is.</summary>
+    internal double smokeTestScrub()
+    {
+        for (int i = 0; i <= 60; i++)
+        {
+            double t = i / 60.0;
+            station.pointer(new THREE.Vector2(-0.25 + t * 0.5, 0.05 * Math.Sin(t * 12)), true, 800);
+        }
+        return station.progress;
+    }
+
+    /// <summary>For the -autoshot-island test: stands this far from the island's middle at this angle, looking at its middle.</summary>
+    internal void smokeTestIsland(double dist, double angle, double pitch, int which = 0)
+    {
+        var at = ISLANDS[which];
+        player.x = at.x + Math.Cos(angle) * dist;
+        player.z = at.z + Math.Sin(angle) * dist;
+        player.yaw = Math.Atan2(-(at.x - player.x), -(at.z - player.z));
+        player.pitch = pitch;
+    }
+
+    /// <summary>For the -autoshot-islands test: stands at a spot given from an island's landmark, looking at the landmark.</summary>
+    internal string smokeTestLandmark(int which, double dx, double dz, double pitch)
+    {
+        var isl = islands[which];
+        player.x = isl.ruins.x + dx;
+        player.z = isl.ruins.z + dz;
+        player.yaw = Math.Atan2(dx, dz);
+        player.pitch = pitch;
+        return $"{isl.spec.name}: landmark at {isl.ruins.x:0.0}, {isl.ruins.z:0.0}, ground {beach.heightAt(isl.ruins.x, isl.ruins.z):0.00}; standing at ground {beach.heightAt(player.x, player.z):0.00}; finds {string.Join(" ", isl.findSpots().Select(f => $"{f.id}@{f.x:0},{f.z:0}"))}";
+    }
+
+    /// <summary>For the -autoshot-islands test: puts the boat somewhere and the player at its wheel.</summary>
+    internal string smokeTestBoatAt(double x, double z, double heading)
+    {
+        boat.x = x;
+        boat.z = z;
+        boat.heading = heading;
+        boat.speed = 0;
+        if (vehicle != "boat") enterVehicle("boat");
+        var l = landingSpot();
+        return $"boat at {x:0.0}, {z:0.0}: depth {ocean.surfaceY - beach.heightAt(x, z):0.00}, landing {(l.island ? "island" : "beach")} at {l.x:0.0}, {l.z:0.0}, near {nearShore()}";
+    }
+
+    /// <summary>
+    /// For the -autoshot-gullshadow test. "hold" makes a gull hover high over the beach in the morning sun; "look" stands the player
+    /// a few steps from where the sun's ray through it meets the sand, looking at that spot; "up" looks at the bird instead.
+    /// </summary>
+    internal string smokeTestGull(string what)
+    {
+        if (what == "hold")
+        {
+            state.setLighting("cycle");
+            dayTime = 0.3;
+            sky.setTime(dayTime);
+            player.x = 0;
+            player.z = -20;
+            birds.smokeHold(8, -14, 16);
+            return "gull held";
+        }
+        var bird = birds.smokeHold(8, -14, 16);
+        var toSun = sky.sun.position.clone().sub(sky.sun.target.position).normalize();
+        double ground = beach.heightAt(bird.x, bird.z), along = (bird.y - ground) / toSun.y;
+        double gx = bird.x - toSun.x * along, gz = bird.z - toSun.z * along;
+        player.x = bird.x - 9;
+        player.z = bird.z + 4;
+        double dx = (what == "up" ? bird.x : gx) - player.x, dz = (what == "up" ? bird.z : gz) - player.z;
+        player.yaw = Math.Atan2(-dx, -dz);
+        player.pitch = what == "up" ? Math.Atan2(bird.y - 1.7, Math.Sqrt(dx * dx + dz * dz)) : -Math.Atan2(1.7, Math.Sqrt(dx * dx + dz * dz));
+        eyeY = 0;
+        return $"bird at {bird.x:0.0}, {bird.y:0.0}, {bird.z:0.0}; its shadow should fall at {gx:0.0}, {gz:0.0}";
+    }
+
+    /// <summary>For the -autoshot-hours tour: the hour the clock is held at (0..1), with no rain; null lets the day run.</summary>
+    internal double? smokeHour;
+
+    /// <summary>
+    /// For the -autoshot-hours tour: holds the clock at `hour` and stands the player at (x, z), looking along `yaw` and
+    /// `pitch`. Returns the light at that hour.
+    /// </summary>
+    internal string smokeTestHour(double hour, double x, double z, double yaw, double pitch)
+    {
+        smokeHour = hour;
+        player.x = x;
+        player.z = z;
+        player.yaw = yaw;
+        player.pitch = pitch;
+        eyeY = 0;
+        return $"hour {hour:0.00}: sun {sky.sun.intensity:0.00}, stars {sky.starAmount:0.00}, exposure {renderer.toneMappingExposure:0.00}";
+    }
+
+    /// <summary>
+    /// For the -autoshot-dog tour: holds the clock at `hour` and stands the player `dist` from the dog, `around` radians round
+    /// from its nose (0 in front of it, π/2 at its side), looking at it with `pitch`. Returns where the dog is and what it does.
+    /// </summary>
+    internal string smokeTestDogView(double hour, double dist, double around, double pitch)
+    {
+        smokeHour = hour;
+        double a = dog.heading + around;
+        player.x = dog.x - Math.Sin(a) * dist;
+        player.z = dog.z - Math.Cos(a) * dist;
+        player.yaw = Math.Atan2(-(dog.x - player.x), -(dog.z - player.z));
+        player.pitch = pitch;
+        eyeY = 0;
+        return $"dog at {dog.x:0.0}, {dog.z:0.0}, heading {dog.heading:0.00}, {dog.state}";
+    }
+
+    /// <summary>
+    /// For the -autoshot-ships test: night at sea, and horizon ship `idx` held still `dist` ahead of the boat, turned `turn` from
+    /// the boat's heading (so we see her broadside or three-quarters), lit `lit` (0..1) as if the lighthouse beam were on her.
+    /// </summary>
+    internal string smokeTestShips(int idx, double dist, double turn, double lit)
+    {
+        var lh = islands[2].lighthouse;
+        state.data.lighthouseCleaned = true;
+        lh.setClean(true);
+        state.setLighting("night");
+        dayTime = 0.78;
+        sky.setTime(dayTime);
+        smokeTestBoatAt(100, 120, Math.PI);
+        double h = boat.heading;
+        lh.smokeHoldShip(idx, boat.x - Math.Sin(h) * dist, boat.z - Math.Cos(h) * dist, h + turn, lit);
+        player.pitch = 0.03;
+        return $"ship {idx} held at {boat.x - Math.Sin(h) * dist:0.0}, {boat.z - Math.Cos(h) * dist:0.0}, ships visible: {lh.shipsGroup.visible}";
+    }
+
+    /// <summary>For the -autoshot-opening test: 1 looks down on the Marigold's deck, 2 looks along her waterline, 0 is the shot as made.</summary>
+    internal void smokeTestOpeningView(int v)
+    {
+        if (opening != null) opening.smokeView = v;
+    }
+
+    /// <summary>For the -autoshot-opening test: starts the opening as New Game does, and says where it has got to.</summary>
+    internal string smokeTestOpening(bool start)
+    {
+        if (start) menuNewGame();
+        else if (opening != null && opening.gale > 0) opening.smokeStrike();
+        return opening != null ? $"opening at {opening.time:0.0}s, caption: {opening.caption ?? "none"}, rain {rain.amount:0.0}, hour {dayTime:0.00}" : $"opening over; card up: {ui.introOpen}";
+    }
+
+    /// <summary>For the -autoshot-land test: stands somewhere, looking this way.</summary>
+    private BuriedItem smokeDeep;
+
+    /// <summary>
+    /// For the -autoshot-deepdig test. "find" picks the still-buried deep find nearest the camp that can be dug and stands the
+    /// player 1.8 m from it, looking down at it; "dig:off" digs once with the shovel, as a click does, `off` metres to the side
+    /// of it; "over" stands right at its hole's rim looking straight down. Returns how it stands.
+    /// </summary>
+    internal string smokeTestDeepDig(string what)
+    {
+        var a = what.Split(':');
+        var ci = System.Globalization.CultureInfo.InvariantCulture;
+        switch (a[0])
+        {
+            case "find":
+                state.data.warmth = state.maxWarmth;
+                smokeDeep = spawner.items
+                    .Where(i => i.def.signature == "deep" && !i.revealed && !i.collected && i.def.id != "captain_chest" && i.def.id != "treasure_cache"
+                        && !under.contains(i.x, i.z) && beach.canDig(i.x, i.z) && i.z < SHORE_Z - 6)
+                    .OrderBy(i => JS.Hypot(i.x, i.z - CAMP_Z)).FirstOrDefault();
+                if (smokeDeep == null) return "no deep find to dig";
+                smokeTestStandAt(smokeDeep.x, smokeDeep.z - 1.8, Math.PI, -0.75);
+                selectSlot(2);
+                break;
+            case "dig":
+                state.data.warmth = state.maxWarmth;
+                tryDig(new THREE.Vector3(smokeDeep.x + double.Parse(a[1], ci), 0, smokeDeep.z + (a.Length > 2 ? double.Parse(a[2], ci) : 0)));
+                break;
+            case "over":
+                smokeTestStandAt(smokeDeep.x, smokeDeep.z - 0.9, Math.PI, -1.3);
+                break;
+        }
+        var it = smokeDeep;
+        if (it == null) return "none";
+        var m = it.mesh;
+        return $"{it.def.id} at {it.x:0.0}, {it.z - CAMP_Z:0.0} (camp z), needs {it.targetDepth:0.00} m, hole {beach.depthAt(it.x, it.z):0.00} m; revealed {it.revealed}, "
+            + $"mesh {(m == null ? "none" : $"visible {m.visible}, y {m.position.y - beach.heightAt(it.x, it.z):0.00} over the floor, scale {m.scale.x:0.00}")}; "
+            + $"rain {rain.amount:0.00}; prompt '{interaction?.label ?? "none"}'; hint '{ui.HintNow}'";
+    }
+
+    internal void smokeTestStandAt(double x, double z, double yaw, double pitch)
+    {
+        player.x = x;
+        player.z = z;
+        player.yaw = yaw;
+        player.pitch = pitch;
+        eyeY = 0;
+    }
+
+    internal string smokeTestWhereLand() => $"x {player.x:0.0}, z {player.z:0.0}, ground {beach.heightAt(player.x, player.z):0.0}";
+
+    /// <summary>
+    /// For the -autoshot-lighthouse test. "door" stands a few steps from the door, facing it; "open" opens it; "steer" points the
+    /// player the way to go (in at the door, then round and up the stair, then round the deck); "night" and "day" set the hour.
+    /// </summary>
+    internal string smokeTestTower(string what)
+    {
+        var lh = islands[2].lighthouse;
+        double dx = player.x - lh.cx, dz = player.z - lh.cz, r = JS.Hypot(dx, dz), a = Math.Atan2(dz, dx);
+        if (what == "door")
+        {
+            lh.reset();
+            player.x = lh.cx + Math.Cos(lh.doorAngle) * 5.6;
+            player.z = lh.cz + Math.Sin(lh.doorAngle) * 5.6;
+            player.yaw = Math.Atan2(Math.Cos(lh.doorAngle), Math.Sin(lh.doorAngle));
+            player.pitch = 0.1;
+        }
+        else if (what == "far")
+        {
+            player.x = lh.cx + Math.Cos(lh.doorAngle) * 15.5;
+            player.z = lh.cz + Math.Sin(lh.doorAngle) * 15.5;
+            player.yaw = Math.Atan2(Math.Cos(lh.doorAngle), Math.Sin(lh.doorAngle));
+            player.pitch = 0.38;
+        }
+        else if (what == "open")
+        {
+            if (!lh.doorOpen) lh.toggleDoor();
+        }
+        else if (what == "steer")
+        {
+            double gx, gz;
+            if (!lh.isInside && !lh.atTop)
+            {
+                // to a point just inside the doorway
+                gx = lh.cx + Math.Cos(lh.doorAngle) * 2.4 - player.x;
+                gz = lh.cz + Math.Sin(lh.doorAngle) * 2.4 - player.z;
+            }
+            else
+            {
+                // round the tower the way the stair climbs, keeping to the middle of the stair or the deck
+                double want = lh.atTop ? Lighthouse.DECK_WALK_R : Lighthouse.STAIR_R;
+                gx = -Math.Sin(a) + (want - r) * 0.9 * Math.Cos(a);
+                gz = Math.Cos(a) + (want - r) * 0.9 * Math.Sin(a);
+            }
+            player.yaw = Math.Atan2(-gx, -gz);
+            player.pitch = lh.atTop ? -0.05 : 0.18;
+        }
+        else if (what == "out")
+        {
+            // at the nearest window, to see out of it
+            var w = lh.nearestWindow(player.x, player.z, camera.position.y);
+            double wx = w.x - player.x, wz = w.z - player.z;
+            player.yaw = Math.Atan2(-wx, -wz);
+            player.pitch = Math.Atan2(w.y - camera.position.y, JS.Hypot(wx, wz)) * 0.6;
+        }
+        else if (what == "lamp")
+        {
+            player.yaw = Math.Atan2(dx, dz);
+            player.pitch = 0.25;
+        }
+        else if (what == "inspect")
+        {
+            enterCleanLighthouse();
+        }
+        else if (what == "scrub")
+        {
+            for (int i = -6; i <= 6; i++)
+            {
+                station.pointer(new THREE.Vector2(i * 0.05, i * 0.04), true, 1200);
+            }
+            station.update(0.1);
+        }
+        else if (what == "clean")
+        {
+            if (gameState == "INSPECT" && cleaningLighthouse)
+            {
+                station.instantClean();
+            }
+            else
+            {
+                state.data.lighthouseCleaned = true;
+                lh.setClean(true);
+                startLighthouseIntro();
+            }
+        }
+        else if (what == "lampoff") switchLighthouseLamp(false);
+        else if (what == "lampon") switchLighthouseLamp(true);
+        else if (what == "night") { state.setLighting("night"); dayTime = 0.78; sky.setTime(dayTime); }
+        else if (what == "day") { state.setLighting("cycle"); dayTime = 0.25; sky.setTime(dayTime); }
+        return $"{lh.describe(player.x, player.z)}, cleaned={lh.cleaned}, beams={lh.beams.visible}, ships={lh.shipsGroup.visible}, intro={lh.introActive} ({lh.introTime:0.0}s), dayTime={dayTime:0.00}";
+    }
+
+    /// <summary>For the -autoshot-dive test: puts the diver at a spot under the sea (metres from its middle), this high off the floor, looking this way.</summary>
+    internal string smokeTestDiveAt(double lx, double lz, double up, double yaw, double pitch)
+    {
+        player.x = UW.x + lx;
+        player.z = UW.z + lz;
+        diveY = under.floorAt(player.x, player.z) + up;
+        diveVel.set(0, 0, 0);
+        player.yaw = yaw;
+        player.pitch = pitch;
+        return $"diver at {lx:0}, {lz:0}: floor {under.floorAt(player.x, player.z):0.0}, eye {diveY:0.0}";
+    }
+
+    /// <summary>For the -autoshot-dolphins test: takes the wheel out on open water, calls the pod and looks to one side.</summary>
+    internal string smokeTestDolphins(double look)
+    {
+        if (vehicle != "boat")
+        {
+            boat.x = 40;
+            boat.z = 120;
+            boat.heading = Math.PI;
+            enterVehicle("boat");
+            dolphins.smokeCall();
+        }
+        lookOffset = look;
+        return $"{dolphins.smokeState()}; boat at {boat.x:0}, {boat.z:0}, speed {boat.speed:0.0}";
+    }
+
+    /// <summary>For the -autoshot-islands test: a row of finds as they look clean, held up in front of the viewer.</summary>
+    internal void smokeTestShowItems(string[] ids)
+    {
+        double fx = -Math.Sin(player.yaw), fz = -Math.Cos(player.yaw), rx = Math.Cos(player.yaw), rz = -Math.Sin(player.yaw);
+        for (int i = 0; i < ids.Length; i++)
+        {
+            var m = LootGenerator.buildItem(ids[i]);
+            double side = (i - (ids.Length - 1) / 2.0) * 0.62;
+            m.scale.setScalar(0.62);
+            m.position.set(camera.position.x + fx * 2.3 + rx * side, camera.position.y - 0.05 + (i % 2) * 0.0, camera.position.z + fz * 2.3 + rz * side);
+            // tipped up toward the viewer, so the top of each one shows
+            m.rotation.order = "YXZ";
+            m.rotation.y = player.yaw;
+            m.rotation.x = 0.75;
+            Tracked.PlaceAll(m, World.Land);
+        }
+    }
+
+    /// <summary>For the -autoshot-islands test: steps off the boat as E does, and says where that put the player.</summary>
+    internal string smokeTestLeaveBoat()
+    {
+        exitVehicle();
+        var isl = islandAt(player.x, player.z);
+        return $"stepped off: vehicle {vehicle ?? "none"}, at {player.x:0.0}, {player.z:0.0}, ground {beach.heightAt(player.x, player.z):0.00}, on {(isl != null ? isl.spec.name : "no island")}";
+    }
+
+    /// <summary>
+    /// For the -autoshot-shadow test: stands on the island at this distance and angle from its middle, facing away from the
+    /// sun and looking down, so the player's own shadow lies in front on the ground and the stones.
+    /// </summary>
+    internal void smokeTestOwnShadow(double dist, double angle)
+    {
+        player.x = ISLAND.x + Math.Cos(angle) * dist;
+        player.z = ISLAND.z + Math.Sin(angle) * dist;
+        var sun = sky.sun.position.clone().sub(sky.sun.target.position);
+        player.yaw = Math.Atan2(sun.x, sun.z);
+        player.pitch = -0.85;
+    }
+
+    /// <summary>For the -autoshot-shadow test: stands with the sun at the back, just in front of the n-th biggest rock on the island, looking at it.</summary>
+    internal string smokeTestShadowOnRock(int n, double gap)
+    {
+        var rock = island.colliders.OrderByDescending(c => c.r).Skip(n).FirstOrDefault();
+        if (rock == null) return "no rock";
+        var sun = sky.sun.position.clone().sub(sky.sun.target.position);
+        double len = JS.Hypot(sun.x, sun.z);
+        player.x = rock.x + sun.x / len * (rock.r + gap);
+        player.z = rock.z + sun.z / len * (rock.r + gap);
+        player.yaw = Math.Atan2(sun.x, sun.z);
+        player.pitch = -0.35;
+        return $"rock {n} r {rock.r:0.0}, sun height {sun.y / sun.length():0.00}";
+    }
+
+    /// <summary>For the -autoshot-saves test: starts a brand new game, as New Game in the pause menu does.</summary>
+    /// <summary>For the -autoshot-saves test: a new game that starts on the beach at once (it autosaves straight after).</summary>
+    internal void smokeTestNewGame()
+    {
+        requestAutostart(skipOpening: true);
+        GameHost.Reload();
+    }
+
+    /// <summary>For the -autoshot-newgame test: New Game exactly as the pause menu's button does it.</summary>
+    internal void smokeTestPauseNewGame() => newGame();
+
+    /// <summary>For the -autoshot-newgame test: what the player sees right now.</summary>
+    internal string smokeTestStage() =>
+        $"state {gameState}, started {started}, opening {(opening != null ? $"at {opening.time:0.0}s, caption: {opening.caption ?? "none"}" : "none")}, card up: {ui.introOpen}";
+
+    internal bool smokeTestStarted => started;
+
+    /// <summary>For the -autoshot-keys test: what the keys it presses change.</summary>
+    internal (double x, double z, int tool, bool paused, bool map, bool muted) smokeTestKeyState() =>
+        (player.x, player.z, tool, paused, mapOpen, audio.isMuted);
+
+    /// <summary>For the -autoshot-saves test: autosaves now, whatever the timer says.</summary>
+    internal void smokeTestAutosave()
+    {
+        lastAuto = double.NegativeInfinity;
+        autoSave();
+    }
+
+    /// <summary>For the -autoshot-saves test: this game's id and number, and every save in the list.</summary>
+    internal string smokeTestSaves() =>
+        $"this game: {state.data.gameId ?? "(none yet)"} (Game {state.data.gameNo}); saves: " +
+        string.Join("; ", listSaves().Select(m => $"{m.name} [{m.id}] {describe(m)}"));
+
+    /// <summary>For the -autoshot-photo test: what the F and E prompts would say right now, shown or not.</summary>
+    internal string smokeTestPrompt() => $"F: {interaction?.label ?? "nothing"}, E: {interaction2?.label ?? "nothing"}";
+
+    /// <summary>For the -autoshot-ui test: shows the game as it looks with a controller in the hands, or back as with the keyboard.</summary>
+    internal void smokeTestPad(bool on) => setUsingPad(on);
+
+    internal void smokeTestClose(string what)
+    {
+        if (what.StartsWith("camp:")) closeCamp();
+        else if (what == "book" || what == "mail") closeBook();
+        else if (what == "pause") setPaused(false);
+        else if (what == "settings") ui.closeSettings();
+        else if (what == "saves") ui.closeSaves();
+        else if (what == "map") setMap(false);
+        else if (what == "result" || what == "inspect") ui.hideInspect();
+        else if (what == "intro") ui.skipIntro();
+        else if (what == "toast") ui.setPrompt(null);
+        else UIManager.removeFirst("pause");
+    }
+
+    /// <summary>For the -autoshot-pad test: the menu a controller would drive and the buttons it can reach, with their boxes.</summary>
+    internal string smokeTestPadInfo()
+    {
+        var root = overlayRoot();
+        if (root == null) return "no menu";
+        var items = padFocusables(root);
+        var self = NavEl.Of(root);
+        string cls = self.node?.ClassName ?? "";
+        return $"menu '{cls}', {items.Count} reachable: " + string.Join("; ", items.Take(8).Select(e =>
+        {
+            var r = e.Box;
+            var label = (e.Text ?? "").Trim();
+            return $"{(label.Length > 14 ? label.Substring(0, 14) : label)} [{(double)r.xMin:0},{(double)r.yMin:0} {(double)r.width:0}x{(double)r.height:0}]";
+        }));
+    }
+
+    /// <summary>For the -autoshot smoke test: where the player stands.</summary>
+    internal string smokeTestWhere() => $"x {player.x:0.0}, z {player.z:0.0}, state {gameState}{(paused ? " (paused)" : "")}";
+
+    /// <summary>
+    /// For the -autoshot-minimap smoke test: a few map-only dig holes around the player (some overlapping, none dug into the
+    /// sand) and a far destination, so the minimap shows holes, the dashed line and its edge markers.
+    /// </summary>
+    internal void smokeTestMinimapSetup()
+    {
+        double[][] offs = { new[] { 3.0, 0.0 }, new[] { 3.9, 0.4 }, new[] { 0.0, 6.0 }, new[] { -5.0, -2.0 }, new[] { -5.6, -2.6 }, new[] { 8.0, 8.0 }, new[] { -12.0, 9.0 }, new[] { 14.0, -6.0 } };
+        foreach (var o in offs) holes.Add(new[] { player.x + o[0], player.z + o[1] });
+        setWaypoint(new Waypoint { x = player.x + 45, z = player.z + 40 });
+    }
+
+    internal void smokeTestMinimapClear() => setWaypoint(null);
+
+    /// <summary>For the -autoshot smoke test: turns the player to look somewhere.</summary>
+    /// <summary>For the -autoshot-gear test: owns this Thermos & Gear tier and stands close to the stump, looking down at it.</summary>
+    internal string smokeTestGear(int tier)
+    {
+        state.data.tiers["gear"] = tier;
+        state.emit();
+        var stump = camp.clickables.First(o => o.userData.Str("kind") == "coffee");
+        var at = stump.getWorldPosition(new THREE.Vector3());
+        player.x = at.x + 0.75;
+        player.z = at.z + 0.75;
+        player.yaw = Math.Atan2(-(at.x - player.x), -(at.z - player.z));
+        // looking a little past it, so it shows above the prompt; the tool in hand is lowered for the picture
+        player.pitch = -0.95;
+        view.group.visible = false;
+        return $"gear tier {state.tier("gear")}: {TIER_INFO["gear"].names[tier - 1]}";
+    }
+
+    /// <summary>For the -autoshot-sweep test: where the detector is sweeping, ahead of and beside the player (null: nowhere).</summary>
+    internal double[] smokeTestAim()
+    {
+        if (toolHit == null) return null;
+        double fx = -Math.Sin(player.yaw), fz = -Math.Cos(player.yaw);
+        double dx = toolHit.x - player.x, dz = toolHit.z - player.z;
+        return new[] { dx * fx + dz * fz, dx * fz - dz * fx };
+    }
+
+    /// <summary>For the -autoshot-house test: where the player is, what they stand on, and whether they are indoors.</summary>
+    internal string smokeTestHouse() =>
+        $"at {player.x:0.00}, {player.z:0.00}, feet {feet.y:0.00} (sand {beach.heightAt(player.x, player.z):0.00}), inside {oldHouse.contains(player.x, player.z)}";
+
+    /// <summary>For the -autoshot-dograin test: "rain" and "dry" set the weather; anything else just reports. Gives a bone to try.</summary>
+    internal string smokeTestDogRain(string what)
+    {
+        if (what == "rain") state.data.lighting = "rain";
+        else if (what == "dry") state.data.lighting = "day";
+        else if (what == "bone")
+        {
+            state.data.bones = Math.Max(1, state.data.bones);
+            giveBone();
+        }
+        else if (what == "wet")
+        {
+            // the floor as it is after a long rain
+            oldHouse.smokeWet(1);
+        }
+        else if (what == "leak")
+        {
+            // inside, by the dog's side of the room, looking across at where the rain comes in through the roof
+            player.x = OldHouse.X + 0.8;
+            player.z = OldHouse.Z - 1.0;
+            player.yaw = Math.Atan2(2.2, -2.4);
+            player.pitch = -0.12;
+            eyeY = 0;
+        }
+        else if (what == "lookout")
+        {
+            // inside, looking out of the door at the rain on the beach
+            player.x = OldHouse.X + 0.3;
+            player.z = OldHouse.Z;
+            player.yaw = -Math.PI / 2;
+            player.pitch = 0.05;
+            eyeY = 0;
+        }
+        else if (what == "tools")
+        {
+            // several tools behind the d-pad's left slot, the bow in hand
+            state.data.flags = Math.Max(3, state.data.flags);
+            state.data.ownsBow = true;
+            state.data.ownsBucket = true;
+            selectSlot(6);
+        }
+        else if (what == "watch")
+        {
+            // standing in the doorway, looking into the room
+            player.x = OldHouse.X + 2.6;
+            player.z = OldHouse.Z;
+            player.yaw = Math.PI / 2;
+            player.pitch = -0.35;
+            eyeY = 0;
+        }
+        return $"rain {rain.amount:0.00}, dog {dog.state} at {dog.x:0.0}, {dog.z:0.0} (feet {dog.group.position.y:0.00}), in the house {oldHouse.contains(dog.x, dog.z)}, bones {state.data.bones}";
+    }
+
+    internal string smokeTestLayout(int runs) => spawner.smokeSpread(runs);
+
+    internal void smokeTestLook(double yaw, double pitch)
+    {
+        player.yaw = yaw;
+        player.pitch = pitch;
+    }
+}

@@ -1,0 +1,302 @@
+using System;
+using VisualElement = UnityEngine.UIElements.VisualElement;
+using System.Collections;
+using System.Collections.Generic;
+using System.Globalization;
+using System.Linq;
+using System.Text.RegularExpressions;
+using System.Threading.Tasks;
+using Newtonsoft.Json;
+using UnityEngine;
+using static Achievements;
+using static Beach;
+using static ItemPhotos;
+using static Items;
+using static Journal;
+using static Mail;
+using static MapView;
+using static Rain;
+using static Sandcastles;
+using static SaveGame;
+using static SeaCave;
+using static SeaTreasure;
+using static Settings;
+using static StateManager;
+using static Story;
+using static Underground;
+using static Underwater;
+
+// Game: the score counter, the range readout and the hint line. The fields shared by every part, and the setup, are in Game.cs.
+
+public partial class Game
+{
+    /// <summary>The counter over the view: the skips of the stone out on the water (or the last one), or the ride on a wave.</summary>
+    private void updateScore()
+    {
+        updateVolleyBoard();
+        if (dartsOn && gameState == "EXPLORE")
+        {
+            ui.setScore(dartsScore(out string dsub), dsub);
+            return;
+        }
+        if (surfing && gameState == "EXPLORE")
+        {
+            ui.setScore(surfScore(out string sub), sub);
+            return;
+        }
+        if (gameState == "EXPLORE" && discShowT > 0)
+        {
+            var dd = state.data;
+            ui.setScore(discShowAir ? Loc.T("score.disc_air") : Loc.T("score.disc_fetch"),
+                discShowAir && discRun > 1 ? Loc.F("score.disc_run", discRun, dd.discBestRun) : Loc.F("score.disc_catches", dd.discCatches));
+            return;
+        }
+        if (gameState == "EXPLORE" && (skim.flying || skimShowT > 0))
+        {
+            int n = skim.skips;
+            string big = skim.flying || n > 0 ? Loc.F(n == 1 ? "score.skip_one" : "score.skips", n) : skim.ending == "sand" ? Loc.T("score.sand") : Loc.T("score.plunk");
+            string sub = skimNewBest && !skim.flying && n > 1 ? Loc.T("score.new_best") : Loc.F("score.best", state.data.skipBest);
+            ui.setScore(big, sub);
+            return;
+        }
+        ui.setScore(null);
+    }
+
+    private void updateRange()
+    {
+        if (rangeTick++ % 6 != 0) return;
+        camera.updateMatrixWorld(true);
+        rayCaster.setFromCamera(zeroNDC, camera);
+        var ray = rayCaster.ray;
+        double best = double.PositiveInfinity;
+        var beachHit = beach.raycast(ray.origin, ray.direction);
+        if (beachHit != null) best = beachHit.distanceTo(ray.origin);
+        // the sea surface
+        if (ray.direction.y < -0.0005)
+        {
+            double t = (ocean.surfaceY - ray.origin.y) / ray.direction.y;
+            if (t > 0 && t < best) best = t;
+        }
+        // what is drawn there: the GameObjects themselves (Picking.NearestDrawn), not the modules' descriptions
+        var hit = Picking.NearestDrawn(GameSpace.V(ray.origin.x, ray.origin.y, ray.origin.z), GameSpace.V(ray.direction.x, ray.direction.y, ray.direction.z), RangeRoots(), 0.5);
+        if (hit != null && hit.Value < best) best = hit.Value;
+        rangeText = best < 900 ? $"{Math.Round(best)} m" : "—";
+    }
+
+    private void updateHint()
+    {
+        bool finderOn = holdingCamera && camView && gameState == "EXPLORE" && started && !paused && !driving && hammock == null;
+        ui.setViewfinder(finderOn, state.photos.Count, Photos.MAX_PHOTOS, canSwitch: !underground);
+        ui.tickFlash();
+        if (islands[2].lighthouse?.introActive == true)
+        {
+            ui.setHint(null);
+            ui.setCrosshair(false);
+            return;
+        }
+        if (hammock != null)
+        {
+            ui.setHint(Loc.Hint("hint.resting"));
+            ui.setCrosshair(false);
+            return;
+        }
+        string kFwd = Controls.KeyName(Act.Forward), kBack = Controls.KeyName(Act.Backward);
+        string kLeft = Controls.KeyName(Act.Left), kRight = Controls.KeyName(Act.Right);
+        string kBrake = Controls.KeyName(Act.Brake), kUse = Controls.KeyName(Act.Use), kUse2 = Controls.KeyName(Act.Use2);
+        if (driving)
+        {
+            if (vehicle == "boat")
+            {
+                ui.setHint(Loc.Hint("hint.boat_drive", kFwd, kBack, kLeft, kRight, kBrake, kUse, kUse2));
+                ui.setBadgeText("🚤", Loc.T("tool.boat"));
+            }
+            else
+            {
+                ui.setHint(Loc.Hint("hint.cart_drive", kFwd, kBack, kLeft, kRight, kBrake, kUse));
+                ui.setBadgeText("🛺", Loc.T("tool.cart"));
+            }
+            ui.setCrosshair(false);
+            return;
+        }
+        if (fireside)
+        {
+            ui.setBinoculars(false, "", "");
+            ui.setHint(gameState == "EXPLORE" ? Loc.Hint("hint.fireside", kUse2) : null);
+            ui.setCrosshair(false);
+            return;
+        }
+        if (seated)
+        {
+            ui.setBinoculars(false, "", "");
+            ui.setHint(gameState == "EXPLORE" ? fishing.hint(usingPad) : null);
+            ui.setCrosshair(false);
+            return;
+        }
+        if (surfing)
+        {
+            ui.setBinoculars(false, "", "");
+            ui.setHint(gameState != "EXPLORE" ? null
+                : surf.phase == "ride" ? Loc.Hint("hint.surf_ride", kLeft, kRight, kFwd, kBack, kUse2)
+                : surf.phase == "catch" ? Loc.Hint("hint.surf_catch")
+                : surf.phase == "paddle" || surf.phase == "duck" ? Loc.Hint("hint.surf_paddle", kFwd, kLeft, kRight, kUse2)
+                : null);
+            ui.setCrosshair(false);
+            return;
+        }
+        if (dartsOn)
+        {
+            ui.setBinoculars(false, "", "");
+            ui.setHint(gameState != "EXPLORE" || darts.phase == "round" ? null
+                : dartWinding ? Loc.Hint("hint.skim_wind")
+                : Loc.Hint("hint.darts", kUse2));
+            ui.setCrosshair(darts.ready);
+            return;
+        }
+        if (volleying)
+        {
+            ui.setBinoculars(false, "", "");
+            ui.setHint(gameState != "EXPLORE" ? null
+                : volley.phase == "over" ? Loc.Hint("hint.volley_over", kUse, kUse2)
+                : Loc.Hint("hint.volley", kFwd, kLeft, kBack, kRight, kUse, kUse2));
+            ui.setCrosshair(false);
+            return;
+        }
+        if (discHeld && gameState == "EXPLORE")
+        {
+            ui.setBinoculars(false, "", "");
+            ui.setHint(discWinding ? Loc.Hint("hint.skim_wind")
+                : discAt == "hand" ? Loc.Hint("hint.disc_ready", kUse2)
+                : discAt == "dog" ? Loc.Hint("hint.disc_bring", kUse2)
+                : disc.flying ? Loc.Hint("hint.disc_fly", kUse2)
+                : dog.state == "chase" ? Loc.Hint("hint.disc_chase", kUse2)
+                : Loc.Hint("hint.disc_pick", kUse, kUse2));
+            ui.setCrosshair(discAt == "hand");
+            return;
+        }
+        if (stoneHeld && gameState == "EXPLORE")
+        {
+            ui.setBinoculars(false, "", "");
+            ui.setHint(stoneWinding ? Loc.Hint("hint.skim_wind")
+                : stoneReady ? Loc.Hint("hint.skim_ready")
+                : Loc.T("hint.skim_watch"));
+            ui.setCrosshair(stoneReady);
+            return;
+        }
+        if (underground)
+        {
+            ui.setBinoculars(false, "", "");
+            if (finderOn)
+            {
+                ui.setHint(null);
+                ui.setCrosshair(false);
+                return;
+            }
+            ui.setHint(gameState == "INSPECT" ? null
+                : altCamera ? Loc.Hint("hint.underground_cam", kUse)
+                : Loc.Hint("hint.underground", kUse));
+            ui.setCrosshair(gameState == "EXPLORE");
+            return;
+        }
+        if (diving)
+        {
+            ui.setBinoculars(false, "", "");
+            if (finderOn)
+            {
+                ui.setHint(null);
+                ui.setCrosshair(false);
+                return;
+            }
+            if (altCamera) ui.setBadgeText("📷", Loc.T("tool.camera"));
+            else if (altTool == 11) ui.setBadgeText("🐠", Loc.T("tool.net"));
+            else ui.setBadgeText("🔱", Loc.T("tool.harpoon"));
+            string kSurf = Controls.KeyName(Act.Surface), kUp = Controls.KeyName(Act.Ascend), kDown = Controls.KeyName(Act.Descend);
+            string kWalk = kFwd == "W" && kLeft == "A" && kBack == "S" && kRight == "D" ? "WASD" : $"{kFwd} / {kLeft} / {kBack} / {kRight}";
+            ui.setHint(
+                gameState == "INSPECT" ? null
+                    : altTool == 11 ? Loc.Hint("hint.dive_net", kSurf)
+                    : altCamera ? Loc.Hint("hint.dive_cam", kSurf)
+                    : hoveredItem != null ? Loc.Hint("hint.dive_pickup")
+                    : under.reloading ? Loc.T("hint.reloading")
+                    : state.data.ownsNet ? Loc.Hint("hint.dive_harpoon_net", kUse, kSurf, kWalk, kUp, kDown)
+                    : Loc.Hint("hint.dive_harpoon", kUse, kSurf, kWalk, kUp, kDown));
+            ui.setCrosshair(gameState == "EXPLORE");
+            return;
+        }
+        bool binoc = tool == 5 && binocView && gameState == "EXPLORE";
+        if (binoc) updateRange();
+        ui.setBinoculars(binoc, $"x{JS.ToFixed(baseFov / camera.fov, 0)}", rangeText);
+        if (binoc || finderOn)
+        {
+            ui.setHint(null);
+            ui.setCrosshair(false);
+            return;
+        }
+        string hint = null;
+        if (hoveredItem != null) hint = hoveredItem.def.id == "captain_chest" ? (hoveredItem.opened ? Loc.Hint("hint.climb_ladder") : Loc.Hint("hint.open_hatch")) : Loc.Hint("hint.take_workbench");
+        else if (hoveredLighthouse) hint = Loc.Hint("hint.lh_clean", kUse);
+        else if (hoveredScope && islands[1].telescope?.cleaned != true) hint = Loc.Hint("hint.scope_clean", kUse);
+        else if (hoveredScope) hint = scopeDark ? Loc.Hint("hint.scope_look", kUse) : Loc.T("hint.scope_dark");
+        else if (hoveredCamp != null)
+        {
+            hint = campHint(hoveredCamp);
+        }
+        else if ((tool == 1 || tool == 2) && nearCache() && !onIsland)
+        {
+            hint = Loc.T("hint.cache_near");
+        }
+        else if (onIsland && (tool == 1 || tool == 2))
+        {
+            hint = noDigHint();
+        }
+        else if (gameState == "EXPLORE" && tool == 8)
+        {
+            var c = toolHit != null ? castles.nearest(toolHit.x, toolHit.z, 1.6) : null;
+            hint = c != null ? (c.stage >= 3 ? Loc.Hint("hint.castle_done") : Loc.Hint("hint.castle_add")) : Loc.Hint("hint.castle_start");
+        }
+        else if (gameState == "EXPLORE" && tool == 7)
+        {
+            hint = Loc.Hint("hint.flag", state.data.flags, kUse);
+        }
+        else if (gameState == "EXPLORE" && tool == 6)
+        {
+            hint = drawing ? Loc.Hint("hint.bow_release") : Loc.Hint("hint.bow_draw");
+        }
+        else if (gameState == "EXPLORE" && tool == 5)
+        {
+            hint = Loc.Hint("hint.binoc");
+        }
+        else if (gameState == "EXPLORE" && tool == 3)
+        {
+            hint = Loc.Hint("hint.camera");
+        }
+        else if (gameState == "EXPLORE" && tool == 4)
+        {
+            hint = Loc.Hint("hint.gun");
+        }
+        else if (gameState == "EXPLORE" && toolHit != null && tool == 2)
+        {
+            if (!beach.canDig(toolHit.x, toolHit.z)) hint = Loc.T("hint.too_close_dunes");
+            else if (state.data.warmth <= 0) hint = Loc.T("hint.too_chilly");
+            else hint = Loc.Hint("hint.dig");
+        }
+        if (hint == null && started && gameState == "EXPLORE" && !locked && !usingPad)
+        {
+            hint = lockFailed ? Loc.Hint("hint.nolock") : Loc.T("hint.click_mouse");
+        }
+        // out past the nets there is nothing buried: the detector and the trowel say so, and the first time a word pops up
+        if (hint == null && gameState == "EXPLORE" && (tool == 1 || tool == 2) && vehicle == null && !onIsland && !diving && !underground && !oldHouse.contains(player.x, player.z) && !CoveNets.inCove(player.x, player.z) && !Pier.over(player.x, player.z) && player.z < SHORE_Z)
+        {
+            hint = Loc.T("hint.nothing_dig_here");
+            if (!coveToldOnce)
+            {
+                coveToldOnce = true;
+                ui.toast(Loc.T("toast.left_cove"));
+            }
+        }
+        bool indoors = oldHouse.contains(player.x, player.z);
+        if (hint == null && gameState == "EXPLORE" && tool == 2 && toolHit == null && !indoors) hint = Loc.T("hint.look_closer_dig");
+        if (hint == null && gameState == "EXPLORE" && tool == 1 && toolHit == null && !indoors) hint = Loc.T("hint.aim_feet_sweep");
+        ui.setHint(gameState == "INSPECT" ? null : hint);
+        ui.setCrosshair(gameState == "EXPLORE");
+    }
+}
