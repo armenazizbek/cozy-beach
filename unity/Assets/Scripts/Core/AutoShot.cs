@@ -1852,6 +1852,11 @@ public class AutoShot : MonoBehaviour
             yield return Wait(6);
             Debug.Log("[AutoShot] castle life: " + game.smokeTestCastle("life", -8, 8));
             yield return Shot("32-castle-life.png");
+            // the dog lying by the castle once it is there: clear of where the castle can still grow and its moat be cut
+            float lieT = Now;
+            while (Now - lieT < 25 && !game.smokeTestCastle("life", -8, 8).Contains("(rest)")) yield return Wait(0.5f);
+            Debug.Log("[AutoShot] castle dog lies: " + game.smokeTestCastle("life", -8, 8));
+            yield return Shot("32-castle-dog-lies.png");
             Debug.Log("[AutoShot] castle save: " + game.smokeTestCastle("save", -8, 8));
             Debug.Log("[AutoShot] castle gate: " + game.smokeTestCastle("gate", -8, 8));
             Debug.Log("[AutoShot] castle gate mould: " + game.smokeTestCastle("gate-aim", -8, 8));

@@ -930,16 +930,34 @@ public partial class Game
         return (tx, tz);
     }
 
+    /// <summary>where round a castle the dog tries to lie, turned from the player's side (radians)</summary>
+    private static readonly double[] DOG_CASTLE_TURNS = { 0.7, -0.7, 1.4, -1.4, 2.1, -2.1, Math.PI };
+
     /// <summary>A castle has just been made Fine or better: the dog comes over and lies down beside it for a while.</summary>
     private void admireCastle(Castle c)
     {
         if (dogAtCastle || c == dogCastle || dog.away || fireside || rain.amount > 0.3 || underground) return;
         if (CastleScore.Of(castles, c).ribbon < CastleScore.FINE) return;
-        // on the side toward the player, just outside the moat (or the castle), facing it
-        double r = (c.moat != 0 ? c.moatR : castles.extent(c)) + 0.9;
-        double a = Math.Atan2(player.z - c.z, player.x - c.x) + 0.7;
-        double sx = c.x + Math.Cos(a) * r, sz = c.z + Math.Sin(a) * r;
-        if (beach.heightAt(sx, sz) < WATER_LEVEL + 0.2) return;
+        // on the side toward the player, facing it: just outside the moat, or with none yet, outside the farthest the castle
+        // can still grow and its moat be cut (Sandcastles.moatRadius at most SITE_R + 0.3, swept half a metre either side),
+        // so it is not lying where the next tower or the spade will go
+        double r = c.moat != 0 ? c.moatR + 0.9 : Sandcastles.SITE_R + 1.4;
+        // a little to one side of the player, else further round either way: on dry sand and clear of the other castles' sites
+        double a0 = Math.Atan2(player.z - c.z, player.x - c.x);
+        double sx = 0, sz = 0;
+        bool found = false;
+        foreach (double turn in DOG_CASTLE_TURNS)
+        {
+            double a = a0 + turn;
+            sx = c.x + Math.Cos(a) * r;
+            sz = c.z + Math.Sin(a) * r;
+            if (beach.heightAt(sx, sz) < WATER_LEVEL + 0.2) continue;
+            bool clear = true;
+            foreach (var o in castles.castles)
+                if (o != c && !o.smashed && JS.Hypot(o.x - sx, o.z - sz) < (o.moat != 0 ? o.moatR : Sandcastles.SITE_R) + 0.9) { clear = false; break; }
+            if (clear) { found = true; break; }
+        }
+        if (!found) return;
         dogCastleHome = dog.homeSpot;
         dogAtCastle = true;
         dogCastle = c;

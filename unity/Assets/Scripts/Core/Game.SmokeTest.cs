@@ -1171,7 +1171,9 @@ public partial class Game
             {
                 var tenant = ecology.crabHome != null ? $"{JS.Hypot(ecology.crabHome.x - x, ecology.crabHome.z - z):0.0} m from the middle" : "none";
                 return $"crab's castle: {tenant}, moved in {ecology.crabHomed}; gull perch {(birds.perch != null ? $"{birds.perch.y:0.00} m up" : "none")}; " +
-                    $"dog by the castle {dogAtCastle}, {JS.Hypot(dog.x - x, dog.z - z):0.0} m from it ({dog.state})";
+                    $"dog by the castle {dogAtCastle}, {JS.Hypot(dog.x - x, dog.z - z):0.0} m from it ({dog.state}), " +
+                    $"its spot {JS.Hypot(dog.homeSpot.x - x, dog.homeSpot.z - z):0.0} m from the middle (the castle reaches " +
+                    $"{(castles.nearest(x, z, 3) is Castle lc ? castles.extent(lc) : 0):0.0} m, its site {Sandcastles.SITE_R:0.0} m)";
             }
             case "dogrun":
             {
