@@ -220,6 +220,7 @@ public partial class Game
         dogEnv.playerZ = player.z;
         // a raised camera makes a resting dog sit up and pose
         dog.cameraUp = camView && tool == 3 && gameState == "EXPLORE";
+        checkDogAtCastle();
         dog.update(dt, t, dogEnv);
         if (dog.state == "find" && dogWas == "run")
         {
@@ -233,7 +234,8 @@ public partial class Game
             ui.toast(Loc.T("toast.dog_return"));
         }
         dogWas = dog.state;
-        if (dog.away)
+        // on the map whenever it is off from camp: on a find, on its way, or lying by a castle
+        if (dog.away || dogAtCastle)
         {
             dogMapPos.x = dog.x;
             dogMapPos.z = dog.z;

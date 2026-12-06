@@ -893,6 +893,8 @@ public partial class Game
     private (double x, double z, double heading) dogCastleHome;
     private Castle dogCastle;
     private double dogCastleT;
+    /// <summary>the tool in hand when the dog came over: putting it away (or walking off) sends the dog back to camp</summary>
+    private int dogCastleTool;
 
     /// <summary>
     /// The dog's way round the castles: when a castle (and its moat) stands between it and (tx, tz), a point to head for on the
@@ -942,7 +944,24 @@ public partial class Game
         dogAtCastle = true;
         dogCastle = c;
         dogCastleT = 75;
+        dogCastleTool = tool;
         dog.comeTo(sx, sz, Math.Atan2(-(c.x - sx), -(c.z - sz)));
+    }
+
+    /// <summary>The castle visit is over: the dog trots back to its own spot at camp.</summary>
+    private void dogLeavesCastle()
+    {
+        if (!dogAtCastle) return;
+        dogAtCastle = false;
+        dog.comeTo(dogCastleHome.x, dogCastleHome.z, dogCastleHome.heading);
+    }
+
+    /// <summary>Every frame while the dog is at a castle: another tool in hand, or the player gone off, and it heads home.</summary>
+    private void checkDogAtCastle()
+    {
+        if (!dogAtCastle) return;
+        double far = dogCastle != null ? JS.Hypot(player.x - dogCastle.x, player.z - dogCastle.z) : 999;
+        if (tool != dogCastleTool || far > 20) dogLeavesCastle();
     }
 
     /// <summary>Every second and a half: the crab's castle, the gull's pennant, and the dog's visit.</summary>
@@ -952,10 +971,7 @@ public partial class Game
         {
             dogCastleT -= dt;
             if (dogCastleT <= 0 || dogCastle == null || dogCastle.smashed || !castles.castles.Contains(dogCastle) || rain.amount > 0.3)
-            {
-                dogAtCastle = false;
-                dog.comeTo(dogCastleHome.x, dogCastleHome.z, dogCastleHome.heading);
-            }
+                dogLeavesCastle();
         }
         Castle gated = null;
         THREE.Vector3 top = null;
