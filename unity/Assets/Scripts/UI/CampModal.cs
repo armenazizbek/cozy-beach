@@ -1046,6 +1046,8 @@ public class CampModal
         var longRodCell = rodGearCell("long_rod", this.state.data.ownsLongRod, LONG_ROD_COST, () => this.state.buyLongRod());
         var tankCell = gearCell("aquarium", Loc.T("shop.aquarium.name"), Loc.T("shop.aquarium.desc"),
             this.state.ownsAquarium, Catches.AQUARIUM_COST, () => this.state.buyAquarium(), Loc.T("shop.aquarium.bought"));
+        var ballCell = gearCell("volleyball", Loc.T("shop.volleyball.name"), Loc.T("shop.volleyball.desc"),
+            this.state.ownsVolleyball, Volleyball.BALL_COST, () => this.state.buyVolleyball(), Loc.T("shop.volleyball.bought"));
         var kiteCell = gearCell("kite", Loc.T("shop.kite.name"), Loc.T("shop.kite.desc"),
             this.state.data.ownsKite, KITE_COST, () => this.state.buyKite(), Loc.T("shop.kite.bought"));
         var discCell = gearCell("disc", Loc.T("shop.disc.name"), Loc.Hint("shop.disc.desc"),
@@ -1081,7 +1083,7 @@ public class CampModal
         this.pictured(boneCell, "bone");
         this.pictured(cell, "gun");
         fun.Add(fh, keyCell, boatCell, bowCell, flagCell);
-        fun.Add(kiteCell, discCell, rodCell, shrimpCell, glowCell, reelCell, longRodCell, diveCell, netCell, tankCell);
+        fun.Add(kiteCell, discCell, ballCell, rodCell, shrimpCell, glowCell, reelCell, longRodCell, diveCell, netCell, tankCell);
         foreach (var dc in decorCells) fun.Add(dc);
         fun.Add(boneCell, cell);
         this.body.Add(fun);

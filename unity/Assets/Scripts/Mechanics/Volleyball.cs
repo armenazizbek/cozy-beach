@@ -23,6 +23,8 @@ public class Volleyball
     public const double BALL_R = 0.12;
     /// <summary>first to this many points wins</summary>
     public const int WIN = 7;
+    /// <summary>what the camper sells the ball for; until it is bought the court stands bare and there is no game</summary>
+    public const double BALL_COST = 50;
     /// <summary>a floaty beach ball: less than real gravity, so there is time to get under it</summary>
     private const double G = 6.8;
     /// <summary>how far across the sand the player can reach for the ball, and how high off the sand it can be hit</summary>
@@ -411,6 +413,10 @@ public class Volleyball
     }
 
     public bool active => phase != "off";
+
+    /// <summary>The ball by the near post, there once it has been bought (Game.refreshVolleyball).</summary>
+    public void showBall(bool on) => ball.visible = on;
+    internal bool ballShown => ball.visible;
 
     // ---------------------------------------------------------------- a game
 

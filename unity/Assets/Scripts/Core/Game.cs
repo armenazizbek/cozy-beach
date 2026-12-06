@@ -653,6 +653,8 @@ public partial class Game
         migrateTankDecor();
         state.subscribe(refreshAquarium);
         refreshAquarium();
+        state.subscribe(refreshVolleyball);
+        refreshVolleyball();
         achievements.onUnlock = a =>
         {
             audio.discover();

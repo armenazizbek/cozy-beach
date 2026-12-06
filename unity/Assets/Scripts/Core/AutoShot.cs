@@ -2528,6 +2528,7 @@ public class AutoShot : MonoBehaviour
             yield return Shot("36-board-close.png");
             game.smokeTestStandAt(sx - 2, sz - 2, Math.PI, -0.05);
             yield return Wait(0.5f);
+            game.smokeTestVolley("own:1");
             game.smokeTestVolley("start");
             yield return Wait(1.8f);
             game.smokeTestLook(Math.PI, -0.02);
@@ -2586,6 +2587,14 @@ public class AutoShot : MonoBehaviour
             yield return Wait(0.4f);
             Debug.Log("[AutoShot] at the court: " + game.smokeTestVolley());
             yield return Shot("35-volley-prompt.png");
+            // with no ball bought, F only says the camper sells one; bought, the ball is by the post and the game starts
+            Debug.Log("[AutoShot] before the ball: " + game.smokeTestVolley("own:0"));
+            game.smokeTestVolley("start");
+            yield return Wait(0.8f);
+            Debug.Log("[AutoShot] start without a ball: " + game.smokeTestVolley());
+            yield return Shot("35-volley-no-ball.png");
+            Debug.Log("[AutoShot] ball bought: " + game.smokeTestVolley("own:1"));
+            yield return Wait(0.3f);
             game.smokeTestVolley("start");
             yield return Wait(1.6f);
             Debug.Log("[AutoShot] game on: " + game.smokeTestVolley());

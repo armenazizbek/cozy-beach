@@ -133,6 +133,11 @@ public class GameData
     /// Null in saves from before the aquarium was sold: those always had it, so they keep it (StateManager.ownsAquarium).
     /// </summary>
     public bool? ownsAquarium;
+    /// <summary>
+    /// bought the volleyball at the camper: it waits by the court's near post, and the dog will play. Null in saves from
+    /// before the ball was sold: those always had it, so they keep it (StateManager.ownsVolleyball).
+    /// </summary>
+    public bool? ownsVolleyball;
     /// <summary>ids of the sea creatures caught alive so far (see Catches); a small one of each lives in the camp aquarium</summary>
     public List<string> aquarium = new List<string>();
     /// <summary>
@@ -369,6 +374,8 @@ public class StateManager
             data.tankDecor ??= new List<string>();
             // and without the tank itself: the camper sells it
             data.ownsAquarium = false;
+            // nor the volleyball: the court stands bare until the camper sells one
+            data.ownsVolleyball = false;
         }
         data.tiers ??= new GameData().tiers;
         foreach (var k in new[] { "detector", "digging", "cleaning", "gear" }) if (!data.tiers.ContainsKey(k)) data.tiers[k] = 1;
@@ -818,6 +825,18 @@ public class StateManager
         if (data.ownsNet || data.coins < Catches.NET_COST) return false;
         data.coins -= Catches.NET_COST;
         data.ownsNet = true;
+        emit();
+        return true;
+    }
+
+    /// <summary>Whether the volleyball has been bought (old saves, from before it was sold, always had it).</summary>
+    public bool ownsVolleyball => data.ownsVolleyball ?? true;
+
+    public bool buyVolleyball()
+    {
+        if (ownsVolleyball || data.coins < Volleyball.BALL_COST) return false;
+        data.coins -= Volleyball.BALL_COST;
+        data.ownsVolleyball = true;
         emit();
         return true;
     }

@@ -297,6 +297,14 @@ public static class ShopArt
             "<path d='M62 2C63 16 60 30 54 40' fill='none' stroke='#e4e8ec' stroke-width='0.9'/>" +
             "<path d='M40 52C44 50 48 54 52 52C56 50 60 54 63 52' fill='none' stroke='#5b9fd0' stroke-width='1.8' stroke-linecap='round'/>" +
             "<circle cx='54' cy='44' r='3' fill='#f4f1e8' stroke='#6b6f75' stroke-width='0.8'/><path d='M51 44A3 3 0 0 1 57 44Z' fill='#e0503c'/>",
+        ["volleyball"] =
+            // the court's beach ball, in white, sunny yellow and sea blue panels, on its shadow in the sand
+            "<ellipse cx='32' cy='55' rx='17' ry='3.6' fill='#000' opacity='0.18'/>" +
+            "<circle cx='32' cy='32' r='20' fill='#f6f2e6'/>" +
+            "<path d='M32 12C24 20 22 32 26 44C29 50 33 52 32 52C42 50 50 42 51 33C44 34 37 28 32 12Z' fill='#f2c23a'/>" +
+            "<path d='M13 28C20 30 28 28 35 22C40 18 41 14 41 14C47 17 51 23 52 30C42 36 26 38 13 28Z' fill='#2f72b8'/>" +
+            "<circle cx='32' cy='32' r='20' fill='none' stroke='#3a3f44' stroke-width='1.6'/>" +
+            "<ellipse cx='25' cy='22' rx='4.5' ry='2.6' transform='rotate(-35 25 22)' fill='#fff' opacity='0.55'/>",
         ["aquarium"] =
             // the bare glass tank with its lit hood on the wooden cabinet, a fish in the water and its doors below
             "<rect x='10' y='8' width='44' height='5' rx='1.2' fill='#23292e'/><rect x='16' y='12' width='32' height='1.6' fill='#fff1cc'/>" +

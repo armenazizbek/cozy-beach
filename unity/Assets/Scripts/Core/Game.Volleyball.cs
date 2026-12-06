@@ -36,6 +36,13 @@ public partial class Game
     private void startVolley()
     {
         if (transitioning || volleying || surfing || dartsOn || driving || vehicle != null || alt || seated || fireside || hammock != null) return;
+        // no ball yet: the camper sells one
+        if (!state.ownsVolleyball)
+        {
+            audio.error();
+            ui.toast(Loc.T("toast.no_volleyball"));
+            return;
+        }
         // the dog has to be free: not keeping out of the rain, and not off after a find
         if (dogRain || dog.sheltered || dog.state == "shelter")
         {
@@ -78,6 +85,9 @@ public partial class Game
         });
         ui.toast(Loc.Hint("toast.volley_start"));
     }
+
+    /// <summary>The ball waits by the court's near post once it has been bought, and not before.</summary>
+    private void refreshVolleyball() => volley.showBall(state.ownsVolleyball || volleying);
 
     /// <summary>E on the court: the game is left as it stands, the dog trots home and the tool comes back into the hands.</summary>
     private void leaveVolley()

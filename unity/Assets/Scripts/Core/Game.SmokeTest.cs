@@ -606,6 +606,19 @@ public partial class Game
         switch (a[0])
         {
             case "start": startVolley(); break;
+            // "own:0" / "own:1": the ball sold back to the camper, or bought from it (with test coins)
+            case "own":
+                if (a[1] == "1" && !state.ownsVolleyball)
+                {
+                    state.data.coins += Volleyball.BALL_COST;
+                    state.buyVolleyball();
+                }
+                else if (a[1] == "0")
+                {
+                    state.data.ownsVolleyball = false;
+                    state.emit();
+                }
+                return $"ball owned {state.ownsVolleyball}, shown by the post {volley.ballShown}";
             case "leave": leaveVolley(); break;
             case "auto": volleyAuto = a[1] == "1"; if (!volleyAuto) volley.testAim = null; break;
             case "hit": volleyHit(); break;
@@ -1287,6 +1300,7 @@ public partial class Game
             d.bounties = Math.Max(d.bounties, 50);
             d.fishCaught = 25;
             d.ownsAquarium = true;
+            d.ownsVolleyball = true;
             foreach (var s in Catches.ALL) state.addToAquarium(s.id);
             // and every piece for the tank, so Aquascaper is earned here too
             var decor = d.tankDecor ??= new List<string>();
