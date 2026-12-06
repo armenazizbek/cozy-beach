@@ -21,7 +21,7 @@ The 8 screenshots, in the order I would show them: golden-hour camp, camp at nig
 
 ## Achievements (Steamworks > Stats & Achievements)
 
-- 82 achievements. Create each one with the API name from `../STEAM.md`.
+- 83 achievements. Create each one with the API name from `../STEAM.md`.
 - Icons: `achievements/<API_NAME>.png` (earned) and `achievements/<API_NAME>_locked.png` (not yet earned), 256 x 256.
 - Names and descriptions are in `../STEAM.md`.
 

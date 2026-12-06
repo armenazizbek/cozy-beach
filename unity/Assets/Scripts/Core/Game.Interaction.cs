@@ -359,6 +359,23 @@ public partial class Game
                 }
             }
         }
+        {
+            int bi = bottles?.nearest(player.x, player.z) ?? -1;
+            if (bi >= 0)
+            {
+                var (bx, by, bz) = bottles.at(bi);
+                double score = JS.Hypot(player.x - bx, player.z - bz) / BeachBottles.REACH;
+                // it lies at the player's feet, so it counts even when not looked at, a little less than when it is
+                double aimK = aim(bx, by, bz, 0.6) ?? 1.6;
+                if (score * 0.65 * aimK < best)
+                {
+                    best = score * 0.65 * aimK;
+                    int idx = bi;
+                    interaction = new Interaction { label = Loc.T("prompt.pick_bottle"), run = () => pickBottle(idx) };
+                    interaction2 = null;
+                }
+            }
+        }
         if (!stoneHeld && !discHeld && Volleyball.onCourt(player.x, player.z, 2.5) && 0.4 < best)
         {
             best = 0.4;

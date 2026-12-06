@@ -189,6 +189,61 @@ public partial class Game
         else ui.closeSettings();
     }
 
+    /// <summary>For the -autoshot-bottles test: how many bottles lie on the beach, and how much trash is in the bag.</summary>
+    internal string smokeTestBottleStatus() =>
+        $"bottles on the sand {bottles.count}/{BeachBottles.TOTAL}, taken {state.data.bottlesTaken?.Count ?? 0}, recycled {state.data.bottlesRecycled}, " +
+        $"BOTTLES={achievements.has("BOTTLES")}; trash in the bag {state.data.inventory.Count(i => i.category == "trash")}: " +
+        string.Join(", ", state.data.inventory.Where(i => i.category == "trash").GroupBy(i => i.defId).Select(g => $"{g.Key} x{g.Count()} {g.First().value}g"));
+
+    /// <summary>For the -autoshot-bottles test: stands up the beach looking along the water's edge, where the bottles lie.</summary>
+    internal void smokeTestBottleShore(double x, double yaw)
+    {
+        player.x = x;
+        player.z = SHORE_Z - 9;
+        player.yaw = yaw;
+        player.pitch = -0.12;
+    }
+
+    /// <summary>For the -autoshot-bottles test: picks up every bottle still on the sand and recycles the bag at the bin.</summary>
+    internal string smokeTestBottlesAll()
+    {
+        int n = 0;
+        while (bottles.count > 0 && n < 100)
+        {
+            smokeTestPickBottle();
+            n++;
+        }
+        var r = state.recycleAll();
+        checkAchievements();
+        return $"picked {n}, recycled {r.pieces} pieces for {r.coins}g";
+    }
+
+    /// <summary>For the -autoshot-bottles test: one bottle of each kind in a row, looked at from up the beach, this far away.</summary>
+    internal void smokeTestSeeBottles(double back, double pitch)
+    {
+        var (x, z) = bottles.testRow(20);
+        player.x = x;
+        player.z = z - back;
+        player.yaw = Math.PI;
+        player.pitch = pitch;
+    }
+
+    /// <summary>For the -autoshot-bottles test: steps up to the nearest bottle and presses F. Returns what the prompt said.</summary>
+    internal string smokeTestPickBottle()
+    {
+        int i = bottles.nearest(player.x, player.z, 99);
+        if (i < 0) return "no bottle";
+        var (x, _, z) = bottles.at(i);
+        player.x = x;
+        player.z = z - 1.0;
+        player.yaw = Math.PI;
+        player.pitch = -0.6;
+        updateInteraction();
+        string label = interaction?.label ?? "(no prompt)";
+        interaction?.run?.Invoke();
+        return label;
+    }
+
     /// <summary>For the -autoshot-fish test: stands on the pier at this distance along it, looking this way.</summary>
     internal void smokeTestOnPier(double z, double yaw, double pitch)
     {
@@ -1276,7 +1331,7 @@ public partial class Game
 
     private static readonly string[] NEW_ACHIEVEMENTS =
     {
-        "JEWEL", "RECYCLE", "TOP_TIER", "KITE", "PHOTO", "MONTH", "BOOK", "CASTLE_GRAND", "COCONUT", "GULL", "SHARK", "BOUNTY",
+        "JEWEL", "RECYCLE", "BOTTLES", "TOP_TIER", "KITE", "PHOTO", "MONTH", "BOOK", "CASTLE_GRAND", "COCONUT", "GULL", "SHARK", "BOUNTY",
         "DOG_LOST", "CART", "DOLPHINS", "LAGOON", "EMBER", "FISH_FIRST", "FISH_25", "GOLDFISH", "AQUARIUM_ALL", "GILDED", "AQUARIUM_DECOR",
     };
 
@@ -1296,6 +1351,7 @@ public partial class Game
         {
             d.day = 30;
             d.ecology = 50;
+            d.bottlesRecycled = BeachBottles.TOTAL;
             foreach (var k in new[] { "detector", "digging", "cleaning", "gear" }) d.tiers[k] = 3;
             d.bounties = Math.Max(d.bounties, 50);
             d.fishCaught = 25;

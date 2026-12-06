@@ -130,6 +130,12 @@ public static class Items
         D("captain_chest", "Hidden Hatch", "quest", 0, "deep", "A trapdoor buried flat in the dune. It is not something you can pick up: it is a way down.", 0.3, 0.45, 0, "any"),
         // a buried chest that only shows up for someone who holds the treasure map
         D("treasure_cache", "Sealed Treasure Chest", "jewelry", 280, "deep", "Heavy, salt-stained and still locked. Whoever buried it meant it to stay buried, and drew a map so they could find it again.", 0.3, 0.45, 0, "any"),
+        // empty plastic bottles the sea leaves on the wet sand: they lie in the open and are picked up as they are, never dug up
+        D("plastic_water", "Plastic Water Bottle", "trash", 6, "trash", "Crumpled, cap still on. Someone was thirsty, and then someone was careless.", 0, 0, 0, "wet"),
+        D("plastic_soda", "Fizzy Drink Bottle", "trash", 8, "trash", "Gone flat a long time ago. The label has faded to the colour of a sunburn.", 0, 0, 0, "wet"),
+        D("plastic_milk", "Plastic Milk Jug", "trash", 8, "trash", "How it got to sea is a mystery. How it got back is the tide’s doing.", 0, 0, 0, "wet"),
+        D("plastic_shampoo", "Shampoo Bottle", "trash", 6, "trash", "It still smells faintly of strawberries, under all the salt.", 0, 0, 0, "wet"),
+        D("plastic_detergent", "Detergent Bottle", "trash", 10, "trash", "Bright orange and built to last, which is exactly the trouble with it.", 0, 0, 0, "wet"),
         shard("astrolabe", 0, "Astrolabe"),
         shard("astrolabe", 1, "Astrolabe"),
         shard("astrolabe", 2, "Astrolabe"),

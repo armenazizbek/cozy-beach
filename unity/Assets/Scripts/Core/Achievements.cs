@@ -30,6 +30,7 @@ public class Achievements
         new AchievementDef { id = "ASSEMBLED", name = "Restorer", desc = "Piece both antiques back together.", icon = "🏺" },
         new AchievementDef { id = "RICH", name = "Nest Egg", desc = "Hold 2000 coins at once.", icon = "💰" },
         new AchievementDef { id = "RECYCLE", name = "Tidy Tides", desc = "Recycle 50 pieces of beach trash.", icon = "♻️" },
+        new AchievementDef { id = "BOTTLES", name = "Not a Bottle Left", desc = "Recycle every plastic bottle the sea left on the beach.", icon = "🌊" },
         new AchievementDef { id = "TOP_TIER", name = "Top of the Line", desc = "Upgrade every tool to its best.", icon = "🧰" },
         new AchievementDef
         {

@@ -119,6 +119,10 @@ filling and the castle washing away.
 
 Add `-autoshot-pier` to photograph the walk down to the pier, which must be free of palms.
 
+Add `-autoshot-bottles` to photograph the plastic bottles along the water's edge (`60-*`: the shore both ways, one of each kind
+close up), pick three up, then pick up and recycle all the rest: the log shows the prompt, the bag, and whether the
+"Not a Bottle Left" achievement was earned.
+
 Add `-autoshot-hours` to photograph the same three views (the camp where a new game begins, the sea from the shore, and the
 dunes and the mountains from the middle of the beach) at eight hours of the day (`50-h<hour>-<view>.png`), with the HUD
 hidden and no rain, for judging the light and colour of each hour. The log gives the sun, the stars and the exposure at each.

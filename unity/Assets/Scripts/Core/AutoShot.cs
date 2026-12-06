@@ -1685,6 +1685,37 @@ public class AutoShot : MonoBehaviour
             game.smokeTestRainStop();
         }
 
+        // -autoshot-bottles: one plastic bottle of each kind at the water's edge, close and from further up the beach; then a
+        // few are picked up (the log shows the prompt and the bag)
+        if (Array.IndexOf(Environment.GetCommandLineArgs(), "-autoshot-bottles") >= 0)
+        {
+            Debug.Log("[AutoShot] bottles at the start: " + game.smokeTestBottleStatus());
+            // as the sea left them: along the shore to the east and to the west
+            foreach (var (x, yaw, name) in new[] { (-20.0, -1.95, "east"), (20.0, 1.95, "west") })
+            {
+                game.smokeTestBottleShore(x, yaw);
+                yield return Wait(2);
+                yield return Shot($"60-bottles-shore-{name}.png");
+            }
+            foreach (var (back, pitch) in new[] { (2.2, -0.55), (7.0, -0.2) })
+            {
+                game.smokeTestSeeBottles(back, pitch);
+                yield return Wait(2);
+                yield return Shot($"60-bottles-{back:0}m.png");
+            }
+            for (int i = 0; i < 3; i++)
+            {
+                Debug.Log("[AutoShot] pick a bottle: prompt \"" + game.smokeTestPickBottle() + "\"");
+                yield return Wait(1);
+            }
+            yield return Shot("60-bottles-picked.png");
+            Debug.Log("[AutoShot] bottles after picking: " + game.smokeTestBottleStatus());
+            Debug.Log("[AutoShot] every bottle: " + game.smokeTestBottlesAll());
+            yield return Wait(1);
+            Debug.Log("[AutoShot] bottles after recycling: " + game.smokeTestBottleStatus());
+            yield return Shot("60-bottles-all.png");
+        }
+
         // -autoshot-pier: the walk down to the pier and along it, which must be free of palms
         if (Array.IndexOf(Environment.GetCommandLineArgs(), "-autoshot-pier") >= 0)
         {

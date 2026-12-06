@@ -4,7 +4,7 @@ What the game already does for Steam, and what is left to do on Steam's side.
 
 ## What is built in
 
-- **Achievements.** 82 achievements, listed at the bottom. The game keeps its own list (the Achievements button on the main and pause menus). The Unity build uses Steamworks.NET (`Core/SteamService.cs`): when Steam is running, every achievement already earned is unlocked on Steam at start and new ones as they happen. It also pauses the game when the Steam overlay opens, opens Steam's on-screen keyboard for the save name on a controller, and adds saved photos to the Steam screenshot library. Outside Steam it works the same, without any Steam features.
+- **Achievements.** 83 achievements, listed at the bottom. The game keeps its own list (the Achievements button on the main and pause menus). The Unity build uses Steamworks.NET (`Core/SteamService.cs`): when Steam is running, every achievement already earned is unlocked on Steam at start and new ones as they happen. It also pauses the game when the Steam overlay opens, opens Steam's on-screen keyboard for the save name on a controller, and adds saved photos to the Steam screenshot library. Outside Steam it works the same, without any Steam features.
 - **Cloud saves.** Every save, the autosave and the achievement list are plain `.json` files in a `saves` folder inside the game's user-data folder, which Steam can copy to the cloud (see step 4).
 
 ## Steps on Steam's side
@@ -79,6 +79,7 @@ What the game already does for Steam, and what is left to do on Steam's side.
 | `SURF_QUIVER` | Quiver | Ride a wave on every board on the rack. |
 | `JEWEL` | Something Shiny | Find something precious. |
 | `RECYCLE` | Tidy Tides | Recycle 50 pieces of beach trash. |
+| `BOTTLES` | Not a Bottle Left | Recycle every plastic bottle the sea left on the beach. |
 | `TOP_TIER` | Top of the Line | Upgrade every tool to its best. |
 | `KITE` | Go Fly a Kite | Fly a kite over the camp. |
 | `PHOTO` | Say Cheese | Take a photo. |

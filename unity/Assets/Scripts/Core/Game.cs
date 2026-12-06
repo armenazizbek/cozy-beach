@@ -283,6 +283,8 @@ public partial class Game
     private Kite kite;
     /// <summary>skimming stones from the water's edge: the piles of flat stones, the stone in flight and the rings it leaves</summary>
     private readonly Skimming skim = new Skimming();
+    /// <summary>the empty plastic bottles the sea leaves at the water's edge, for the recycling bin</summary>
+    private BeachBottles bottles;
     /// <summary>skimming: a flat stone (or the hand that threw it) is out instead of the beach tool</summary>
     private bool stoneHeld = false;
     /// <summary>a stone is in the hand, ready to throw (false while the last one is still out on the water)</summary>
@@ -603,6 +605,7 @@ public partial class Game
         Tracked.PlaceAll(fishing.group, World.Land);
         skim.lay(beach);
         Tracked.Place(skim.group, World.Land, skim.Moving);
+        makeBottles();
         Tracked.Place(surf.group, World.Land, surf.Moving, surf.Rewritten);
         Tracked.PlaceAll(surf.mist.points, World.Land);
         Tracked.PlaceAll(surf.rooster.points, World.Land);
@@ -708,6 +711,7 @@ public partial class Game
         // (on a sequence of its own, so the rest of the game's random numbers come out as they did before the piles were there)
         JS.Aside(4141, () => { foreach (var pile in skim.piles) spawner.keepClear(pile.x, pile.z, 1.6); });
         spawner.checkReveals();
+        layBottles();
 
         yield return null;
         dogEnv = new DogEnv

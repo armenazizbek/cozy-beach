@@ -325,6 +325,7 @@ public partial class Game
             }
             castles.update(dt, rain.amount, castleWashed);
             updateSkimming(dt);
+            bottles?.update(dt);
             if (JS.Hypot(camera.position.x, camera.position.z - CAMP_Z) < 160) kite.update(dt, t, rain.amount);
         }
         updateScore();

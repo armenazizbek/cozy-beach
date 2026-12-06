@@ -303,6 +303,151 @@ public static class LootGenerator
         silt.scale.set(0.6, 0.45, 0.9);
     }
 
+    // ---------------------------------------------------------------- empty plastic bottles washed up at the water's edge
+
+    /// <summary>Clear or tinted thin plastic: see-through, a little glossy.</summary>
+    private static THREE.MeshStandardMaterial clearPlastic(int color, double opacity) =>
+        new THREE.MeshStandardMaterial { color = color, roughness = 0.18, metalness = 0.05, transparent = true, opacity = opacity, side = THREE.Side.DoubleSide, depthWrite = false };
+
+    /// <summary>Solid coloured plastic, like a jug or a tube.</summary>
+    private static THREE.MeshStandardMaterial solidPlastic(int color, double rough = 0.5) =>
+        new THREE.MeshStandardMaterial { color = color, roughness = rough, metalness = 0 };
+
+    /// <summary>A band wrapped round a bottle standing on y: a label or a stripe.</summary>
+    private static THREE.Mesh band(THREE.Group g, double r, double h, double y, int color, double rough = 0.7)
+    {
+        var m = add(g, new THREE.CylinderGeometry(r, r, h, 24, 1, true), new THREE.MeshStandardMaterial { color = color, roughness = rough, side = THREE.Side.DoubleSide }, 0, y, 0);
+        m.castShadow = false;
+        return m;
+    }
+
+    /// <summary>A bottle built standing up, laid down on its side: the neck along +x (or along +z when `alongZ`), resting on the sand.</summary>
+    private static THREE.Group layDown(THREE.Group g, THREE.Group upright, double lift, double squash = 1, bool alongZ = false)
+    {
+        var holder = new THREE.Group();
+        if (alongZ) upright.rotation.x = Math.PI / 2;
+        else upright.rotation.z = -Math.PI / 2;
+        holder.add(upright);
+        holder.position.y = lift * squash;
+        // a stepped-on bottle is flatter than it is wide
+        holder.scale.set(1, squash, 1);
+        g.add(holder);
+        return holder;
+    }
+
+    /// <summary>A small ribbed water bottle of clear blue plastic, a little crushed, with a blue cap and a pale label.</summary>
+    private static void buildWaterBottle(THREE.Group g)
+    {
+        var b = new THREE.Group();
+        var pts = new List<double[]> { new[] { 0.0, -0.26 }, new[] { 0.06, -0.26 }, new[] { 0.08, -0.25 }, new[] { 0.085, -0.23 } };
+        // the ribs round the lower body, where it is held
+        for (int i = 0; i < 6; i++)
+        {
+            double y = -0.21 + i * 0.035;
+            pts.Add(new[] { 0.085, y });
+            pts.Add(new[] { 0.077, y + 0.017 });
+        }
+        pts.AddRange(new[] { new[] { 0.085, 0.0 }, new[] { 0.085, 0.1 }, new[] { 0.075, 0.15 }, new[] { 0.05, 0.2 }, new[] { 0.032, 0.23 }, new[] { 0.03, 0.27 } });
+        var body = add(b, new THREE.LatheGeometry(V2(pts), 22), clearPlastic(0xb9e2f4, 0.48));
+        body.renderOrder = 2;
+        band(b, 0.088, 0.1, 0.05, 0x3f8fd6);
+        band(b, 0.089, 0.03, 0.05, 0xf2f7fb);
+        add(b, new THREE.CylinderGeometry(0.036, 0.036, 0.045, 16), solidPlastic(0x2f6fd0, 0.4), 0, 0.29, 0);
+        add(b, new THREE.CylinderGeometry(0.042, 0.042, 0.008, 16), solidPlastic(0x2f6fd0, 0.4), 0, 0.262, 0);
+        layDown(g, b, 0.085, 0.78);
+    }
+
+    /// <summary>A big fizzy-drink bottle of green-tinted plastic, with the five-lobed foot, a red label and a white cap.</summary>
+    private static void buildSodaBottle(THREE.Group g)
+    {
+        var b = new THREE.Group();
+        var pts = V2(new[]
+        {
+            new[] { 0.0, -0.3 }, new[] { 0.05, -0.31 }, new[] { 0.09, -0.3 }, new[] { 0.108, -0.27 }, new[] { 0.11, -0.22 }, new[] { 0.11, 0.04 },
+            new[] { 0.104, 0.1 }, new[] { 0.085, 0.16 }, new[] { 0.058, 0.22 }, new[] { 0.038, 0.27 }, new[] { 0.034, 0.3 }, new[] { 0.048, 0.305 },
+            new[] { 0.048, 0.312 }, new[] { 0.033, 0.316 }, new[] { 0.033, 0.33 },
+        });
+        var body = add(b, new THREE.LatheGeometry(pts, 24), clearPlastic(0x86d6a0, 0.5));
+        body.renderOrder = 2;
+        // the five feet the bottom is blown into
+        var foot = clearPlastic(0x86d6a0, 0.5);
+        for (int i = 0; i < 5; i++)
+        {
+            double a = i / 5.0 * Math.PI * 2;
+            var f = add(b, new THREE.SphereGeometry(0.045, 10, 8), foot, Math.Cos(a) * 0.062, -0.29, Math.Sin(a) * 0.062);
+            f.scale.set(1, 0.7, 1);
+            f.renderOrder = 2;
+            f.castShadow = false;
+        }
+        band(b, 0.113, 0.13, -0.05, 0xd7362b);
+        band(b, 0.114, 0.025, -0.06, 0xfaf4e6);
+        add(b, new THREE.CylinderGeometry(0.04, 0.04, 0.045, 16), solidPlastic(0xf4f1ea, 0.45), 0, 0.35, 0);
+        layDown(g, b, 0.11);
+    }
+
+    /// <summary>A milk jug of milky-white plastic: a squarish body, a carrying handle moulded into one corner and a green cap.</summary>
+    private static void buildMilkJug(THREE.Group g)
+    {
+        var b = new THREE.Group();
+        var white = solidPlastic(0xf1efe6, 0.55);
+        add(b, new THREE.BoxGeometry(0.2, 0.26, 0.2), white, 0, -0.02, 0);
+        // the rounded corners down the sides
+        foreach (var (sx, sz) in new[] { (1, 1), (1, -1), (-1, 1), (-1, -1) })
+            add(b, new THREE.CylinderGeometry(0.025, 0.025, 0.26, 8), white, sx * 0.1, -0.02, sz * 0.1).castShadow = false;
+        // the shoulder narrowing to the spout
+        add(b, new THREE.CylinderGeometry(0.05, 0.13, 0.08, 4, 1), white, 0, 0.15, 0).rotation.y = Math.PI / 4;
+        add(b, new THREE.CylinderGeometry(0.038, 0.038, 0.05, 14), white, 0.0, 0.21, 0);
+        add(b, new THREE.CylinderGeometry(0.042, 0.042, 0.035, 14), solidPlastic(0x3aa655, 0.45), 0, 0.245, 0);
+        // the handle, an open loop from the shoulder down the side
+        var handle = add(b, new THREE.TorusGeometry(0.075, 0.02, 8, 18, Math.PI), white, 0.1, 0.06, 0);
+        handle.rotation.z = -Math.PI / 2;
+        // a paper label, half peeled
+        var lbl = add(b, new THREE.BoxGeometry(0.004, 0.11, 0.15), solidPlastic(0x7cc4e8, 0.8), -0.102, -0.03, 0);
+        lbl.castShadow = false;
+        layDown(g, b, 0.125, 1, alongZ: true);
+    }
+
+    /// <summary>A flat, oval shampoo bottle of pink plastic with a white flip-top cap, lying on its broad face.</summary>
+    private static void buildShampoo(THREE.Group g)
+    {
+        var b = new THREE.Group();
+        var pink = solidPlastic(0xe57fb2, 0.32);
+        var flat = new THREE.Group();
+        add(flat, new THREE.CylinderGeometry(0.075, 0.08, 0.24, 20), pink, 0, -0.02, 0);
+        var top = add(flat, new THREE.SphereGeometry(0.075, 20, 10, 0, Math.PI * 2, 0, Math.PI / 2), pink, 0, 0.1, 0);
+        top.scale.set(1, 0.45, 1);
+        var bottom = add(flat, new THREE.SphereGeometry(0.08, 20, 8, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2), pink, 0, -0.14, 0);
+        bottom.scale.set(1, 0.2, 1);
+        // the label on the broad face
+        var lbl = add(flat, new THREE.CylinderGeometry(0.081, 0.081, 0.12, 20, 1, true, -0.9, 1.8), new THREE.MeshStandardMaterial { color = 0xfbe3ee, roughness = 0.6, side = THREE.Side.DoubleSide }, 0, -0.02, 0);
+        lbl.castShadow = false;
+        flat.scale.set(0.5, 1, 1);
+        b.add(flat);
+        var cap = add(b, new THREE.CylinderGeometry(0.032, 0.04, 0.06, 16), solidPlastic(0xf6f3ee, 0.35), 0, 0.16, 0);
+        cap.scale.set(0.6, 1, 1);
+        layDown(g, b, 0.04);
+    }
+
+    /// <summary>A chunky orange detergent bottle with a hand-hole moulded into the back, a big purple measuring cap and a label.</summary>
+    private static void buildDetergent(THREE.Group g)
+    {
+        var b = new THREE.Group();
+        var orange = solidPlastic(0xef8a26, 0.4);
+        add(b, new THREE.BoxGeometry(0.22, 0.26, 0.11), orange, 0.02, -0.02, 0);
+        add(b, new THREE.CylinderGeometry(0.055, 0.055, 0.11, 14), orange, 0.13, -0.02, 0).rotation.x = Math.PI / 2;
+        // the shoulder and the spout at the front corner
+        add(b, new THREE.BoxGeometry(0.14, 0.06, 0.11), orange, -0.02, 0.14, 0);
+        add(b, new THREE.CylinderGeometry(0.06, 0.062, 0.075, 18), solidPlastic(0x6b42a8, 0.35), -0.04, 0.2, 0);
+        // the handle: a bar across the hand-hole at the back
+        add(b, new THREE.BoxGeometry(0.035, 0.2, 0.06), orange, 0.155, 0.02, 0);
+        add(b, new THREE.BoxGeometry(0.09, 0.035, 0.06), orange, 0.12, 0.12, 0);
+        var lbl = add(b, new THREE.BoxGeometry(0.15, 0.13, 0.004), solidPlastic(0x2f7fd8, 0.7), -0.01, -0.03, 0.057);
+        lbl.castShadow = false;
+        var stripe = add(b, new THREE.BoxGeometry(0.15, 0.025, 0.005), solidPlastic(0xfaf4e6, 0.6), -0.01, -0.01, 0.058);
+        stripe.castShadow = false;
+        layDown(g, b, 0.055, 1, alongZ: true);
+    }
+
     /// <summary>A J-shaped fishing hook lying flat: an eye, a straight shank, a round bend and a barbed point that comes back toward the eye.</summary>
     private static void buildHook(THREE.Group g)
     {
@@ -1360,6 +1505,11 @@ public static class LootGenerator
             case "flip_flop": buildFlipFlop(g); break;
             case "rusty_bolt": buildBolt(g); break;
             case "plastic_ring": buildPlasticRing(g); break;
+            case "plastic_water": buildWaterBottle(g); break;
+            case "plastic_soda": buildSodaBottle(g); break;
+            case "plastic_milk": buildMilkJug(g); break;
+            case "plastic_shampoo": buildShampoo(g); break;
+            case "plastic_detergent": buildDetergent(g); break;
             case "pocket_watch": buildWatch(g); break;
             case "pearl_necklace": buildPearls(g); break;
             case "sunglasses": buildSunglasses(g); break;

@@ -93,6 +93,7 @@ public partial class Game
         if (d.day >= 7) a.unlock("WEEK");
         if (d.day >= 30) a.unlock("MONTH");
         if (d.ecology >= 50) a.unlock("RECYCLE");
+        if (d.bottlesRecycled >= BeachBottles.TOTAL) a.unlock("BOTTLES");
         if (new[] { "detector", "digging", "cleaning", "gear" }.All(k => state.tier(k) >= 3)) a.unlock("TOP_TIER");
         if (d.hoardTaken && LUXURY.All(l => d.luxury != null && d.luxury.Contains(l.id))) a.unlock("GILDED");
         if (d.bounties >= 50) a.unlock("BOUNTY");

@@ -172,6 +172,9 @@ public class GameData
     public int skipBest = 0;
     /// <summary>flat stones thrown, all told</summary>
     public int stonesThrown = 0;
+    /// <summary>the plastic bottles at the water's edge that have been picked up, by number (BeachBottles), and how many have been recycled</summary>
+    public List<int> bottlesTaken = new List<int>();
+    public int bottlesRecycled = 0;
     /// <summary>bought the kite, which flies over the camp from then on</summary>
     public bool ownsKite;
     /// <summary>bought the flying disc, which lies on the workbench when it is not being thrown for the dog</summary>
@@ -504,6 +507,7 @@ public class StateManager
         data.inventory = data.inventory.Where(i => i.category != "trash").ToList();
         data.coins += coins;
         data.ecology += trash.Count;
+        data.bottlesRecycled += trash.Count(i => i.defId != null && i.defId.StartsWith("plastic_") && i.defId != "plastic_ring");
         emit();
         return (coins, trash.Count);
     }
