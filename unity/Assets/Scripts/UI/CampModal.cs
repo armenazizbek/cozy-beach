@@ -117,13 +117,17 @@ public class CampModal
     {
         // the surfboard rack and the dartboard are pages of their own, with no others beside them
         if (this.tab == "surf" || this.tab == "darts" || this.tab == "castle") return;
-        var ids = TABS.Select(t => t[0]).Where(id => id != "luxury" || this.state.data.hoardTaken).ToList();
+        var ids = TABS.Select(t => t[0]).Where(this.tabShown).ToList();
         this.tab = ids[(ids.IndexOf(this.tab) + dir + ids.Count) % ids.Count];
         this.audio.ui();
         MenuNav.Current.node?.Blur();
         this.render();
         tabOn()?.Focus();
     }
+
+    /// <summary>The Luxury page waits for the hoard, and the Aquarium page for the aquarium itself, bought at the camper.</summary>
+    private bool tabShown(string id) =>
+        (id != "luxury" || this.state.data.hoardTaken) && (id != "aquarium" || this.state.ownsAquarium);
 
     /// <summary>The whole page is rebuilt whenever the game state changes; this keeps the controller's place and the scroll through that.</summary>
     private void render()
@@ -171,13 +175,15 @@ public class CampModal
             this.renderCastle();
             return;
         }
+        // a page that is not there (yet) opens the camper's instead
+        if (!this.tabShown(this.tab)) this.tab = "upgrades";
         // the tabs wrap between the two keys that turn the pages
         var tabWrap = new UiNode("div");
         tabWrap.ClassName = "tabs-wrap";
         foreach (var entry in TABS)
         {
             string id = entry[0], icon = entry[1];
-            if (id == "luxury" && !this.state.data.hoardTaken) continue;
+            if (!this.tabShown(id)) continue;
             string label = $"{icon} {Loc.T("camp.tab." + id)}";
             var t = this.btn(label, () =>
             {
@@ -974,6 +980,8 @@ public class CampModal
             this.state.data.ownsRod, Catches.ROD_COST, () => this.state.buyRod(), Loc.T("shop.rod.bought"));
         var netCell = gearCell("net", Loc.T("shop.net.name"), Loc.T("shop.net.desc"),
             this.state.data.ownsNet, Catches.NET_COST, () => this.state.buyNet(), Loc.T("shop.net.bought"));
+        var tankCell = gearCell("aquarium", Loc.T("shop.aquarium.name"), Loc.T("shop.aquarium.desc"),
+            this.state.ownsAquarium, Catches.AQUARIUM_COST, () => this.state.buyAquarium(), Loc.T("shop.aquarium.bought"));
         var kiteCell = gearCell("kite", Loc.T("shop.kite.name"), Loc.T("shop.kite.desc"),
             this.state.data.ownsKite, KITE_COST, () => this.state.buyKite(), Loc.T("shop.kite.bought"));
         var discCell = gearCell("disc", Loc.T("shop.disc.name"), Loc.Hint("shop.disc.desc"),
@@ -1009,7 +1017,7 @@ public class CampModal
         this.pictured(boneCell, "bone");
         this.pictured(cell, "gun");
         fun.Add(fh, keyCell, boatCell, bowCell, flagCell);
-        fun.Add(kiteCell, discCell, rodCell, diveCell, netCell);
+        fun.Add(kiteCell, discCell, rodCell, diveCell, netCell, tankCell);
         foreach (var dc in decorCells) fun.Add(dc);
         fun.Add(boneCell, cell);
         this.body.Add(fun);

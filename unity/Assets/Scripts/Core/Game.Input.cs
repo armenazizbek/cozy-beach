@@ -902,7 +902,13 @@ public partial class Game
         if (got == null) return;
         rumble("net catch", 0.04, 0.12, 0.08);
         discover("net_first");
-        if (got.id == "goldfish" && state.addToAquarium(got.id))
+        if (!state.ownsAquarium)
+        {
+            // nowhere to keep it yet: it goes back into the sea
+            audio.ui();
+            ui.toast(Loc.F("toast.no_aquarium", Loc.CatchName(got.id, got.name)));
+        }
+        else if (got.id == "goldfish" && state.addToAquarium(got.id))
         {
             audio.discover();
             ui.toast("🐠 " + Loc.T("toast.caught_goldfish"));

@@ -128,6 +128,11 @@ public class GameData
     public bool ownsRod;
     /// <summary>bought the hand net, to catch sea creatures alive while diving</summary>
     public bool ownsNet;
+    /// <summary>
+    /// bought the aquarium at the camper: the tank on its cabinet stands at camp, and what is caught alive goes into it.
+    /// Null in saves from before the aquarium was sold: those always had it, so they keep it (StateManager.ownsAquarium).
+    /// </summary>
+    public bool? ownsAquarium;
     /// <summary>ids of the sea creatures caught alive so far (see Catches); a small one of each lives in the camp aquarium</summary>
     public List<string> aquarium = new List<string>();
     /// <summary>
@@ -346,6 +351,8 @@ public class StateManager
             data.warmth = maxWarmth;
             // a new game starts with a bare tank: the decorations are bought for it (unity/AQUARIUM_DECOR_PLAN.md)
             data.tankDecor ??= new List<string>();
+            // and without the tank itself: the camper sells it
+            data.ownsAquarium = false;
         }
         data.tiers ??= new GameData().tiers;
         foreach (var k in new[] { "detector", "digging", "cleaning", "gear" }) if (!data.tiers.ContainsKey(k)) data.tiers[k] = 1;
@@ -801,10 +808,22 @@ public class StateManager
 
     public List<string> aquarium => data.aquarium ??= new List<string>();
 
-    /// <summary>Puts a kind of sea creature in the aquarium. True when it is the first of its kind.</summary>
+    /// <summary>Whether the aquarium has been bought (old saves, from before it was sold, always had it).</summary>
+    public bool ownsAquarium => data.ownsAquarium ?? true;
+
+    public bool buyAquarium()
+    {
+        if (ownsAquarium || data.coins < Catches.AQUARIUM_COST) return false;
+        data.coins -= Catches.AQUARIUM_COST;
+        data.ownsAquarium = true;
+        emit();
+        return true;
+    }
+
+    /// <summary>Puts a kind of sea creature in the aquarium. True when it is the first of its kind; false too while there is no aquarium.</summary>
     public bool addToAquarium(string id)
     {
-        if (aquarium.Contains(id)) return false;
+        if (!ownsAquarium || aquarium.Contains(id)) return false;
         aquarium.Add(id);
         emit();
         return true;

@@ -262,6 +262,16 @@ public static class ShopArt
             "<g fill='none' stroke='#b9b2a2' stroke-width='1'><path d='M33 34C34 44 41 52 47 52'/><path d='M38 30C40 40 45 48 50 49'/><path d='M44 28C46 36 50 42 53 43'/>" +
             "<path d='M31 39C38 38 45 35 52 30'/><path d='M34 46C41 44 48 41 54 37'/><path d='M40 52C46 49 51 46 54 43'/></g>" +
             "<ellipse cx='42' cy='28' rx='13' ry='8' transform='rotate(-32 42 28)' fill='none' stroke='#6b6f75' stroke-width='2.6'/>",
+        ["aquarium"] =
+            // the bare glass tank with its lit hood on the wooden cabinet, a fish in the water and its doors below
+            "<rect x='10' y='8' width='44' height='5' rx='1.2' fill='#23292e'/><rect x='16' y='12' width='32' height='1.6' fill='#fff1cc'/>" +
+            "<rect x='11' y='13' width='42' height='24' fill='#bfe6ef' stroke='#8fcfc4' stroke-width='1.6'/>" +
+            "<rect x='12' y='17' width='40' height='19' fill='#4fb6d4' opacity='0.55'/><path d='M12 17H52' stroke='#e2f6f8' stroke-width='1.2'/>" +
+            "<path d='M28 26C31 22.5 37 22.5 40 26C37 29.5 31 29.5 28 26Z' fill='#f28a1e'/><path d='M40 26L45 22.5V29.5Z' fill='#f28a1e'/><circle cx='31' cy='25.4' r='0.9' fill='#23292e'/>" +
+            "<g fill='#eafcff'><circle cx='22' cy='22' r='1.3'/><circle cx='20' cy='27' r='0.9'/></g>" +
+            "<rect x='8' y='37' width='48' height='4' rx='1' fill='#4a3020'/>" +
+            "<rect x='10' y='41' width='44' height='17' fill='#7a5433' stroke='#4a3020' stroke-width='1.4'/>" +
+            "<path d='M32 41V58' stroke='#4a3020' stroke-width='1.4'/><g fill='#c9a25a'><circle cx='29' cy='49.5' r='1.3'/><circle cx='35' cy='49.5' r='1.3'/></g>",
         ["bone"] = bone("#f1e9d6", "#b5a684"),
 
         // ---------------------------------------------------------------- camp decor

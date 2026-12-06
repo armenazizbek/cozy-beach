@@ -170,7 +170,7 @@ public partial class Game
                 camp.setLightsNear(campLightsNear);
             }
             using (NativeRender.FrameStats.Time("camp")) camp.update(dt, sky.fireBoost, lanternOn, sky.starAmount);
-            if (JS.Hypot(player.x - Aquarium.AT.x, player.z - CAMP_Z - Aquarium.AT.z) < 28) aquarium.update(dt, time);
+            if (state.ownsAquarium && JS.Hypot(player.x - Aquarium.AT.x, player.z - CAMP_Z - Aquarium.AT.z) < 28) aquarium.update(dt, time);
             using (NativeRender.FrameStats.Time("ecology")) ecology.update(dt, player.x, player.z);
             using (NativeRender.FrameStats.Time("scenery")) scenery.update(t, sky.fog.color, sky.hills, dt, camera.position.x, camera.position.z);
             using (NativeRender.FrameStats.Time("grass")) grass.update(t);

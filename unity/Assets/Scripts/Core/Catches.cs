@@ -30,6 +30,8 @@ public static class Catches
 {
     public const double ROD_COST = 60;
     public const double NET_COST = 120;
+    /// <summary>the tank on its cabinet at camp; until it is bought nothing caught is kept, and the Golden Fish is not in the sea</summary>
+    public const double AQUARIUM_COST = 250;
 
     /// <summary>The fish of the reef, in the order Underwater builds them.</summary>
     public static readonly SeaSpecies[] REEF =

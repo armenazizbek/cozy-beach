@@ -2172,9 +2172,32 @@ public class AutoShot : MonoBehaviour
             yield return Wait(1.2f);
             yield return Shot("7-net-in-hand.png");
             for (int i = 0; i < 4; i++) Debug.Log("[AutoShot] " + game.smokeTestNet());
+            // a new game has no aquarium yet: nothing caught so far is kept, and the Golden Fish is not in the sea
+            Debug.Log("[AutoShot] before the aquarium: " + game.smokeTestTankState());
+            Debug.Log("[AutoShot] before the aquarium: " + game.smokeTestGold());
+            Debug.Log("[AutoShot] aquarium rules: " + game.smokeTestAquariumRules());
+            game.smokeTestGo("out");
+            yield return Wait(3);
+            // the camp without it: no tank, no cabinet, and no Aquarium page (it opens the camper's instead)
+            game.smokeTestAquarium(false);
+            yield return Wait(2.5f);
+            yield return Shot("7-aquarium-not-bought.png");
+            game.smokeTestOpen("camp:aquarium");
+            yield return Wait(1.5f);
+            yield return Shot("7-aquarium-page-not-bought.png");
+            game.smokeTestClose("camp:aquarium");
+            yield return Wait(0.5f);
+            // bought from the camper: it stands in the same place, and the Golden Fish is in the sea
+            Debug.Log("[AutoShot] " + game.smokeTestBuyAquarium());
+            yield return Wait(0.5f);
+            Debug.Log("[AutoShot] after the aquarium: " + game.smokeTestTankState());
+            game.smokeTestGo("dive");
+            yield return Wait(3);
+            for (int i = 0; i < 2; i++) Debug.Log("[AutoShot] " + game.smokeTestNet());
             Debug.Log("[AutoShot] " + game.smokeTestGold());
             yield return Wait(0.5f);
             Debug.Log("[AutoShot] after: " + game.smokeTestGold());
+            Debug.Log("[AutoShot] netted with the aquarium: " + game.smokeTestTankState());
             game.smokeTestGo("out");
             yield return Wait(3);
             // the tank decor rules, checked and logged

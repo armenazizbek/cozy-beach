@@ -114,7 +114,13 @@ public partial class Game
     {
         state.landFish(s);
         discover("fish_first");
-        if (state.addToAquarium(s.id))
+        // with no aquarium at camp yet the fish is only sold: it does not count toward the tank
+        if (!state.ownsAquarium)
+        {
+            audio.coin();
+            ui.toast($"🎣 {Loc.CatchName(s.id, s.name)}");
+        }
+        else if (state.addToAquarium(s.id))
         {
             audio.discover();
             ui.toast("🎣 " + Loc.F("toast.new_aquarium", Loc.CatchName(s.id, s.name)));
@@ -131,12 +137,16 @@ public partial class Game
     {
         var have = state.aquarium;
         var decor = state.data.tankDecor ?? new List<string>();
-        var key = string.Join(",", have) + "|" + string.Join(",", decor);
+        bool owned = state.ownsAquarium;
+        var key = owned + "|" + string.Join(",", have) + "|" + string.Join(",", decor);
         if (key == tankKey) return;
         tankKey = key;
+        // the tank and its cabinet only stand at camp once the camper has sold them
+        camp.showProp(aquarium.group, owned);
         aquarium.setCaught(have);
         aquarium.setDecor(decor);
-        under.setGoldCaught(have.Contains("goldfish"));
+        // the Golden Fish swims in the sea only while there is a tank waiting for it
+        under.setGoldCaught(!owned || have.Contains("goldfish"));
         if (have.Count > 0) discover("aquarium_first");
         // the journal page is written the first time anything is bought for the tank
         if (decor.Count > 0) discover("aquarium_decor");

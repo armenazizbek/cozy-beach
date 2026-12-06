@@ -542,6 +542,42 @@ public partial class Game
         player.pitch = -0.2;
     }
 
+    /// <summary>
+    /// For the -autoshot-fish test: the aquarium's own rules, checked in fresh StateManagers and the test's own save: a new
+    /// game has no aquarium and keeps nothing caught, the buy fails without the coins and works with them, a second buy
+    /// fails, and a save from before the aquarium was sold (no field) has it.
+    /// </summary>
+    internal string smokeTestAquariumRules()
+    {
+        var log = new List<string>();
+        var fresh = new StateManager(null);
+        log.Add("new game has none: " + !fresh.ownsAquarium);
+        log.Add("a catch is not kept without it: " + (!fresh.addToAquarium("sardine") && fresh.aquarium.Count == 0));
+        fresh.data.coins = Catches.AQUARIUM_COST - 1;
+        log.Add("buy without the coins fails: " + !fresh.buyAquarium());
+        fresh.data.coins = Catches.AQUARIUM_COST + 10;
+        bool bought = fresh.buyAquarium();
+        log.Add($"buy works and takes {Catches.AQUARIUM_COST}g: " + (bought && fresh.ownsAquarium && fresh.data.coins == 10));
+        log.Add("buy again fails: " + !fresh.buyAquarium());
+        log.Add("then a catch is kept: " + fresh.addToAquarium("sardine"));
+        var old = new StateManager(new GameData { ownsAquarium = null });
+        log.Add("old save keeps its aquarium: " + old.ownsAquarium);
+        return string.Join("; ", log);
+    }
+
+    /// <summary>For the -autoshot-fish test: buys the aquarium with test coins, as from the camper. Says what came of it.</summary>
+    internal string smokeTestBuyAquarium()
+    {
+        state.data.coins += Catches.AQUARIUM_COST;
+        bool ok = state.buyAquarium();
+        refreshAquarium();
+        return $"aquarium bought: {ok}; owned {state.ownsAquarium}; tank shown {aquarium.group.visible}; clickable {camp.clickables.Contains(aquarium.group)}";
+    }
+
+    /// <summary>For the -autoshot-fish test: whether the tank stands at camp, and what is in it.</summary>
+    internal string smokeTestTankState() =>
+        $"owned {state.ownsAquarium}; tank shown {aquarium.group.visible}; clickable {camp.clickables.Contains(aquarium.group)}; in the tank {state.aquarium.Count}; golden fish in the sea {under.goldAt() != null}";
+
     /// <summary>The game's clock, for the tests that time something to it.</summary>
     internal double smokeTestTime => time;
 
@@ -1090,6 +1126,7 @@ public partial class Game
             foreach (var k in new[] { "detector", "digging", "cleaning", "gear" }) d.tiers[k] = 3;
             d.bounties = Math.Max(d.bounties, 50);
             d.fishCaught = 25;
+            d.ownsAquarium = true;
             foreach (var s in Catches.ALL) state.addToAquarium(s.id);
             // and every piece for the tank, so Aquascaper is earned here too
             var decor = d.tankDecor ??= new List<string>();

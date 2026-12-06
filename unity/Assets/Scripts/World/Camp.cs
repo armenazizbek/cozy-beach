@@ -125,6 +125,7 @@ public class Camp
         foreach (var o in new THREE.Object3D[] { rugGroup, lightsGroup, signGroup, fireLight, lanternLight, camperLight, benchDisc })
             switched.Add((o, Got(o)));
         foreach (var kv in extras) switched.Add((kv.Value.group, Got(kv.Value.group)));
+        foreach (var o in props.Keys) switched.Add((o, Got(o)));
         foreach (var g in gearModels) switched.Add((g, Got(g)));
         foreach (var (slot, _) in photoSlots) switched.Add((slot, Got(slot)));
         foreach (var l in new[] { fireLight, lanternLight, camperLight })
@@ -300,7 +301,25 @@ public class Camp
     {
         mark(obj, kind, hitRadius, 1.1);
         group.add(obj);
-        obstacles.Add(new Solid { x = x, z = CAMP_Z + z, r = solidRadius });
+        var solid = new Solid { x = x, z = CAMP_Z + z, r = solidRadius };
+        obstacles.Add(solid);
+        props[obj] = solid;
+    }
+
+    /// <summary>the props stood in the camp from elsewhere, and what each one blocks</summary>
+    private readonly Dictionary<THREE.Object3D, Solid> props = new Dictionary<THREE.Object3D, Solid>();
+
+    /// <summary>Shows or takes away a prop from addProp (the aquarium before it is bought): seen, clicked and walked into, or none of these.</summary>
+    public void showProp(THREE.Object3D obj, bool on)
+    {
+        if (!props.TryGetValue(obj, out var solid)) return;
+        obj.visible = on;
+        bool listed = clickables.Contains(obj);
+        if (on && !listed) clickables.Add(obj);
+        if (!on && listed) clickables.Remove(obj);
+        int i = obstacles.IndexOf(solid);
+        if (on && i < 0) obstacles.Add(solid);
+        if (!on && i >= 0) obstacles.RemoveAt(i);
     }
 
     public string kindOf(THREE.Object3D obj)
