@@ -82,7 +82,7 @@ public class Birds
             g.leftT.localRotation = GameSpace.Euler(0, 0, -g.wing);
         }
     }
-    private readonly THREE.BufferGeometry wingGeo;
+    private readonly THREE.BufferGeometry wingGeo, tipGeo;
     private readonly THREE.MeshStandardMaterial white = new THREE.MeshStandardMaterial { color = 0xf6f4ee, roughness = 0.8 };
     private readonly THREE.MeshStandardMaterial grey = new THREE.MeshStandardMaterial { color = 0xb9bec4, roughness = 0.8 };
     private readonly THREE.MeshStandardMaterial dark = new THREE.MeshStandardMaterial { color = 0x2a2c30, roughness = 0.8 };
@@ -103,6 +103,17 @@ public class Birds
         shape.closePath();
         wingGeo = new THREE.ExtrudeGeometry(shape, new THREE.ExtrudeGeometryOptions { depth = 0.015, bevelEnabled = false });
         wingGeo.rotateX(-Math.PI / 2);
+        // the dark wingtip follows the wing's own outline from 1.05 out, a hair thicker so it covers the grey there: a box
+        // beside the end used to stand off the wing, and its shadow fell apart from the wing's
+        var tipShape = new THREE.Shape();
+        tipShape.moveTo(1.05, 0.02);
+        tipShape.lineTo(1.3, -0.04);
+        tipShape.lineTo(1.22, -0.12);
+        tipShape.lineTo(1.05, -0.115);
+        tipShape.closePath();
+        tipGeo = new THREE.ExtrudeGeometry(tipShape, new THREE.ExtrudeGeometryOptions { depth = 0.019, bevelEnabled = false });
+        tipGeo.rotateX(-Math.PI / 2);
+        tipGeo.translate(0, -0.002, 0);
 
         for (int i = 0; i < 14; i++) addFlying();
         for (int i = 0; i < 12; i++) addGround();
@@ -170,15 +181,15 @@ public class Birds
             var w = new THREE.Group { syncStatic = true };
             // the wings cast into the sun's shadow map too, so a gull's shadow has its wings (beating as they beat), not just its body
             var m = new THREE.Mesh(wingGeo, grey) { castShadow = true };
-            var tip = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.018, 0.1), dark) { castShadow = true };
-            tip.position.set(1.2, 0.005, -0.06);
+            var tip = new THREE.Mesh(tipGeo, dark) { castShadow = true };
             w.add(m, tip);
             return w;
         }
         var right = wing();
-        right.position.set(0.1, 0.05, 0.02);
+        // the wings' roots sit well inside the body, so no sliver of light shows between the body's shadow and a wing's
+        right.position.set(0.04, 0.05, 0.02);
         var left = wing();
-        left.position.set(-0.1, 0.05, 0.02);
+        left.position.set(-0.04, 0.05, 0.02);
         left.scale.x = -1;
         root.add(right, left);
         // a gull's fixed parts are welded into one mesh per material (about 16 draws became 7), in the shadow map too
