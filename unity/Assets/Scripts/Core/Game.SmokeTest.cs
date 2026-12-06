@@ -1030,6 +1030,9 @@ public partial class Game
             d.bounties = Math.Max(d.bounties, 50);
             d.fishCaught = 25;
             foreach (var s in Catches.ALL) state.addToAquarium(s.id);
+            // and every piece for the tank, so Aquascaper is earned here too
+            var decor = d.tankDecor ??= new List<string>();
+            foreach (var x in TANK_DECOR) if (!decor.Contains(x.id)) decor.Add(x.id);
             foreach (var p in JOURNAL_PAGES) discover(p.id);
             d.hoardTaken = true;
             d.luxury = LUXURY.Select(l => l.id).ToList();
