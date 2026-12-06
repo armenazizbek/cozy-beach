@@ -2154,10 +2154,17 @@ public class AutoShot : MonoBehaviour
             Debug.Log("[AutoShot] after: " + game.smokeTestGold());
             game.smokeTestGo("out");
             yield return Wait(3);
-            // the aquarium with what was caught, then with everything
+            // the tank decor rules, checked and logged
+            Debug.Log("[AutoShot] tank decor: " + game.smokeTestTankDecor());
+            // the aquarium with what was caught: a bare tank, nothing having been bought for it yet
             game.smokeTestAquarium(false);
             yield return Wait(2.5f);
-            yield return Shot("7-aquarium-some.png");
+            yield return Shot("7-aquarium-bare.png");
+            // then a few pieces bought through the shop, with test coins
+            Debug.Log("[AutoShot] " + game.smokeTestBuyTankDecor("sand", "tallgrass", "pump"));
+            yield return Wait(2.5f);
+            yield return Shot("7-aquarium-some-decor.png");
+            // then everything, as a fully bought tank
             game.smokeTestAquarium(true);
             yield return Wait(3);
             yield return Shot("7-aquarium-full.png");
@@ -2175,6 +2182,11 @@ public class AutoShot : MonoBehaviour
             game.smokeTestAquariumClose(1.5, Math.PI - 0.6);
             yield return Wait(1);
             yield return Shot("7-aquarium-back-corner.png");
+            // the treasure chest's lid, timed on one of its bursts
+            float liftAt = (float)game.smokeTestChestView();
+            Debug.Log($"[AutoShot] chest: clock {game.smokeTestTime:0.00}, the lid next lifts at {liftAt:0.00}");
+            while (game.smokeTestTime < liftAt + 1.2) yield return null;
+            yield return Shot("7-aquarium-chest-lid.png");
             game.smokeTestAquariumClose(null);
             game.smokeTestAquarium(true);
             yield return Wait(0.5f);

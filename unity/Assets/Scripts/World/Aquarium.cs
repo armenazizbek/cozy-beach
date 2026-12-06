@@ -628,6 +628,22 @@ public class Aquarium
         o.position.z += fix(lo.z, hi.z, z0, z1);
     }
 
+    /// <summary>When the treasure chest's next lift begins, on the same schedule the lid is posed with (for the test's shot).</summary>
+    public double nextChestLift(double t)
+    {
+        double start = 6;
+        int i = 0;
+        while (t >= start)
+        {
+            double len = 15 + hash(i * 7 + 3) * 10;
+            // a lift already under way is skipped once it is past its rise, so the shot always catches one from the start
+            if (t - start < 0.9) return start;
+            start += len;
+            i++;
+        }
+        return start;
+    }
+
     /// <summary>
     /// How far the treasure chest's lid is open at time t: 0 shut, up to 1 open. It lifts for a couple of seconds every
     /// 15 to 25 s, worked out from the clock alone (the same sums every time) so the same moment always looks the same.

@@ -585,3 +585,23 @@ is the plan's recommendation, accepted by the owner on 2026-11-24.
   4.78 -> 3.40 s, the rest is Unity's own start). Garbage collections per 3-second window 26-43 -> 1-3. Frames: fps up
   6-12% in most places (binoculars +22-25%, which includes the earlier range-finder fix), 99th percentile frames down
   12-23%, late frames down 37-77%; underground unchanged. No regressions over the limits.
+
+## The aquarium starts bare; its decorations are bought (2026-12-06)
+
+- The camp aquarium comes fully furnished for free no more (unity/AQUARIUM_DECOR_PLAN.md): a new game starts with the
+  bare cabinet, the hood and its lamp, the glass, the water and the dark floor plate. The pieces that were always there
+  (the sand bed, the ocean backdrop, the air pump, the tall water plants, the carpet plants and moss, the rock pile, the
+  driftwood, the corals and the shells) are now bought once each, at once in their own fixed place, on the Aquarium
+  page's new "For the tank" shop; three new sculptures join them (a diver's helmet, a treasure chest and a little
+  wreck). Old saves keep the nine old pieces (the migration runs before the tank is first shown); the sculptures are
+  for sale either way. The tank's constructor splits into the shell and one group per piece (welded on its own, hidden
+  until bought, yielded from `Aquarium.Moving` so the camp switches them without a rebuild); the floor height follows
+  the sand bed and the bubbles only rise with the pump. A fully bought tank looks as the old one did: the fish suite's
+  `7-aquarium-full`, `-close`, `-corner` and `-back` match the build before within the harness's own run-to-run noise.
+- The fish suite buys the pieces through `buyTankDecor` with test coins and checks the decor rules (a new game's list
+  is empty, a buy takes the coins, a second buy fails, a floor piece fails without the sand, a buy without the coins
+  fails, an old save gets the nine old items), all logged. New pictures: `7-aquarium-bare` (the bare tank with the
+  catch), `7-aquarium-some-decor` (sand, tall plants and the pump bought) and `7-aquarium-chest-lid` (timed on one of
+  the chest's bubble bursts); `7-aquarium-some` is gone, and `7-aquarium-page` now shows the shop.
+- **Intended change:** every camp picture and scene dump that shows the tank now shows it bare (2-camp, the tour and
+  the rest), until a save buys the pieces; the Aquascaper achievement and the A Proper Tank journal page come with it.

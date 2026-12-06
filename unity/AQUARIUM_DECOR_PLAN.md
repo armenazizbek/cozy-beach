@@ -1,6 +1,6 @@
 # Aquarium decorations: plan
 
-Written 2026-12-06. **Status: planned, not built.** Section 6 lists the decisions, each with a recommended answer; build
+Written 2026-12-06. **Status: built (2026-12-06).** Section 6 lists the decisions, each with a recommended answer; build
 with those unless the user has changed them.
 
 ## 1. Where it stands

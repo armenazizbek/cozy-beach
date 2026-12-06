@@ -542,6 +542,65 @@ public partial class Game
         player.pitch = -0.2;
     }
 
+    /// <summary>The game's clock, for the tests that time something to it.</summary>
+    internal double smokeTestTime => time;
+
+    /// <summary>For the -autoshot-fish test: stands close to the tank where the treasure chest is, looking at it, and
+    /// says when its lid next lifts (the aquarium's own schedule).</summary>
+    internal double smokeTestChestView()
+    {
+        double r = Aquarium.AT.rot;
+        player.x = Aquarium.AT.x + Math.Sin(r) * 1.2;
+        player.z = CAMP_Z + Aquarium.AT.z + Math.Cos(r) * 1.2;
+        player.yaw = r;
+        player.pitch = -0.35;
+        view.group.visible = false;
+        return aquarium.nextChestLift(time);
+    }
+
+    /// <summary>For the -autoshot-fish test: buys these pieces for the tank with test coins, and says what was bought
+    /// and what the purse held before and after.</summary>
+    internal string smokeTestBuyTankDecor(params string[] ids)
+    {
+        double before = state.data.coins;
+        // test coins, so the buys do not depend on what the fishing paid
+        state.data.coins += 1000;
+        var bought = new List<string>();
+        foreach (var id in ids) if (state.buyTankDecor(id)) bought.Add(id);
+        return $"bought {string.Join(",", bought)} of [{string.Join(",", ids)}]; coins {before:0.##} -> {state.data.coins:0.##} (1000g of test coins added)";
+    }
+
+    /// <summary>For the -autoshot-fish test: the tank decor rules, checked in fresh StateManagers and the test's own
+    /// save: a new game's list is empty, a buy works and takes the coins, buying the same piece again fails, a floor
+    /// piece fails without the sand bed, a buy without the coins fails, and a save with no tankDecor field gets the
+    /// nine old items.</summary>
+    internal string smokeTestTankDecor()
+    {
+        var log = new List<string>();
+        var fresh = new StateManager(null);
+        log.Add("new game list empty: " + (fresh.data.tankDecor != null && fresh.data.tankDecor.Count == 0));
+        fresh.data.coins = 100;
+        bool bought = fresh.buyTankDecor("sand");
+        log.Add($"buy sand: {bought}, coins 100 -> {fresh.data.coins:0.##}: " + (bought && fresh.data.coins == 60));
+        log.Add("buy sand again fails: " + !fresh.buyTankDecor("sand"));
+        var poor = new StateManager(null);
+        poor.data.coins = 10;
+        log.Add("buy without the coins fails: " + !poor.buyTankDecor("sand"));
+        var noSand = new StateManager(null);
+        noSand.data.coins = 1000;
+        log.Add("a floor piece without the sand fails: " + !noSand.buyTankDecor("helmet"));
+        // an old save: a null list is a save from before the decor, and it gets the nine old furnishings
+        var d = state.data;
+        var keep = d.tankDecor;
+        d.tankDecor = null;
+        migrateTankDecor();
+        log.Add("old save gets the nine old items: " + (d.tankDecor != null && d.tankDecor.Count == 9
+            && !d.tankDecor.Contains("helmet") && !d.tankDecor.Contains("chest") && !d.tankDecor.Contains("wreck")));
+        d.tankDecor = keep;
+        refreshAquarium();
+        return string.Join("; ", log);
+    }
+
     /// <summary>
     /// For the -autoshot-fish test: stands `dist` from the aquarium, `side` radians round from straight in front, looking at
     /// the middle of the tank with nothing in hand (null: hands back and the view as it was).
