@@ -48,7 +48,8 @@ public partial class Game
     private const double FISH_REWARD = 1;
     private static readonly string[] LIGHT_ORDER = { "cycle", "golden", "day", "rain", "sunset", "night" };
     /// <summary>how long a full day lasts, in seconds (5 minutes)</summary>
-    private const double DAY_SECONDS = 5 * 60;
+    /// <summary>a whole day and night, in real seconds (25 minutes; it was 5 until 2026-12-06)</summary>
+    private const double DAY_SECONDS = 25 * 60;
     /// <summary>how often the game saves itself, in seconds of play</summary>
     private const double AUTOSAVE_SECONDS = 90;
     /// <summary>the shortest gap between two autosaves, whatever triggers them</summary>

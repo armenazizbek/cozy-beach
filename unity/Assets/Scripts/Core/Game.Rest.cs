@@ -104,7 +104,9 @@ public partial class Game
     {
         var hm = hammock;
         hm.t += dt;
-        hammockSpeed += (26 - hammockSpeed) * Math.Min(1, dt * 1.5);
+        // a night in the hammock passes in the same few seconds however long the day is (26 times over a 5-minute day)
+        double fast = 26 * DAY_SECONDS / 300;
+        hammockSpeed += (fast - hammockSpeed) * Math.Min(1, dt * 1.5);
         var h = camp.hammockSpot();
         double sway = Math.Sin(hm.t * 0.9);
         moving = false;
