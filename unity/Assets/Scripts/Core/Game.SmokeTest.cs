@@ -820,6 +820,67 @@ public partial class Game
                 if (old != null) castles.remove(old);
                 return $"round trip {(same ? "SAME" : "DIFFERENT")} ({after.Count} castles); {oldLine}" + (same ? "" : $" BEFORE: {string.Join(" | ", before)} AFTER: {string.Join(" | ", after)}");
             }
+            case "gate-aim":
+            {
+                // the gate mould out, aimed a little off the middle of the demo's seaward wall
+                state.data.coins += 30;
+                bool bought = state.buyMould("gate");
+                state.data.castleMould = "gate";
+                refreshBucketBadge();
+                smokeTestStandAt(x + 0.55, z + 3.2, 0, -0.6);
+                return $"bought {bought}, mould {mould}";
+            }
+            case "gate-hint":
+            {
+                var c = castles.nearest(x, z, 1);
+                return $"aimed at {aimPiece?.kind ?? "sand"}, plan {(castlePlan == null ? "none" : castlePlan.ok ? "ok" : castlePlan.why)}; " +
+                    $"gates {c?.pieces.Count(p => p.kind == "gate")}, ring gate {(c != null && CastleScore.Of(castles, c).gate)}; hint: {castleHint()}";
+            }
+            case "gate-knock":
+                castleRightDown();
+                castleRightUp();
+                return smokeTestCastle("gate-hint", x, z);
+            case "gate-click":
+                castleDown();
+                castleUp();
+                return smokeTestCastle("gate-hint", x, z);
+            case "gate":
+            {
+                // a ring of four walls has no gate until one is set in a wall; it goes where the aim meets the wall, clear of
+                // the towers, one to a wall; knocking a tower takes its walls' gates with them
+                var (c, t0) = castles.build(castles.plan("round", null, null, x - 6, z), 2, 0, false);
+                var ts = new List<Piece> { t0 };
+                foreach (var (dx, dz) in new[] { (1.4, 0.0), (1.4, 1.4), (0.0, 1.4) })
+                {
+                    var pl = castles.plan("round", null, null, c.x + dx, c.z + dz);
+                    if (pl.ok) ts.Add(castles.build(pl, 2, 0, false).piece);
+                }
+                var walls = new List<Piece>();
+                for (int i = 0; i < ts.Count; i++)
+                {
+                    var pl = castles.planWall(c, ts[i], ts[(i + 1) % ts.Count]);
+                    if (pl.ok) walls.Add(castles.build(pl, 2, 0, false).piece);
+                }
+                string before = $"{ts.Count} towers, {walls.Count} walls, ring {c.ring} gate {CastleScore.Of(castles, c).gate}";
+                var w = walls[0];
+                // aimed past the end of the wall: kept clear of the tower
+                var far = castles.world(c, w.x + (w.x - ts[0].x) * 3, 0, w.z + (w.z - ts[0].z) * 3);
+                var gp = castles.planGate(c, w, far.x, far.z);
+                double off = JS.Hypot(gp.lx - w.x, gp.lz - w.z);
+                var (_, g) = castles.build(gp, 1, 0, false);
+                var again = castles.planGate(c, w, c.x + w.x, c.z + w.z);
+                var onSand = castles.planGate(c, ts[1], c.x, c.z);
+                string placed = $"gate {gp.ok} {off:0.00} m off the wall's middle, ring gate {CastleScore.Of(castles, c).gate} wall {c.gateWall == w.id}; " +
+                    $"again: {again.why}; at a tower: {onSand.why}";
+                var saved = Newtonsoft.Json.JsonConvert.SerializeObject(castles.data().First(d => Math.Abs(d.x - c.x) < 0.01 && Math.Abs(d.z - c.z) < 0.01), Json);
+                castles.knock(c, ts[0]);
+                string knocked = $"tower knocked: {c.pieces.Count(p => p.kind == "wall")} walls, {c.pieces.Count(p => p.kind == "gate")} gates, ring {c.ring}";
+                castles.remove(c);
+                var cb = castles.load(Newtonsoft.Json.JsonConvert.DeserializeObject<CastleSave>(saved, Json));
+                string loaded = cb != null ? $"saved and loaded: {cb.pieces.Count(p => p.kind == "gate")} gate, ring gate {CastleScore.Of(castles, cb).gate}" : "saved: NO CASTLE";
+                if (cb != null) castles.remove(cb);
+                return $"{before}; {placed}; {knocked}; {loaded}";
+            }
             case "life":
             {
                 var tenant = ecology.crabHome != null ? $"{JS.Hypot(ecology.crabHome.x - x, ecology.crabHome.z - z):0.0} m from the middle" : "none";

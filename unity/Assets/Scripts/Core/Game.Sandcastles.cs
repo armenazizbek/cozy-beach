@@ -13,7 +13,7 @@ using static Sandcastles;
 public partial class Game
 {
     /// <summary>the bucket's moulds in the order E steps through them; the round one and the spade come with the bucket</summary>
-    private static readonly string[] MOULDS = { "round", "square", "turret", "spire", "pennant", "classic", "shell", "star", "ship", "column", "spade" };
+    private static readonly string[] MOULDS = { "round", "square", "turret", "spire", "pennant", "gate", "classic", "shell", "star", "ship", "column", "spade" };
     /// <summary>a full turn of the packing meter, up and back down</summary>
     private const double PACK_PERIOD = 0.8;
     /// <summary>how long a right-click is held to flatten the whole castle</summary>
@@ -183,7 +183,17 @@ public partial class Game
             aimPiece = pp;
         }
         if (bucketWater || mould == "spade") return;
-        if (aimPiece != null)
+        if (mould == "gate")
+        {
+            // a gate goes into a wall, at the point of it aimed at
+            if (aimPiece != null && aimPiece.kind == "wall")
+            {
+                var hit = ray.ray.origin.clone().addScaledVector(ray.ray.direction, pd);
+                castlePlan = castles.planGate(aimCastle, aimPiece, hit.x, hit.z);
+            }
+            else castleWhy = "castle.why.gate_where";
+        }
+        else if (aimPiece != null)
         {
             castlePlan = castles.plan(mould, aimPiece, aimCastle, 0, 0);
         }
@@ -239,6 +249,12 @@ public partial class Game
             var mc = spading ? spadeCastle : moatCastle();
             if (mc != null) ghost.moat(mc.x, mc.z, castles.moatRadius(mc), mc.moat, ARCS, true);
             else ghost.hide();
+            return;
+        }
+        // a gate shows where along the wall it would go, in red when it cannot
+        if (castlePlan != null && castlePlan.kind == "gate" && castlePlan.castle != null)
+        {
+            ghost.piece("gate", castlePlan.wx, castlePlan.gy, castlePlan.wz, castlePlan.rot, castlePlan.ok);
             return;
         }
         if (castlePlan != null && castlePlan.ok)
@@ -310,6 +326,7 @@ public partial class Game
             if (moatCastle() != null) return Loc.Hint("castle.hint.spade_moat", other);
             return Loc.Hint("castle.hint.spade", other) + knock;
         }
+        if (mould == "gate" && (castlePlan == null || castlePlan.ok)) return Loc.Hint(castlePlan != null ? "castle.hint.gate" : "castle.hint.gate_aim", other) + knock;
         if (castlePlan != null && castlePlan.ok)
         {
             if (castlePlan.raise != null) return Loc.Hint("castle.hint.classic", other) + knock;
@@ -344,6 +361,12 @@ public partial class Game
         if (castlePlan == null || !castlePlan.ok)
         {
             if (castleWhy != null) castleNote(whyText(castleWhy, castleWhyArgs));
+            return true;
+        }
+        // a gate is not packed: it is cut into the wall at once
+        if (castlePlan.kind == "gate")
+        {
+            placePiece(castlePlan, 1);
             return true;
         }
         // the packing: the meter swings up and down while the button is held
@@ -589,7 +612,8 @@ public partial class Game
         knocking = true;
         knockT = 0;
         knockAt = aimCastle;
-        knockPiece = aimPiece;
+        // a wall with a gate in it loses the gate first, as a stack loses its top
+        knockPiece = aimPiece.kind == "wall" ? aimCastle.pieces.FirstOrDefault(g => g.kind == "gate" && g.on == aimPiece.id) ?? aimPiece : aimPiece;
         return true;
     }
 
@@ -948,7 +972,7 @@ public partial class Game
             }
         }
         birds.perch = top;
-        var gate = gated?.byId(gated.gateWall);
+        var gate = gated != null ? castles.gateOf(gated) : null;
         ecology.crabHome = gate != null ? castles.world(gated, gate.x * 0.55, 0, gate.z * 0.55).setY(0) : null;
         if (ecology.crabHomed) discover("castle_crab");
     }

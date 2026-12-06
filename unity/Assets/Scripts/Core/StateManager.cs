@@ -246,7 +246,7 @@ public class StateManager
     /// <summary>the moulds the camper sells for the bucket; the others come as thanks for a castle someone asked for</summary>
     public static readonly Dictionary<string, double> MOULD_COSTS = new Dictionary<string, double>
     {
-        ["square"] = 35, ["turret"] = 45, ["pennant"] = 40, ["classic"] = 90,
+        ["square"] = 35, ["turret"] = 45, ["pennant"] = 40, ["gate"] = 30, ["classic"] = 90,
     };
     public const double DIVE_COST = 1500;
     public const double KITE_COST = 120;

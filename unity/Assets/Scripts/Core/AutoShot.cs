@@ -1751,6 +1751,18 @@ public class AutoShot : MonoBehaviour
             Debug.Log("[AutoShot] castle life: " + game.smokeTestCastle("life", -8, 8));
             yield return Shot("32-castle-life.png");
             Debug.Log("[AutoShot] castle save: " + game.smokeTestCastle("save", -8, 8));
+            Debug.Log("[AutoShot] castle gate: " + game.smokeTestCastle("gate", -8, 8));
+            Debug.Log("[AutoShot] castle gate mould: " + game.smokeTestCastle("gate-aim", -8, 8));
+            yield return Wait(1.2f);
+            Debug.Log("[AutoShot] castle gate aimed: " + game.smokeTestCastle("gate-hint", -8, 8));
+            yield return Shot("32-castle-gate-taken.png");
+            Debug.Log("[AutoShot] castle gate knocked: " + game.smokeTestCastle("gate-knock", -8, 8));
+            yield return Wait(0.6f);
+            Debug.Log("[AutoShot] castle gate free: " + game.smokeTestCastle("gate-hint", -8, 8));
+            yield return Shot("32-castle-gate-ghost.png");
+            Debug.Log("[AutoShot] castle gate set: " + game.smokeTestCastle("gate-click", -8, 8));
+            yield return Wait(0.8f);
+            yield return Shot("32-castle-gate-set.png");
             Debug.Log("[AutoShot] castle card: " + game.smokeTestCastle("card", -8, 8));
             yield return Wait(1.2f);
             yield return Shot("32-castle-card.png");

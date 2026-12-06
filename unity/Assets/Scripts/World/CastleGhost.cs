@@ -50,6 +50,7 @@ public class CastleGhost
         add("star", CastleKit.Star(2));
         add("ship", CastleKit.Ship(2));
         add("column", CastleKit.Column(2));
+        add("gate", CastleKit.Gate());
         add("classic", new THREE.CylinderGeometry(1.05, 1.18, 0.14, 26, 1).translate(0, 0.07, 0),
             new THREE.SphereGeometry(0.78, 20, 10, 0, Math.PI * 2, 0, Math.PI / 2).scale(1, 0.7, 1).translate(0, 0.1, 0));
         wallBox = new THREE.Mesh(new THREE.BoxGeometry(1, CastleKit.WALL_H, CastleKit.WALL_D).translate(0, CastleKit.WALL_H / 2, 0), okMat);

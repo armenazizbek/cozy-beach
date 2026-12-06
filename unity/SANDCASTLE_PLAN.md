@@ -81,12 +81,15 @@ A castle is a **site** (about 2.4 m across) made of **pieces**. Each flip adds o
 | Wall | Spade (starting kit) | Press on a tower, sweep to another within 2.2 m, release. Battlements are added along the top |
 | Moat | Spade | Sweep round the outside of the site (see C) |
 | Pennant | Pennant set (shop) | On a tower top or a roof; E cycles the colour |
+| Gate | Gate mould (shop, 30g) | Aimed at any wall: a dark gateway set where the aim meets it, clear of the towers; one per wall, no packing |
 | Classic castle | Castle bucket (shop, or free for old saves) | The four current designs, built in three flips as today, for a quick castle |
 | Gifts | From requests (see E) | Shell decoration pressed into a wall, a sand ship, columns and an arch, a star |
 
 **The game adds** (Tiny Glade's lesson): battlements on wall tops and open tower tops; little dark windows on towers two
-or more levels high, facing out; a gate on the seaward wall of a closed ring; a small bridge over the moat in front of
-the gate.
+or more levels high, facing out; a small bridge over the moat in front of the ring's gate. (Changed 2026-12-06 at the
+user's word: the gate is no longer added by itself on the seaward wall. It is the Gate mould from the shop, and the
+player sets it anywhere along any wall. A ring counts as gated when one of its walls has one; with several, the most
+seaward is the one the bridge and the crab use.)
 
 **Controls.** Click / RT: place (hold to pack, see B). E / X: next mould (spade, round, square, turret, pennant, ...).
 The hint line names the mould and the keys. Right-click / LT: knock off the piece you aim at (and what stands on it).
@@ -229,13 +232,13 @@ Fastest route to "it is not just clicking any more": **1, 2, 3**. The goals (6, 
   nearest tower within 0.5 m of the aim so a stick is precise enough.
 - Wall piece: a box between two towers with battlements by length, height from the lower tower.
 - Dressing pass after every change to a site: battlements on open tops, windows on towers of level 2+, a ring check
-  (walls forming a closed loop) that adds a gate on the seaward side and a bridge when there is a moat.
+  (walls forming a closed loop) that finds the ring's gate (placed by the player) and adds a bridge when there is a moat.
 - Done when: a closed ring of four towers and four walls gets its gate and looks right from the four sides.
 
 ### Phase 4: moulds in the shop (M)
 
 - `StateManager`: owned moulds as a list of ids. `CampModal.cs` near `bucketCell` (line 832): Square mould, Turret mould,
-  Pennant set, Castle bucket, each with a `ShopArt` picture. Suggested prices: 35, 45, 40, 90g.
+  Pennant set, Castle bucket, each with a `ShopArt` picture. Suggested prices: 35, 45, 40, 90g. Later: Gate mould, 30g.
 - E / X cycles the owned moulds while the bucket is out; the hint line shows the current one. Check that E still goes to
   the dog, the radio or the boat first when one of them is in reach.
 - Done when: buying a mould adds it to the cycle and saves.

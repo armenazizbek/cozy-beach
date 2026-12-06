@@ -10,12 +10,12 @@ using static Beach;
 public class Piece
 {
     public int id;
-    /// <summary>round, square, roof, spire, pennant, wall, classic, shell, star, ship, column</summary>
+    /// <summary>round, square, roof, spire, pennant, wall, gate, classic, shell, star, ship, column</summary>
     public string kind;
     public double x, z, rot;
     /// <summary>0 on the sand; 1 and 2 stacked on a tower</summary>
     public int level;
-    /// <summary>the piece this one sits on, or -1 on the sand</summary>
+    /// <summary>the piece this one sits on (a gate: the wall it is set in), or -1 on the sand</summary>
     public int on = -1;
     /// <summary>a wall's two towers</summary>
     public int a = -1, b = -1;
@@ -31,7 +31,7 @@ public class Piece
 
     // ---- what is drawn
     public THREE.Group pivot;
-    public THREE.Mesh crown, window, gate;
+    public THREE.Mesh crown, window;
     /// <summary>a classic castle's parts, by stage</summary>
     public List<THREE.Group>[] stages;
     /// <summary>the invisible mark shots aim at, and its target</summary>
@@ -44,8 +44,8 @@ public class Piece
     public bool isRoof => kind == "roof" || kind == "spire";
     /// <summary>stands on the sand by itself (not a wall, not stacked)</summary>
     public bool ground => on < 0 && kind != "wall";
-    /// <summary>packed in a mould (pennants and walls are not)</summary>
-    public bool packed => kind != "pennant" && kind != "wall";
+    /// <summary>packed in a mould (pennants, walls and gates are not)</summary>
+    public bool packed => kind != "pennant" && kind != "wall" && kind != "gate";
 }
 
 /// <summary>A sandcastle: a site on the sand, the pieces built on it, and the moat round it.</summary>
@@ -73,7 +73,7 @@ public class Castle
     public List<Rising> rising = new List<Rising>();
     public List<Falling> falling = new List<Falling>();
     public List<THREE.MeshStandardMaterial> mats = new List<THREE.MeshStandardMaterial>();
-    /// <summary>walls closed into a ring round a courtyard, how many walls make it, and the wall with the gate</summary>
+    /// <summary>walls closed into a ring round a courtyard, how many walls make it, and the ring's wall the player set a gate in</summary>
     public bool ring;
     public int ringWalls;
     public int gateWall = -1;
@@ -485,6 +485,39 @@ public class Sandcastles
         return new Plan { ok = true, castle = c, kind = "wall", on = a, raise = b };
     }
 
+    /// <summary>
+    /// Where a gate would go in a wall, aimed at the world point (wx, wz): the nearest point along the wall, kept clear of its
+    /// towers. The plan carries the place even when it cannot go there, so the ghost can show it in red.
+    /// </summary>
+    public Plan planGate(Castle c, Piece wall, double wx, double wz)
+    {
+        if (c == null || wall == null || wall.kind != "wall") return No("castle.why.gate_where");
+        var a = c.byId(wall.a);
+        var b = c.byId(wall.b);
+        if (a == null || b == null) return No("castle.why.gate_where");
+        double len = JS.Hypot(b.x - a.x, b.z - a.z);
+        double ux = (b.x - a.x) / len, uz = (b.z - a.z) / len;
+        // the sand wall stands between the towers' sides: the gate keeps a little in from either end of it
+        double room = (Math.Max(0.2, len - (a.radius + b.radius) * 0.8 + 0.1)) / 2 - GATE_HALF - 0.05;
+        double along = (wx - c.x - wall.x) * ux + (wz - c.z - wall.z) * uz;
+        along = Math.Max(-Math.Max(0, room), Math.Min(Math.Max(0, room), along));
+        double lx = wall.x + ux * along, lz = wall.z + uz * along;
+        var at = world(c, lx, wall.y, lz);
+        var p = new Plan { castle = c, on = wall, kind = "gate", lx = lx, lz = lz, wx = at.x, wz = at.z, gy = at.y, rot = wall.rot };
+        if (room < 0) p.why = "castle.why.gate_short";
+        else if (c.pieces.Any(q => q.on == wall.id)) p.why = "castle.why.gate_there";
+        else if (c.pieces.Count >= MAX_PIECES)
+        {
+            p.why = "castle.why.full";
+            p.whyArgs = new object[] { MAX_PIECES };
+        }
+        p.ok = p.why == null;
+        return p;
+    }
+
+    /// <summary>half a gate's width along its wall</summary>
+    private const double GATE_HALF = 0.085;
+
     private static double segDist(double px, double pz, double ax, double az, double bx, double bz)
     {
         double vx = bx - ax, vz = bz - az, l2 = vx * vx + vz * vz;
@@ -541,7 +574,7 @@ public class Sandcastles
             seed = (int)Math.Floor(JS.Random() * 1e6),
             color = color,
         };
-        piece.rot = p.on != null ? p.on.rot + (JS.Random() - 0.5) * 0.3 : p.castle == null ? JS.Random() * Math.PI * 2 : p.rot + (JS.Random() - 0.5) * 0.2;
+        piece.rot = p.kind == "gate" ? p.rot : p.on != null ? p.on.rot + (JS.Random() - 0.5) * 0.3 : p.castle == null ? JS.Random() * Math.PI * 2 : p.rot + (JS.Random() - 0.5) * 0.2;
         if (piece.kind == "classic") piece.stage = 1;
         if (p.kind == "wall")
         {
@@ -621,11 +654,18 @@ public class Sandcastles
                 p.rot = Math.Atan2(-(b.z - a.z), b.x - a.x);
                 p.y = beach.heightAt(c.x + p.x, c.z + p.z) - c.baseY - 0.02;
                 mesh(CastleKit.Wall(Math.Max(0.2, len - inset + 0.1), p.quality, variant), sand);
-                p.gate = mesh(CastleKit.Gate(), DARK);
-                p.gate.castShadow = false;
-                p.gate.visible = false;
                 p.top = CastleKit.WALL_H;
                 p.radius = 0.1;
+                break;
+            }
+            case "gate":
+            {
+                // set into its wall at the sand, turned with it
+                p.y = below?.y ?? p.y;
+                p.rot = below?.rot ?? p.rot;
+                mesh(CastleKit.Gate(), DARK).castShadow = false;
+                p.top = 0.2;
+                p.radius = GATE_HALF;
                 break;
             }
             case "classic":
@@ -840,10 +880,12 @@ public class Sandcastles
         c.dirty = 2;
     }
 
+    /// <summary>The gate in the ring's gate wall, if the ring has one.</summary>
+    public Piece gateOf(Castle c) => c.gateWall < 0 ? null : c.pieces.FirstOrDefault(p => p.kind == "gate" && p.on == c.gateWall);
+
     /// <summary>
     /// The details the castle adds by itself (unity/SANDCASTLE_PLAN.md 4 A): battlements on open tower tops, windows on
-    /// raised towers and on the towers of a ring, a gate in the seaward wall of a closed ring, a bridge over a whole moat in
-    /// front of the gate.
+    /// raised towers and on the towers of a ring, a bridge over a whole moat in front of a gate the player set in the ring.
     /// </summary>
     public void dress(Castle c)
     {
@@ -879,7 +921,8 @@ public class Sandcastles
         }
         c.ring = live.Count >= 3;
         c.ringWalls = c.ring ? live.Count : 0;
-        // the gate faces the sea (+z): of the ring's walls, the one whose middle is furthest that way from the ring's middle
+        // the gate the player set in a wall of the ring (gates are bought and placed, not added by themselves); of several,
+        // the one facing the sea (+z) most, from the ring's middle
         c.gateWall = -1;
         if (c.ring)
         {
@@ -892,14 +935,15 @@ public class Sandcastles
             mx /= live.Count;
             mz /= live.Count;
             double best = double.NegativeInfinity;
-            foreach (var w in live)
+            foreach (var g in c.pieces)
             {
-                double dx = w.x - mx, dz = w.z - mz, d = JS.Hypot(dx, dz);
+                if (g.kind != "gate" || !live.Any(w => w.id == g.on)) continue;
+                double dx = g.x - mx, dz = g.z - mz, d = JS.Hypot(dx, dz);
                 double score = d > 1e-6 ? dz / d : 0;
                 if (score > best)
                 {
                     best = score;
-                    c.gateWall = w.id;
+                    c.gateWall = g.on;
                 }
             }
         }
@@ -910,12 +954,11 @@ public class Sandcastles
                 if (p.crown != null) p.crown.visible = !c.pieces.Any(q => q.on == p.id);
                 if (p.window != null) p.window.visible = p.level >= 1 || inRing.Contains(p.id);
             }
-            if (p.kind == "wall" && p.gate != null) p.gate.visible = p.id == c.gateWall;
         }
         // the bridge, over a whole moat in front of the gate
         if (c.bridge != null)
         {
-            var g = c.byId(c.gateWall);
+            var g = gateOf(c);
             bool show = g != null && c.moatWhole;
             c.bridge.visible = show;
             if (show)
@@ -1029,7 +1072,12 @@ public class Sandcastles
     {
         var gone = new List<Piece> { p };
         gone.AddRange(above(c, p));
-        if (p.isTower && p.on < 0) gone.AddRange(c.pieces.Where(w => w.kind == "wall" && (w.a == p.id || w.b == p.id)));
+        if (p.isTower && p.on < 0)
+            foreach (var w in c.pieces.Where(w => w.kind == "wall" && (w.a == p.id || w.b == p.id)).ToList())
+            {
+                gone.Add(w);
+                gone.AddRange(above(c, w));
+            }
         foreach (var g in gone.Distinct().ToList())
         {
             c.pieces.Remove(g);
@@ -1375,7 +1423,7 @@ public class Sandcastles
 
     /// <summary>
     /// A whole castle built piece by piece through the same plans the bucket uses: a keep with a spire, four towers with
-    /// roofs and pennants, a ring of walls with its gate, a shell, and a moat round it (with water if `water`).
+    /// roofs and pennants, a ring of walls with a gate in its seaward wall, a shell, and a moat round it (with water if `water`).
     /// </summary>
     public Castle addDemo(double x, double z, bool water)
     {
@@ -1395,10 +1443,18 @@ public class Sandcastles
             var t = put(i % 2 == 0 ? "round" : "square", null, Math.Cos(a) * 1.3, Math.Sin(a) * 1.3);
             if (t != null) towers.Add(t);
         }
+        Piece seaward = null;
         for (int i = 0; i < towers.Count; i++)
         {
             var pl = planWall(c, towers[i], towers[(i + 1) % towers.Count]);
-            if (pl.ok) build(pl, 2, 0, false);
+            if (!pl.ok) continue;
+            var w = build(pl, 2, 0, false).piece;
+            if (seaward == null || w.z > seaward.z) seaward = w;
+        }
+        if (seaward != null)
+        {
+            var gp = planGate(c, seaward, c.x + seaward.x, c.z + seaward.z);
+            if (gp.ok) build(gp, 1, 0, false);
         }
         if (towers.Count == 4)
         {

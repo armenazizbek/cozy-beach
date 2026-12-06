@@ -404,7 +404,7 @@ public static class Journal
             group = "Castles",
             icon = "🧱",
             title = "Between Two Towers",
-            text = "Drag the spade from one tower to another and a wall comes up between them, battlements and all. Close the ring and a little gate appears in the wall that faces the sea.",
+            text = "Drag the spade from one tower to another and a wall comes up between them, battlements and all. A gate mould from the camper sets a little gate in any wall you like.",
         },
         new JournalPage
         {
