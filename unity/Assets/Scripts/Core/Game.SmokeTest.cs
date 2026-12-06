@@ -948,7 +948,7 @@ public partial class Game
     private static readonly string[] NEW_ACHIEVEMENTS =
     {
         "JEWEL", "RECYCLE", "TOP_TIER", "KITE", "PHOTO", "MONTH", "BOOK", "CASTLE_GRAND", "COCONUT", "GULL", "SHARK", "BOUNTY",
-        "DOG_LOST", "CART", "DOLPHINS", "LAGOON", "EMBER", "FISH_FIRST", "FISH_25", "GOLDFISH", "AQUARIUM_ALL", "GILDED",
+        "DOG_LOST", "CART", "DOLPHINS", "LAGOON", "EMBER", "FISH_FIRST", "FISH_25", "GOLDFISH", "AQUARIUM_ALL", "GILDED", "AQUARIUM_DECOR",
     };
 
     /// <summary>

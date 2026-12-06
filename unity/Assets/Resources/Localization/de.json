@@ -1,6 +1,8 @@
 {
   "ach.AQUARIUM_ALL.desc": "Setz eines von jedem Meerestier ins Aquarium.",
   "ach.AQUARIUM_ALL.name": "Volles Becken",
+  "ach.AQUARIUM_DECOR.desc": "Kauf jede Dekoration für das Aquarium.",
+  "ach.AQUARIUM_DECOR.name": "Aquascaper",
   "ach.ASSEMBLED.desc": "Setze beide Antiquitäten wieder zusammen.",
   "ach.ASSEMBLED.name": "Restaurationskunst",
   "ach.BOAT.desc": "Kaufe den Bootsschlüssel.",
@@ -918,6 +920,8 @@
   "item.wedding_band.name": "Ehering",
   "journal.aquarium_first.text": "Das Aquarium im Lager hat seinen ersten Bewohner. Er hat bereits die beste Ecke gefunden und tut so, als hätte er schon immer hier gelebt.",
   "journal.aquarium_first.title": "Das Aquarium",
+  "journal.aquarium_decor.text": "Sand, aufgeschüttet an der Rückwand, ein gemaltes Meer auf dem Glas, grüne Pflanzen, graue Steine und Blasen, die von einem Stein in der Ecke aufsteigen. Das Becken im Lager sieht nicht mehr wie ein Becken aus; es sieht aus wie ein Zuhause für die Meerestiere.",
+  "journal.aquarium_decor.title": "Ein richtiges Aquarium",
   "journal.beach_intro.text": "Ein langer Bogen aus hellem Sand zwischen den Dünen und dem Meer. Seit Jahrhunderten kommen Schatzsucher hierher, auch wenn die meisten wohl einfach nur einen ruhigen Nachmittag wollten.",
   "journal.beach_intro.title": "Der Strand",
   "journal.beach_lost.text": "Die Tafel am Wohnwagen füllt sich mit Zetteln von Menschen, die hier etwas Wertvolles verloren haben. Jeder von ihnen hofft, dass jemand mit Geduld, Bürste und Detektor vorbeikommt.",

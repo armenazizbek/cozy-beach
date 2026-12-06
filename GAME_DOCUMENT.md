@@ -186,6 +186,7 @@ The camp sits at the back of the beach, around a campfire.
 | **Coffee on a stump** | Drink to refill Warmth |
 | **Lantern** | Unlocked with the top gear tier; sets or frees the time of day |
 | **Golf cart** | Parked near camp (needs a key) |
+| **Aquarium** | A glass tank on a cabinet; it starts bare and its page sells the pieces that furnish it (see below) |
 | **Dog** | See section 11 |
 
 ### Warmth
@@ -242,6 +243,9 @@ The Bucket & spade (40g, on the camp's Sandcastles page) is tool 8 (the d-pad's 
 - **Sandcastle Sunday.** Every seventh day a toast in the morning says the judge will walk the beach at noon. The judge stops at the best castle on the beach, and a letter follows with its ribbon and 15, 30, 60 or 100 gold.
 - **Life round a castle.** The dog trots over to lie beside a Fine castle for a while. A gull comes down to stand on the tallest pennant when you are not close. A crab moves into a castle with a gate and sits in the courtyard.
 - The sea and rain wear castles down over time unless a moat with water keeps the sea off. Everything is kept with the save. Achievements for packing 25 pieces firm, filling a moat, a castle five stars tall, a Legendary ribbon, every wish built and a Sunday ribbon.
+
+### Aquarium
+A glass tank on a wooden cabinet at the camp's east side, facing the fire. A new game starts with a **bare tank**: the cabinet, the hood and its lamp, the glass, the water and the dark floor plate, and nothing else; fish and sea creatures caught alive still go in and swim about in the bare water. The camp's Aquarium page carries a **For the tank** shop above the creature checklist: twelve pieces, each bought once and appearing at once in its own fixed place. They are the Sand Bed (40g), the Ocean Backdrop (60g), the Air Pump (150g), the Tall Water Plants (120g), the Carpet Plants & Moss (80g), the Rock Pile (100g), the Driftwood (90g), the Coral (200g), the Shells (40g) and three sculptures — the Diver's Helmet (250g), the Treasure Chest (300g) and the Little Wreck (400g), about 1,830g in all. The pieces that stand on the floor wait for the sand bed first, as the moulds wait for the bucket; with the air pump bought, the treasure chest's lid lifts every 15 to 25 seconds and lets out a burst of bubbles. A save from before the tank decor keeps the nine old furnishings (the tank was furnished for free before); the three sculptures are for sale either way. The Aquascaper achievement is for buying every piece; the first purchase writes the A Proper Tank journal page.
 
 ---
 

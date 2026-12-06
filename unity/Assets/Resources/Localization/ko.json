@@ -1,6 +1,8 @@
 {
   "ach.AQUARIUM_ALL.desc": "모든 바다 생물을 한 마리씩 수조에 넣으세요.",
   "ach.AQUARIUM_ALL.name": "가득 찬 수조",
+  "ach.AQUARIUM_DECOR.desc": "수족관 장식을 모두 구매하세요.",
+  "ach.AQUARIUM_DECOR.name": "수족관 장인",
   "ach.ASSEMBLED.desc": "두 가지 골동품을 모두 복원하세요.",
   "ach.ASSEMBLED.name": "복원가",
   "ach.BOAT.desc": "보트 열쇠를 구매하세요.",
@@ -918,6 +920,8 @@
   "item.wedding_band.name": "결혼반지",
   "journal.aquarium_first.text": "캠프 수족관에 첫 세입자가 들어왔다. 벌써 제일 마음에 드는 구석을 차지하고는 원래부터 여기서 살았던 양 느긋하게 굴고 있다.",
   "journal.aquarium_first.title": "수족관",
+  "journal.aquarium_decor.text": "뒤쪽에 모은 모래, 유리에 그린 바다, 푸른 식물, 회색 돌, 그리고 구석의 돌에서 올라오는 거품. 캠프 수족관은 더 이상 그냥 수족관이 아니라 바다 생물들의 집처럼 보여요.",
+  "journal.aquarium_decor.title": "제대로 된 수족관",
   "journal.beach_intro.text": "모래언덕과 바다 사이로 길게 휘어진 연한 모래사장. 수 세기 동안 보물 사냥꾼들이 이곳을 찾았지만, 사실 그들 대부분은 그저 조용한 오후를 원했을 뿐이다.",
   "journal.beach_intro.title": "해변",
   "journal.beach_lost.text": "캠핑카 옆 게시판에는 소중한 물건을 잃어버린 이웃들의 쪽지가 하나둘 채워진다. 모두 솔과 탐지기를 든 느긋한 누군가가 찾아 주기를 바라고 있다.",

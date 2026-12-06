@@ -1,6 +1,8 @@
 {
   "ach.AQUARIUM_ALL.desc": "すべての海の生き物を1匹ずつ水槽に入れる。",
   "ach.AQUARIUM_ALL.name": "満員の水槽",
+  "ach.AQUARIUM_DECOR.desc": "水槽の装飾をすべて購入する。",
+  "ach.AQUARIUM_DECOR.name": "アクアスケーパー",
   "ach.ASSEMBLED.desc": "2つの骨董品をどちらも元どおりに修復する。",
   "ach.ASSEMBLED.name": "修復職人",
   "ach.BOAT.desc": "ボートの鍵を購入する。",
@@ -918,6 +920,8 @@
   "item.wedding_band.name": "結婚指輪",
   "journal.aquarium_first.text": "キャンプの水槽に初めての住人がやって来た。さっそく一番居心地のいい隅っこを見つけて、まるでずっと前から住んでいたかのように振る舞っている。",
   "journal.aquarium_first.title": "アクアリウム",
+  "journal.aquarium_decor.text": "奥に盛り上げた砂、ガラスに描かれた海、緑の植物、灰色の石、そして隅の石から立ち上る泡。キャンプの水槽はもう単なる水槽ではなく、海の生き物の住処のように見える。",
+  "journal.aquarium_decor.title": "本物の水槽",
   "journal.beach_intro.text": "砂丘と海のあいだにゆるやかに弧を描く、淡い色の砂浜。幾世紀ものあいだトレジャーハンターたちがここを訪れたが、その大半はただ静かな午後を過ごしたかっただけなのだ。",
   "journal.beach_intro.title": "砂浜",
   "journal.beach_lost.text": "キャンピングカー脇の掲示板には、ここで大切なものを落とした人々のメモが並ぶ。誰もが、ブラシと探知機を持った気長な誰かが現れるのを待っている。",

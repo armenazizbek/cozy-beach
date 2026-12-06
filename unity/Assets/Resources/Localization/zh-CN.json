@@ -1,6 +1,8 @@
 {
   "ach.AQUARIUM_ALL.desc": "把每种海洋生物都放一只进水族箱。",
   "ach.AQUARIUM_ALL.name": "满缸",
+  "ach.AQUARIUM_DECOR.desc": "买下水族箱的所有装饰。",
+  "ach.AQUARIUM_DECOR.name": "水族造景师",
   "ach.ASSEMBLED.desc": "将两件古物全部拼合复原。",
   "ach.ASSEMBLED.name": "古物修复师",
   "ach.BOAT.desc": "买下小船钥匙。",
@@ -918,6 +920,8 @@
   "item.wedding_band.name": "结婚戒指",
   "journal.aquarium_first.text": "营地的水族箱迎来了第一位住客。它已经相中了最惬意的角落，自在得仿佛一直就住在这里。",
   "journal.aquarium_first.title": "水族箱",
+  "journal.aquarium_decor.text": "后侧堆起的沙、玻璃上画的海洋、绿草、灰石，还有角落石头冒出的气泡。营地的水族箱不再是普通的水族箱，更像是海洋生物的家。",
+  "journal.aquarium_decor.title": "像样的水族箱",
   "journal.beach_intro.text": "一条淡金色细沙铺就的长弯，静卧在沙丘与大海之间。几百年来无数寻宝人造访此地，不过多数人想要的，不过是一个安安静静的午后。",
   "journal.beach_intro.title": "海滩",
   "journal.beach_lost.text": "露营车旁的木板上贴满了便条，每一张背后都是在此遗落了珍贵物件的人。他们都在盼着，会有某个耐心的人带着刷子与探测器路过。",

@@ -138,5 +138,7 @@ public partial class Game
         aquarium.setDecor(decor);
         under.setGoldCaught(have.Contains("goldfish"));
         if (have.Count > 0) discover("aquarium_first");
+        // the journal page is written the first time anything is bought for the tank
+        if (decor.Count > 0) discover("aquarium_decor");
     }
 }

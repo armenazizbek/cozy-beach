@@ -1,6 +1,8 @@
 {
   "ach.AQUARIUM_ALL.desc": "Put one of every sea creature in the aquarium.",
   "ach.AQUARIUM_ALL.name": "Full Tank",
+  "ach.AQUARIUM_DECOR.desc": "Buy every decoration for the aquarium.",
+  "ach.AQUARIUM_DECOR.name": "Aquascaper",
   "ach.ASSEMBLED.desc": "Piece both antiques back together.",
   "ach.ASSEMBLED.name": "Restorer",
   "ach.BOAT.desc": "Buy the boat key.",
@@ -918,6 +920,8 @@
   "item.wedding_band.name": "Wedding Band",
   "journal.aquarium_first.text": "The tank at camp has its first lodger. It has already found the best corner and is behaving as if it has always lived there.",
   "journal.aquarium_first.title": "The Aquarium",
+  "journal.aquarium_decor.text": "Sand banked up at the back, a painted sea on the glass, green plants, grey rocks and bubbles rising from a stone in the corner. The tank at camp does not look like a tank any more; it looks like somewhere the sea creatures live.",
+  "journal.aquarium_decor.title": "A Proper Tank",
   "journal.beach_intro.text": "A long curve of pale sand between the dunes and the sea. Treasure hunters have come here for centuries, though most of them just wanted a quiet afternoon.",
   "journal.beach_intro.title": "The Beach",
   "journal.beach_lost.text": "The board by the camper fills with notes from people who lost something precious here. Every one of them is hoping that someone patient will come along with a brush and a detector.",

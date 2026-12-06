@@ -528,6 +528,14 @@ public static class Journal
         },
         new JournalPage
         {
+            id = "aquarium_decor",
+            group = "Camp",
+            icon = "🐚",
+            title = "A Proper Tank",
+            text = "Sand banked up at the back, a painted sea on the glass, green plants, grey rocks and bubbles rising from a stone in the corner. The tank at camp does not look like a tank any more; it looks like somewhere the sea creatures live.",
+        },
+        new JournalPage
+        {
             id = "dolphins",
             group = "Creatures",
             icon = "🐟",

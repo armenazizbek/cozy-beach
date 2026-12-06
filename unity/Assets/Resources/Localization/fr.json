@@ -1,6 +1,8 @@
 {
   "ach.AQUARIUM_ALL.desc": "Mettre un spécimen de chaque créature marine dans l’aquarium.",
   "ach.AQUARIUM_ALL.name": "Aquarium au complet",
+  "ach.AQUARIUM_DECOR.desc": "Achète toutes les décorations de l’aquarium.",
+  "ach.AQUARIUM_DECOR.name": "Aquascaper",
   "ach.ASSEMBLED.desc": "Reconstituer les deux antiquités.",
   "ach.ASSEMBLED.name": "Restauration d’art",
   "ach.BOAT.desc": "Acheter la clé du bateau.",
@@ -918,6 +920,8 @@
   "item.wedding_band.name": "Alliance",
   "journal.aquarium_first.text": "L’aquarium du camp a accueilli son premier pensionnaire. Il s’est déjà choisi le meilleur coin et se comporte comme s’il avait toujours vécu là.",
   "journal.aquarium_first.title": "L’aquarium",
+  "journal.aquarium_decor.text": "Du sable entassé derrière, une mer peinte sur la vitre, des plantes vertes, des pierres grises et des bulles qui montent d’une pierre dans le coin. L’aquarium du camp ne ressemble plus à un bac de verre ; il ressemble à une maison pour les créatures des mers.",
+  "journal.aquarium_decor.title": "Un vrai aquarium",
   "journal.beach_intro.text": "Une longue courbe de sable pâle entre les dunes et la mer. Des chasseurs de trésors y viennent depuis des siècles, même si la plupart cherchaient surtout un après-midi tranquille.",
   "journal.beach_intro.title": "La plage",
   "journal.beach_lost.text": "Le panneau près du camping-car se couvre de mots laissés par des gens qui ont perdu ici quelque chose de cher. Chacun espère le passage d’une main patiente, armée d’une brosse et d’un détecteur.",

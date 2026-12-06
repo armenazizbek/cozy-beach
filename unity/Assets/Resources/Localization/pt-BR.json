@@ -1,6 +1,8 @@
 {
   "ach.AQUARIUM_ALL.desc": "Coloque um de cada criatura marinha no aquário.",
   "ach.AQUARIUM_ALL.name": "Aquário Cheio",
+  "ach.AQUARIUM_DECOR.desc": "Compre todos os enfeites do aquário.",
+  "ach.AQUARIUM_DECOR.name": "Mestre do aquário",
   "ach.ASSEMBLED.desc": "Monte novamente as duas antiguidades.",
   "ach.ASSEMBLED.name": "Restaurador",
   "ach.BOAT.desc": "Compre a chave do barco.",
@@ -918,6 +920,8 @@
   "item.wedding_band.name": "Aliança de Casamento",
   "journal.aquarium_first.text": "O aquário do acampamento ganhou seu primeiro morador. Ele já escolheu o melhor cantinho e age como se sempre tivesse vivido ali.",
   "journal.aquarium_first.title": "O Aquário",
+  "journal.aquarium_decor.text": "Areia acumulada atrás, um mar pintado no vidro, plantas verdes, pedras cinzentas e bolhas subindo de uma pedra no canto. O aquário do acampamento já não parece um aquário; parece a casa das criaturas do mar.",
+  "journal.aquarium_decor.title": "Um aquário de verdade",
   "journal.beach_intro.text": "Uma longa curva de areia clara entre as dunas e o mar. Caçadores de tesouros vêm aqui há séculos, embora a maioria só quisesse uma tarde tranquila.",
   "journal.beach_intro.title": "A Praia",
   "journal.beach_lost.text": "O quadro ao lado do trailer vai se enchendo de bilhetes de gente que perdeu algo precioso por aqui. Cada um deles torce para que alguém paciente apareça com uma escovinha e um detector.",

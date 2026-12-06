@@ -100,6 +100,7 @@ public partial class Game
         var tank = state.aquarium;
         if (tank.Contains(Catches.GOLD.id)) a.unlock("GOLDFISH");
         if (Catches.ALL.All(x => tank.Contains(x.id))) a.unlock("AQUARIUM_ALL");
+        if (d.tankDecor != null && TANK_DECOR.All(x => d.tankDecor.Contains(x.id))) a.unlock("AQUARIUM_DECOR");
         if (d.pages != null && JOURNAL_PAGES.All(p => d.pages.Contains(p.id))) a.unlock("BOOK");
         // sandcastles (unity/SANDCASTLE_PLAN.md)
         if (d.castleFirm >= 25) a.unlock("CASTLE_FIRM");

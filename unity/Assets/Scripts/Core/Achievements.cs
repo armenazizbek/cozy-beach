@@ -117,6 +117,7 @@ public class Achievements
         new AchievementDef { id = "FISH_25", name = "Regular at the Pier", desc = "Land 25 fish with the rod.", icon = "🐠" },
         new AchievementDef { id = "GOLDFISH", name = "Golden Catch", desc = "Net the one golden fish in the sea.", icon = "💛" },
         new AchievementDef { id = "AQUARIUM_ALL", name = "Full Tank", desc = "Put one of every sea creature in the aquarium.", icon = "🔱" },
+        new AchievementDef { id = "AQUARIUM_DECOR", name = "Aquascaper", desc = "Buy every decoration for the aquarium.", icon = "🐚" },
         new AchievementDef
         {
             id = "BOTTLE",

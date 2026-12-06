@@ -4,7 +4,7 @@ What the game already does for Steam, and what is left to do on Steam's side.
 
 ## What is built in
 
-- **Achievements.** 77 achievements, listed at the bottom. The game keeps its own list (the Achievements button on the main and pause menus). The Unity build uses Steamworks.NET (`Core/SteamService.cs`): when Steam is running, every achievement already earned is unlocked on Steam at start and new ones as they happen. It also pauses the game when the Steam overlay opens, opens Steam's on-screen keyboard for the save name on a controller, and adds saved photos to the Steam screenshot library. Outside Steam it works the same, without any Steam features.
+- **Achievements.** 78 achievements, listed at the bottom. The game keeps its own list (the Achievements button on the main and pause menus). The Unity build uses Steamworks.NET (`Core/SteamService.cs`): when Steam is running, every achievement already earned is unlocked on Steam at start and new ones as they happen. It also pauses the game when the Steam overlay opens, opens Steam's on-screen keyboard for the save name on a controller, and adds saved photos to the Steam screenshot library. Outside Steam it works the same, without any Steam features.
 - **Cloud saves.** Every save, the autosave and the achievement list are plain `.json` files in a `saves` folder inside the game's user-data folder, which Steam can copy to the cloud (see step 4).
 
 ## Steps on Steam's side
@@ -104,6 +104,7 @@ What the game already does for Steam, and what is left to do on Steam's side.
 | `FISH_25` | Regular at the Pier | Land 25 fish with the rod. |
 | `GOLDFISH` | Golden Catch | Net the one golden fish in the sea. |
 | `AQUARIUM_ALL` | Full Tank | Put one of every sea creature in the aquarium. |
+| `AQUARIUM_DECOR` | Aquascaper | Buy every decoration for the aquarium. |
 | `DARTS_BULL` | Bullseye | Hit the bullseye in darts. |
 | `DARTS_T20` | Treble Twenty | Hit the treble twenty in darts. |
 | `DARTS_TON` | Ton Up | Score 100 or more in one round of five darts. |
