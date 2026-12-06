@@ -2705,7 +2705,7 @@ public class AutoShot : MonoBehaviour
                     shotRing = true;
                     yield return Shot("35-volley-ring.png");
                 }
-                if (!shotDogPoint && st.StartsWith("dead") && !was.StartsWith("dead") && st.Contains("The dog's point"))
+                if (!shotDogPoint && st.StartsWith("dead") && !was.StartsWith("dead") && st.Contains("Biscuit's point"))
                 {
                     shotDogPoint = true;
                     yield return Wait(0.3f);

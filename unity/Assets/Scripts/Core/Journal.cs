@@ -73,16 +73,16 @@ public static class Journal
             icon = "🐕",
             title = "A Golden Visitor",
             initial = true,
-            text = "Nobody remembers who the dog belongs to. It turned up one morning, lay down by the fire as though it had always been there, and has not left since. It answers to almost anything, especially the rustle of a bone.",
+            text = "Nobody remembers who Biscuit belongs to. He turned up one morning, lay down by the fire as though he had always been there, and has not left since. He answers to his name, and to almost anything else, especially the rustle of a bone.",
         },
         new JournalPage
         {
             id = "dog_bones",
             group = "Dog",
             icon = "🦴",
-            title = "Bones for the Dog",
+            title = "Bones for Biscuit",
             initial = true,
-            text = "A bone from the camper shop buys one trip. The dog sniffs along the sand, finds something buried, and barks until you come. The shop only has a few, so choose your moments.",
+            text = "A bone from the camper shop buys one trip. Biscuit sniffs along the sand, finds something buried, and barks until you come. The shop only has a few, so choose your moments.",
         },
         new JournalPage
         {
@@ -300,7 +300,7 @@ public static class Journal
             group = "Journeys",
             icon = "📷",
             title = "Say Cheese",
-            text = "Click, and a moment stays put. The light, the sand, whatever the dog was doing. It is pinned on the board by the fire now, curling a little at the corners already.",
+            text = "Click, and a moment stays put. The light, the sand, whatever Biscuit was doing. It is pinned on the board by the fire now, curling a little at the corners already.",
         },
         new JournalPage
         {
@@ -324,7 +324,7 @@ public static class Journal
             group = "Dog",
             icon = "🐾",
             title = "Off on a Trip",
-            text = "The moment it swallows a bone the dog changes: ears up, nose down, gone in a blur. All you can do is wait for the barking.",
+            text = "The moment he swallows a bone Biscuit changes: ears up, nose down, gone in a blur. All you can do is wait for the barking.",
         },
         new JournalPage
         {
@@ -332,7 +332,7 @@ public static class Journal
             group = "Dog",
             icon = "📍",
             title = "The Barking Trail",
-            text = "A winding line of small paw prints leads across the sand, and at the end of it is a dog who is very, very sure you should dig here.",
+            text = "A winding line of small paw prints leads across the sand, and at the end of it is Biscuit, very, very sure you should dig here.",
         },
         new JournalPage
         {
@@ -340,7 +340,7 @@ public static class Journal
             group = "Dog",
             icon = "✨",
             title = "A Special Scent",
-            text = "Once in a long while the dog's nose finds something the whole beach has been missing. You do not know how it knows, but you have stopped questioning it.",
+            text = "Once in a long while Biscuit's nose finds something the whole beach has been missing. You do not know how he knows, but you have stopped questioning it.",
         },
         new JournalPage
         {
@@ -348,7 +348,7 @@ public static class Journal
             group = "Dog",
             icon = "💛",
             title = "Good Dog",
-            text = "It leans into your hand, shakes its head, and wags until the whole back half of it wiggles. There is no better payment.",
+            text = "He leans into your hand, shakes his head, and wags until the whole back half of him wiggles. There is no better payment.",
         },
         new JournalPage
         {

@@ -259,7 +259,7 @@ public class StateManager
         new LuxuryDef { id = "gold_cart", name = "Gilded Golf Cart", desc = "Gold paint, cream seats and no shame at all.", cost = 3000 },
         new LuxuryDef { id = "marigold_boat", name = "The Marigold II", desc = "Your boat in the colours of the captain’s ship, with her name on the stern.", cost = 4000 },
         new LuxuryDef { id = "monster_skull", name = "The Monster’s Skull", desc = "A team of very confused movers brings it up from the cave and sets it up at camp.", cost = 3000 },
-        new LuxuryDef { id = "gold_bone", name = "Golden Bone", desc = "The dog carries it everywhere and will not be parted from it.", cost = 1000 },
+        new LuxuryDef { id = "gold_bone", name = "Golden Bone", desc = "Biscuit carries it everywhere and will not be parted from it.", cost = 1000 },
     };
 
     public static readonly double[] TIER_COSTS = { 0, 250, 800 };

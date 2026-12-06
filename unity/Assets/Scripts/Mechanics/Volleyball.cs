@@ -313,7 +313,7 @@ public class Volleyball
         face.rotation.y = BOARD_YAW;
         face.receiveShadow = true;
         group.add(face);
-        showBoard("You", "Dog", 0, 0, "First to " + WIN);
+        showBoard("You", "Biscuit", 0, 0, "First to " + WIN);
     }
 
     /// <summary>

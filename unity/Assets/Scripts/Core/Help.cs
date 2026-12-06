@@ -27,7 +27,7 @@ public static class Help
             {
                 new HelpBlock
                 {
-                    p = "Tidefinder is a quiet first-person game about a long beach, a metal detector and a very good dog. There is no timer, no way to lose and nobody telling you what to do next. Walk, sweep, dig, clean what you find, and slowly make the camp yours.",
+                    p = "Tidefinder is a quiet first-person game about a long beach, a metal detector and a very good dog called Biscuit. There is no timer, no way to lose and nobody telling you what to do next. Walk, sweep, dig, clean what you find, and slowly make the camp yours.",
                 },
                 new HelpBlock
                 {
@@ -54,7 +54,7 @@ public static class Help
                         new string[] { "Click", "Use the tool in your hands." },
                         new string[] { "Right-click", "Let the bow string down, lower the binoculars or the camera, or knock a piece off a sandcastle (hold to flatten it)." },
                         new string[] { "F", "Use what is next to you: pick up a find, open the camp things, drive the cart or boat, dive." },
-                        new string[] { "E", "A second action: change the radio song, pet the dog, step off the boat." },
+                        new string[] { "E", "A second action: change the radio song, pet Biscuit, step off the boat." },
                         new string[] { "1 and 2", "Detector and trowel. Space swaps between them." },
                         new string[] { "3", "Camera. Click to raise it, click again to take a photo." },
                         new string[] { "5 6 7 8 4", "Binoculars, bow, flags, bucket, toy pistol (once you own them). Scroll also changes tool." },
@@ -131,12 +131,12 @@ public static class Help
                 new HelpBlock
                 {
                     h = "What is at camp",
-                    list = new string[] { "The campfire and the coffee: rest, warm up, and let the day pass if you like.", "The workbench: sell coins and jewellery, and assemble antiques.", "The Lost & Found board: see what people are missing.", "The recycling bin: turn trash into coins.", "The camper: the shop. Buy upgrades for your detector, digging, cleaning and gear, plus a golf cart key, a boat key, a bow, a toy pistol, marker flags, a bucket and spade, diving gear, bones for the dog and decorations.", "The post: letters that arrive after you return lost things.", "The radio: once it is on, the music follows you everywhere, and the tune changes with the place (the beach by day, the camp at night, under the water, under the dunes). Use E to pick a fixed song instead.", "The hammock: sleep until morning.", "The lantern: switch it on or off.", "The journal: everything you have discovered." },
+                    list = new string[] { "The campfire and the coffee: rest, warm up, and let the day pass if you like.", "The workbench: sell coins and jewellery, and assemble antiques.", "The Lost & Found board: see what people are missing.", "The recycling bin: turn trash into coins.", "The camper: the shop. Buy upgrades for your detector, digging, cleaning and gear, plus a golf cart key, a boat key, a bow, a toy pistol, marker flags, a bucket and spade, diving gear, bones for Biscuit and decorations.", "The post: letters that arrive after you return lost things.", "The radio: once it is on, the music follows you everywhere, and the tune changes with the place (the beach by day, the camp at night, under the water, under the dunes). Use E to pick a fixed song instead.", "The hammock: sleep until morning.", "The lantern: switch it on or off.", "The journal: everything you have discovered." },
                 },
                 new HelpBlock
                 {
-                    h = "The dog",
-                    p = "A golden retriever lives at camp. Pet it with E. Buy bones in the shop (there are only a few) and give one with F, and now and then the dog will dig up something for you. It leaves paw prints on the sand and on your map.",
+                    h = "Biscuit",
+                    p = "Biscuit, a golden retriever, lives at camp. Pet him with E. Buy bones in the shop (there are only a few) and give him one with F, and now and then he will dig up something for you. He leaves paw prints on the sand and on your map.",
                 },
                 new HelpBlock
                 {
