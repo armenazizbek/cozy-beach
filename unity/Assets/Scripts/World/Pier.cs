@@ -110,17 +110,20 @@ public class Pier
         for (double z = Z0 + RAMP; z <= Z1 + 0.01; z += 4.5)
         {
             double zz = Math.Min(z, Z1 - 0.12);
+            // the last pair, beside the bench, stays low on both sides: a tall post there stood in the seated view, so the
+            // rope ends at the post before it
+            bool end = z + 4.5 > Z1 + 0.01;
             foreach (var sx in new[] { -1, 1 })
             {
                 double x = X + sx * (HALF_W - 0.06);
                 double floor = baseHeight(x, zz) - 0.5;
-                double top = sx > 0 ? DECK + 0.85 : DECK + 0.1;
+                double top = sx > 0 && !end ? DECK + 0.85 : DECK + 0.1;
                 group.add(post(0.1, floor, top, dark, x, zz));
                 // a crosspiece under the deck ties each pair together
                 if (sx > 0)
                 {
                     group.add(box(HALF_W * 2 - 0.1, 0.12, 0.12, dark, X, DECK - 0.25, zz));
-                    tall.Add(new THREE.Vector3(x, top - 0.1, zz));
+                    if (!end) tall.Add(new THREE.Vector3(x, top - 0.1, zz));
                 }
             }
         }
