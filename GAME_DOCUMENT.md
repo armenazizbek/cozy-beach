@@ -30,7 +30,7 @@ Made by **Armen Azizbekyan**, solo developer and creator.
 | Hurry | Hold Shift |
 | Look around | Mouse (the pointer is hidden while playing) |
 | Use the tool in your hands | Left click |
-| Switch tool | Scroll wheel, or number keys 1 (detector), 2 (trowel), 4 (gun), 5 (binoculars), 6 (bow), 7 (flags) |
+| Switch tool | Scroll wheel, or number keys 1 (detector), 2 (trowel), 4 (gun), 5 (binoculars), 6 (bow), 7 (flags), 8 (bucket & spade) |
 | Swap detector and trowel | Space |
 | Interact with what is next to you | F |
 | Second action (change radio song, pet the dog, step off the boat) | E |
@@ -55,7 +55,7 @@ Made by **Armen Azizbekyan**, solo developer and creator.
 | Map | Y |
 | Pause | Start |
 | Mute | Back |
-| Tools | LB / RB cycle; d-pad up detector, right trowel, down binoculars, left cycles flags / bow / gun |
+| Tools | LB / RB cycle; d-pad up detector, right trowel, down binoculars, left cycles flags / bucket / bow / gun |
 | Driving | RT throttle, LT reverse, left stick steers, B brakes |
 | Menus | d-pad or left stick moves a glowing focus ring; A selects; B goes back; left and right adjust sliders and dropdowns |
 | Journal | LB / RB turn pages, B closes |
@@ -121,6 +121,7 @@ A large procedural beach (140 m wide) with dunes behind, wet sand and shoreline 
 | **Toy pistol** (shop) | Visible tracer bullets. Hits crabs, gulls, sharks, fish and coconuts |
 | **Hunting bow** (shop) | Hold to draw, release to shoot. Unlimited arrows; arrows stick in trunks and sand |
 | **Marker flags** (shop) | Plant flags on dry sand; they appear on the minimap and island map. Press F beside a flag to pick it up |
+| **Bucket & spade** (shop) | Builds sandcastles piece by piece with moulds; E (X) changes the mould. See Sandcastles in section 7 |
 
 Locator rings use a light core with a thin dark outline so they show on pale sand and at night.
 
@@ -228,6 +229,20 @@ Walk up to either of the two log stumps beside the campfire (not the one with th
 ### Darts
 The Dartboard (300g, among the camp's decorations) hangs on a post out on the open sand at the camp's east edge, past the surfboard rack, facing the sea; the board is a quarter larger than a pub one, with the twenty numbers, the treble and double rings, the outer bull and the bullseye. Three strips of driftwood on the sand in front of it are the throwing lines: close (1.75 m), the pub's own (2.37 m) and far (5 m). Walk up to the board and press F (A) for its page: the three lines, each with how far it is and the best round thrown from it, and the darts so far (best round, rounds thrown, bullseyes); pick a line with its button and the player steps up to it. The tool is put away, a dart is in the right hand, and the view narrows onto the board, the aim drifting a hair with the breath. Hold the left mouse button (RT) to wind up (the bar swells and ebbs, as for a skimming stone) and let go when it is full: let go short of full and the dart drops low, the softer the lower and the wider, and the further the line, the further it drops and the wider it scatters. A round is five darts, scored as on any board (the number of the wedge, double in the outer ring, treble in the inner one, 25 for the outer bull, 50 for the bullseye; darts outside the double ring score nothing, and those that miss the backboard drop into the sand). A counter over the view shows what each dart hit, the round so far and the darts left; after the fifth the round's total shows, then the darts come out of the board for the next round from the same line (to change lines, step away and pick another). The best round from each line is kept with the save. E (X) steps away. Achievements for a bullseye, a treble twenty, a round of 100 and a round of 150, from any line.
 
+### Sandcastles
+The Bucket & spade (40g, from the camper's shop) is tool 8 (the d-pad's left slot). A castle is built piece by piece, each piece from a mould. E (X) changes the mould, and the tool badge shows the one in the bucket. The bucket comes with the round tower and the spade. The shop sells the square tower (35g), the tower roof (45g), the pennants (40g) and the castle bucket (90g). The shell, spire, ship, column, starfish and pennant moulds are gifts from letters (below). A save from before the rebuild keeps its castles as classic castles, and a player who already had the bucket gets the castle bucket.
+
+- **Packing.** Aim at the sand and a pale ghost of the piece shows where it goes; it turns red, with a line of why, where it cannot (too near the water or the camp, too near another castle, nothing to stand on). Hold the use button and a bar fills, with a green band near the top: let go in the green and the piece comes out firm, with crisp edges; a bit early and it is plain; far too early and it crumbles. Damp sand by the water gives a wider band than dry sand. A quick tap sets a plain piece.
+- **Stacking.** Towers stand on the sand or on another tower, up to three high. Roofs and spires go on a tower, pennants on a tower, a roof or a column (each a new colour). Columns, shells, starfish and ships stand on the sand inside the castle. A castle holds up to 40 pieces, and there can be 6 castles on the beach.
+- **The spade.** Hold the use button on a tower and let go on another tower of the same castle to raise a crenellated wall between them. When the walls close a ring, a little gate opens in the wall that faces the sea. Hold it beside a castle and draw round it to cut a moat; small gaps close themselves.
+- **Water.** With the spade or any mould, click at the sea to scoop a bucket of sea water (the bucket shows it). Click at a castle whose moat is closed to pour it in. While the moat holds water the waves leave the castle alone, and a closed moat that has run dry still halves what they take. The water soaks away in two to four minutes (slower on damp sand), and rain tops it up. Right-click (LT) tips the water out.
+- **Knocking down.** Right-click (LT) knocks off the piece you aim at. Hold it to flatten the whole castle.
+- **The castle card.** Press F (A) beside a castle to see it. It shows a name made up from what the castle is (small, tall, ringed, moated, with ships), a line of what it has, five rows of stars (size, height, packing, detail, moat) and a ribbon from the total: Sandy, Fine, Grand or Legendary. Firm packing, closed walls with a gate, roofs, pennants and a moat with water count; wear takes a little off. The card also lists the castle wishes and whether this castle meets them, the next Sandcastle Sunday, the ribbons won, and a Remember it button that writes the castle into the journal.
+- **Wishes.** A few minutes after some of the lost-and-found thank-yous, the same person writes again asking for a castle: a moat full of sea water (Mo), a roof on the third storey (old Pim), a ring of walls with a gate (Captain Brine), four walls in a ring (Professor Plum), six pieces all packed firm (Celeste), a castle on wet sand that lasts a day (Juno), a photo of a Fine castle at sunset (Bo), four pieces built in the rain (Granny Ines). Build it and a thank-you comes with coins and, for six of them, a new mould.
+- **Sandcastle Sunday.** Every seventh day a toast in the morning says the judge will walk the beach at noon. The judge stops at the best castle on the beach, and a letter follows with its ribbon and 15, 30, 60 or 100 gold.
+- **Life round a castle.** The dog trots over to lie beside a Fine castle for a while. A gull comes down to stand on the tallest pennant when you are not close. A crab moves into a castle with a gate and sits in the courtyard.
+- The sea and rain wear castles down over time unless a moat with water keeps the sea off. Everything is kept with the save. Achievements for packing 25 pieces firm, filling a moat, a castle five stars tall, a Legendary ribbon, every wish built and a Sunday ribbon.
+
 ---
 
 ## 8. Economy and pacing
@@ -289,7 +304,7 @@ A **golden retriever** lives at the camp.
 A book lies on the workbench next to the radio. Walk up and press F (A) to read it. It glows softly while there are unread pages.
 
 - Opens as a two-page spread (one page on a narrow screen), parchment style, with Previous, Next and Close.
-- **36 short pages** in groups: Camp, Dog, Beach, Finds, Creatures, Journeys, Sky.
+- **83 short pages** in groups: Camp, Dog, Beach, Finds, Creatures, Journeys, Castles, Sky, Stars. Castles you choose to remember are written in after the "Remembered castles" page.
 - **8 pages are there from the start**: the camper, the fire, the radio, the workbench, the dog, the dog's bones, the beach, Lost and Found.
 - **The rest are written in automatically** the first time you do things: your first dig, finding trash, a coin, jewelry or a shard, delivering a lost item, shooting a crab, gull, shark, fish or coconut, driving the cart or boat, hauling a chest, opening the map, using binoculars, planting a flag, firing the gun or bow, turning on the radio, changing the song, drinking coffee, giving the dog a bone, the dog finding something, a special find, petting the dog, the first rain, the first night.
 - **It doubles as a guide**: every page is shown, and pages you have not earned yet are tagged "To discover". New pages are tagged "New", and a toast announces each one.

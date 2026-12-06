@@ -1,6 +1,6 @@
 # Sandcastles: research and implementation plan
 
-Written 2026-12-06. Nothing here is built yet. Section 6 lists the decisions to make before work starts.
+Written 2026-12-06. **Status: built.** All nine phases were built on 2026-12-06 with the recommended answer to each decision in section 6; `GAME_DOCUMENT.md` (Sandcastles, section 7) describes the game as it now plays.
 
 ## 1. Where it stands
 
