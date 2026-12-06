@@ -85,20 +85,26 @@ public partial class Game
     {
         // the last open menu on the panel, page or native (UI/Native/MenuNav.cs)
         VisualElement last = null;
-        void walk(VisualElement v)
-        {
-            foreach (var c in v.Children())
-            {
-                if (c.ClassListContains("mainmenu") || (c.ClassListContains("pause") && !c.ClassListContains("bigmap"))
-                    || (c.ClassListContains("camp") && !c.ClassListContains("hidden")) || (c.ClassListContains("intro") && !c.ClassListContains("gone")))
-                {
-                    if (!NavEl.Of(c).IsNull) last = c;
-                }
-                walk(c);
-            }
-        }
-        if (UiRoot.Root != null) walk(UiRoot.Root);
+        if (UiRoot.Root != null) overlayWalk(UiRoot.Root, ref last);
         return last;
+    }
+
+    /// <summary>
+    /// The walk for overlayRoot, by index: it runs every frame over the whole UI, and Children() made a new enumerator for every
+    /// element it visited (about 6 KB of garbage a frame).
+    /// </summary>
+    private static void overlayWalk(VisualElement v, ref VisualElement last)
+    {
+        for (int i = 0; i < v.childCount; i++)
+        {
+            var c = v[i];
+            if (c.ClassListContains("mainmenu") || (c.ClassListContains("pause") && !c.ClassListContains("bigmap"))
+                || (c.ClassListContains("camp") && !c.ClassListContains("hidden")) || (c.ClassListContains("intro") && !c.ClassListContains("gone")))
+            {
+                if (!NavEl.Of(c).IsNull) last = c;
+            }
+            overlayWalk(c, ref last);
+        }
     }
 
     private static NavEl firstWith(VisualElement root, Func<VisualElement, bool> match)

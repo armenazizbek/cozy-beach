@@ -97,17 +97,18 @@ public class GameHost : MonoBehaviour
 
     private void Update()
     {
-        MainThread.Pump();
-        SteamService.Tick();
-        game?.input?.poll();
-        Page.Tick();
-        PerfOverlay.Tick();
+        // each part is named for the smoke test's garbage and time report (-autoshot-garbage); the game's own frame is inside "host:tick"
+        using (NativeRender.FrameStats.Time("host:pump")) MainThread.Pump();
+        using (NativeRender.FrameStats.Time("host:steam")) SteamService.Tick();
+        using (NativeRender.FrameStats.Time("host:input")) game?.input?.poll();
+        using (NativeRender.FrameStats.Time("host:page")) Page.Tick();
+        using (NativeRender.FrameStats.Time("host:perf")) PerfOverlay.Tick();
         // the game's frame runs once it has started, and only with its own renderer (a reloading game's old one must not
         // run inside the new scene)
         var main = NativeRender.GameRenderer.Main;
-        main?.Tick(game != null && game.running && ReferenceEquals(game.renderer, main) ? game.frame : (System.Action)null);
+        using (NativeRender.FrameStats.Time("host:tick")) main?.Tick(game != null && game.running && ReferenceEquals(game.renderer, main) ? game.frame : (System.Action)null);
         // native renderers follow a change of quality preset (Native/Draw.cs)
-        ShadowPolicy.Tick();
+        using (NativeRender.FrameStats.Time("host:shadow")) ShadowPolicy.Tick();
     }
 
     private void OnApplicationPause(bool pauseStatus)

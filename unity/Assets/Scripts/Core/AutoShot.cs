@@ -1003,6 +1003,27 @@ public class AutoShot : MonoBehaviour
 
         // -autoshot-perf: the performance tour for the Steam Deck (STEAM_DECK_PLAN.md): the frame rate, the main, render and
         // graphics chip times and the slowest parts in each of the heavy places, then quit. Use it with -autoshot-novsync for headroom.
+        // -autoshot-garbage: where the per-frame garbage comes from. The heap is read in steps of a few KB, so each part's share
+        // is only fair over many frames: each scene is measured for 20 s and every part that allocated is listed
+        if (Array.IndexOf(args, "-autoshot-garbage") >= 0)
+        {
+            game.smokeTestLook(Math.PI / 2, -0.05);
+            yield return Wait(2);
+            yield return Measure("garbage: camp by day, standing", 20, 60);
+            game.input.held.Add("KeyW");
+            yield return Wait(1);
+            yield return Measure("garbage: beach, walking", 20, 60);
+            game.input.held.Clear();
+            game.smokeTestBoatAt(0, 150, 0);
+            yield return Wait(2);
+            game.input.held.Add("KeyW");
+            yield return Wait(3);
+            yield return Measure("garbage: boat at full speed", 20, 60);
+            game.input.held.Clear();
+            Quit(0);
+            yield break;
+        }
+
         if (Array.IndexOf(args, "-autoshot-perf") >= 0)
         {
             // by day: standing, walking, running along the beach
@@ -2870,7 +2891,7 @@ public class AutoShot : MonoBehaviour
         while (Now < end) yield return null;
     }
 
-    private static IEnumerator Measure(string label)
+    private static IEnumerator Measure(string label, float seconds = 3, int parts = 14)
     {
         int frames = 0, timed = 0;
         float start = Now, worst = 0;
@@ -2886,7 +2907,7 @@ public class AutoShot : MonoBehaviour
         long allocLast = NativeRender.FrameStats.Allocated(), allocBytes = 0;
         var times = new System.Collections.Generic.List<float>(4096);
         double refreshMs = 1000.0 / Math.Max(30, Screen.currentResolution.refreshRateRatio.value);
-        while (Now - start < 3)
+        while (Now - start < seconds)
         {
             yield return null;
             frames++;
@@ -2914,7 +2935,7 @@ public class AutoShot : MonoBehaviour
                   NativeRender.FrameStats.Report());
         Debug.Log($"[AutoShot] {label} slowest parts (ms/frame): {NativeRender.FrameStats.SectionReport()}");
         // the garbage the main thread made, by .NET's own count (in any build), and which parts made it
-        Debug.Log($"[AutoShot] {label} garbage: {(allocBytes > 0 ? $"{allocBytes / Math.Max(1, frames)} bytes/frame on the main thread" : "not counted by this runtime")}; by part (bytes/frame): {NativeRender.FrameStats.GarbageReport()}");
+        Debug.Log($"[AutoShot] {label} garbage: {(allocBytes > 0 ? $"{allocBytes / Math.Max(1, frames)} bytes/frame on the main thread" : "not counted by this runtime")}; by part (bytes/frame): {NativeRender.FrameStats.GarbageReport(parts)}");
         times.Sort();
         int fr = Math.Max(1, frames);
         float P(double q) => times.Count > 0 ? times[Math.Min(times.Count - 1, (int)(q * times.Count))] : 0;

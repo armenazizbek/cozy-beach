@@ -106,9 +106,12 @@ public partial class Game
         // menus and the map let go of the mouse and show the cursor; while a controller is in hand it stays hidden
         if (usingPad && UnityEngine.Cursor.visible) UnityEngine.Cursor.visible = false;
         mouseShove = Math.Max(0, mouseShove - rawDt * 40);
-        pad.poll(Math.Min(rawDt, 0.05));
-        padUpdate(Math.Min(rawDt, 0.05));
-        menuTick();
+        using (NativeRender.FrameStats.Time("pad"))
+        {
+            pad.poll(Math.Min(rawDt, 0.05));
+            padUpdate(Math.Min(rawDt, 0.05));
+        }
+        using (NativeRender.FrameStats.Time("menuTick")) menuTick();
         if (paused)
         {
             if (scopeOpen) updateScope(Math.Min(rawDt, 0.05));
@@ -174,7 +177,7 @@ public partial class Game
             using (NativeRender.FrameStats.Time("ecology")) ecology.update(dt, player.x, player.z);
             using (NativeRender.FrameStats.Time("scenery")) scenery.update(t, sky.fog.color, sky.hills, dt, camera.position.x, camera.position.z);
             using (NativeRender.FrameStats.Time("grass")) grass.update(t);
-            coveNets.update(t);
+            using (NativeRender.FrameStats.Time("coveNets")) coveNets.update(t);
             using (NativeRender.FrameStats.Time("birds")) birds.update(dt, t, player.x, player.z, gullCry);
             using (NativeRender.FrameStats.Time("tracks")) tracks.update(dt, sky.starAmount);
             using (NativeRender.FrameStats.Time("sea")) sea.update(dt, t, ocean.surfaceY, player.x, player.z, splashSound);
@@ -189,7 +192,8 @@ public partial class Game
                 }
             }
             using (NativeRender.FrameStats.Time("whitecaps")) whitecaps.update(dt, ocean.surfaceY, player.x, player.z, sky.starAmount, ocean.swellTime);
-            var chest = treasure.update(dt, t, ocean.surfaceY, vehicle == "boat" ? (double?)boat.x : null, vehicle == "boat" ? (double?)boat.z : null);
+            Chest chest;
+            using (NativeRender.FrameStats.Time("treasure")) chest = treasure.update(dt, t, ocean.surfaceY, vehicle == "boat" ? (double?)boat.x : null, vehicle == "boat" ? (double?)boat.z : null);
             if (chest != null)
             {
                 state.addCoins(CHEST_REWARD);
@@ -213,8 +217,11 @@ public partial class Game
             }
         }
 
-        camp.setBookNew((state.data.unreadPages?.Count ?? 0) > 0);
-        camp.setMailNew((state.data.unreadLetters?.Count ?? 0) > 0);
+        using (NativeRender.FrameStats.Time("post"))
+        {
+            camp.setBookNew((state.data.unreadPages?.Count ?? 0) > 0);
+            camp.setMailNew((state.data.unreadLetters?.Count ?? 0) > 0);
+        }
         if (started && gameState != "MENU")
         {
             var arrived = state.tickMail(dt * (hammock != null ? hammockSpeed : 1));
@@ -228,7 +235,7 @@ public partial class Game
                 ui.toast("📬 " + Loc.F("toast.letter_arrived", from));
             }
         }
-        updateDisc(dt);
+        using (NativeRender.FrameStats.Time("disc")) updateDisc(dt);
         if (!alt) using (NativeRender.FrameStats.Time("dog")) updateDog(dt, t);
         if (gameState != "EXPLORE") ui.setPrompt(null);
         audio.detectorEnabled = false;
