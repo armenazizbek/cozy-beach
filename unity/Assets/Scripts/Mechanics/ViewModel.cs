@@ -1286,18 +1286,21 @@ public class ViewModel
         var grip = new THREE.MeshStandardMaterial { color = 0x222a30, roughness = 0.7 };
         trowelSteel.Add(steel);
         trowelGrips.Add(grip);
-        var shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.014, 0.52, 12), steel);
+        // the handle ends just behind the right hand, with a rounded knob, as the trowel's does: anything further back would
+        // run on through the wrist and forearm (a handle held like a handshake points back along the arm). It used to carry on
+        // to a T-handle 17 cm behind the hand, inside the arm.
+        var shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.014, 0.4, 12), steel);
         shaft.rotation.x = Math.PI / 2;
-        shaft.position.z = -0.12;
-        // a T-handle across the end of the shaft, clear of the right forearm, with the foam sleeve running right up to it
-        var barGeo = new THREE.CylinderGeometry(0.014, 0.014, 0.12, 14);
-        barGeo.rotateZ(Math.PI / 2);
-        var dGrip = new THREE.Mesh(barGeo, grip);
-        dGrip.position.z = 0.14;
-        var sleeveGeo = new THREE.CylinderGeometry(0.021, 0.021, 0.2, 14);
+        shaft.position.z = -0.14;
+        var sleeveGeo = new THREE.CylinderGeometry(0.021, 0.021, 0.21, 14);
         sleeveGeo.rotateX(Math.PI / 2);
         var sleeve = new THREE.Mesh(sleeveGeo, grip);
-        sleeve.position.z = 0.04;
+        sleeve.position.z = -0.045;
+        var knobGeo = new THREE.SphereGeometry(0.024, 14, 8, 0, Math.PI * 2, 0, Math.PI / 2);
+        knobGeo.scale(1, 0.6, 1);
+        knobGeo.rotateX(Math.PI / 2);
+        var knob = new THREE.Mesh(knobGeo, grip);
+        knob.position.z = 0.06;
         // the blade: a rounded-shoulder spade shape, thin and slightly dished, lowered toward the tip
         const double w = 0.115;
         var sh = new THREE.Shape();
@@ -1323,10 +1326,9 @@ public class ViewModel
             step.position.set(sx * 0.05, 0.003, -0.06);
             bladeG.add(step);
         }
-        bladeG.position.z = -0.38;
+        bladeG.position.z = -0.34;
         bladeG.rotation.x = 0.22;
-        g.add(shaft, dGrip, sleeve, bladeG);
-        g.position.z = 0.04;
+        g.add(shaft, sleeve, knob, bladeG);
         g.visible = false;
         return g;
     }

@@ -1073,6 +1073,17 @@ public class AutoShot : MonoBehaviour
             }
         }
 
+        // -autoshot-digtools: the three digging tools in hand, one picture each
+        if (Array.IndexOf(args, "-autoshot-digtools") >= 0)
+        {
+            for (int tier = 1; tier <= 3; tier++)
+            {
+                Debug.Log("[AutoShot] " + game.smokeTestDigTool(tier));
+                yield return Wait(1.2f);
+                yield return Shot($"28-digtool-{tier}.png");
+            }
+        }
+
         // -autoshot-shop: the pictures beside everything the camp sells
         if (Array.IndexOf(Environment.GetCommandLineArgs(), "-autoshot-shop") >= 0)
         {

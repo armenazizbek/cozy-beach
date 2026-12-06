@@ -1622,6 +1622,16 @@ public partial class Game
         return $"gear tier {state.tier("gear")}: {TIER_INFO["gear"].names[tier - 1]}";
     }
 
+    /// <summary>For the -autoshot-digtools test: the digging tool of a tier in hand (1 trowel, 2 scoop, 3 shovel), on open sand.</summary>
+    internal string smokeTestDigTool(int tier)
+    {
+        state.data.tiers["digging"] = tier;
+        state.emit();
+        selectSlot(2);
+        smokeTestStandAt(-10, 0, Math.PI, -0.3);
+        return $"digging tier {state.tier("digging")}, tool {tool}";
+    }
+
     /// <summary>For the -autoshot-sweep test: where the detector is sweeping, ahead of and beside the player (null: nowhere).</summary>
     internal double[] smokeTestAim()
     {
