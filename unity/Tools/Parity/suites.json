@@ -20,6 +20,7 @@
       "lighthouse": ["-autoshot-lighthouse"],
       "house": ["-autoshot-house"],
       "dograin": ["-autoshot-dograin"],
+      "openingskip": ["-autoshot-opening-skip"],
       "cove": ["-autoshot-cove"],
       "land": ["-autoshot-land"],
       "leap": ["-autoshot-leap"],

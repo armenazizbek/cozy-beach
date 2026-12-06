@@ -452,6 +452,32 @@ public class AutoShot : MonoBehaviour
             yield break;
         }
 
+        // -autoshot-opening-skip: New Game, the opening skipped in its storm, and the dog watched through the fade and after
+        // it: the storm is staged, so the dog must stay by the fire, not trot off to the old house and back
+        if (Array.IndexOf(args, "-autoshot-opening-skip") >= 0)
+        {
+            Debug.Log("[AutoShot] " + game.smokeTestOpening(true));
+            float began = Now;
+            while (Now - began < 6f) yield return null;
+            Debug.Log("[AutoShot] " + game.smokeTestOpening(false));
+            game.smokeTestSkipOpening();
+            int bad = 0;
+            float skipped = Now;
+            while (Now - skipped < 6f)
+            {
+                string dog = game.smokeTestDogRain("status");
+                if (!dog.Contains("dog rest "))
+                {
+                    if (bad++ < 3) Debug.Log("[AutoShot] opening skipped, dog: " + dog + " FAILED");
+                }
+                yield return Wait(0.1f);
+            }
+            Debug.Log($"[AutoShot] opening skipped: the dog left the fire {bad} time(s) in 6 s " + (bad == 0 ? "ok" : "FAILED"));
+            yield return Shot("24-opening-skipped.png");
+            Quit(bad == 0 ? 0 : 2);
+            yield break;
+        }
+
         // -autoshot-opening: New Game, then the opening at a moment in each of its four shots, and the card that follows it
         if (Array.IndexOf(args, "-autoshot-opening") >= 0)
         {

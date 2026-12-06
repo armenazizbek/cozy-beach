@@ -237,6 +237,8 @@ public partial class Game
     private Tracked openingLive;
     private double openingDayTime = 0;
     private double openingArmed = 0;
+    /// <summary>the opening is over but its storm is still up until the fade is black, where the world's own weather comes back</summary>
+    private bool openingFading;
 
     private void startOpening()
     {
@@ -260,8 +262,10 @@ public partial class Game
         was.dispose();
         rain.gale = 0;
         ui.setCaption(false);
+        openingFading = true;
         ui.fade(() =>
         {
+            openingFading = false;
             wasLive?.Remove();
             dayTime = openingDayTime;
             rain.amount = 0;

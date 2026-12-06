@@ -1587,6 +1587,9 @@ public partial class Game
         return opening != null ? $"opening at {opening.time:0.0}s, caption: {opening.caption ?? "none"}, rain {rain.amount:0.0}, hour {dayTime:0.00}" : $"opening over; card up: {ui.introOpen}";
     }
 
+    /// <summary>For the -autoshot-opening-skip test: skips the opening as a key press does.</summary>
+    internal void smokeTestSkipOpening() => endOpening();
+
     /// <summary>For the -autoshot-land test: stands somewhere, looking this way.</summary>
     private BuriedItem smokeDeep;
 
