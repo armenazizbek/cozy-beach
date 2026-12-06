@@ -188,15 +188,23 @@ public class CanvasRenderingContext2D
         public double lineWidth = 1, globalAlpha = 1, miterLimit = 10, lineDashOffset;
         public string lineCap = "butt", lineJoin = "miter", globalCompositeOperation = "source-over";
         public string font = "10px sans-serif", textAlign = "start", textBaseline = "alphabetic", filter = "none";
-        public double[] lineDash = new double[0];
+        public double[] lineDash = Array.Empty<double>();
         public double shadowBlur, shadowOffsetX, shadowOffsetY;
         public string shadowColor = "rgba(0, 0, 0, 0)";
         public bool imageSmoothingEnabled = true;
-        public State Clone()
+        /// <summary>Takes on every setting of `o`. The dash pattern is shared: it is only ever replaced, never changed in place.</summary>
+        public State CopyFrom(State o)
         {
-            var s = (State)MemberwiseClone();
-            s.lineDash = (double[])lineDash.Clone();
-            return s;
+            xf = o.xf;
+            fillStyle = o.fillStyle; strokeStyle = o.strokeStyle;
+            lineWidth = o.lineWidth; globalAlpha = o.globalAlpha; miterLimit = o.miterLimit; lineDashOffset = o.lineDashOffset;
+            lineCap = o.lineCap; lineJoin = o.lineJoin; globalCompositeOperation = o.globalCompositeOperation;
+            font = o.font; textAlign = o.textAlign; textBaseline = o.textBaseline; filter = o.filter;
+            lineDash = o.lineDash;
+            shadowBlur = o.shadowBlur; shadowOffsetX = o.shadowOffsetX; shadowOffsetY = o.shadowOffsetY;
+            shadowColor = o.shadowColor;
+            imageSmoothingEnabled = o.imageSmoothingEnabled;
+            return this;
         }
     }
 
@@ -270,14 +278,27 @@ public class CanvasRenderingContext2D
     public bool imageSmoothingEnabled { get => st.imageSmoothingEnabled; set => st.imageSmoothingEnabled = value; }
     public string imageSmoothingQuality { get; set; } = "low";
 
-    public void save() => stack.Push(st.Clone());
-    public void restore() { if (stack.Count > 0) st = stack.Pop(); }
+    // saved states are kept for the next save instead of made anew: a canvas redrawn many times a second saves on every draw
+    private readonly Stack<State> spare = new Stack<State>();
+    public void save() => stack.Push((spare.Count > 0 ? spare.Pop() : new State()).CopyFrom(st));
+    public void restore()
+    {
+        if (stack.Count == 0) return;
+        spare.Push(st);
+        st = stack.Pop();
+    }
 
     public void setLineDash(double[] segs)
     {
-        var list = new List<double>(segs);
-        if (list.Count % 2 == 1) list.AddRange(segs);
-        st.lineDash = list.ToArray();
+        // the same pattern again (or none again) keeps the array it has
+        int n = segs.Length % 2 == 1 ? segs.Length * 2 : segs.Length;
+        var cur = st.lineDash;
+        bool same = cur.Length == n;
+        for (int i = 0; same && i < n; i++) same = cur[i] == segs[i % segs.Length];
+        if (same) return;
+        var dash = n == 0 ? Array.Empty<double>() : new double[n];
+        for (int i = 0; i < n; i++) dash[i] = segs[i % segs.Length];
+        st.lineDash = dash;
     }
     public double[] getLineDash() => (double[])st.lineDash.Clone();
 
@@ -729,11 +750,68 @@ public class CanvasRenderingContext2D
     private readonly List<(double x0, double y0, double x1, double y1, int dir)> edgesScratch = new List<(double x0, double y0, double x1, double y1, int dir)>();
     private readonly List<(double x, int dir)> xsScratch = new List<(double x, int dir)>(32);
     private readonly List<int> activeScratch = new List<int>(32);
-    /// <summary>orders edges by their top (one shared comparer: a lambda here was wrapped in a new one on every fill)</summary>
-    private sealed class ByTop : IComparer<(double x0, double y0, double x1, double y1, int dir)>
+    // The edges and the crossings are sorted by hand. List.Sort makes garbage on every call in this Mono: with a Comparison
+    // it wraps it in a new comparer, and with an IComparer it boxes both tuples on every comparison (a minimap redraw made
+    // over a hundred KB that way). The crossings of one scanline are a handful, so an insertion sort; the edges of a fill
+    // can be hundreds (a waveform, a map full of holes), so a quicksort that finishes small runs by insertion.
+
+    /// <summary>Orders a scanline's crossings left to right.</summary>
+    private static void SortByX(List<(double x, int dir)> xs)
     {
-        public static readonly ByTop Instance = new ByTop();
-        public int Compare((double x0, double y0, double x1, double y1, int dir) p, (double x0, double y0, double x1, double y1, int dir) q) => p.y0.CompareTo(q.y0);
+        for (int i = 1; i < xs.Count; i++)
+        {
+            var v = xs[i];
+            int j = i - 1;
+            while (j >= 0 && xs[j].x > v.x)
+            {
+                xs[j + 1] = xs[j];
+                j--;
+            }
+            xs[j + 1] = v;
+        }
+    }
+
+    /// <summary>Orders edges by their top, between lo and hi (inclusive).</summary>
+    private static void SortByTop(List<(double x0, double y0, double x1, double y1, int dir)> a, int lo, int hi)
+    {
+        while (hi - lo > 16)
+        {
+            double pivot = a[lo + (hi - lo) / 2].y0;
+            int i = lo, j = hi;
+            while (i <= j)
+            {
+                while (a[i].y0 < pivot) i++;
+                while (a[j].y0 > pivot) j--;
+                if (i <= j)
+                {
+                    (a[i], a[j]) = (a[j], a[i]);
+                    i++;
+                    j--;
+                }
+            }
+            // the smaller side first, by recursion; the larger one by going round again (the stack stays shallow)
+            if (j - lo < hi - i)
+            {
+                SortByTop(a, lo, j);
+                lo = i;
+            }
+            else
+            {
+                SortByTop(a, i, hi);
+                hi = j;
+            }
+        }
+        for (int i = lo + 1; i <= hi; i++)
+        {
+            var v = a[i];
+            int j = i - 1;
+            while (j >= lo && a[j].y0 > v.y0)
+            {
+                a[j + 1] = a[j];
+                j--;
+            }
+            a[j + 1] = v;
+        }
     }
 
     /// <summary>Coverage (0..1) for each pixel of the polygons, inside a bounding box. Four sub-scanlines per row, exact across x.</summary>
@@ -771,7 +849,7 @@ public class CanvasRenderingContext2D
         const int SS = 4;
         // active edge list: edges sorted by their top, so each scanline only looks at the edges that cross it (a stroked
         // waveform or a map full of holes has hundreds of edges, and testing all of them on every scanline was the slow part)
-        edges.Sort(ByTop.Instance);
+        SortByTop(edges, 0, edges.Count - 1);
         var active = activeScratch;
         active.Clear();
         int nextEdge = 0;
@@ -797,7 +875,7 @@ public class CanvasRenderingContext2D
                     xs.Add((e.x0 + (e.x1 - e.x0) * t, e.dir));
                 }
                 if (xs.Count < 2) continue;
-                xs.Sort((p, q) => p.x.CompareTo(q.x));
+                SortByX(xs);
                 int wind = 0;
                 for (int i = 0; i < xs.Count - 1; i++)
                 {
@@ -858,16 +936,20 @@ public class CanvasRenderingContext2D
         }
         var cov = Rasterize(polys, evenOdd, out int x0, out int y0, out int w, out int h);
         if (cov == null) return;
-        if (style is CanvasGradient g)
-        {
-            var inv = st.xf.Inverse();
-            Composite(cov, x0, y0, w, h, (px, py) =>
-            {
-                var (ux, uy) = inv.Apply(px, py);
-                return GradientAt(g, ux, uy);
-            });
-        }
+        if (style is CanvasGradient g) CompositeGradient(cov, x0, y0, w, h, g);
         else CompositeSolid(cov, x0, y0, w, h, SolidOf(style));
+    }
+
+    // a method of its own: its lambda captures the gradient, and C# makes the object holding captured variables when the
+    // method holding them starts, so in FillPolys every solid fill paid for it too
+    private void CompositeGradient(float[] cov, int x0, int y0, int w, int h, CanvasGradient g)
+    {
+        var inv = st.xf.Inverse();
+        Composite(cov, x0, y0, w, h, (px, py) =>
+        {
+            var (ux, uy) = inv.Apply(px, py);
+            return GradientAt(g, ux, uy);
+        });
     }
 
     private static CssColor_RGBA GradientAt(CanvasGradient g, double x, double y)

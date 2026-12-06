@@ -67,6 +67,16 @@ namespace NativeRender
         private static int frame;
         public static void NextFrame() => frame++;
 
+        /// <summary>For the -autoshot-garbage test: every material is set again in full (all) or only its values (as when a colour moved).</summary>
+        internal static void ForgetPushed(bool all)
+        {
+            foreach (var e in cache.Values)
+            {
+                if (all) e.hash = long.MinValue;
+                e.vhash = long.MinValue;
+            }
+        }
+
         /// <summary>Goes up when the cache is emptied, so entries remembered on materials are looked up again.</summary>
         private static int gen = 1;
 
@@ -164,6 +174,9 @@ namespace NativeRender
             return e.mat;
         }
 
+        // what a material without a colour or a glow is drawn with (shared, only read: not a new Color each time it is pushed)
+        private static readonly Color WHITE = new Color(0xffffff), BLACK = new Color(0x000000);
+
         private static long Mix(long h, double v) => unchecked(h * 1000003L ^ BitConverter.DoubleToInt64Bits(v));
         private static long MixC(long h, Color c) => Mix(Mix(Mix(h, c.r), c.g), c.b);
 
@@ -238,9 +251,9 @@ namespace NativeRender
                 case PointsMaterial pm: color = pm.color; break;
                 case LineBasicMaterial lb: color = lb.color; break;
             }
-            var c = color ?? new Color(0xffffff);
+            var c = color ?? WHITE;
             u.SetVector(_Color, new U.Vector4((float)c.r, (float)c.g, (float)c.b, (float)opacity));
-            var e = emissive ?? new Color(0x000000);
+            var e = emissive ?? BLACK;
             u.SetVector(_Emissive, new U.Vector4((float)(e.r * emissiveIntensity), (float)(e.g * emissiveIntensity), (float)(e.b * emissiveIntensity), hasEmissiveMap ? 1 : 0));
             u.SetFloat(_Rough, (float)rough);
             u.SetFloat(_Metal, (float)metal);
@@ -333,9 +346,9 @@ namespace NativeRender
                     break;
             }
             if (!m.lights) model = 0;
-            var c = color ?? new Color(0xffffff);
+            var c = color ?? WHITE;
             u.SetVector(_Color, new U.Vector4((float)c.r, (float)c.g, (float)c.b, (float)m.opacity));
-            var e = emissive ?? new Color(0x000000);
+            var e = emissive ?? BLACK;
             u.SetVector(_Emissive, new U.Vector4((float)(e.r * emissiveIntensity), (float)(e.g * emissiveIntensity), (float)(e.b * emissiveIntensity), emissiveMap != null ? 1 : 0));
             u.SetFloat(_Rough, (float)rough);
             u.SetFloat(_Metal, (float)metal);
@@ -369,8 +382,8 @@ namespace NativeRender
 
         private static void ApplyUniforms(THREE.Material m, UnityEngine.Material u)
         {
-            if (m is ShaderMaterial sm) foreach (var kv in sm.uniforms) SetUniform(u, kv.Key, kv.Value?.value);
-            foreach (var kv in m.customUniforms) SetUniform(u, kv.Key, kv.Value?.value);
+            if (m is ShaderMaterial sm) foreach (var kv in sm.uniforms) SetUniform(u, kv.Key, kv.Value);
+            foreach (var kv in m.customUniforms) SetUniform(u, kv.Key, kv.Value);
         }
 
         /// <summary>Uniform values by name. Vector3s are positions or directions, so they arrive in Unity's axes (z negated).</summary>
@@ -383,6 +396,16 @@ namespace NativeRender
             if (!map.TryGetValue(name, out var id)) map[name] = id = Shader.PropertyToID(name + suffix);
             return id;
         }
+
+        /// <summary>A uniform's value: a number straight from the uniform, without boxing it.</summary>
+        private static void SetUniform(UnityEngine.Material u, string uniform, THREE.Uniform v)
+        {
+            if (v == null) return;
+            if (v.IsNumber) u.SetFloat(Id(ids, uniform, ""), (float)v.f);
+            else SetUniform(u, uniform, v.value);
+        }
+
+        private static readonly Dictionary<int, float[]> floatArrays = new Dictionary<int, float[]>();
 
         public static void SetUniform(UnityEngine.Material u, string uniform, object v)
         {
@@ -409,7 +432,8 @@ namespace NativeRender
                 }
                 case double[] arr:
                 {
-                    var fa = new float[arr.Length];
+                    // a kept array of each length: SetFloatArray copies it, and this runs every frame
+                    if (!floatArrays.TryGetValue(arr.Length, out var fa)) floatArrays[arr.Length] = fa = new float[arr.Length];
                     for (int k = 0; k < arr.Length; k++) fa[k] = (float)arr[k];
                     u.SetFloatArray(name, fa);
                     break;

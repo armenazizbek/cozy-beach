@@ -166,7 +166,7 @@ public class Ocean
     public void setReceiveShadow(bool on)
     {
         if (water != null) water.receiveShadow = on;
-        shadowUniform.value = on ? 1.0 : 0.0;
+        shadowUniform.f = on ? 1.0 : 0.0;
     }
 
     /// <summary>the tiling ripple bumps the sea scrolls past itself (the surf's waves scroll them up their faces too)</summary>
@@ -349,7 +349,7 @@ public class Ocean
         // slow tidal breathing; the waves and ripples themselves are drawn by the shader
         level = WATER_LEVEL + Math.Sin(t * 0.9) * 0.05 + Math.Sin(t * 0.37) * 0.03;
         water.position.y = level;
-        time.value = t;
+        time.f = t;
 
         // the surface grid follows the viewer; the sea-bed depth under it is refreshed only when it has moved
         if (water.visible)

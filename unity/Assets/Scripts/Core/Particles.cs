@@ -65,9 +65,12 @@ public class ParticleSystem
     private int range;
     private int drawn = -1;
 
+    // the speed of each particle of a burst, worked out into this one (emit copies it)
+    private readonly THREE.Vector3 burstV = new THREE.Vector3();
+
     public void burst(THREE.Vector3 p, int count, double speed, double up, double lifetime, THREE.Color color)
     {
-        var v = new THREE.Vector3();
+        var v = burstV;
         for (int n = 0; n < count; n++)
         {
             double a = JS.Random() * Math.PI * 2;

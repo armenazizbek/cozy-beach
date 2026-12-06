@@ -64,6 +64,9 @@ public static class NativeView
     /// <summary>The Unity camera made for a Three camera, or null.</summary>
     public static Camera CameraFor(THREE.Camera camera) => camera != null && rigs.TryGetValue(camera, out var r) && r.cam != null ? r.cam : null;
 
+    private static readonly THREE.Vector3 eyeP = new THREE.Vector3(), eyeS = new THREE.Vector3();
+    private static readonly THREE.Quaternion eyeQ = new THREE.Quaternion();
+
     /// <summary>Gets a scene's frame ready (globals, camera pose) and returns the Unity camera that draws it.</summary>
     internal static Camera Prepare(THREE.Scene scene, THREE.Camera camera, NativeRender.GameRenderer renderer)
     {
@@ -84,7 +87,8 @@ public static class NativeView
         foreach (var c in camera.children)
             if (c.native != null && !ReferenceEquals(c.native.parent, r.rig)) c.native.SetParent(r.rig, false);
         // the eye, in Unity's axes (the camera itself lives outside the mirrored root)
-        var p = new THREE.Vector3(); var q = new THREE.Quaternion(); var s = new THREE.Vector3();
+        // (kept parts, not new ones: this runs for every camera every frame; main thread only)
+        var p = eyeP; var q = eyeQ; var s = eyeS;
         camera.matrixWorld.decompose(p, q, s);
         r.cam.transform.SetPositionAndRotation(p.ToUnity(), q.ToUnity());
         return r.cam;
@@ -165,6 +169,8 @@ public static class NativeView
         private readonly Dictionary<THREE.Object3D, Tracked> trees = new Dictionary<THREE.Object3D, Tracked>();
         private readonly Dictionary<THREE.DirectionalLight, Light> suns = new Dictionary<THREE.DirectionalLight, Light>();
         private readonly List<THREE.Object3D> gone = new List<THREE.Object3D>();
+        // where the lights stand, worked out into these (not new ones each frame)
+        private readonly THREE.Vector3 lightFrom = new THREE.Vector3(), lightTo = new THREE.Vector3();
 
         public SceneParts(THREE.Scene scene) { this.scene = scene; }
 
@@ -183,8 +189,7 @@ public static class NativeView
                 {
                     case THREE.HemisphereLight h:
                         if (!h.visible) break;
-                        var up = new THREE.Vector3();
-                        h.getWorldPosition(up);
+                        var up = h.getWorldPosition(lightFrom);
                         at.AddHemisphere(new Color((float)h.color.r, (float)h.color.g, (float)h.color.b), new Color((float)h.groundColor.r, (float)h.groundColor.g, (float)h.groundColor.b),
                             (float)h.intensity, new Vector3((float)up.x, (float)up.y, (float)up.z));
                         break;
@@ -196,7 +201,7 @@ public static class NativeView
                         if (!suns.TryGetValue(d, out var l) || l == null) suns[d] = l = Lights.Make(LightType.Directional, null, d.name);
                         if (l.gameObject.activeSelf != d.visible) l.gameObject.SetActive(d.visible);
                         if (!d.visible) break;
-                        var from = new THREE.Vector3(); var to = new THREE.Vector3();
+                        var from = lightFrom; var to = lightTo;
                         d.getWorldPosition(from);
                         d.target.updateWorldMatrix(true, false);
                         d.target.getWorldPosition(to);

@@ -27,7 +27,18 @@ public static class MeshKit
     {
         into.Clear();
         foreach (var k in g.attributes.Keys) if (!STANDARD.Contains(k)) into.Add(k);
-        if (into.Count > 1) into.Sort(StringComparer.Ordinal);
+        // sorted by hand: List.Sort makes garbage on every call in this Mono, and a mesh's extras are only ever a few
+        for (int i = 1; i < into.Count; i++)
+        {
+            string v = into[i];
+            int j = i - 1;
+            while (j >= 0 && string.CompareOrdinal(into[j], v) > 0)
+            {
+                into[j + 1] = into[j];
+                j--;
+            }
+            into[j + 1] = v;
+        }
         return into;
     }
 

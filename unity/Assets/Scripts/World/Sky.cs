@@ -264,6 +264,8 @@ public class Sky
         return true;
     }
 
+    private readonly THREE.Vector3 sunAt = new THREE.Vector3(), sunAim = new THREE.Vector3(), hemiUp = new THREE.Vector3();
+
     /// <summary>The sky's objects, sun and hemisphere light as the description has them now (at draw time).</summary>
     private void Shine(Atmosphere at)
     {
@@ -279,8 +281,9 @@ public class Sky
         if (sunLight.gameObject.activeSelf != sunOn) sunLight.gameObject.SetActive(sunOn);
         if (sunOn)
         {
-            var a = sun.getWorldPosition(new THREE.Vector3());
-            var b = sun.target.getWorldPosition(new THREE.Vector3());
+            // (kept vectors: this runs every frame)
+            var a = sun.getWorldPosition(sunAt);
+            var b = sun.target.getWorldPosition(sunAim);
             Lights.Set(sunLight, Lin(sun.color), (float)sun.intensity, World.Layer);
             Lights.Shadows(sunLight, sun.castShadow);
             Lights.Aim(sunLight, GameSpace.V(a.x, a.y, a.z), GameSpace.V(b.x, b.y, b.z));
@@ -289,7 +292,7 @@ public class Sky
         at.ClearLights();
         if (Shown(hemi))
         {
-            var up = hemi.getWorldPosition(new THREE.Vector3()).normalize();
+            var up = hemi.getWorldPosition(hemiUp).normalize();
             at.AddHemisphere(Lin(hemi.color), Lin(hemi.groundColor), (float)hemi.intensity, GameSpace.V(up.x, up.y, up.z));
         }
     }
@@ -457,7 +460,7 @@ public class Sky
             }
         }
         else foreach (var m in cloudMats) m.opacity = 0.92;
-        uniforms["uHorizonGlow"].value = horizonGlow;
+        uniforms["uHorizonGlow"].f = horizonGlow;
         if (underground)
         {
             double kk = openAir;

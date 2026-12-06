@@ -194,7 +194,19 @@ namespace THREE
             return double.Parse(s, CultureInfo.InvariantCulture) / scale;
         }
 
+        // the canvases set the same few colour texts over and over (the minimap's markers 30 times a second): each is read once
+        private static readonly Dictionary<string, RGBA> parsed = new Dictionary<string, RGBA>(StringComparer.Ordinal);
+
         public static RGBA Parse(string style)
+        {
+            if (parsed.TryGetValue(style, out var known)) return known;
+            var c = ParseText(style);
+            if (parsed.Count > 4096) parsed.Clear();
+            parsed[style] = c;
+            return c;
+        }
+
+        private static RGBA ParseText(string style)
         {
             style = style.Trim().ToLowerInvariant();
             if (style == "transparent") return new RGBA { r = 0, g = 0, b = 0, a = 0 };

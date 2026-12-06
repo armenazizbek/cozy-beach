@@ -69,8 +69,13 @@ public partial class Game
     /// <summary>True when the player is within a few metres of a buried chest the treasure map marks.</summary>
     private bool nearCache()
     {
+        // (a plain loop: the hint asks every frame, and a query with a lambda made garbage each time)
         var d = state.data;
-        return spawner.items.Any(i => ((i.def.id == "treasure_cache" && d.hasTreasureMap) || (i.def.id == "captain_chest" && d.hasBottleMap)) && !i.collected && !i.revealed && JS.Hypot(i.x - player.x, i.z - player.z) < 7);
+        if (!d.hasTreasureMap && !d.hasBottleMap) return false;
+        foreach (var i in spawner.items)
+            if (((i.def.id == "treasure_cache" && d.hasTreasureMap) || (i.def.id == "captain_chest" && d.hasBottleMap)) && !i.collected && !i.revealed && JS.Hypot(i.x - player.x, i.z - player.z) < 7)
+                return true;
+        return false;
     }
 
     /// <summary>The captain's strongbox lies buried on the main beach from the start; only the bottle's map shows where.</summary>

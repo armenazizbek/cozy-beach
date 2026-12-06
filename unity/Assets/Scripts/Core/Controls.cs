@@ -326,9 +326,29 @@ public static class Controls
     /// <summary>The name of an action's key as the player sees it ("F", "Shift", "Space"); its first binding.</summary>
     public static string KeyName(Act a)
     {
-        var action = Map[a.ToString()];
-        return action.bindings.Count > 0 ? NameOf(action.bindings[0].effectivePath) : "";
+        // asked for every frame by the hint along the bottom: the action is looked up once, and the name worked out again
+        // only when the binding's path changes (a rebind or a reset gives it another path)
+        int i = (int)a;
+        if (keyActs == null || i >= keyActs.Length)
+        {
+            int n = Math.Max(i + 1, Enum.GetValues(typeof(Act)).Length);
+            keyActs = new InputAction[n];
+            keyPaths = new string[n];
+            keyNames = new string[n];
+        }
+        var action = keyActs[i] ??= Map[a.ToString()];
+        if (action.bindings.Count == 0) return "";
+        string path = action.bindings[0].effectivePath;
+        if (keyNames[i] == null || !ReferenceEquals(path, keyPaths[i]))
+        {
+            keyPaths[i] = path;
+            keyNames[i] = NameOf(path);
+        }
+        return keyNames[i];
     }
+
+    private static InputAction[] keyActs;
+    private static string[] keyPaths, keyNames;
 
     /// <summary>All of an action's keys, for the Settings row ("C / Ctrl").</summary>
     public static string KeyNames(Act a)

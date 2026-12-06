@@ -1641,6 +1641,8 @@ public class UIManager
     /// <param name="canSwitch">false where the camera is the only thing in hand (under the dunes): no "Switch tool" then</param>
     public void setViewfinder(bool on, int count = 0, int max = 0, bool canSwitch = true)
     {
+        // put away (nearly always): nothing to work out or compare
+        if (!on && this.finderKey == "off") return;
         int w = (int)Page.Width;
         int h = (int)Page.Height;
         var key = on ? $"{Loc.Current}|{pad.on}|{count}|{w}x{h}|{canSwitch}" : "off";
@@ -1651,6 +1653,13 @@ public class UIManager
         // (Style.uss: .viewfinder .prompt.on). The keys themselves still work.
         Page.Body.Toggle("viewfinder", on);
         if (!on) return;
+        this.drawViewfinder(w, h, count, max, canSwitch);
+    }
+
+    // drawn apart from setViewfinder: its legend's lambda captures the canvas, and C# makes the object holding a captured
+    // variable when the method holding it starts, so it was made every frame even with the camera put away
+    private void drawViewfinder(int w, int h, int count, int max, bool canSwitch)
+    {
         if (this.finder.Width != w) this.finder.Width = w;
         if (this.finder.Height != h) this.finder.Height = h;
         var g = this.finder.getContext("2d");
@@ -1871,8 +1880,19 @@ public class UIManager
     /// <summary>The hint along the bottom as it reads now (the tests check its words).</summary>
     internal string HintNow => this.hintKey != null && this.hintKey.Length > 2 ? this.hintKey.Substring(2).Replace("[[", "").Replace("]]", "") : "";
 
+    // the words last given to setHint, and whether a controller was in use: the same again (nearly every frame) skips the work
+    private string hintGiven;
+    private bool hintGivenPad;
+
     public void setHint(string text)
     {
+        if (this.hintKey != null && pad.on == this.hintGivenPad && string.Equals(text, this.hintGiven))
+        {
+            this.hint.Toggle("show", !string.IsNullOrEmpty(text) && this.hintKey.Length > 2);
+            return;
+        }
+        this.hintGiven = text;
+        this.hintGivenPad = pad.on;
         var t = !string.IsNullOrEmpty(text) ? (Loc.IsEnglish && !text.Contains("[[") ? padText(text) : text) : "";
         var key = (pad.on ? "p|" : "k|") + t;
         if (key != this.hintKey)

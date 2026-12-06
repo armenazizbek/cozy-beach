@@ -302,13 +302,18 @@ namespace THREE
             }
         }
 
+        [ThreadStatic] private static Box3 sphereBox;
+        [ThreadStatic] private static Vector3 sphereV;
+
         public void computeBoundingSphere()
         {
             boundingSphere ??= new Sphere();
             var pos = attributes.position;
             if (pos == null) { boundingSphere.radius = -1; return; }
-            var box = new Box3();
-            var v = new Vector3();
+            // kept scratch, one per thread (geometry is also built on the loader's threads): the detector's rings are
+            // conformed to the sand every frame
+            var box = (sphereBox ??= new Box3()).makeEmpty();
+            var v = sphereV ??= new Vector3();
             for (int i = 0; i < pos.count; i++) box.expandByPoint(v.set(pos.getX(i), pos.getY(i), pos.getZ(i)));
             box.getCenter(boundingSphere.center);
             double maxR = 0;

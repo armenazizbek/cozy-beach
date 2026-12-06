@@ -95,6 +95,9 @@ public class GameHost : MonoBehaviour
         }
     }
 
+    private Game frameOf;
+    private System.Action frameCall;
+
     private void Update()
     {
         // each part is named for the smoke test's garbage and time report (-autoshot-garbage); the game's own frame is inside "host:tick"
@@ -106,7 +109,13 @@ public class GameHost : MonoBehaviour
         // the game's frame runs once it has started, and only with its own renderer (a reloading game's old one must not
         // run inside the new scene)
         var main = NativeRender.GameRenderer.Main;
-        using (NativeRender.FrameStats.Time("host:tick")) main?.Tick(game != null && game.running && ReferenceEquals(game.renderer, main) ? game.frame : (System.Action)null);
+        // (the game's frame as one delegate made per game, not a new one each frame)
+        if (game != null && !ReferenceEquals(frameOf, game))
+        {
+            frameOf = game;
+            frameCall = game.frame;
+        }
+        using (NativeRender.FrameStats.Time("host:tick")) main?.Tick(game != null && game.running && ReferenceEquals(game.renderer, main) ? frameCall : null);
         // native renderers follow a change of quality preset (Native/Draw.cs)
         using (NativeRender.FrameStats.Time("host:shadow")) ShadowPolicy.Tick();
     }

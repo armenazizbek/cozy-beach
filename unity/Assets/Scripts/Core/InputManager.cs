@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.InputSystem;
@@ -99,6 +100,9 @@ public class InputManager
 
     private static int Buttons(Mouse m) => (m.leftButton.isPressed ? 1 : 0) | (m.rightButton.isPressed ? 2 : 0) | (m.middleButton.isPressed ? 4 : 0);
 
+    private Mouse buttonsOf;
+    private (ButtonControl, int)[] mouseButtons;
+
     /// <summary>Reads the keyboard and mouse once a frame and raises the handlers, like the browser's events.</summary>
     public void poll()
     {
@@ -128,8 +132,13 @@ public class InputManager
         var delta = m.delta.ReadValue();
         int b = Buttons(m);
         double css = CssScale;
-        // presses
-        foreach (var (ctl, id) in new (ButtonControl, int)[] { (m.leftButton, 0), (m.middleButton, 1), (m.rightButton, 2) })
+        // presses (the list of buttons is made once per mouse: it was two new arrays a frame)
+        if (!ReferenceEquals(buttonsOf, m))
+        {
+            buttonsOf = m;
+            mouseButtons = new (ButtonControl, int)[] { (m.leftButton, 0), (m.middleButton, 1), (m.rightButton, 2) };
+        }
+        foreach (var (ctl, id) in mouseButtons)
         {
             if (ctl.wasPressedThisFrame)
             {
@@ -157,7 +166,7 @@ public class InputManager
             handlers.onPointerMove?.Invoke(dx, dy, b);
         }
         // releases
-        foreach (var (ctl, id) in new (ButtonControl, int)[] { (m.leftButton, 0), (m.middleButton, 1), (m.rightButton, 2) })
+        foreach (var (ctl, id) in mouseButtons)
         {
             if (!ctl.wasReleasedThisFrame || downButton == -1) continue;
             buttons = b;
@@ -174,17 +183,24 @@ public class InputManager
     /// <summary>call each frame to let speed decay when the pointer is still</summary>
     public void tick(double dt) => speed *= Math.Exp(-dt * 8);
 
+    /// <summary>the middle of the screen, for a ray from the crosshair (read only)</summary>
+    private static readonly THREE.Vector2 CENTRE = new THREE.Vector2(0, 0);
+
     public THREE.Raycaster ray(THREE.Camera camera, bool center = false)
     {
-        raycaster.setFromCamera(locked || center ? new THREE.Vector2(0, 0) : pointer, camera);
+        raycaster.setFromCamera(locked || center ? CENTRE : pointer, camera);
         return raycaster;
     }
+
+    private static readonly string[] LETTER_CODES = Enumerable.Range(0, 26).Select(i => "Key" + (char)('A' + i)).ToArray();
+    private static readonly string[] DIGIT_CODES = Enumerable.Range(0, 9).Select(i => "Digit" + (char)('1' + i)).ToArray();
 
     /// <summary>The browser's KeyboardEvent.code for an Input System key.</summary>
     public static string DomCode(Key k)
     {
-        if (k >= Key.A && k <= Key.Z) return "Key" + (char)('A' + (k - Key.A));
-        if (k >= Key.Digit1 && k <= Key.Digit9) return "Digit" + (char)('1' + (k - Key.Digit1));
+        // the letters and digits are built once: poll() asks for every key every frame
+        if (k >= Key.A && k <= Key.Z) return LETTER_CODES[k - Key.A];
+        if (k >= Key.Digit1 && k <= Key.Digit9) return DIGIT_CODES[k - Key.Digit1];
         switch (k)
         {
             case Key.Digit0: return "Digit0";

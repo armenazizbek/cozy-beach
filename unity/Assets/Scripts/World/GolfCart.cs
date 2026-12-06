@@ -5,6 +5,9 @@ using System.Collections.Generic;
 
 public class DriveInput
 {
+    /// <summary>no keys held (a vehicle left to drift); never changed</summary>
+    public static readonly DriveInput NONE = new DriveInput();
+
     /// <summary>+1 forward, -1 back/brake</summary>
     public double throttle;
     /// <summary>+1 left, -1 right</summary>
@@ -255,7 +258,7 @@ public class GolfCart
 
     public void update(double dt, DriveInput input, Func<double, double, Resolved> resolve)
     {
-        var inp = input ?? new DriveInput();
+        var inp = input ?? DriveInput.NONE;
         if (inp.throttle > 0) speed += (speed < 0 ? 9 : 5.5) * dt;
         else if (inp.throttle < 0) speed -= (speed > 0.3 ? 9 : 4) * dt;
         else speed -= JS.Sign(speed) * Math.Min(Math.Abs(speed), 3 * dt);

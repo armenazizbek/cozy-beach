@@ -70,12 +70,50 @@ public partial class Game
 
     private class FootState { public double x, z; public bool set; }
     private class DeckPos { public double x = 0, z = 0.5; }
-    private class Interaction { public string label; public Action run; }
+    /// <summary>
+    /// What F (or E) does where the player stands, and the words of its prompt. Worked out every frame, so the two that can
+    /// be on offer are kept and filled in again (see offer and offer2), and what they do is a lambda that captures nothing
+    /// (made once by the compiler) with what it acts on kept beside it: nothing new is made each frame.
+    /// </summary>
+    private sealed class Interaction
+    {
+        public string label;
+        /// <summary>does what the prompt says</summary>
+        public readonly Action run;
+        /// <summary>what it acts on (a find, a camp prop's kind, a castle), and a number (a flag's or a bottle's index)</summary>
+        public object arg;
+        public int num;
+        private Game game;
+        private Action<Game, Interaction> act;
+
+        public Interaction() { run = Run; }
+
+        public Interaction Set(Game g, string label, Action<Game, Interaction> act, object arg, int num)
+        {
+            game = g;
+            this.label = label;
+            this.act = act;
+            this.arg = arg;
+            this.num = num;
+            return this;
+        }
+
+        private void Run() => act?.Invoke(game, this);
+    }
+
+    private readonly Interaction offered = new Interaction(), offered2 = new Interaction();
+
+    /// <summary>What F does here (the one kept for it, filled in).</summary>
+    private Interaction offer(string label, Action<Game, Interaction> act, object arg = null, int num = 0) => offered.Set(this, label, act, arg, num);
+
+    /// <summary>What E does here (the second one kept, filled in).</summary>
+    private Interaction offer2(string label, Action<Game, Interaction> act, object arg = null, int num = 0) => offered2.Set(this, label, act, arg, num);
     private class LiftState { public bool up, down; }
     private class MapCursor { public double u = 0.5, v = 0.5; }
     private class HammockState { public int startDay; public double t; }
     private class CastleNoteState { public string msg = ""; public double at = 0; }
-    private class LandingSpot { public double x, z; public bool island; }
+    // a struct: the boat asks where it would land every frame it is near the shore
+    private struct LandingSpot { public double x, z; public bool island; }
 
     /// <summary>set when the scene was reloaded to load a saved game</summary>
     private Snapshot PENDING;

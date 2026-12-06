@@ -74,7 +74,7 @@ public partial class Game
         if (seated)
         {
             // no prompt in the middle of the view while fishing; the hint line says how to get up
-            interaction = new Interaction { label = Loc.T("prompt.stand_up"), run = () => standUp() };
+            interaction = offer(Loc.T("prompt.stand_up"), (g, _) => g.standUp());
             ui.setPrompt(null);
             return;
         }
@@ -97,10 +97,10 @@ public partial class Game
         }
         if (underground)
         {
-            if (ladderY >= cellar.ladderH - 0.15) interaction = new Interaction { label = Loc.T("prompt.climb_out"), run = () => leaveUnderground() };
-            else if (cellar.nearDoor(player.x, player.z)) interaction = new Interaction { label = Loc.T("prompt.try_door"), run = () => tryGreatDoor() };
-            else if (!state.data.hoardTaken && cellar.nearGold(player.x, player.z)) interaction = new Interaction { label = Loc.T("prompt.take_gold"), run = () => takeHoard() };
-            else if (cellar.nearBook(player.x, player.z)) interaction = new Interaction { label = Loc.T("prompt.read_captain"), run = () => openStory() };
+            if (ladderY >= cellar.ladderH - 0.15) interaction = offer(Loc.T("prompt.climb_out"), (g, _) => g.leaveUnderground());
+            else if (cellar.nearDoor(player.x, player.z)) interaction = offer(Loc.T("prompt.try_door"), (g, _) => g.tryGreatDoor());
+            else if (!state.data.hoardTaken && cellar.nearGold(player.x, player.z)) interaction = offer(Loc.T("prompt.take_gold"), (g, _) => g.takeHoard());
+            else if (cellar.nearBook(player.x, player.z)) interaction = offer(Loc.T("prompt.read_captain"), (g, _) => g.openStory());
             ui.setPrompt(interaction?.label);
             ui.setPrompt2(null);
             return;
@@ -124,7 +124,7 @@ public partial class Game
             if (near != null)
             {
                 var found = near;
-                interaction = new Interaction { label = Loc.T("prompt.clean_find"), run = () => enterInspect(found) };
+                interaction = offer(Loc.T("prompt.clean_find"), (g, i) => g.enterInspect((BuriedItem)i.arg), found);
             }
             ui.setPrompt(interaction?.label);
             ui.setPrompt2(null);
@@ -133,10 +133,10 @@ public partial class Game
         if (vehicle == "boat")
         {
             interaction = driving
-                ? new Interaction { label = Loc.T("prompt.leave_helm"), run = () => leaveHelm() }
-                : new Interaction { label = Loc.T("prompt.take_helm"), run = () => takeHelm() };
+                ? offer(Loc.T("prompt.leave_helm"), (g, _) => g.leaveHelm())
+                : offer(Loc.T("prompt.take_helm"), (g, _) => g.takeHelm());
             // you can only get off where the water is shallow enough to wade to the beach
-            if (nearShore()) interaction2 = new Interaction { label = landingSpot().island ? Loc.T("prompt.step_island") : Loc.T("prompt.step_beach"), run = () => exitVehicle() };
+            if (nearShore()) interaction2 = offer2(landingSpot().island ? Loc.T("prompt.step_island") : Loc.T("prompt.step_beach"), (g, _) => g.exitVehicle());
             // at the wheel the hint along the bottom already names both keys, so nothing is said twice in mid-view
             ui.setPrompt(driving ? null : interaction.label);
             ui.setPrompt2(driving ? null : interaction2?.label);
@@ -144,7 +144,7 @@ public partial class Game
         }
         if (driving)
         {
-            interaction = new Interaction { label = Loc.T("prompt.exit_cart"), run = () => exitVehicle() };
+            interaction = offer(Loc.T("prompt.exit_cart"), (g, _) => g.exitVehicle());
             ui.setPrompt(interaction.label);
             return;
         }
@@ -168,8 +168,8 @@ public partial class Game
                 {
                     best = rank;
                     string kCopy = kind;
-                    interaction = new Interaction { label = campLabel(kCopy), run = () => useCampObject(kCopy) };
-                    interaction2 = kCopy == "radio" ? new Interaction { label = Loc.T("prompt.change_song"), run = () => changeSong() } : null;
+                    interaction = offer(campLabel(kCopy), (g, i) => g.useCampObject((string)i.arg), kCopy);
+                    interaction2 = kCopy == "radio" ? offer2(Loc.T("prompt.change_song"), (g, _) => g.changeSong()) : null;
                 }
             }
         }
@@ -180,16 +180,12 @@ public partial class Game
             {
                 best = score * 0.8 * aimVal.Value;
                 interaction = state.data.ownsCartKey
-                    ? new Interaction { label = Loc.T("prompt.drive_cart"), run = () => enterVehicle("cart") }
-                    : new Interaction
+                    ? offer(Loc.T("prompt.drive_cart"), (g, _) => g.enterVehicle("cart"))
+                    : offer(Loc.T("prompt.cart_needs_key"), (g, _) =>
                     {
-                        label = Loc.T("prompt.cart_needs_key"),
-                        run = () =>
-                        {
-                            audio.error();
-                            ui.toast(Loc.T("toast.cart_needs_key"));
-                        },
-                    };
+                        g.audio.error();
+                        g.ui.toast(Loc.T("toast.cart_needs_key"));
+                    });
             }
         }
         {
@@ -199,16 +195,12 @@ public partial class Game
             {
                 best = score * 0.85 * aimVal.Value;
                 interaction = state.data.ownsBoatKey
-                    ? new Interaction { label = Loc.T("prompt.drive_boat"), run = () => enterVehicle("boat") }
-                    : new Interaction
+                    ? offer(Loc.T("prompt.drive_boat"), (g, _) => g.enterVehicle("boat"))
+                    : offer(Loc.T("prompt.boat_needs_key"), (g, _) =>
                     {
-                        label = Loc.T("prompt.boat_needs_key"),
-                        run = () =>
-                        {
-                            audio.error();
-                            ui.toast(Loc.T("toast.boat_needs_key"));
-                        },
-                    };
+                        g.audio.error();
+                        g.ui.toast(Loc.T("toast.boat_needs_key"));
+                    });
             }
         }
         {
@@ -216,17 +208,13 @@ public partial class Game
             if (fi >= 0 && 0.5 < best)
             {
                 best = 0.5;
-                interaction = new Interaction
+                interaction = offer(Loc.T("prompt.pickup_flag"), (g, i) =>
                 {
-                    label = Loc.T("prompt.pickup_flag"),
-                    run = () =>
-                    {
-                        flags.remove(fi);
-                        state.returnFlag();
-                        audio.ui();
-                        ui.toast(Loc.F("toast.flag_picked", state.data.flags));
-                    },
-                };
+                    g.flags.remove(i.num);
+                    g.state.returnFlag();
+                    g.audio.ui();
+                    g.ui.toast(Loc.F("toast.flag_picked", g.state.data.flags));
+                }, null, fi);
             }
         }
         {
@@ -238,24 +226,20 @@ public partial class Game
                 // no hunting for finds in the rain: the dog keeps to the old house until it stops
                 if (state.data.bones > 0)
                     interaction = dogRain || dog.sheltered
-                        ? new Interaction { label = Loc.T("prompt.no_bone_rain"), run = () => { audio.error(); ui.toast(Loc.T("toast.dog_rain")); } }
-                        : new Interaction { label = Loc.T("prompt.give_bone"), run = () => giveBone() };
+                        ? offer(Loc.T("prompt.no_bone_rain"), (g, _) => { g.audio.error(); g.ui.toast(Loc.T("toast.dog_rain")); })
+                        : offer(Loc.T("prompt.give_bone"), (g, _) => g.giveBone());
                 // the second button (E, or X on a controller) is always for a little love
-                interaction2 = new Interaction { label = Loc.T("prompt.pet_dog"), run = () => petDog() };
+                interaction2 = offer2(Loc.T("prompt.pet_dog"), (g, _) => g.petDog());
             }
         }
         if (grate != null && JS.Hypot(player.x - grate.x, player.z - grate.z) < 2.6 && 0.5 < best)
         {
             best = 0.5;
-            interaction = new Interaction
+            interaction = offer(Loc.T("prompt.look_grate"), (g, _) =>
             {
-                label = Loc.T("prompt.look_grate"),
-                run = () =>
-                {
-                    audio.ui();
-                    ui.toast(Loc.T("toast.grate"));
-                },
-            };
+                g.audio.ui();
+                g.ui.toast(Loc.T("toast.grate"));
+            });
         }
         var tower = islands[2].lighthouse;
         if (tower != null && !driving && vehicle == null)
@@ -263,34 +247,22 @@ public partial class Game
             if (tower.nearDoor(player.x, player.z) && 0.3 < best)
             {
                 best = 0.3;
-                interaction = new Interaction
+                interaction = offer(tower.doorOpen ? Loc.T("prompt.lh_door_close") : Loc.T("prompt.lh_door_open"), (g, i) =>
                 {
-                    label = tower.doorOpen ? Loc.T("prompt.lh_door_close") : Loc.T("prompt.lh_door_open"),
-                    run = () =>
-                    {
-                        tower.toggleDoor();
-                        audio.thud();
-                        rumble("lighthouse door", 0.14, 0.04, 0.12);
-                    },
-                };
+                    ((Lighthouse)i.arg).toggleDoor();
+                    g.audio.thud();
+                    g.rumble("lighthouse door", 0.14, 0.04, 0.12);
+                }, tower);
             }
             else if (!tower.cleaned && tower.nearClean(player.x, player.z) && 0.3 < best)
             {
                 best = 0.3;
-                interaction = new Interaction
-                {
-                    label = Loc.T("prompt.lh_clean"),
-                    run = () => enterCleanLighthouse(),
-                };
+                interaction = offer(Loc.T("prompt.lh_clean"), (g, _) => g.enterCleanLighthouse());
             }
             else if (tower.nearSwitch(player.x, player.z) && 0.3 < best)
             {
                 best = 0.3;
-                interaction = new Interaction
-                {
-                    label = tower.lampOn ? Loc.T("prompt.lh_lamp_off") : Loc.T("prompt.lh_lamp_on"),
-                    run = () => switchLighthouseLamp(!tower.lampOn),
-                };
+                interaction = offer(tower.lampOn ? Loc.T("prompt.lh_lamp_off") : Loc.T("prompt.lh_lamp_on"), (g, i) => g.switchLighthouseLamp(!((Lighthouse)i.arg).lampOn), tower);
             }
         }
         var glass = islands[1].telescope;
@@ -298,13 +270,13 @@ public partial class Game
         {
             best = 0.3;
             interaction = !glass.cleaned
-                ? new Interaction { label = Loc.T("prompt.scope_clean"), run = () => enterCleanTelescope() }
-                : new Interaction { label = scopeDark ? Loc.T("prompt.scope_look") : Loc.T("prompt.scope_look_dark"), run = () => openScope() };
+                ? offer(Loc.T("prompt.scope_clean"), (g, _) => g.enterCleanTelescope())
+                : offer(scopeDark ? Loc.T("prompt.scope_look") : Loc.T("prompt.scope_look_dark"), (g, _) => g.openScope());
         }
         if (!state.data.hasTreasureMap && island.nearMap(player.x, player.z) && 0.3 < best)
         {
             best = 0.3;
-            interaction = new Interaction { label = Loc.T("prompt.take_map"), run = () => takeTreasureMap() };
+            interaction = offer(Loc.T("prompt.take_map"), (g, _) => g.takeTreasureMap());
         }
         foreach (var it in spawner.items)
         {
@@ -316,8 +288,8 @@ public partial class Game
                 best = score * aimVal.Value;
                 var itemCopy = it;
                 interaction = itemCopy.def.id == "captain_chest"
-                    ? new Interaction { label = itemCopy.opened ? Loc.T("prompt.climb_ladder") : Loc.T("prompt.open_hatch"), run = () => useFind(itemCopy) }
-                    : new Interaction { label = Loc.T("prompt.clean_find"), run = () => enterInspect(itemCopy) };
+                    ? offer(itemCopy.opened ? Loc.T("prompt.climb_ladder") : Loc.T("prompt.open_hatch"), (g, i) => g.useFind((BuriedItem)i.arg), itemCopy)
+                    : offer(Loc.T("prompt.clean_find"), (g, i) => g.enterInspect((BuriedItem)i.arg), itemCopy);
             }
         }
         if (discHeld && discAt == "hand")
@@ -328,7 +300,7 @@ public partial class Game
             if (score < 1 && score * 0.5 < best)
             {
                 best = score * 0.5;
-                interaction = new Interaction { label = Loc.T("prompt.disc_back"), run = () => putDiscBack() };
+                interaction = offer(Loc.T("prompt.disc_back"), (g, _) => g.putDiscBack());
                 interaction2 = null;
             }
         }
@@ -340,7 +312,7 @@ public partial class Game
             if (score < 1 && score * 0.6 * aimK < best)
             {
                 best = score * 0.6 * aimK;
-                interaction = new Interaction { label = Loc.T("prompt.disc_pick"), run = () => takeDisc() };
+                interaction = offer(Loc.T("prompt.disc_pick"), (g, _) => g.takeDisc());
             }
         }
         if (!stoneReady && !skim.flying && !discHeld)
@@ -355,7 +327,7 @@ public partial class Game
                 if (score * 0.7 * aimK < best)
                 {
                     best = score * 0.7 * aimK;
-                    interaction = new Interaction { label = Loc.T("prompt.pick_stone"), run = () => pickStone() };
+                    interaction = offer(Loc.T("prompt.pick_stone"), (g, _) => g.pickStone());
                 }
             }
         }
@@ -371,7 +343,7 @@ public partial class Game
                 {
                     best = score * 0.65 * aimK;
                     int idx = bi;
-                    interaction = new Interaction { label = Loc.T("prompt.pick_bottle"), run = () => pickBottle(idx) };
+                    interaction = offer(Loc.T("prompt.pick_bottle"), (g, i) => g.pickBottle(i.num), null, idx);
                     interaction2 = null;
                 }
             }
@@ -379,32 +351,28 @@ public partial class Game
         if (!stoneHeld && !discHeld && Volleyball.onCourt(player.x, player.z, 2.5) && 0.4 < best)
         {
             best = 0.4;
-            interaction = new Interaction { label = Loc.T("prompt.volley"), run = () => startVolley() };
+            interaction = offer(Loc.T("prompt.volley"), (g, _) => g.startVolley());
         }
         if (JS.Hypot(player.x - Pier.SEAT.x, player.z - Pier.SEAT.z) < 2.1 && 0.35 < best)
         {
             best = 0.35;
             interaction = state.data.ownsRod
-                ? new Interaction { label = Loc.T("prompt.sit_fish"), run = () => sitDown() }
-                : new Interaction
+                ? offer(Loc.T("prompt.sit_fish"), (g, _) => g.sitDown())
+                : offer(Loc.T("prompt.bench_needs_rod"), (g, _) =>
                 {
-                    label = Loc.T("prompt.bench_needs_rod"),
-                    run = () =>
-                    {
-                        audio.error();
-                        ui.toast(Loc.T("toast.need_rod"));
-                    },
-                };
+                    g.audio.error();
+                    g.ui.toast(Loc.T("toast.need_rod"));
+                });
         }
         if (interaction == null && !stoneHeld && !discHeld && vehicle == null)
         {
             // beside a sandcastle: its card
             var kc = castleBeside();
-            if (kc != null) interaction = new Interaction { label = Loc.T("prompt.castle_card"), run = () => openCastleCard(kc) };
+            if (kc != null) interaction = offer(Loc.T("prompt.castle_card"), (g, i) => g.openCastleCard((Castle)i.arg), kc);
         }
         if (interaction == null && !stoneHeld && !discHeld && canDive())
         {
-            interaction = new Interaction { label = state.data.ownsDiveGear ? Loc.T("prompt.dive") : Loc.T("prompt.dive_needs_gear"), run = () => enterDive() };
+            interaction = offer(state.data.ownsDiveGear ? Loc.T("prompt.dive") : Loc.T("prompt.dive_needs_gear"), (g, _) => g.enterDive());
         }
         ui.setPrompt(interaction?.label);
         ui.setPrompt2(interaction2?.label);
@@ -466,21 +434,18 @@ public partial class Game
             aimOn = false;
             // underwater only the finds can be looked at
             if (!look || gameState != "EXPLORE") return;
-            var hits = Picking.Intersect(input.ray(camera, true), spawner.pickables());
-            var hit = hits.Count > 0 ? hits[0] : null;
+            var hit = Picking.Nearest(input.ray(camera, true), spawner.pickables());
             if (hit != null && hit.distance < 6) hoveredItem = spawner.itemFromObject(hit.@object);
             return;
         }
         var ray = input.ray(camera, gameState == "EXPLORE");
-        var beachHit = beach.raycast(ray.ray.origin, ray.ray.direction, 12);
+        var beachHit = beach.raycast(ray.ray.origin, ray.ray.direction, 12, beachAt);
         double beachDist = beachHit != null ? beachHit.distanceTo(ray.ray.origin) : double.PositiveInfinity;
         if (look)
         {
             bool nearCamp = gameState != "EXPLORE" || JS.Hypot(player.x, player.z - CAMP_Z) < 22;
-            var itemHits = gameState == "EXPLORE" ? Picking.Intersect(ray, spawner.pickables()) : null;
-            var itemHit = itemHits != null && itemHits.Count > 0 ? itemHits[0] : null;
-            var campHits = nearCamp ? Picking.Intersect(ray, camp.clickables) : null;
-            var campHit = campHits != null && campHits.Count > 0 ? campHits[0] : null;
+            var itemHit = gameState == "EXPLORE" ? Picking.Nearest(ray, spawner.pickables()) : null;
+            var campHit = nearCamp ? Picking.Nearest(ray, camp.clickables) : null;
             if (itemHit != null && itemHit.distance < 6 && itemHit.distance < (campHit?.distance ?? double.PositiveInfinity))
             {
                 hoveredItem = spawner.itemFromObject(itemHit.@object);
@@ -517,6 +482,8 @@ public partial class Game
     }
 
     private readonly THREE.Vector3 aimAt = new THREE.Vector3();
+    /// <summary>where the pointer's ray meets the sand, kept: the hover looks every frame</summary>
+    private readonly THREE.Vector3 beachAt = new THREE.Vector3();
     private bool aimOn;
 
     /// <summary>

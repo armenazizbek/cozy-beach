@@ -340,6 +340,9 @@ public static class Realizer
         return m;
     }
 
+    private static readonly THREE.Vector3 poseP = new THREE.Vector3(), poseS = new THREE.Vector3();
+    private static readonly THREE.Quaternion poseQ = new THREE.Quaternion();
+
     /// <summary>A Three object's local transform, in game numbers, onto a Transform under the world root.</summary>
     public static void Pose(THREE.Object3D o, Transform t)
     {
@@ -351,7 +354,8 @@ public static class Realizer
         }
         else
         {
-            var p = new THREE.Vector3(); var q = new THREE.Quaternion(); var s = new THREE.Vector3();
+            // kept parts, not new ones: this runs every frame for everything posed (main thread only)
+            var p = poseP; var q = poseQ; var s = poseS;
             o.matrix.decompose(p, q, s);
             t.localPosition = new Vector3((float)p.x, (float)p.y, (float)p.z);
             t.localRotation = Normalised(q._x, q._y, q._z, q._w);

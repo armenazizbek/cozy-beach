@@ -403,7 +403,7 @@ public class Boat
     /// <summary>Moves and bobs the boat on the water. `level` is the surface height.</summary>
     public void update(double dt, double t, DriveInput input, double level, Func<double, double, Resolved> resolve)
     {
-        var inp = input ?? new DriveInput();
+        var inp = input ?? DriveInput.NONE;
         double prevSpeed = speed;
         if (inp.throttle > 0) speed += (speed < 0 ? 6 : 3.6) * dt;
         else if (inp.throttle < 0) speed -= (speed > 0.3 ? 5 : 2.2) * dt;

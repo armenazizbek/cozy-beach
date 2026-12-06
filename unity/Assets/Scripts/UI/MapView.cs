@@ -669,6 +669,8 @@ public class MapView
 
     private int miniKey1, miniKey2;
     private MiniMapGpu miniGpu;
+    /// <summary>For the -autoshot-garbage test: the little map's GPU layer turned under the player.</summary>
+    internal void smokeTestPlaceMini(double yaw) => miniGpu?.Place(0, 0, yaw, 75);
 
     /// <summary>Round mini-map that turns so that "forward" is always up.</summary>
     public void drawMini(CanvasRenderingContext2D ctx, double size, MapPlayer p, IList<double[]> holes, Waypoint dest = null, Waypoint cart = null, Waypoint boat = null)

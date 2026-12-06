@@ -261,7 +261,7 @@ public class Surfing
     public void setNight(double n)
     {
         waterMat.emissiveIntensity = 0.5 * (1 - 0.85 * n);
-        glowU.value = 1 - 0.9 * n;
+        glowU.f = 1 - 0.9 * n;
     }
 
     /// <summary>The sea's ripple texture (Ocean), which the waves scroll up their faces.</summary>
@@ -620,7 +620,7 @@ public class Surfing
     {
         if (phase == "off") return;
         lastDt = Math.Max(1e-4, dt);
-        timeU.value = t;
+        timeU.f = t;
         updateWaves(dt, t);
         phaseT += dt;
         grace = Math.Max(0, grace - dt);

@@ -77,6 +77,38 @@ public static class Picking
         stamp++;
         others.Clear();
         foreach (var o in objs) Collect(o, rc);
+        Hits(rc, result);
+        result.Sort(ByDistance);
+        return result;
+    }
+
+    /// <summary>
+    /// The nearest hit on these trees, or null: what Intersect(...)[0] was, without a new list or a sort (the pointer's
+    /// hover asks for it up to sixty times a second).
+    /// </summary>
+    public static THREE.Intersection Nearest(THREE.Raycaster rc, List<THREE.Object3D> objs)
+    {
+        scratch.Clear();
+        if (World.Scene == null) rc.intersectObjects(objs, true, scratch);
+        else
+        {
+            stamp++;
+            others.Clear();
+            for (int i = 0; i < objs.Count; i++) Collect(objs[i], rc);
+            Hits(rc, scratch);
+        }
+        THREE.Intersection best = null;
+        foreach (var h in scratch) if (best == null || h.distance < best.distance) best = h;
+        scratch.Clear();
+        return best;
+    }
+
+    private static readonly List<THREE.Intersection> scratch = new List<THREE.Intersection>();
+    private static readonly Comparison<THREE.Intersection> ByDistance = (a, b) => a.distance.CompareTo(b.distance);
+
+    /// <summary>The hits on the trees just collected (Collect, under this stamp), into `result`, unsorted.</summary>
+    private static void Hits(THREE.Raycaster rc, List<THREE.Intersection> result)
+    {
         if ((stamp & 255) == 0) Purge();
         Physics.SyncTransforms();
 
@@ -103,8 +135,6 @@ public static class Picking
 
         // the few objects with a test of their own
         foreach (var o in others) o.raycast(rc, result);
-        result.Sort((a, b) => a.distance.CompareTo(b.distance));
-        return result;
     }
 
     /// <summary>Gets the colliders of a tree ready, as Raycaster.Walk visits it.</summary>

@@ -206,9 +206,9 @@ public class Whitecaps
             dirty = false;
             sentAt = clock;
         }
-        clockU.value = clock;
-        swellU.value = swellTime;
-        levelU.value = level;
+        clockU.f = clock;
+        swellU.f = swellTime;
+        levelU.f = level;
         // foam looks grey-blue in the dark
         color.set(0xffffff).lerp(nightTint, night * 0.8);
         ((THREE.Color)mat.uniforms["uColor"].value).copy(color);

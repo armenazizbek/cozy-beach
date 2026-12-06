@@ -108,6 +108,8 @@ public static class Loc
         CanvasFonts.SetLocale(code);
         Controls.ClearSayCache();
         PadText.ClearCache();
+        padKeys.Clear();
+        hintMemo.Clear();
         if (notify) Changed?.Invoke();
     }
 
@@ -184,8 +186,50 @@ public static class Loc
     /// </summary>
     public static string Hint(string key, params object[] args)
     {
-        string k = PadText.pad.on && HasKey(key + ".pad") ? key + ".pad" : key;
-        return args != null && args.Length > 0 ? F(k, args) : T(k);
+        string k = HintKey(key);
+        return args != null && args.Length > 0 ? HintMemo(k, args) : T(k);
+    }
+
+    // The hint along the bottom is asked for every frame with the same words: the overloads below fill a kept array instead of
+    // a new one per call, and the text is formatted again only when its key or its arguments change. Both caches are emptied
+    // on a language switch.
+    private static readonly object[][] hintArgs = { null, new object[1], new object[2], new object[3], new object[4], new object[5], new object[6], new object[7] };
+    private static readonly Dictionary<string, string> padKeys = new Dictionary<string, string>(StringComparer.Ordinal);
+    private static readonly Dictionary<string, (object[] args, string text)> hintMemo = new Dictionary<string, (object[], string)>(StringComparer.Ordinal);
+
+    public static string Hint(string key) => T(HintKey(key));
+    public static string Hint(string key, object a) { var x = hintArgs[1]; x[0] = a; return HintMemo(HintKey(key), x); }
+    public static string Hint(string key, object a, object b) { var x = hintArgs[2]; x[0] = a; x[1] = b; return HintMemo(HintKey(key), x); }
+    public static string Hint(string key, object a, object b, object c) { var x = hintArgs[3]; x[0] = a; x[1] = b; x[2] = c; return HintMemo(HintKey(key), x); }
+    public static string Hint(string key, object a, object b, object c, object d) { var x = hintArgs[4]; x[0] = a; x[1] = b; x[2] = c; x[3] = d; return HintMemo(HintKey(key), x); }
+    public static string Hint(string key, object a, object b, object c, object d, object e) { var x = hintArgs[5]; x[0] = a; x[1] = b; x[2] = c; x[3] = d; x[4] = e; return HintMemo(HintKey(key), x); }
+    public static string Hint(string key, object a, object b, object c, object d, object e, object f) { var x = hintArgs[6]; x[0] = a; x[1] = b; x[2] = c; x[3] = d; x[4] = e; x[5] = f; return HintMemo(HintKey(key), x); }
+    public static string Hint(string key, object a, object b, object c, object d, object e, object f, object g) { var x = hintArgs[7]; x[0] = a; x[1] = b; x[2] = c; x[3] = d; x[4] = e; x[5] = f; x[6] = g; return HintMemo(HintKey(key), x); }
+
+    /// <summary>The key a hint is read from: its ".pad" wording while a controller is in use, where there is one.</summary>
+    private static string HintKey(string key)
+    {
+        if (!PadText.pad.on || string.IsNullOrEmpty(key)) return key;
+        if (!padKeys.TryGetValue(key, out var k))
+        {
+            k = HasKey(key + ".pad") ? key + ".pad" : key;
+            padKeys[key] = k;
+        }
+        return k;
+    }
+
+    private static string HintMemo(string k, object[] args)
+    {
+        if (k == null) return F(k, args);
+        if (hintMemo.TryGetValue(k, out var m) && m.args.Length == args.Length)
+        {
+            bool same = true;
+            for (int i = 0; i < args.Length && same; i++) same = Equals(m.args[i], args[i]);
+            if (same) return m.text;
+        }
+        string text = F(k, args);
+        hintMemo[k] = ((object[])args.Clone(), text);
+        return text;
     }
 
     /// <summary>Translates static English text authored in UXML screens (Resources/UI/Screens/*.uxml).</summary>

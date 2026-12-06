@@ -1994,4 +1994,101 @@ public partial class Game
         player.yaw = yaw;
         player.pitch = pitch;
     }
+    /// <summary>
+    /// For the -autoshot-garbage test: the garbage each part of the frame makes in one call. The heap is read in steps of a
+    /// few KB, so each part is run many times in a row (fewer if a collection gets in the way) and the growth shared out.
+    /// </summary>
+    internal string smokeTestAllocProbe()
+    {
+        string line = ui.HintNow;
+        var parts = new List<(string name, Action run)>
+        {
+            // the main thread doing nothing for a millisecond: whatever the heap grows by then was made on other threads, and
+            // the frame report shares that out among the parts by how long each takes
+            ("idle 1 ms", () =>
+            {
+                long end = System.Diagnostics.Stopwatch.GetTimestamp() + System.Diagnostics.Stopwatch.Frequency / 1000;
+                while (System.Diagnostics.Stopwatch.GetTimestamp() < end) { }
+            }),
+            ("vf: photos", () => { int c = state.photos.Count; }),
+            ("vf: call", () => ui.setViewfinder(false)),
+            ("detector", () => detector.update(1.0 / 60, toolHit, state, spawner, audio, beach)),
+            ("dog", () => updateDog(1.0 / 60, time)),
+            ("sea", () => sea.update(1.0 / 60, time, ocean.surfaceY, player.x, player.z, splashSound)),
+            ("whitecaps", () => whitecaps.update(1.0 / 60, ocean.surfaceY, player.x, player.z, sky.starAmount, ocean.swellTime)),
+            ("boat", () => boat.update(1.0 / 60, time, null, ocean.heightAt(boat.x, boat.z), boatResolve)),
+            ("canvas: save+restore", () => { var c = ui.miniCtx; c.save(); c.translate(1, 1); c.restore(); }),
+            ("canvas: arc+fill", () => { var c = ui.miniCtx; c.fillStyle = "#7a4a24"; c.beginPath(); c.arc(40, 40, 6, 0, Math.PI * 2); c.fill(); }),
+            ("canvas: line stroke", () => { var c = ui.miniCtx; c.strokeStyle = "#ffffff"; c.lineWidth = 1.5; c.beginPath(); c.moveTo(10, 10); c.lineTo(60, 30); c.stroke(); }),
+            ("canvas: clear", () => ui.miniCtx.clearRect(0, 0, 150, 150)),
+            ("minimap: gpu layer", () => { mapPlayer.yaw += 0.01; mapView.smokeTestPlaceMini(mapPlayer.yaw); }),
+            ("hint", updateHint),
+            ("page size", () => { double w = Page.Width + Page.Height; }),
+            ("hint: viewfinder", () => ui.setViewfinder(false, state.photos.Count, Photos.MAX_PHOTOS, true)),
+            ("hint: keys", () =>
+            {
+                Controls.KeyName(Act.Forward); Controls.KeyName(Act.Backward); Controls.KeyName(Act.Left); Controls.KeyName(Act.Right);
+                Controls.KeyName(Act.Brake); Controls.KeyName(Act.Use); Controls.KeyName(Act.Use2);
+            }),
+            ("hint: boat words", () => Loc.Hint("hint.boat_drive", "W", "S", "A", "D", "Space", "F", "E")),
+            ("hint: same line", () => ui.setHint(line)),
+            ("hint: badge", () => ui.setBadgeText("🚤", Loc.T("tool.boat"))),
+            ("hint: tool words", () => { nearCache(); castleHint(); campHint("fire"); }),
+            ("interaction", updateInteraction),
+            ("hover", () => updateHover(1.0 / 60)),
+            ("camera+move", () => updateCamera(1.0 / 60)),
+            // turned a little each time, so the little map is drawn again as it is while walking
+            ("minimap", () =>
+            {
+                mapPlayer.yaw += 0.01;
+                mapView.drawMini(ui.miniCanvas.getContext("2d"), 150, mapPlayer, holes, waypoint, mapCart, mapBoat);
+            }),
+            ("waveform", () => detector.drawWaveform(ui.waveCanvas.getContext("2d"), 240, 84, 1.0, state.tier("detector"))),
+        };
+        // each draw hook as on the first pass of a frame: the materials are looked at again once a frame; then again as if
+        // every colour had moved, and as if every material had changed
+        foreach (var (name, run, tree) in NativeFrame.Hooks())
+        {
+            if (tree != null)
+                parts.Add((name + " (refilled)", () =>
+                {
+                    NativeRender.MaterialCache.NextFrame();
+                    tree.ForgetRefills();
+                    run();
+                }));
+            parts.Add((name, () =>
+            {
+                NativeRender.MaterialCache.NextFrame();
+                run();
+            }));
+            // as if every colour had moved (the time of day, the haze)
+            parts.Add((name + " (values moved)", () =>
+            {
+                NativeRender.MaterialCache.NextFrame();
+                NativeRender.MaterialCache.ForgetPushed(false);
+                run();
+            }));
+        }
+        var said = new List<string>();
+        foreach (var (name, run) in parts)
+        {
+            double b = bytesPerCall(run);
+            if (double.IsNaN(b) || b >= 1) said.Add($"{name} {(double.IsNaN(b) ? "?" : b.ToString("0"))}");
+        }
+        return said.Count > 0 ? string.Join(", ", said) : "nothing";
+    }
+
+    private static double bytesPerCall(Action run)
+    {
+        run();
+        foreach (int n in new[] { 10000, 1000, 100, 10 })
+        {
+            int gc = GC.CollectionCount(0);
+            long m0 = GC.GetTotalMemory(false);
+            for (int i = 0; i < n; i++) run();
+            long m1 = GC.GetTotalMemory(false);
+            if (GC.CollectionCount(0) == gc) return Math.Max(0, m1 - m0) / (double)n;
+        }
+        return double.NaN;
+    }
 }

@@ -20,10 +20,41 @@ namespace THREE
 
     public class Uniform
     {
-        public object value;
+        // A number is kept unboxed: shader clocks are set every frame, and boxing each one was garbage. Set them through `f`;
+        // `value` still takes and gives anything (a number read through it is boxed then).
+        private object obj;
+        private double num;
+        private bool isNum;
+
         public Uniform(object v) { value = v; }
 
-        public double f { get => Convert.ToDouble(value); set => this.value = value; }
+        public object value
+        {
+            get => isNum ? num : obj;
+            set
+            {
+                if (value is double d) f = d;
+                else
+                {
+                    obj = value;
+                    isNum = false;
+                }
+            }
+        }
+
+        /// <summary>true when the value is a number, read through <see cref="f"/> without boxing</summary>
+        public bool IsNumber => isNum;
+
+        public double f
+        {
+            get => isNum ? num : Convert.ToDouble(obj);
+            set
+            {
+                num = value;
+                isNum = true;
+                obj = null;
+            }
+        }
     }
 
     /// <summary>

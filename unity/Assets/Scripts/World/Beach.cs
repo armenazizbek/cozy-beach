@@ -682,7 +682,10 @@ public class Beach
     private readonly THREE.Vector3 rayPt = new THREE.Vector3();
 
     /// <summary>Marches a ray against the height field.</summary>
-    public THREE.Vector3 raycast(THREE.Vector3 origin, THREE.Vector3 dir, double maxDist = 140)
+    public THREE.Vector3 raycast(THREE.Vector3 origin, THREE.Vector3 dir, double maxDist = 140) => raycast(origin, dir, maxDist, null);
+
+    /// <summary>The same, written into `into` when one is given (no new vector), and a new one otherwise.</summary>
+    public THREE.Vector3 raycast(THREE.Vector3 origin, THREE.Vector3 dir, double maxDist, THREE.Vector3 into)
     {
         const double stepT = 0.2;
         var p = rayPt;
@@ -708,7 +711,7 @@ public class Beach
                 }
                 p.copy(dir).multiplyScalar(hi).add(origin);
                 p.y = heightAt(p.x, p.z);
-                return p.clone();
+                return into != null ? into.copy(p) : p.clone();
             }
             prevT = t;
         }

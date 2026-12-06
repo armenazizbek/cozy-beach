@@ -106,8 +106,8 @@ internal class Decals
     public void update(double dt, double strength)
     {
         clock += dt;
-        clockU.value = clock;
-        strengthU.value = strength;
+        clockU.f = clock;
+        strengthU.f = strength;
         if (unityMesh == null) return;
         MaterialKit.Push(mesh.material, MaterialKit.On.Instanced);
     }

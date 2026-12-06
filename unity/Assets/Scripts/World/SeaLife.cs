@@ -660,6 +660,9 @@ public class SeaLife
         }
     }
 
+    // scratch vectors for the splashes and wakes: the particle pools copy the numbers out of them
+    private readonly THREE.Vector3 fx1 = new THREE.Vector3(), fx2 = new THREE.Vector3();
+
     public void update(double dt, double t, double level, double px, double pz, Action<double> onSplash)
     {
         if (smokeHold != null)
@@ -763,7 +766,7 @@ public class SeaLife
                 rollWant = tau < BREACH_DIVE ? -0.75 * smoothstep(0, BREACH_DIVE, tau)
                     : tau < arcEnd ? ((tau - BREACH_DIVE) / BREACH_SECONDS - 0.5) * 1.5
                     : 0.75 * (1 - smoothstep(arcEnd, BREACH_TOTAL, tau));
-                var at = new THREE.Vector3(s.x - Math.Sin(s.heading) * 1.8, level, s.z - Math.Cos(s.heading) * 1.8);
+                var at = fx1.set(s.x - Math.Sin(s.heading) * 1.8, level, s.z - Math.Cos(s.heading) * 1.8);
                 double outAt = BREACH_DIVE + BREACH_OUT * BREACH_SECONDS, inAt = BREACH_DIVE + (1 - BREACH_OUT) * BREACH_SECONDS;
                 if (tauPrev < outAt && tau >= outAt)
                 {
@@ -776,7 +779,7 @@ public class SeaLife
                     onSplash(JS.Hypot(s.x - px, s.z - pz) * 0.5);
                 }
                 // spray drips off it while it is in the air
-                if (height > 0.2 && JS.Random() < dt * 14) splashes.burst(new THREE.Vector3(s.x, level + height, s.z), 4, 0.6, 0.5, 0.7, white);
+                if (height > 0.2 && JS.Random() < dt * 14) splashes.burst(fx2.set(s.x, level + height, s.z), 4, 0.6, 0.5, 0.7, white);
                 if (s.breach >= 1)
                 {
                     s.breach = 0;
@@ -801,8 +804,8 @@ public class SeaLife
             double amp = leaping ? 0.28 : 0.12;
             double w = t * (leaping ? 7 : 3.6) + s.phase;
             var bend = s.body.material.customUniforms;
-            bend["uWave"].value = w;
-            bend["uAmp"].value = amp;
+            bend["uWave"].f = w;
+            bend["uAmp"].f = amp;
             double tailOff = Math.Sin(w - 3.4) * amp;
             s.caudal.position.x = tailOff;
             s.caudal.rotation.y = Math.Cos(w - 3.4) * amp * 1.6;
@@ -816,17 +819,18 @@ public class SeaLife
                 double fz = -Math.Cos(s.heading);
                 double rx = Math.Cos(s.heading);
                 double rz = -Math.Sin(s.heading);
-                foreach (var side in new[] { -1, 1 })
+                // (kept vectors: emit copies the numbers, and this runs for every shark many times a second)
+                for (int side = -1; side <= 1; side += 2)
                 {
-                    var v = new THREE.Vector3(rx * side * 0.35, 0.05, rz * side * 0.35);
-                    wakeParticles.emit(new THREE.Vector3(s.x - fx * 2.2 + rx * side * 0.3, level + 0.04, s.z - fz * 2.2 + rz * side * 0.3), v, 1.4, white);
-                    wakeParticles.emit(new THREE.Vector3(s.x + fx * 2.3 + rx * side * 0.25, level + 0.05, s.z + fz * 2.3 + rz * side * 0.25), v.multiplyScalar(1.8), 0.8, white);
+                    var v = fx1.set(rx * side * 0.35, 0.05, rz * side * 0.35);
+                    wakeParticles.emit(fx2.set(s.x - fx * 2.2 + rx * side * 0.3, level + 0.04, s.z - fz * 2.2 + rz * side * 0.3), v, 1.4, white);
+                    wakeParticles.emit(fx2.set(s.x + fx * 2.3 + rx * side * 0.25, level + 0.05, s.z + fz * 2.3 + rz * side * 0.25), v.multiplyScalar(1.8), 0.8, white);
                 }
             }
         }
 
         // each fish wags, turns, drifts and bobs in the shader (Cozy/FishSchool); only the school itself moves here
-        schoolTime.value = t;
+        schoolTime.f = t;
         foreach (var sc in schools)
         {
             steer(sc, dt, t, 0.9);

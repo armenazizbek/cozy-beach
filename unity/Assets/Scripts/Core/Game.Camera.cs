@@ -58,6 +58,12 @@ public partial class Game
         }
     }
 
+    // (kept, not new each frame: the walk is worked out every frame)
+    /// <summary>the bench and the bucket at the end of the pier, which the player walks round</summary>
+    private static readonly (double x, double z, double r)[] PIER_SOLIDS = { (Pier.SEAT.x, Pier.SEAT.z + 0.05, 0.62), (Pier.BUCKET.x, Pier.BUCKET.z, 0.4) };
+    /// <summary>the parked cart's nose, middle and tail, along its length</summary>
+    private static readonly double[] CART_PARTS = { -1.1, 0.0, 1.1 };
+
     private void updateCamera(double dt)
     {
         if (hammock != null)
@@ -219,7 +225,7 @@ public partial class Game
                     p.x = Math.Min(Pier.X + half, Math.Max(Pier.X - half, p.x));
                     p.z = Math.Min(Pier.Z1 - 0.45, p.z);
                     // the bench and the bucket at the end
-                    foreach (var o in new (double x, double z, double r)[] { (Pier.SEAT.x, Pier.SEAT.z + 0.05, 0.62), (Pier.BUCKET.x, Pier.BUCKET.z, 0.4) })
+                    foreach (var o in PIER_SOLIDS)
                     {
                         double d = JS.Hypot(p.x - o.x, p.z - o.z);
                         if (d < o.r)
@@ -243,7 +249,7 @@ public partial class Game
             }
         }
         // the parked cart is long, so it blocks walking with a nose, a middle and a tail
-        foreach (var off in new[] { -1.1, 0.0, 1.1 })
+        foreach (var off in CART_PARTS)
         {
             double cx = cart.x - Math.Sin(cart.heading) * off;
             double cz = cart.z - Math.Cos(cart.heading) * off;

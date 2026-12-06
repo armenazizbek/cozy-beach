@@ -769,7 +769,7 @@ public class Scenery
             if (placed) MaterialKit.Push(m.mat);
         }
         // every crown sways in its shader by this clock (Cozy/PalmSway)
-        swayTime.value = t;
+        swayTime.f = t;
         if (placed && frondMatRef != null) MaterialKit.Push(frondMatRef);
         foreach (var p in palms)
         {

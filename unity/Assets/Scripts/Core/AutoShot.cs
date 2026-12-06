@@ -1010,15 +1010,18 @@ public class AutoShot : MonoBehaviour
             game.smokeTestLook(Math.PI / 2, -0.05);
             yield return Wait(2);
             yield return Measure("garbage: camp by day, standing", 20, 60);
+            Debug.Log("[AutoShot] garbage per call at camp (bytes): " + game.smokeTestAllocProbe());
             game.input.held.Add("KeyW");
             yield return Wait(1);
             yield return Measure("garbage: beach, walking", 20, 60);
+            Debug.Log("[AutoShot] garbage per call on the beach (bytes): " + game.smokeTestAllocProbe());
             game.input.held.Clear();
             game.smokeTestBoatAt(0, 150, 0);
             yield return Wait(2);
             game.input.held.Add("KeyW");
             yield return Wait(3);
             yield return Measure("garbage: boat at full speed", 20, 60);
+            Debug.Log("[AutoShot] garbage per call on the boat (bytes): " + game.smokeTestAllocProbe());
             game.input.held.Clear();
             Quit(0);
             yield break;

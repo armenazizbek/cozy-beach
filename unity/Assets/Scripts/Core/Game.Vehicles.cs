@@ -117,6 +117,9 @@ public partial class Game
         audio.ui();
     }
 
+    /// <summary>the points of the hull checked for water under them: along its keel and to either side</summary>
+    private static readonly (double al, double side)[] HULL_POINTS = { (0, 0), (2.3, 0), (-2.3, 0), (0, 0.9), (0, -0.9) };
+
     /// <summary>Keeps the boat afloat: it cannot move onto sand, and it slides along the coast instead of stopping dead.</summary>
     private Resolved resolveBoat(double nx, double nz)
     {
@@ -131,7 +134,7 @@ public partial class Game
         {
             if (Math.Abs(x) > seaHalfWidth(z) || z > SEA.z) return double.NegativeInfinity;
             double m = double.PositiveInfinity;
-            foreach (var pt in new (double al, double side)[] { (0, 0), (2.3, 0), (-2.3, 0), (0, 0.9), (0, -0.9) })
+            foreach (var pt in HULL_POINTS)
             {
                 double hx = x + fx * pt.al + rx * pt.side, hz = z + fz * pt.al + rz * pt.side;
                 // the pier is as solid to a hull as the sand is
@@ -162,9 +165,52 @@ public partial class Game
         return new Resolved { x = b.x, z = b.z, hit = true };
     }
 
-    private void updateBoating(double dt)
+    // what the keys say and where the boat or cart may go, made once and filled in each frame (not new every frame)
+    private readonly DriveInput drive = new DriveInput();
+    private Func<double, double, Resolved> boatDriven, cartDriven;
+
+    private DriveInput driveInput()
     {
         var k = input;
+        drive.throttle = (k.Held(Act.Forward) ? 1 : 0) - (k.Held(Act.Backward) ? 1 : 0);
+        drive.steer = (k.Held(Act.Left) ? 1 : 0) - (k.Held(Act.Right) ? 1 : 0);
+        drive.brake = k.Held(Act.Brake);
+        return drive;
+    }
+
+    /// <summary>The boat at the helm runs into the shore: a bump the player feels.</summary>
+    private Resolved boatDrivenInto(double x, double z)
+    {
+        var b = boat;
+        var r = resolveBoat(x, z);
+        if (r.hit && Math.Abs(b.speed) > 2.5)
+        {
+            audio.thud();
+            rumble("boat bump", Math.Min(0.4, 0.14 + Math.Abs(b.speed) * 0.02), 0.06, 0.16);
+        }
+        return r;
+    }
+
+    /// <summary>The cart runs into something; a sandcastle in the way bursts apart instead of stopping it (unless it is barely moving).</summary>
+    private Resolved cartDrivenInto(double x, double z)
+    {
+        var c = cart;
+        if (Math.Abs(c.speed) > 0.8)
+        {
+            var smashed = castles.smashAt(x, z, 0.95 + 1.1 * 0.6, c.heading, c.speed);
+            if (smashed != null) foreach (var k2 in smashed) onCartSmash(k2, c.speed);
+        }
+        var r = resolveCart(x, z, 1.1);
+        if (r.hit && Math.Abs(c.speed) > 2)
+        {
+            audio.thud();
+            rumble("cart bump", Math.Min(0.4, 0.14 + Math.Abs(c.speed) * 0.02), 0.06, 0.16);
+        }
+        return r;
+    }
+
+    private void updateBoating(double dt)
+    {
         var b = boat;
         if (cursorSteer)
         {
@@ -174,23 +220,9 @@ public partial class Game
         b.update(
             dt,
             time,
-            new DriveInput
-            {
-                throttle = (k.Held(Act.Forward) ? 1 : 0) - (k.Held(Act.Backward) ? 1 : 0),
-                steer = (k.Held(Act.Left) ? 1 : 0) - (k.Held(Act.Right) ? 1 : 0),
-                brake = k.Held(Act.Brake),
-            },
+            driveInput(),
             ocean.heightAt(b.x, b.z),
-            (x, z) =>
-            {
-                var r = resolveBoat(x, z);
-                if (r.hit && Math.Abs(b.speed) > 2.5)
-                {
-                    audio.thud();
-                    rumble("boat bump", Math.Min(0.4, 0.14 + Math.Abs(b.speed) * 0.02), 0.06, 0.16);
-                }
-                return r;
-            }
+            boatDriven ??= boatDrivenInto
         );
         var p = player;
         p.x = b.x;
@@ -209,6 +241,8 @@ public partial class Game
         }
         audio.setEngine(true, sp, true);
     }
+
+    private readonly THREE.Vector3 deckEye = new THREE.Vector3(), deckFloor = new THREE.Vector3();
 
     /// <summary>Standing on the boat's deck: free to look around and use weapons while it floats along.</summary>
     private void updateDeck(double dt)
@@ -239,8 +273,8 @@ public partial class Game
         deck.x = Math.Min(0.62, Math.Max(-0.62, deck.x));
         deck.z = Math.Min(1.75, Math.Max(-0.2, deck.z));
         b.group.updateWorldMatrix(true, false);
-        var eye = b.group.localToWorld(new THREE.Vector3(deck.x, 1.95, deck.z));
-        var floor = b.group.localToWorld(new THREE.Vector3(deck.x, 0.46, deck.z));
+        var eye = b.group.localToWorld(deckEye.set(deck.x, 1.95, deck.z));
+        var floor = b.group.localToWorld(deckFloor.set(deck.x, 0.46, deck.z));
         p.x = floor.x;
         p.z = floor.z;
         camera.position.copy(eye);
@@ -316,7 +350,6 @@ public partial class Game
             updateBoating(dt);
             return;
         }
-        var k = input;
         var c = cart;
         // with the cursor free, holding it near a screen edge glances left or right
         if (!locked)
@@ -326,28 +359,8 @@ public partial class Game
         }
         c.update(
             dt,
-            new DriveInput
-            {
-                throttle = (k.Held(Act.Forward) ? 1 : 0) - (k.Held(Act.Backward) ? 1 : 0),
-                steer = (k.Held(Act.Left) ? 1 : 0) - (k.Held(Act.Right) ? 1 : 0),
-                brake = k.Held(Act.Brake),
-            },
-            (x, z) =>
-            {
-                // a sandcastle in the way bursts apart instead of stopping the cart (unless it is barely moving)
-                if (Math.Abs(c.speed) > 0.8)
-                {
-                    var smashed = castles.smashAt(x, z, 0.95 + 1.1 * 0.6, c.heading, c.speed);
-                    if (smashed != null) foreach (var k2 in smashed) onCartSmash(k2, c.speed);
-                }
-                var r = resolveCart(x, z, 1.1);
-                if (r.hit && Math.Abs(c.speed) > 2)
-                {
-                    audio.thud();
-                    rumble("cart bump", Math.Min(0.4, 0.14 + Math.Abs(c.speed) * 0.02), 0.06, 0.16);
-                }
-                return r;
-            }
+            driveInput(),
+            cartDriven ??= cartDrivenInto
         );
 
         var p = player;

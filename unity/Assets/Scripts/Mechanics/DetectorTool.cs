@@ -255,7 +255,7 @@ public class DetectorTool
     private readonly List<UnityEngine.Vector2> wavePts = new List<UnityEngine.Vector2>();
     private UnityEngine.Color waveColor;
     private float waveW = 1, waveH = 1;
-    private string labelText;
+    private string labelText, labelLang;
     private string waveColorText;
     private double lastWaveT = double.NegativeInfinity;
 
@@ -323,10 +323,11 @@ public class DetectorTool
             : Loc.T("detector.none", "NO SIGNAL");
         // the label only changes with the signal: the canvas (screen, grid and label) is redrawn only then, so it is
         // uploaded only then too
-        string labelKey = Loc.Current + "|" + label;
-        if (labelText != labelKey)
+        // (compared as they are, not joined into a new text each frame)
+        if (labelText != label || labelLang != Loc.Current)
         {
-            labelText = labelKey;
+            labelText = label;
+            labelLang = Loc.Current;
             ctx.clearRect(0, 0, w, h);
             ctx.drawImage(waveBg, 0, 0);
             ctx.fillStyle = "rgba(160,255,200,0.7)";

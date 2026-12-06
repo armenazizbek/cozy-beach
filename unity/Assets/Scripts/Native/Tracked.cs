@@ -70,6 +70,12 @@ public sealed class Tracked
         return unchecked(h * 31 + o.children.Count);
     }
 
+    /// <summary>For the -autoshot-garbage test: every drawn geometry is filled again at the next Sync, as when it moved.</summary>
+    internal void ForgetRefills()
+    {
+        for (int i = 0; i < refills.Count; i++) refills[i] = (refills[i].o, refills[i].mesh, int.MinValue);
+    }
+
     /// <summary>Every part of a tree, its root first.</summary>
     public static List<THREE.Object3D> Subtree(THREE.Object3D o)
     {

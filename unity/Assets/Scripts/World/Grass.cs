@@ -214,7 +214,7 @@ public class Grass
 
     public void update(double t)
     {
-        uTime.value = t;
+        uTime.f = t;
         if (drawn != null) MaterialKit.Push(mat, MaterialKit.On.Instanced);
     }
 }
