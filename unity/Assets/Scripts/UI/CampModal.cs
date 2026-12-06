@@ -369,11 +369,50 @@ public class CampModal
         }
     }
 
-    /// <summary>The aquarium: every kind of sea creature there is to catch alive, with the ones already in the tank ticked.</summary>
+    /// <summary>The aquarium: the shop for the tank itself, and every kind of sea creature there is to catch alive, with the ones already in the tank ticked.</summary>
     private void renderAquarium()
     {
         var have = this.state.aquarium;
         this.body.Add(this.p(Loc.F("camp.aq.intro", have.Count, Catches.ALL.Length)));
+        // ---- the shop for the tank (unity/AQUARIUM_DECOR_PLAN.md 3 C), laid out like the Sandcastles page: a piece,
+        // its picture, and a Buy button; a bought piece says it is in the tank, and the floor pieces wait for the sand bed
+        var d = this.state.data;
+        var shop = new UiNode("div");
+        shop.ClassName = "section";
+        var sh = new UiNode("h3");
+        sh.Text = Loc.T("camp.aq.decor_title");
+        shop.Add(sh, this.p(Loc.T("camp.aq.decor_intro"), "faint"));
+        foreach (var x in TANK_DECOR)
+        {
+            bool owned = this.state.hasTankDecor(x.id);
+            var c = new UiNode("div");
+            c.ClassName = $"ucell {(owned ? "owned" : "")}";
+            var name = new UiNode("b");
+            name.Text = Loc.TankDecorName(x.id, x.name);
+            c.Add(name, this.p(Loc.TankDecorBlurb(x.id, x.blurb), "faint"));
+            if (owned) c.Add(this.p(Loc.T("camp.aq.in_place"), "tag"));
+            else if (x.needsSand && !this.state.hasTankDecor("sand")) c.Add(this.p(Loc.T("camp.aq.needs_sand"), "tag"));
+            else
+            {
+                string id = x.id;
+                double cost = x.cost;
+                c.Add(this.btn(Loc.F("shop.buy", cost), () =>
+                {
+                    if (this.state.buyTankDecor(id))
+                    {
+                        this.audio.discover();
+                        this.hooks.toast(Loc.F("camp.aq.decor_bought", Loc.TankDecorName(id)));
+                    }
+                    else
+                    {
+                        this.audio.error();
+                        this.hooks.toast(Loc.F("shop.need_coins", cost));
+                    }
+                }, "small", d.coins < cost));
+            }
+            shop.Add(this.pictured(c, "tank_" + x.id));
+        }
+        this.body.Add(shop);
         void section(string title, string how, SeaSpecies[] list)
         {
             var h = new UiNode("h3");

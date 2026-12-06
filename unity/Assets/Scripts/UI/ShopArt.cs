@@ -341,6 +341,79 @@ public static class ShopArt
             "<path d='M3 52H13' stroke='#7a5538' stroke-width='3.4' stroke-linecap='round'/>" +
             "<circle cx='12.1' cy='36.8' r='1.3' fill='#e8604a'/><circle cx='16.2' cy='29.1' r='1.3' fill='#e8604a'/><circle cx='20.4' cy='23.0' r='1.3' fill='#e8604a'/><circle cx='24.5' cy='18.5' r='1.3' fill='#e8604a'/><circle cx='28.6' cy='15.5' r='1.3' fill='#e8604a'/><circle cx='32.8' cy='14.1' r='1.3' fill='#e8604a'/><circle cx='36.9' cy='14.3' r='1.3' fill='#e8604a'/>",
 
+        // ---------------------------------------------------------------- the aquarium tank (unity/AQUARIUM_DECOR_PLAN.md 3 C)
+        ["tank_sand"] =
+            "<rect x='6' y='42' width='52' height='12' rx='2' fill='#e9d3a6' stroke='#c9b183' stroke-width='1.4'/>" +
+            "<path d='M10 42C18 30 46 30 54 42Z' fill='#dcc290' stroke='#c9b183' stroke-width='1.4' stroke-linejoin='round'/>" +
+            "<g stroke='#8d8479' stroke-width='0.9'><circle cx='16' cy='48' r='2' fill='#b8aa96'/><circle cx='30' cy='50' r='1.6' fill='#8d8479'/>" +
+            "<circle cx='44' cy='47.5' r='2.2' fill='#d8cbb4'/><circle cx='52' cy='50.5' r='1.4' fill='#b8aa96'/><circle cx='23' cy='46.5' r='1.3' fill='#8d8479'/></g>",
+        ["tank_backdrop"] =
+            "<rect x='10' y='8' width='44' height='48' rx='2' fill='#0e4f6e' stroke='#23292e' stroke-width='2'/>" +
+            "<rect x='13' y='27' width='38' height='13' fill='#2a7ea0'/>" +
+            "<rect x='13' y='13' width='38' height='14' fill='#58b9d6'/>" +
+            "<path d='M13 40H51' stroke='#0e4f6e' stroke-width='1.2' opacity='0.6'/>",
+        ["tank_pump"] =
+            "<rect x='16' y='36' width='22' height='16' rx='2' fill='#23292e' stroke='#111417' stroke-width='1.4'/>" +
+            "<rect x='19' y='39' width='16' height='3.4' rx='1' fill='#3a4048'/>" +
+            "<rect x='24' y='29' width='6' height='8' rx='1' fill='#c9a25a' stroke='#8a6a2a' stroke-width='0.9'/>" +
+            "<path d='M27 29C27 21 38 22 39 14' fill='none' stroke='#23292e' stroke-width='2.4' stroke-linecap='round'/>" +
+            "<g fill='#eafcff' stroke='#9adfee' stroke-width='1'><circle cx='45' cy='11' r='3'/><circle cx='52' cy='19' r='2.2'/><circle cx='46' cy='25' r='1.6'/><circle cx='53' cy='32' r='1.2'/></g>",
+        ["tank_tallgrass"] =
+            "<rect x='6' y='54' width='52' height='6' rx='2' fill='#e9d3a6'/>" +
+            "<g fill='none' stroke-linecap='round'>" +
+            "<path d='M14 56C12 42 14 26 20 12' stroke='#6cc46a' stroke-width='3.4'/>" +
+            "<path d='M24 56C24 40 22 28 28 16' stroke='#4fb59a' stroke-width='3'/>" +
+            "<path d='M34 56C36 42 34 26 30 10' stroke='#6cc46a' stroke-width='3.4'/>" +
+            "<path d='M44 56C46 44 44 30 50 18' stroke='#4fb59a' stroke-width='3'/>" +
+            "<path d='M52 56C52 46 54 36 50 26' stroke='#a4d65e' stroke-width='2.6'/></g>",
+        ["tank_carpet"] =
+            "<rect x='6' y='50' width='52' height='8' rx='2' fill='#e9d3a6'/>" +
+            "<g fill='none' stroke='#a4d65e' stroke-width='2.6' stroke-linecap='round'>" +
+            "<path d='M12 52C11 46 13 42 15 40'/><path d='M17 52C17 45 15 42 16 39'/><path d='M22 52C23 46 21 43 22 40'/>" +
+            "<path d='M40 52C39 46 41 42 43 40'/><path d='M45 52C45 45 43 42 44 39'/></g>" +
+            "<circle cx='30' cy='49' r='4' fill='#3f8f43'/><circle cx='36' cy='51' r='2.6' fill='#3f8f43'/><circle cx='52' cy='50' r='3.4' fill='#3f8f43'/>",
+        ["tank_rocks"] =
+            "<rect x='6' y='52' width='52' height='6' rx='2' fill='#e9d3a6'/>" +
+            "<g stroke='#454c50' stroke-width='1.6' stroke-linejoin='round'>" +
+            "<path d='M14 52L8 42L16 32L28 34L30 46L24 52Z' fill='#737b80'/>" +
+            "<path d='M30 52L28 38L38 30L50 34L54 46L46 52Z' fill='#565e63'/>" +
+            "<path d='M38 30L44 22L54 26L50 34Z' fill='#737b80'/></g>",
+        ["tank_driftwood"] =
+            "<path d='M8 52L50 20' stroke='#8a6a4c' stroke-width='7' stroke-linecap='round'/>" +
+            "<path d='M30 36L40 22' stroke='#8a6a4c' stroke-width='4' stroke-linecap='round'/>" +
+            "<path d='M14 48L10 38' stroke='#8a6a4c' stroke-width='3.6' stroke-linecap='round'/>" +
+            "<path d='M13 49L46 24' stroke='#6e5238' stroke-width='1.4' opacity='0.6'/>",
+        ["tank_coral"] =
+            "<g fill='none' stroke='#f07c8c' stroke-width='3.4' stroke-linecap='round'>" +
+            "<path d='M20 54V38'/><path d='M20 42L13 33'/><path d='M20 40L28 31'/><path d='M13 33V25'/><path d='M28 31V23'/></g>" +
+            "<circle cx='13' cy='23' r='2.4' fill='#f07c8c'/><circle cx='28' cy='21' r='2.4' fill='#f07c8c'/>" +
+            "<path d='M38 52L36 42L45 35L56 39L56 50L47 54Z' fill='#f2a45a' stroke='#c77f3a' stroke-width='1.6' stroke-linejoin='round'/>" +
+            "<path d='M41 44L50 41M41 48L52 45' stroke='#c77f3a' stroke-width='1.2'/>",
+        ["tank_shells"] =
+            "<path d='M10 52C12 40 22 29 38 24L45 31C34 37 26 45 22 53Z' fill='#f4e6d4' stroke='#c9b8a0' stroke-width='1.6' stroke-linejoin='round'/>" +
+            "<path d='M17 47C23 39 30 33 38 29' fill='none' stroke='#c9b8a0' stroke-width='1.2'/>" +
+            "<path d='M38 54A11 9 0 0 1 60 54Z' fill='#f0c0b0' stroke='#c99182' stroke-width='1.6' stroke-linejoin='round'/>" +
+            "<path d='M44 54L47 46M49 54L49 45M54 54L51 46' stroke='#c99182' stroke-width='1.1'/>",
+        ["tank_helmet"] =
+            "<rect x='28.5' y='10' width='7' height='7' rx='1.2' fill='#c9a25a' stroke='#8a6a2a' stroke-width='1.1'/>" +
+            "<circle cx='32' cy='34' r='17' fill='#c9a25a' stroke='#8a6a2a' stroke-width='1.8'/>" +
+            "<circle cx='32' cy='34' r='7.5' fill='#23292e' stroke='#c9a25a' stroke-width='2'/>" +
+            "<g fill='#8a6a2a'><circle cx='32' cy='23.5' r='1.5'/><circle cx='41.5' cy='28.7' r='1.5'/><circle cx='41.5' cy='39.3' r='1.5'/>" +
+            "<circle cx='32' cy='44.5' r='1.5'/><circle cx='22.5' cy='39.3' r='1.5'/><circle cx='22.5' cy='28.7' r='1.5'/></g>" +
+            "<path d='M8 50C18 46 46 46 56 50L56 58H8Z' fill='#e9d3a6'/>",
+        ["tank_chest"] =
+            "<rect x='12' y='34' width='40' height='18' rx='1.5' fill='#7a5433' stroke='#4a3020' stroke-width='1.6'/>" +
+            "<path d='M12 34Q32 22 52 34Z' fill='#8a6a4c' stroke='#4a3020' stroke-width='1.6' stroke-linejoin='round'/>" +
+            "<g fill='#c9a25a' stroke='#8a6a2a' stroke-width='0.8'><rect x='18' y='28.5' width='5' height='23.5'/><rect x='41' y='28.5' width='5' height='23.5'/></g>" +
+            "<rect x='29' y='36' width='6' height='7' rx='1' fill='#c9a25a' stroke='#8a6a2a' stroke-width='0.9'/>",
+        ["tank_wreck"] =
+            "<path d='M6 52H58' stroke='#e9d3a6' stroke-width='7' stroke-linecap='round'/>" +
+            "<path d='M8 40L52 32L56 36C54 46 44 52 30 52C18 52 10 48 8 44Z' fill='#8a6a4c' stroke='#5f4630' stroke-width='1.6' stroke-linejoin='round'/>" +
+            "<path d='M13 40L49 34' stroke='#6e5238' stroke-width='1.4'/>" +
+            "<path d='M30 36L26 14' stroke='#8a6a4c' stroke-width='3.4' stroke-linecap='round'/>" +
+            "<path d='M26 14L31 17' stroke='#5f4630' stroke-width='2' stroke-linecap='round'/>" +
+            "<rect x='38' y='27' width='9' height='6' rx='1' fill='#5f4630'/>",
+
         // ---------------------------------------------------------------- the Marigold's gold
         ["gold_cart"] = cart("#e8b93a", "#efe3c4", "#d8a830") +
             "<path d='M50 34L51 36.4L53.4 37.4L51 38.4L50 40.8L49 38.4L46.6 37.4L49 36.4Z' fill='#fff6c8'/>",

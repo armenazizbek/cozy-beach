@@ -252,6 +252,8 @@ public static class Loc
     public static string LuxuryDesc(string id, string fb = null) => T("luxury." + id + ".desc", fb);
     public static string DecorName(string id, string fb = null) => T("decor." + id + ".name", fb);
     public static string DecorBlurb(string id, string fb = null) => T("decor." + id + ".blurb", fb);
+    public static string TankDecorName(string id, string fb = null) => T("tank." + id + ".name", fb);
+    public static string TankDecorBlurb(string id, string fb = null) => T("tank." + id + ".blurb", fb);
     public static string SignText(int idx, string fb = null) => T("sign." + idx, fb);
     public static string TierLabel(string key, string fb = null) => T("tier." + key + ".label", fb);
     public static string TierName(string key, int idx, string fb = null) => T("tier." + key + ".name." + idx, fb);
