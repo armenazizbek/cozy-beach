@@ -51,6 +51,25 @@ public static class Glyphs
     /// <summary>Explicit keycap markup for localized hints, e.g. "[[Click]] Копать" or "[[W / S]] Газ".</summary>
     private static readonly Regex EXPLICIT_KEY = new Regex(@"\[\[([^\]]+)\]\]");
 
+    /// <summary>
+    /// The same words with the keycap markup taken out, for text that is shown as plain words (a toast): "[[E]]" becomes
+    /// "E", and the mouse buttons their own name in the player's language ("[[Right-click]]" becomes "Right-click", "ПКМ").
+    /// </summary>
+    public static string Plain(string text)
+    {
+        if (string.IsNullOrEmpty(text) || !text.Contains("[[")) return text;
+        return EXPLICIT_KEY.Replace(text, m => string.Join(" / ", m.Groups[1].Value.Split(new[] { " / " }, System.StringSplitOptions.None).Select(k =>
+        {
+            string n = k.Trim();
+            switch (n.ToLowerInvariant())
+            {
+                case "click": return Loc.T("key.click", n);
+                case "right-click": return Loc.T("key.right_click", n);
+                default: return n;
+            }
+        })));
+    }
+
     /// <summary><see cref="fill"/> for a native element.</summary>
     public static void Fill(UiNode target, string text, bool onPad)
     {

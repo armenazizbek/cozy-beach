@@ -532,7 +532,7 @@ public static class Journal
             group = "Camp",
             icon = "🐚",
             title = "A Proper Tank",
-            text = "Sand banked up at the back, a painted sea on the glass, green plants, grey rocks and bubbles rising from a stone in the corner. The tank at camp does not look like a tank any more; it looks like somewhere the sea creatures live.",
+            text = "The first piece for the tank at camp. It is only a start and the glass still looks a little bare, but it already looks less like a box of water and more like somewhere a sea creature could live.",
         },
         new JournalPage
         {

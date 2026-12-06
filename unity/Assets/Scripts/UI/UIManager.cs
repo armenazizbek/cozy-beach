@@ -1905,8 +1905,10 @@ public class UIManager
 
     public void toast(string msg)
     {
-        // the words as the page took them (entities decoded; text with markup never comes here)
-        var t = new UiNode("div", "toast", Loc.IsEnglish ? padText(msg) : msg);
+        // the words as the page took them (entities decoded). Keycap markup ("[[E]]", as in the sandcastle notes and the
+        // mould's toast) is for the hint bar: here it is written out as plain words, and the key in it is already the right
+        // one for the controller or the keyboard, so the English text is not converted again
+        var t = new UiNode("div", "toast", msg != null && msg.Contains("[[") ? Glyphs.Plain(msg) : Loc.IsEnglish ? padText(msg) : msg);
         this.toasts.Add(t);
         GameTimers.NextFrame(_ => t.AddClass("in"));
         GameTimers.After(3200, () =>

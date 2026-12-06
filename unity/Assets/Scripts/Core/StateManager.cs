@@ -275,7 +275,7 @@ public class StateManager
     {
         new TankDecorDef { id = "sand", name = "Sand Bed", cost = 40, blurb = "A bed of pale sand, banked up at the back, with pebbles scattered over it." },
         new TankDecorDef { id = "backdrop", name = "Ocean Backdrop", cost = 60, blurb = "A painted sea on the back and end glass: deep blue at the sand, light toward the top." },
-        new TankDecorDef { id = "pump", name = "Air Pump", cost = 150, blurb = "A small pump on the cabinet top sends a thin air line down to a stone, and bubbles rise from it all evening." },
+        new TankDecorDef { id = "pump", name = "Air Pump", cost = 150, needsSand = true, blurb = "A small pump on the cabinet top sends a thin air line down to a stone, and bubbles rise from it all evening." },
         new TankDecorDef { id = "tallgrass", name = "Tall Water Plants", cost = 120, needsSand = true, blurb = "Five tall ribbon plants swaying along the back glass and in the corners." },
         new TankDecorDef { id = "carpet", name = "Carpet Plants & Moss", cost = 80, needsSand = true, blurb = "Low green tufts along the front and three moss balls for the animals to potter around." },
         new TankDecorDef { id = "rocks", name = "Rock Pile", cost = 100, needsSand = true, blurb = "A pile of grey stones at the back right, the sort of corner an octopus likes." },
