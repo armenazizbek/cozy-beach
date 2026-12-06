@@ -1756,6 +1756,53 @@ public class AutoShot : MonoBehaviour
             yield return Shot("32-castle-card.png");
         }
 
+        // -autoshot-wishes: a castle wish through the post (Mo's thank-you, his wish, the castle, his thanks and the shell mould),
+        // then a Sandcastle Sunday (the morning toast, the judge at noon, the letter and its prize), then the mould shop
+        if (Array.IndexOf(args, "-autoshot-wishes") >= 0)
+        {
+            Debug.Log("[AutoShot] wishes setup: " + game.smokeTestWishes("setup", -8, 8));
+            yield return Wait(1.5f);
+            Debug.Log("[AutoShot] wishes queued: " + game.smokeTestWishes("wish-queued", -8, 8));
+            yield return Wait(1.5f);
+            Debug.Log("[AutoShot] wishes arrived: " + game.smokeTestWishes("wish-arrived", -8, 8));
+            Debug.Log("[AutoShot] wishes build: " + game.smokeTestWishes("build", -8, 8));
+            yield return Wait(2.5f);
+            Debug.Log("[AutoShot] wishes met: " + game.smokeTestWishes("wish-met", -8, 8));
+            yield return Shot("33-wish-met.png");
+            yield return Wait(1.5f);
+            Debug.Log("[AutoShot] wishes thanks: " + game.smokeTestWishes("thanks", -8, 8));
+            yield return Shot("33-wish-thanks.png");
+            Debug.Log("[AutoShot] wishes " + game.smokeTestWishes("noon", -8, 8));
+            yield return Wait(1.5f);
+            Debug.Log("[AutoShot] wishes judged: " + game.smokeTestWishes("judged", -8, 8));
+            yield return Shot("33-sunday-judged.png");
+            yield return Wait(1.5f);
+            Debug.Log("[AutoShot] wishes sunday letter: " + game.smokeTestWishes("sunday-letter", -8, 8));
+            game.smokeTestMail(0);
+            yield return Wait(1.2f);
+            yield return Shot("33-mail-sunday.png");
+            game.smokeTestMail(1);
+            yield return Wait(0.8f);
+            yield return Shot("33-mail-thanks.png");
+            game.smokeTestMail(1);
+            yield return Wait(0.8f);
+            yield return Shot("33-mail-wish.png");
+            game.smokeTestMail(-1);
+            yield return Wait(0.5f);
+            Debug.Log("[AutoShot] wishes again: " + game.smokeTestWishes("again", -8, 8));
+            yield return Wait(1.5f);
+            Debug.Log("[AutoShot] wishes empty Sunday: " + game.smokeTestWishes("empty", -8, 8));
+            Debug.Log("[AutoShot] wishes " + game.smokeTestWishes("shop", -8, 8));
+            yield return Wait(1.5f);
+            for (int i = 2; i <= 4; i++)
+            {
+                game.smokeTestCampScroll(i * 520);
+                yield return Wait(0.8f);
+                yield return Shot($"33-shop-moulds-{i}.png");
+            }
+            game.smokeTestClose("camp:upgrades");
+        }
+
         // -autoshot-newgame: New Game from the pause menu must play the opening, as New Game on the title screen does
         if (Array.IndexOf(args, "-autoshot-newgame") >= 0)
         {

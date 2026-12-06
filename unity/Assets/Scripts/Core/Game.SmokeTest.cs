@@ -774,6 +774,108 @@ public partial class Game
         return "?";
     }
 
+    private double wishTestCoins;
+
+    /// <summary>
+    /// For the -autoshot-wishes test: a castle wish and a Sandcastle Sunday followed all the way through the post. The test
+    /// waits in real time between steps; here each step reads what happened and cuts the post's wait short for the next.
+    /// </summary>
+    internal string smokeTestWishes(string step, double x, double z)
+    {
+        var d = state.data;
+        d.pendingLetters ??= new List<PendingLetter>();
+        d.letters ??= new List<string>();
+        PendingLetter pending(string id) => d.pendingLetters.FirstOrDefault(p => p.id == id);
+        string hurry(string id, double lo, double hi)
+        {
+            var p = pending(id);
+            if (p == null) return $"{id} NOT in the post";
+            bool ok = p.inSeconds >= lo - 1 && p.inSeconds <= hi;
+            string line = $"{id} due in {p.inSeconds:0} s ({(ok ? "ok" : "OUT OF RANGE")} {lo:0}-{hi:0})";
+            p.inSeconds = 0.3;
+            return line;
+        }
+        string wishState(string id) => d.castleWishes.TryGetValue(id, out var st) ? st.ToString() : "-";
+        switch (step)
+        {
+            case "setup":
+            {
+                foreach (var k in castles.castles.ToList()) castles.remove(k);
+                d.ownsBucket = true;
+                migrateMoulds();
+                d.castleWishes.Clear();
+                d.sundays.Clear();
+                d.ribbons = new int[3];
+                d.day = 7;
+                d.sundayTold = 0;
+                d.sundayLast = 0;
+                d.letters.Clear();
+                d.pendingLetters.Clear();
+                d.unreadLetters?.Clear();
+                smokeHour = 0.15;
+                smokeTestStandAt(x + 2.2, z + 5.2, Math.Atan2(-(-2.2), -(-5.2)), -0.3);
+                // Mo's thank-you for the boat comes first, as in play
+                state.queueLetter("q_boat", 0.3);
+                return $"day {d.day} (Sunday {isSunday}), morning; moulds {string.Join(",", d.moulds ?? new List<string>())}; q_boat in the post";
+            }
+            case "wish-queued":
+                return $"Sunday told {d.sundayTold == d.day}; q_boat arrived {d.letters.Contains("q_boat")}; " + hurry("wish_mo", 180, 300);
+            case "wish-arrived":
+                return $"wish_mo arrived {d.letters.Contains("wish_mo")}, state {wishState("wish_mo")} (1 = asked), page castle_wish {d.pages.Contains("castle_wish")}";
+            case "build":
+            {
+                var c = castles.addDemo(x, z, true);
+                var s = CastleScore.Of(castles, c);
+                return $"{CastleScore.Name(c, s)}: water {s.water}, ribbon {CastleScore.RIBBONS[s.ribbon]}, total {s.total}";
+            }
+            case "wish-met":
+                wishTestCoins = d.coins;
+                return $"wish_mo state {wishState("wish_mo")} (2 = built); " + hurry(CastleWishes.ThanksId("wish_mo"), 30, 60);
+            case "thanks":
+            {
+                double got = d.coins - wishTestCoins;
+                cardCastle = castles.castles.FirstOrDefault(k => !k.smashed);
+                return $"thanks arrived {d.letters.Contains(CastleWishes.ThanksId("wish_mo"))}; coins +{got:0} (expected +{CastleWishes.BY_ID["wish_mo"].coins}); " +
+                    $"shell mould {state.hasMould("shell")}; card says {castleCard()?.wishes.FirstOrDefault(w => w.id == "wish_mo")?.done}";
+            }
+            case "noon":
+                smokeHour = 0.4;
+                return "clock to noon";
+            case "judged":
+            {
+                var r = d.sundays.LastOrDefault();
+                wishTestCoins = d.coins;
+                if (r == null) return $"NOT judged (sundayLast {d.sundayLast})";
+                return $"judged day {r.day}: {r.name}, ribbon {CastleScore.RIBBONS[r.ribbon]}, total {r.total}, prize {r.coins}; ribbons [{string.Join(",", d.ribbons)}]; " +
+                    hurry("sunday:" + d.day, 239, 240);
+            }
+            case "sunday-letter":
+            {
+                var r = d.sundays.LastOrDefault();
+                double got = d.coins - wishTestCoins;
+                var l = r != null ? letterFor("sunday:" + r.day) : null;
+                return $"letter arrived {r != null && d.letters.Contains("sunday:" + r.day)}; coins +{got:0} (expected +{r?.coins}); " +
+                    $"page castle_sunday {d.pages.Contains("castle_sunday")}; CASTLE_SUNDAY {achievements.has("CASTLE_SUNDAY")}; " +
+                    $"letter: {l?.from} / {l?.text}";
+            }
+            case "again":
+            {
+                // the same Sunday is judged once; a later Sunday with nothing standing has no letter
+                int before = d.sundays.Count;
+                foreach (var k in castles.castles.ToList()) castles.remove(k);
+                d.day = 14;
+                return $"Sundays judged {before}";
+            }
+            case "empty":
+                return $"day {d.day}: judged {d.sundayLast == d.day}, results {d.sundays.Count}, letter queued {pending("sunday:" + d.day) != null}";
+            case "shop":
+                smokeHour = null;
+                openCamp("upgrades", false);
+                return "shop open";
+        }
+        return "?";
+    }
+
     internal string smokeTestCartOnHole(double x, double z)
     {
         cart.x = x;
