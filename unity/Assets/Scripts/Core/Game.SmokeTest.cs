@@ -760,6 +760,32 @@ public partial class Game
                 return $"crab's castle: {tenant}, moved in {ecology.crabHomed}; gull perch {(birds.perch != null ? $"{birds.perch.y:0.00} m up" : "none")}; " +
                     $"dog by the castle {dogAtCastle}, {JS.Hypot(dog.x - x, dog.z - z):0.0} m from it ({dog.state})";
             }
+            case "dogrun":
+            {
+                // the dog sent home across the castle: it should go round it, not into it
+                closeCamp();
+                dogAtCastle = false;
+                dogRunHome = dog.homeSpot;
+                dog.x = x - 0.4;
+                dog.z = z + 6.5;
+                dog.comeTo(x + 0.3, z - 6.5, 0);
+                dogRunMin = double.MaxValue;
+                smokeTestStandAt(x + 9, z, Math.PI / 2, -0.25);
+                return $"dog at {dog.x:0.0},{dog.z:0.0} sent to {x + 0.3:0.0},{z - 6.5:0.0}";
+            }
+            case "dogat":
+                dogRunMin = Math.Min(dogRunMin, JS.Hypot(dog.x - x, dog.z - z));
+                return "";
+            case "dogdone":
+            {
+                var c = castles.nearest(x, z, 3);
+                double moat = c != null && c.moat != 0 ? c.moatR : 0;
+                double left = JS.Hypot(dog.x - (x + 0.3), dog.z - (z - 6.5));
+                string line = $"closest to the castle's middle {dogRunMin:0.00} m (moat {moat:0.00} m), {left:0.00} m short of the spot, state {dog.state}" +
+                    (dogRunMin > moat && left < 0.8 ? " - went ROUND" : " - STUCK or THROUGH");
+                dog.comeTo(dogRunHome.x, dogRunHome.z, dogRunHome.heading);
+                return line;
+            }
             case "card":
             {
                 var c = castles.nearest(x, z, 1);
@@ -775,6 +801,8 @@ public partial class Game
     }
 
     private double wishTestCoins;
+    private double dogRunMin;
+    private (double x, double z, double heading) dogRunHome;
 
     /// <summary>
     /// For the -autoshot-wishes test: a castle wish and a Sandcastle Sunday followed all the way through the post. The test

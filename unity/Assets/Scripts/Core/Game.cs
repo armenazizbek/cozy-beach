@@ -719,6 +719,7 @@ public partial class Game
                 var r = resolveCart(x, z, 0.35, discEdgeZ(x) - 0.55);
                 return (r.x, r.z);
             },
+            detour = dogDetour,
             bark = d => audio.bark(d),
             dust = p => dig.particles.burst(p, 7, 0.9, 1.3, 0.55, dogDustColor),
             print = (x, z, yaw, left) => tracks.paw(x, z, yaw, left),

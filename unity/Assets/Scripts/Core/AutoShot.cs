@@ -567,7 +567,7 @@ public class AutoShot : MonoBehaviour
                 ("close", 2.6, 0, -0.36, 3f),
                 ("face", 1.6, 0, -0.5, 1.5f),
             };
-            foreach (double hour in new[] { 0.06, 0.28 })
+            foreach (double hour in new[] { 0.06, 0.28, 0.78 })
             {
                 // first well away, so it lies down by the fire again (it only does once the player is 8 m off)
                 game.smokeTestDogView(hour, 12, 0, 0);
@@ -1754,6 +1754,14 @@ public class AutoShot : MonoBehaviour
             Debug.Log("[AutoShot] castle card: " + game.smokeTestCastle("card", -8, 8));
             yield return Wait(1.2f);
             yield return Shot("32-castle-card.png");
+            Debug.Log("[AutoShot] castle dog run: " + game.smokeTestCastle("dogrun", -8, 8));
+            for (int i = 0; i < 120; i++)
+            {
+                yield return Wait(0.1f);
+                game.smokeTestCastle("dogat", -8, 8);
+                if (i == 25) yield return Shot("32-castle-dogrun.png");
+            }
+            Debug.Log("[AutoShot] castle dog run: " + game.smokeTestCastle("dogdone", -8, 8));
         }
 
         // -autoshot-wishes: a castle wish through the post (Mo's thank-you, his wish, the castle, his thanks and the shell mould),

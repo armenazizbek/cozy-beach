@@ -859,6 +859,40 @@ public partial class Game
     private Castle dogCastle;
     private double dogCastleT;
 
+    /// <summary>
+    /// The dog's way round the castles: when a castle (and its moat) stands between it and (tx, tz), a point to head for on the
+    /// near side of it, a little way out, that takes it round; otherwise (tx, tz) itself. Worked out afresh every frame, so the
+    /// dog curves round the castle and runs straight on once past it. Somewhere inside a castle (a disc that landed in it) it
+    /// goes straight for, and the castle's pieces stop it as before.
+    /// </summary>
+    private (double x, double z) dogDetour(double x, double z, double tx, double tz)
+    {
+        foreach (var c in castles.castles)
+        {
+            if (c.smashed || c.pieces.Count == 0) continue;
+            double reach = 0;
+            if (c.moat != 0) reach = c.moatR;
+            else foreach (var p in c.pieces) if (p.ground) reach = Math.Max(reach, JS.Hypot(p.x, p.z) + p.radius);
+            double r = reach + 0.45;
+            double px = x - c.x, pz = z - c.z, qx = tx - c.x, qz = tz - c.z;
+            if (JS.Hypot(qx, qz) < r) continue;
+            double dp = JS.Hypot(px, pz);
+            if (dp < r - 0.5) continue;
+            // the nearest the straight way comes to the castle's middle
+            double ex = qx - px, ez = qz - pz, len2 = ex * ex + ez * ez;
+            double t = len2 > 1e-9 ? Math.Max(0, Math.Min(1, -(px * ex + pz * ez) / len2)) : 0;
+            if (JS.Hypot(px + ex * t, pz + ez * t) >= r) continue;
+            // along the tangent on the side the target lies, and a little past it so the dog keeps going round
+            double rt = r + 0.25;
+            double ap = Math.Atan2(pz, px);
+            double alpha = dp > rt ? Math.Acos(rt / dp) : 0;
+            double side = Math.Sin(Math.Atan2(qz, qx) - ap) >= 0 ? 1 : -1;
+            double a = ap + side * (alpha + 0.4);
+            return (c.x + Math.Cos(a) * rt, c.z + Math.Sin(a) * rt);
+        }
+        return (tx, tz);
+    }
+
     /// <summary>A castle has just been made Fine or better: the dog comes over and lies down beside it for a while.</summary>
     private void admireCastle(Castle c)
     {

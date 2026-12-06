@@ -15,6 +15,11 @@ public class DogEnv
     /// `resolve`)
     /// </summary>
     public Func<double, double, (double x, double z)> resolveWet;
+    /// <summary>
+    /// the way round anything it should not run into (the sandcastles): given where it is and where it is going, the point to
+    /// head for now (null: straight there)
+    /// </summary>
+    public Func<double, double, double, double, (double x, double z)> detour;
     /// <summary>distance from the player, for the volume</summary>
     public Action<double> bark;
     public Action<THREE.Vector3> dust;
@@ -326,18 +331,27 @@ public class Dog
         // a dip to pick the disc up, or a jump for it, stops its feet for a moment
         if (grabT > 0) top = 0;
         speed += (top - speed) * Math.Min(1, dt * (state == "chase" ? 6 : 4));
+        // round a sandcastle rather than into it
+        double gx = dx, gz = dz, gd = d;
+        if (env.detour != null && d > 0.6)
+        {
+            var w = env.detour(x, z, fetchX, fetchZ);
+            gx = w.x - x;
+            gz = w.z - z;
+            gd = Math.Max(1e-6, JS.Hypot(gx, gz));
+        }
         if (d > 0.02 && speed > 0.01)
         {
             double step = Math.Min(d, speed * dt);
-            x += dx / d * step;
-            z += dz / d * step;
+            x += gx / gd * step;
+            z += gz / gd * step;
             var r = (env.resolveWet ?? env.resolve)(x, z);
             x = r.x;
             z = r.z;
         }
         // running: it looks where it goes; standing: at the player, or at the disc on a chase
         double want;
-        if (speed > 1.2 && d > 0.4) want = Math.Atan2(-dx, -dz);
+        if (speed > 1.2 && d > 0.4) want = Math.Atan2(-gx, -gz);
         else if (state == "chase") want = Math.Atan2(-(fetchFaceX - x), -(fetchFaceZ - z));
         else want = Math.Atan2(-(env.playerX - x), -(env.playerZ - z));
         double diff = Math.Atan2(Math.Sin(want - heading), Math.Cos(want - heading));
@@ -528,10 +542,13 @@ public class Dog
         THREE.MeshStandardMaterial coat() => new THREE.MeshStandardMaterial { color = 0xffffff, vertexColors = true, roughness = 0.92, side = THREE.Side.DoubleSide };
         var furMat = coat();
         var earMat = coat();
-        var deepMat = new THREE.MeshStandardMaterial { color = DEEP, roughness = 0.95 };
         var black = new THREE.MeshStandardMaterial { color = 0x17120e, roughness = 0.3 };
         var eyeMat = new THREE.MeshStandardMaterial { color = 0x1d130c, roughness = 0.3 };
-        var shine = new THREE.MeshBasicMaterial { color = 0xffffff };
+        // the glint in each eye is lit like the rest of the dog (with a touch of its own light so it still shows by day): an
+        // unlit one stays full white at night and stares out of the dark
+        var shine = new THREE.MeshStandardMaterial { color = 0xffffff, roughness = 0.25, emissive = 0x2a2a2a };
+        // soft brows, only a shade darker than the coat: dark ones turn to a scowl in the firelight
+        var browMat = new THREE.MeshStandardMaterial { color = 0xb87a34, roughness = 0.95 };
         THREE.Mesh mesh(THREE.Object3D parent, THREE.BufferGeometry geo, THREE.Material mat, double px = 0, double py = 0, double pz = 0)
         {
             var m = new THREE.Mesh(geo, mat);
@@ -559,18 +576,11 @@ public class Dog
             new Ring(-0.14, 0.12, 0.165, 0.17),
             new Ring(-0.3, 0.1, 0.17, 0.185),
             new Ring(-0.46, 0.07, 0.19, 0.215),
-            new Ring(-0.6, 0.1, 0.165, 0.2),
-            new Ring(-0.72, 0.2, 0.115, 0.15),
+            new Ring(-0.6, 0.09, 0.17, 0.205),
+            new Ring(-0.72, 0.17, 0.12, 0.17),
             new Ring(-0.8, 0.28, 0.1, 0.12),
         }, PALE, GOLD), furMat);
-        // a fluffy ruff on the chest
-        mesh(b, loft('z', new[]
-        {
-            new Ring(-0.3, -0.02, 0.05, 0.035),
-            new Ring(-0.46, -0.06, 0.11, 0.07),
-            new Ring(-0.6, -0.03, 0.09, 0.07),
-            new Ring(-0.7, 0.06, 0.06, 0.06),
-        }, PALE, PALE, 5, 16), furMat);
+        // (the deep chest is in the body's own shape: a separate ruff left a crease across the chest that read as a grin)
 
         // ---- head: a broad skull, a clear stop, a long square muzzle and a big black nose
         headPivot.position.set(0, 0.27, -0.76);
@@ -605,7 +615,8 @@ public class Dog
             // dark eyes, a little proud of the head so they show from across the camp, each with a glint of light
             ball(h, 0.023, eyeMat, s * 0.066, 0.055, -0.115);
             ball(h, 0.006, shine, s * 0.059, 0.064, -0.134);
-            ball(h, 0.018, deepMat, s * 0.06, 0.088, -0.11, 1.5, 0.6, 1.0);
+            // brows tipped down at the outer end, for a soft, kind look
+            ball(h, 0.017, browMat, s * 0.06, 0.086, -0.11, 1.35, 0.5, 0.9).rotation.z = -s * 0.3;
             // soft ears that hang from the top of the head, close to the cheeks
             var ear = new THREE.Group();
             ear.position.set(s * 0.09, 0.075, 0.015);
@@ -923,7 +934,15 @@ public class Dog
             {
                 // trailing a scent: a slow, weaving walk with the nose down; heading home it trots with its head up
                 bool trail = state == "run";
-                double want = Math.Atan2(-dx, -dz) + (trail ? Math.Sin(pathT * 2.3) * 0.28 : 0);
+                // round a sandcastle rather than into it
+                double sx = dx, sz = dz;
+                if (env.detour != null && d > 0.6)
+                {
+                    var w = env.detour(x, z, tx, tz);
+                    sx = w.x - x;
+                    sz = w.z - z;
+                }
+                double want = Math.Atan2(-sx, -sz) + (trail ? Math.Sin(pathT * 2.3) * 0.28 : 0);
                 double diff = want - heading;
                 diff = Math.Atan2(Math.Sin(diff), Math.Cos(diff));
                 heading += Math.Max(-TURN * dt, Math.Min(TURN * dt, diff));
