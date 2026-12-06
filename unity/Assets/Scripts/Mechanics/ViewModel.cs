@@ -107,6 +107,8 @@ public class ViewModel
     private List<THREE.MeshStandardMaterial> trowelGrips = new List<THREE.MeshStandardMaterial>();
     private List<THREE.Group> trowelModels = new List<THREE.Group>();
     private readonly THREE.Group shovelHand = new THREE.Group();
+    /// <summary>the right arm on the trowel's and the scoop's handle (the shovel's right hand is on its T-handle instead)</summary>
+    private readonly THREE.Group trowelHand = new THREE.Group();
     private bool trowelGilded = false;
     private int digTier = 0;
     private readonly THREE.Group harpoon = new THREE.Group();
@@ -596,10 +598,13 @@ public class ViewModel
         t0.rotation.z = 0.3;
         t0.updateMatrix();
         g.add(t0);
-        armOn(g, v(0, 0, 0.015).applyMatrix4(t0.matrix), v(0, 0, -1).transformDirection(t0.matrix), v(0.56, -0.68, 0.25), 1, 0.021, 1, BARE, HANDSHAKE);
-        // the shovel is a two-handed tool: the left hand takes the shaft ahead of the grip
+        g.add(trowelHand);
+        armOn(trowelHand, v(0, 0, 0.015).applyMatrix4(t0.matrix), v(0, 0, -1).transformDirection(t0.matrix), v(0.56, -0.68, 0.25), 1, 0.021, 1, BARE, HANDSHAKE);
+        // the shovel is a two-handed tool: the right hand takes the right half of the T-handle across the end of the shaft (a
+        // hand round the shaft itself would have the T behind it, inside the wrist), and the left hand the shaft ahead of it
         shovelHand.visible = false;
         g.add(shovelHand);
+        armOn(shovelHand, v(SHOVEL_T_HAND, 0, SHOVEL_T_Z).applyMatrix4(t0.matrix), v(-1, 0, 0).transformDirection(t0.matrix), v(0.56, -0.68, 0.25), 1, 0.021);
         armOn(shovelHand, v(0, 0, -0.17).applyMatrix4(t0.matrix), v(0, 0, 1).transformDirection(t0.matrix), v(-0.25, -0.95, 0.2), -1, 0.021);
     }
 
@@ -1177,6 +1182,7 @@ public class ViewModel
         int which = Math.Min(2, Math.Max(0, tier - 1));
         for (int i = 0; i < trowelModels.Count; i++) trowelModels[i].visible = i == which;
         shovelHand.visible = which == 2;
+        trowelHand.visible = which != 2;
     }
 
     /// <summary>A honeycomb of holes as an alpha map (white solid, black hole), for the perforated sifting scoop.</summary>
@@ -1279,6 +1285,9 @@ public class ViewModel
     }
 
     /// <summary>A heavy-duty metal beach shovel: a long steel shaft, a D-grip, a ribbed blade with step plates.</summary>
+    /// <summary>where the shovel's T-handle crosses the end of its shaft, how long it is, and where along it the right hand is</summary>
+    private const double SHOVEL_T_Z = 0.03, SHOVEL_T_LEN = 0.2, SHOVEL_T_HAND = 0.06;
+
     private THREE.Group buildShovel()
     {
         var g = new THREE.Group();
@@ -1286,21 +1295,22 @@ public class ViewModel
         var grip = new THREE.MeshStandardMaterial { color = 0x222a30, roughness = 0.7 };
         trowelSteel.Add(steel);
         trowelGrips.Add(grip);
-        // the handle ends just behind the right hand, with a rounded knob, as the trowel's does: anything further back would
-        // run on through the wrist and forearm (a handle held like a handshake points back along the arm). It used to carry on
-        // to a T-handle 17 cm behind the hand, inside the arm.
-        var shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.014, 0.4, 12), steel);
+        // the shaft runs back to a T-handle where the trowel's grip is; the right hand holds the T's right half, clear of the
+        // shaft, and a foam sleeve on the shaft is where the left hand goes
+        var shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.014, 0.34 + SHOVEL_T_Z, 12), steel);
         shaft.rotation.x = Math.PI / 2;
-        shaft.position.z = -0.14;
-        var sleeveGeo = new THREE.CylinderGeometry(0.021, 0.021, 0.21, 14);
+        shaft.position.z = (SHOVEL_T_Z - 0.34) / 2;
+        var barGeo = new THREE.CylinderGeometry(0.021, 0.021, SHOVEL_T_LEN, 14);
+        barGeo.rotateZ(Math.PI / 2);
+        var bar = new THREE.Mesh(barGeo, grip);
+        bar.position.z = SHOVEL_T_Z;
+        var collar = new THREE.Mesh(new THREE.CylinderGeometry(0.019, 0.017, 0.035, 12), steel);
+        collar.rotation.x = Math.PI / 2;
+        collar.position.z = SHOVEL_T_Z - 0.03;
+        var sleeveGeo = new THREE.CylinderGeometry(0.021, 0.021, 0.16, 14);
         sleeveGeo.rotateX(Math.PI / 2);
         var sleeve = new THREE.Mesh(sleeveGeo, grip);
-        sleeve.position.z = -0.045;
-        var knobGeo = new THREE.SphereGeometry(0.024, 14, 8, 0, Math.PI * 2, 0, Math.PI / 2);
-        knobGeo.scale(1, 0.6, 1);
-        knobGeo.rotateX(Math.PI / 2);
-        var knob = new THREE.Mesh(knobGeo, grip);
-        knob.position.z = 0.06;
+        sleeve.position.z = -0.17;
         // the blade: a rounded-shoulder spade shape, thin and slightly dished, lowered toward the tip
         const double w = 0.115;
         var sh = new THREE.Shape();
@@ -1328,7 +1338,7 @@ public class ViewModel
         }
         bladeG.position.z = -0.34;
         bladeG.rotation.x = 0.22;
-        g.add(shaft, sleeve, knob, bladeG);
+        g.add(shaft, bar, collar, sleeve, bladeG);
         g.visible = false;
         return g;
     }
