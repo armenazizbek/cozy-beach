@@ -1760,6 +1760,11 @@ public class AutoShot : MonoBehaviour
         // then a Sandcastle Sunday (the morning toast, the judge at noon, the letter and its prize), then the mould shop
         if (Array.IndexOf(args, "-autoshot-wishes") >= 0)
         {
+            Debug.Log("[AutoShot] wishes " + game.smokeTestWishes("shop-before", -8, 8));
+            yield return Wait(1.5f);
+            yield return Shot("33-shop-castles-before.png");
+            game.smokeTestClose("camp:castles");
+            yield return Wait(0.5f);
             Debug.Log("[AutoShot] wishes setup: " + game.smokeTestWishes("setup", -8, 8));
             yield return Wait(1.5f);
             Debug.Log("[AutoShot] wishes queued: " + game.smokeTestWishes("wish-queued", -8, 8));
@@ -1794,13 +1799,11 @@ public class AutoShot : MonoBehaviour
             Debug.Log("[AutoShot] wishes empty Sunday: " + game.smokeTestWishes("empty", -8, 8));
             Debug.Log("[AutoShot] wishes " + game.smokeTestWishes("shop", -8, 8));
             yield return Wait(1.5f);
-            for (int i = 2; i <= 4; i++)
-            {
-                game.smokeTestCampScroll(i * 520);
-                yield return Wait(0.8f);
-                yield return Shot($"33-shop-moulds-{i}.png");
-            }
-            game.smokeTestClose("camp:upgrades");
+            yield return Shot("33-shop-castles.png");
+            game.smokeTestCampScroll(520);
+            yield return Wait(0.8f);
+            yield return Shot("33-shop-castles-2.png");
+            game.smokeTestClose("camp:castles");
         }
 
         // -autoshot-newgame: New Game from the pause menu must play the opening, as New Game on the title screen does

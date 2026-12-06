@@ -868,10 +868,13 @@ public partial class Game
             }
             case "empty":
                 return $"day {d.day}: judged {d.sundayLast == d.day}, results {d.sundays.Count}, letter queued {pending("sunday:" + d.day) != null}";
+            case "shop-before":
+                openCamp("castles", false);
+                return $"Sandcastles page open, bucket owned {d.ownsBucket}";
             case "shop":
                 smokeHour = null;
-                openCamp("upgrades", false);
-                return "shop open";
+                openCamp("castles", false);
+                return $"Sandcastles page open, moulds {string.Join(",", d.moulds ?? new List<string>())}";
         }
         return "?";
     }

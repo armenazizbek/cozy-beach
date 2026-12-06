@@ -34,6 +34,7 @@ public class CampModal
         new[] { "sell", "🪙" },
         new[] { "board", "📌" },
         new[] { "upgrades", "🧰" },
+        new[] { "castles", "🏰" },
         new[] { "luxury", "👑" },
         new[] { "shelf", "🏺" },
         new[] { "photos", "📷" },
@@ -200,6 +201,7 @@ public class CampModal
             case "sell": this.renderSell(); break;
             case "board": this.renderBoard(); break;
             case "upgrades": this.renderUpgrades(); break;
+            case "castles": this.renderCastles(); break;
             case "luxury": this.renderLuxury(); break;
             case "shelf": this.renderShelf(); break;
             case "photos": this.renderPhotos(); break;
@@ -902,34 +904,6 @@ public class CampModal
             }
             return this.pictured(c, $"decor_{d.id}");
         }).ToList();
-        var bucketCell = new UiNode("div");
-        bucketCell.ClassName = $"ucell {(this.state.data.ownsBucket ? "owned" : "")}";
-        var bucketName = new UiNode("b");
-        bucketName.Text = Loc.T("shop.bucket.name");
-        bucketCell.Add(
-            bucketName,
-            this.p(Loc.Hint("shop.bucket.desc"), "faint")
-        );
-        if (this.state.data.ownsBucket)
-        {
-            bucketCell.Add(this.p(Loc.T("shop.owned"), "tag"));
-        }
-        else
-        {
-            bucketCell.Add(this.btn(Loc.F("shop.buy", BUCKET_COST), () =>
-            {
-                if (this.state.buyBucket())
-                {
-                    this.audio.discover();
-                    this.hooks.toast(Loc.Hint("shop.bucket.bought"));
-                }
-                else
-                {
-                    this.audio.error();
-                    this.hooks.toast(Loc.F("shop.need_coins", BUCKET_COST));
-                }
-            }, "small", this.state.data.coins < BUCKET_COST));
-        }
         // the fishing rod and the diver's net: both bought once
         UiNode gearCell(string art, string title, string text, bool owned, double cost, Func<bool> buy, string bought)
         {
@@ -992,46 +966,101 @@ public class CampModal
         this.pictured(boatCell, "boat_key");
         this.pictured(bowCell, "bow");
         this.pictured(flagCell, "flags");
-        this.pictured(bucketCell, "bucket");
         this.pictured(diveCell, "dive");
         this.pictured(boneCell, "bone");
         this.pictured(cell, "gun");
-        fun.Add(fh, keyCell, boatCell, bowCell, flagCell, bucketCell);
-        // the bucket's moulds, once there is a bucket to put them in
-        if (this.state.data.ownsBucket)
-        {
-            foreach (var kv in MOULD_COSTS)
-            {
-                string id = kv.Key;
-                double cost = kv.Value;
-                bool owned = this.state.hasMould(id);
-                var mc = new UiNode("div");
-                mc.ClassName = $"ucell {(owned ? "owned" : "")}";
-                var mn = new UiNode("b");
-                mn.Text = Loc.T("shop.mould." + id + ".name");
-                mc.Add(mn, this.p(Loc.T("shop.mould." + id + ".desc"), "faint"));
-                if (owned) mc.Add(this.p(Loc.T("shop.owned"), "tag"));
-                else
-                    mc.Add(this.btn(Loc.F("shop.buy", cost), () =>
-                    {
-                        if (this.state.buyMould(id))
-                        {
-                            this.audio.discover();
-                            this.hooks.toast(Loc.Hint("shop.mould.bought", Loc.T("castle.mould." + id), Controls.KeyName(Act.Use2)));
-                        }
-                        else
-                        {
-                            this.audio.error();
-                            this.hooks.toast(Loc.F("shop.need_coins", cost));
-                        }
-                    }, "small", this.state.data.coins < cost));
-                fun.Add(this.pictured(mc, "mould_" + id));
-            }
-        }
+        fun.Add(fh, keyCell, boatCell, bowCell, flagCell);
         fun.Add(kiteCell, discCell, rodCell, diveCell, netCell);
         foreach (var dc in decorCells) fun.Add(dc);
         fun.Add(boneCell, cell);
         this.body.Add(fun);
+    }
+
+    /// <summary>The bucket and spade and its moulds: the ones the camper sells, and the ones that come as thanks in letters.</summary>
+    private void renderCastles()
+    {
+        var d = this.state.data;
+        var shop = new UiNode("div");
+        shop.ClassName = "section";
+        var sh = new UiNode("h3");
+        sh.Text = Loc.T("camp.castles.heading");
+        shop.Add(sh);
+        var bucketCell = new UiNode("div");
+        bucketCell.ClassName = $"ucell {(this.state.data.ownsBucket ? "owned" : "")}";
+        var bucketName = new UiNode("b");
+        bucketName.Text = Loc.T("shop.bucket.name");
+        bucketCell.Add(
+            bucketName,
+            this.p(Loc.Hint("shop.bucket.desc"), "faint")
+        );
+        if (this.state.data.ownsBucket)
+        {
+            bucketCell.Add(this.p(Loc.T("shop.owned"), "tag"));
+        }
+        else
+        {
+            bucketCell.Add(this.btn(Loc.F("shop.buy", BUCKET_COST), () =>
+            {
+                if (this.state.buyBucket())
+                {
+                    this.audio.discover();
+                    this.hooks.toast(Loc.Hint("shop.bucket.bought"));
+                }
+                else
+                {
+                    this.audio.error();
+                    this.hooks.toast(Loc.F("shop.need_coins", BUCKET_COST));
+                }
+            }, "small", this.state.data.coins < BUCKET_COST));
+        }
+        shop.Add(this.pictured(bucketCell, "bucket"));
+        foreach (var kv in MOULD_COSTS)
+        {
+            string id = kv.Key;
+            double cost = kv.Value;
+            bool owned = this.state.hasMould(id);
+            var mc = new UiNode("div");
+            mc.ClassName = $"ucell {(owned ? "owned" : "")}";
+            var mn = new UiNode("b");
+            mn.Text = Loc.T("shop.mould." + id + ".name");
+            mc.Add(mn, this.p(Loc.T("shop.mould." + id + ".desc"), "faint"));
+            if (owned) mc.Add(this.p(Loc.T("shop.owned"), "tag"));
+            else if (!d.ownsBucket) mc.Add(this.p(Loc.T("shop.mould.needs_bucket"), "tag"));
+            else
+                mc.Add(this.btn(Loc.F("shop.buy", cost), () =>
+                {
+                    if (this.state.buyMould(id))
+                    {
+                        this.audio.discover();
+                        this.hooks.toast(Loc.Hint("shop.mould.bought", Loc.T("castle.mould." + id), Controls.KeyName(Act.Use2)));
+                    }
+                    else
+                    {
+                        this.audio.error();
+                        this.hooks.toast(Loc.F("shop.need_coins", cost));
+                    }
+                }, "small", d.coins < cost));
+            shop.Add(this.pictured(mc, "mould_" + id));
+        }
+        this.body.Add(shop);
+        // the moulds no one sells: each comes with the thanks for a castle someone wrote to ask for
+        var gifts = new UiNode("div");
+        gifts.ClassName = "section";
+        var gh = new UiNode("h3");
+        gh.Text = Loc.T("camp.castles.gifts");
+        gifts.Add(gh);
+        foreach (var w in CastleWishes.ALL)
+        {
+            if (w.gift == null || MOULD_COSTS.ContainsKey(w.gift)) continue;
+            bool owned = this.state.hasMould(w.gift);
+            var gc = new UiNode("div");
+            gc.ClassName = $"ucell {(owned ? "owned" : "")}";
+            var gn = new UiNode("b");
+            gn.Text = Loc.T("castle.mould." + w.gift);
+            gc.Add(gn, this.p(Loc.T(owned ? "shop.owned" : "shop.mould.gift"), owned ? "tag" : "faint"));
+            gifts.Add(gc);
+        }
+        this.body.Add(gifts);
     }
 
     /// <summary>Only there once the gold has been found.</summary>
