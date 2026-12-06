@@ -3,8 +3,10 @@ using System.Collections.Generic;
 using System.Linq;
 
 /// <summary>
-/// The aquarium at camp: a glass tank with a lit hood on a wooden cabinet, sand banked up to a painted sea at the back,
-/// plants, rocks, driftwood, coral and a bubbler. A small one of every kind of sea creature caught alive lives in it:
+/// The aquarium at camp: a glass tank with a lit hood on a wooden cabinet. What stands in it is bought for the tank, piece
+/// by piece at the camp's Aquarium page (unity/AQUARIUM_DECOR_PLAN.md): sand banked up to a painted sea at the back, plants,
+/// rocks, driftwood, coral and a bubbler are catalog pieces, each in its own group, hidden until bought; a new game starts
+/// with the bare cabinet, glass, water and dark floor. A small one of every kind of sea creature caught alive lives in it:
 /// the fish swim round, the animals of the sea floor go about their business on the sand. Its group is in the camp's own space.
 /// </summary>
 public class Aquarium
@@ -36,10 +38,21 @@ public class Aquarium
         /// <summary>where in the tank it stays, and how far it drifts about that spot</summary>
         public THREE.Vector3 home;
         public double drift, phase;
+        /// <summary>how far above the floor its spot is; NaN for the animals that keep their height in the water</summary>
+        public double homeOff;
     }
 
     private readonly Dictionary<string, Swimmer> swimmers = new Dictionary<string, Swimmer>();
     private readonly Dictionary<string, Dweller> dwellers = new Dictionary<string, Dweller>();
+
+    /// <summary>One group per catalog piece of the tank (id -> group), each hidden until it is bought.</summary>
+    private readonly Dictionary<string, THREE.Group> decorGroups = new Dictionary<string, THREE.Group>();
+    /// <summary>Whether the sand bed and the air pump are in the tank now: the floor height follows the sand, and the bubbles only rise with the pump.</summary>
+    private bool sandOn, pumpOn;
+
+    /// <summary>The height things stand on: the sand with the sand bed, the dark floor plate without it, so a crab in a
+    /// bare tank walks on the glass and does not float (unity/AQUARIUM_DECOR_PLAN.md 3 B).</summary>
+    private double floorY => BASE + (sandOn ? SAND : 0);
 
     /// <summary>
     /// What of the tank moves or shows, for the camp to keep its GameObjects in line (unity/UI_PLAN.md B1): each fish and its
@@ -61,6 +74,8 @@ public class Aquarium
             d.animal.root.traverse(o => parts.Add(o));
             foreach (var o in parts) yield return o;
         }
+        // the catalog pieces switch on and off with what has been bought for the tank
+        foreach (var g in decorGroups.Values) yield return g;
     }
     /// <summary>far above everything, so nothing in the tank thinks a diver is near and flees</summary>
     private readonly THREE.Vector3 nobody = new THREE.Vector3(0, 1e6, 0);
@@ -168,6 +183,17 @@ public class Aquarium
         var bubbleMat = new THREE.MeshStandardMaterial { color = 0xeafcff, roughness = 0.05, transparent = true, opacity = 0.55, depthWrite = false };
 
         var still = new THREE.Group();
+        // ---- the catalog pieces: each is built into its own group, welded on its own and hidden until bought
+        // (unity/AQUARIUM_DECOR_PLAN.md 3 B). The geometry, the materials, the positions and the hash() seeds are the
+        // old tank's own, so a fully bought tank looks exactly as the furnished tank always did.
+        void addDecor(string id, Action<THREE.Group> build)
+        {
+            var g = new THREE.Group { name = "TankDecor-" + id, visible = false };
+            build(g);
+            Merge.mergeStatic(g);
+            decorGroups[id] = g;
+            group.add(g);
+        }
         // ---- the stand: a cabinet with two doors under a thick top
         const double front = D / 2 + 0.04;
         double bodyH = BASE - 0.16, bodyY = 0.08 + (BASE - 0.16) / 2;
@@ -196,48 +222,57 @@ public class Aquarium
         lampBar.castShadow = false;
         still.add(lampBar);
         still.add(box(W, 0.02, D, trim, 0, BASE - 0.01, 0));
-        // ---- the painted sea on the back glass: deep blue at the sand, light toward the top
-        var back = new THREE.Mesh(gradient(W - 0.004, H - 0.02, new THREE.Color(0x0e4f6e), new THREE.Color(0x58b9d6)), backdrop);
-        back.position.set(0, BASE + H / 2 - 0.01, -D / 2 + 0.004);
-        still.add(back);
-        // and on the end walls, seen from inside only: from the front the whole tank is sea, from the side one sees in
-        foreach (var sx in new[] { -1, 1 })
+        Merge.mergeStatic(still);
+        group.add(still);
+        // ---- the painted sea on the back glass: deep blue at the sand, light toward the top (the Ocean Backdrop piece)
+        addDecor("backdrop", g =>
         {
-            var end = new THREE.Mesh(gradient(D - 0.004, H - 0.02, new THREE.Color(0x0e4f6e), new THREE.Color(0x58b9d6)), backdrop);
-            end.position.set(sx * (W / 2 - 0.004), BASE + H / 2 - 0.01, 0);
-            end.rotation.y = -sx * Math.PI / 2;
-            still.add(end);
-        }
-        // ---- the sand: a flat floor that banks up toward the back, and pebbles on it
-        still.add(box(W, SAND, D, sandMat, 0, BASE + SAND / 2, 0));
-        // only the front quarter of a dome (phi 0..PI keeps z >= 0): its flat back stands against the back glass, so
-        // none of the bank pokes out behind the tank
-        var slope = new THREE.Mesh(new THREE.SphereGeometry(1, 18, 6, 0, Math.PI, 0, Math.PI / 2), bank);
-        slope.scale.set(W / 2 - 0.02, 0.1, D * 0.48);
-        slope.position.set(0, BASE + SAND - 0.03, -D / 2 + 0.006);
-        slope.receiveShadow = true;
-        still.add(slope);
-        // the bank's flat back, facing the back glass: seen from behind the tank it would otherwise be open and hollow.
-        // A half disc with 12 segments meets the dome's 6+6 rows on its cut edge exactly.
-        var bankBack = new THREE.Mesh(new THREE.CircleGeometry(1, 12, 0, Math.PI), bank);
-        bankBack.scale.set(W / 2 - 0.02, 0.1, 1);
-        bankBack.rotation.y = Math.PI;
-        bankBack.position.copy(slope.position);
-        bankBack.receiveShadow = true;
-        still.add(bankBack);
-        for (int i = 0; i < 46; i++)
+            var back = new THREE.Mesh(gradient(W - 0.004, H - 0.02, new THREE.Color(0x0e4f6e), new THREE.Color(0x58b9d6)), backdrop);
+            back.position.set(0, BASE + H / 2 - 0.01, -D / 2 + 0.004);
+            g.add(back);
+            // and on the end walls, seen from inside only: from the front the whole tank is sea, from the side one sees in
+            foreach (var sx in new[] { -1, 1 })
+            {
+                var end = new THREE.Mesh(gradient(D - 0.004, H - 0.02, new THREE.Color(0x0e4f6e), new THREE.Color(0x58b9d6)), backdrop);
+                end.position.set(sx * (W / 2 - 0.004), BASE + H / 2 - 0.01, 0);
+                end.rotation.y = -sx * Math.PI / 2;
+                g.add(end);
+            }
+        });
+        // ---- the sand: a flat floor that banks up toward the back, and pebbles on it (the Sand Bed piece)
+        addDecor("sand", g =>
         {
-            double px = (hash(i) - 0.5) * (W - 0.08), pz = (hash(i + 100) - 0.5) * (D - 0.06);
-            double r = 0.008 + hash(i + 200) * 0.012;
-            var pebble = new THREE.Mesh(new THREE.DodecahedronGeometry(r, 0), pebbleMats[i % 3]);
-            double rise = pz < 0 ? 0.07 * Math.Max(0, 1 - Math.Pow(px / (W / 2), 2)) * Math.Max(0, -pz / (D / 2)) : 0;
-            pebble.position.set(px, BASE + SAND + rise + r * 0.3, pz);
-            pebble.rotation.set(i, i * 0.7, i * 1.3);
-            pebble.scale.y = 0.6;
-            still.add(pebble);
-        }
-        // ---- rocks: a pile at the back right (the octopus's corner) and the bubbler's stone at the back left
-        void stone(double x, double y, double z, double r, double sy, THREE.Material mat, int seed)
+            g.add(box(W, SAND, D, sandMat, 0, BASE + SAND / 2, 0));
+            // only the front quarter of a dome (phi 0..PI keeps z >= 0): its flat back stands against the back glass, so
+            // none of the bank pokes out behind the tank
+            var slope = new THREE.Mesh(new THREE.SphereGeometry(1, 18, 6, 0, Math.PI, 0, Math.PI / 2), bank);
+            slope.scale.set(W / 2 - 0.02, 0.1, D * 0.48);
+            slope.position.set(0, BASE + SAND - 0.03, -D / 2 + 0.006);
+            slope.receiveShadow = true;
+            g.add(slope);
+            // the bank's flat back, facing the back glass: seen from behind the tank it would otherwise be open and hollow.
+            // A half disc with 12 segments meets the dome's 6+6 rows on its cut edge exactly.
+            var bankBack = new THREE.Mesh(new THREE.CircleGeometry(1, 12, 0, Math.PI), bank);
+            bankBack.scale.set(W / 2 - 0.02, 0.1, 1);
+            bankBack.rotation.y = Math.PI;
+            bankBack.position.copy(slope.position);
+            bankBack.receiveShadow = true;
+            g.add(bankBack);
+            for (int i = 0; i < 46; i++)
+            {
+                double px = (hash(i) - 0.5) * (W - 0.08), pz = (hash(i + 100) - 0.5) * (D - 0.06);
+                double r = 0.008 + hash(i + 200) * 0.012;
+                var pebble = new THREE.Mesh(new THREE.DodecahedronGeometry(r, 0), pebbleMats[i % 3]);
+                double rise = pz < 0 ? 0.07 * Math.Max(0, 1 - Math.Pow(px / (W / 2), 2)) * Math.Max(0, -pz / (D / 2)) : 0;
+                pebble.position.set(px, BASE + SAND + rise + r * 0.3, pz);
+                pebble.rotation.set(i, i * 0.7, i * 1.3);
+                pebble.scale.y = 0.6;
+                g.add(pebble);
+            }
+        });
+        // ---- rocks: a pile at the back right (the octopus's corner), and the bubbler's stone at the back left, which
+        // the Air Pump piece brings to life
+        void stone(THREE.Group g, double x, double y, double z, double r, double sy, THREE.Material mat, int seed)
         {
             var m = new THREE.Mesh(new THREE.DodecahedronGeometry(r, 1), mat);
             m.position.set(x, BASE + SAND + y, z);
@@ -245,31 +280,37 @@ public class Aquarium
             m.scale.set(1.1, sy, 0.9);
             m.castShadow = true;
             m.receiveShadow = true;
-            still.add(m);
+            g.add(m);
         }
-        stone(0.66, 0.06, -0.12, 0.12, 0.75, rock, 1);
-        stone(0.5, 0.04, -0.15, 0.08, 0.7, rockDark, 2);
-        stone(0.78, 0.04, 0.02, 0.07, 0.6, rockDark, 3);
-        stone(0.6, 0.15, -0.14, 0.06, 0.8, rock, 4);
-        stone(BUBBLER.x, 0.02, BUBBLER.z, 0.05, 0.6, rockDark, 5);
-        stone(-0.3, 0.02, 0.14, 0.035, 0.6, rock, 6);
+        addDecor("pump", g => stone(g, BUBBLER.x, 0.02, BUBBLER.z, 0.05, 0.6, rockDark, 5));
+        addDecor("rocks", g =>
+        {
+            stone(g, 0.66, 0.06, -0.12, 0.12, 0.75, rock, 1);
+            stone(g, 0.5, 0.04, -0.15, 0.08, 0.7, rockDark, 2);
+            stone(g, 0.78, 0.04, 0.02, 0.07, 0.6, rockDark, 3);
+            stone(g, 0.6, 0.15, -0.14, 0.06, 0.8, rock, 4);
+            stone(g, -0.3, 0.02, 0.14, 0.035, 0.6, rock, 6);
+        });
         // ---- a piece of driftwood leaning up from the middle of the back
-        void branch(double x0, double y0, double z0, double len, double r, double lean)
+        void branch(THREE.Group g, double x0, double y0, double z0, double len, double r, double lean)
         {
             // stands at (x0, y0, z0) and leans `lean` radians toward +x (negative: toward -x)
             var m = new THREE.Mesh(new THREE.CylinderGeometry(r * 0.6, r, len, 7), drift);
             m.position.set(x0 + Math.Sin(lean) * len / 2, BASE + SAND + y0 + Math.Cos(lean) * len / 2, z0);
             m.rotation.set(0.12, 0, -lean);
             m.castShadow = true;
-            still.add(m);
+            g.add(m);
         }
-        // one log lying low and rising to the right, a fork growing up from its middle and a short stub at its foot
-        branch(-0.27, 0.0, -0.16, 0.5, 0.028, 1.2);
-        branch(-0.03, 0.085, -0.155, 0.22, 0.016, 0.35);
-        branch(-0.26, 0.01, -0.16, 0.1, 0.018, -0.75);
+        addDecor("driftwood", g =>
+        {
+            // one log lying low and rising to the right, a fork growing up from its middle and a short stub at its foot
+            branch(g, -0.27, 0.0, -0.16, 0.5, 0.028, 1.2);
+            branch(g, -0.03, 0.085, -0.155, 0.22, 0.016, 0.35);
+            branch(g, -0.26, 0.01, -0.16, 0.1, 0.018, -0.75);
+        });
         // ---- plants: tall ribbons in the back corners and along the back, small tufts in front, moss balls
         var footGreen = new THREE.Color(0x1f5f36);
-        void clump(double x, double z, int n, double h, double w, THREE.Color tip, int seed)
+        void clump(THREE.Group g, double x, double z, int n, double h, double w, THREE.Color tip, int seed)
         {
             for (int i = 0; i < n; i++)
             {
@@ -280,62 +321,73 @@ public class Aquarium
                 m.position.set(x + Math.Cos(a) * 0.025 * (i % 3), BASE + SAND - 0.005, z + Math.Sin(a) * 0.02 * (i % 3));
                 m.rotation.y = a;
                 m.castShadow = false;
-                still.add(m);
+                g.add(m);
             }
         }
         var tall = new THREE.Color(0x6cc46a);
         var teal = new THREE.Color(0x4fb59a);
         var lime = new THREE.Color(0xa4d65e);
-        clump(-0.8, -0.12, 7, 0.6, 0.03, tall, 1);
-        clump(-0.58, -0.19, 5, 0.42, 0.028, teal, 2);
-        clump(0.83, -0.18, 6, 0.55, 0.03, tall, 3);
-        clump(0.3, -0.19, 5, 0.38, 0.026, teal, 4);
-        clump(-0.28, -0.2, 4, 0.3, 0.024, tall, 5);
-        clump(-0.55, 0.14, 6, 0.08, 0.018, lime, 6);
-        clump(0.12, 0.17, 5, 0.07, 0.018, lime, 7);
-        clump(0.52, 0.16, 6, 0.09, 0.018, lime, 8);
-        clump(-0.05, 0.12, 4, 0.06, 0.016, lime, 9);
-        foreach (var (mx, mz, mr) in new[] { (-0.42, 0.1, 0.035), (-0.37, 0.15, 0.025), (0.35, 0.1, 0.03) })
+        addDecor("tallgrass", g =>
         {
-            var ball = new THREE.Mesh(new THREE.IcosahedronGeometry(mr, 1), moss);
-            ball.position.set(mx, BASE + SAND + mr * 0.85, mz);
-            still.add(ball);
-        }
+            clump(g, -0.8, -0.12, 7, 0.6, 0.03, tall, 1);
+            clump(g, -0.58, -0.19, 5, 0.42, 0.028, teal, 2);
+            clump(g, 0.83, -0.18, 6, 0.55, 0.03, tall, 3);
+            clump(g, 0.3, -0.19, 5, 0.38, 0.026, teal, 4);
+            clump(g, -0.28, -0.2, 4, 0.3, 0.024, tall, 5);
+        });
+        addDecor("carpet", g =>
+        {
+            clump(g, -0.55, 0.14, 6, 0.08, 0.018, lime, 6);
+            clump(g, 0.12, 0.17, 5, 0.07, 0.018, lime, 7);
+            clump(g, 0.52, 0.16, 6, 0.09, 0.018, lime, 8);
+            clump(g, -0.05, 0.12, 4, 0.06, 0.016, lime, 9);
+            foreach (var (mx, mz, mr) in new[] { (-0.42, 0.1, 0.035), (-0.37, 0.15, 0.025), (0.35, 0.1, 0.03) })
+            {
+                var ball = new THREE.Mesh(new THREE.IcosahedronGeometry(mr, 1), moss);
+                ball.position.set(mx, BASE + SAND + mr * 0.85, mz);
+                g.add(ball);
+            }
+        });
         // ---- corals: a branching pink one and a round orange one by the rocks
-        void twig(double x, double y, double z, double len, double r, double lean, double turn, int depth)
+        void twig(THREE.Group g, double x, double y, double z, double len, double r, double lean, double turn, int depth)
         {
             // grows from (x, y, z), `lean` radians off upright, toward the compass direction `turn`
             double dx = Math.Sin(lean) * Math.Cos(turn) * len, dy = Math.Cos(lean) * len, dz = Math.Sin(lean) * Math.Sin(turn) * len;
             var m = new THREE.Mesh(new THREE.CylinderGeometry(r * 0.75, r, len, 6), coralPink);
             m.position.set(x + dx / 2, y + dy / 2, z + dz / 2);
             m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), new THREE.Vector3(dx, dy, dz).normalize());
-            still.add(m);
+            g.add(m);
             if (depth == 0)
             {
                 var tipBall = new THREE.Mesh(new THREE.SphereGeometry(r * 0.9, 6, 5), coralPink);
                 tipBall.position.set(x + dx, y + dy, z + dz);
-                still.add(tipBall);
+                g.add(tipBall);
                 return;
             }
-            twig(x + dx, y + dy, z + dz, len * 0.72, r * 0.75, lean + 0.45, turn + 0.9, depth - 1);
-            twig(x + dx, y + dy, z + dz, len * 0.72, r * 0.75, lean + 0.4, turn + 3.6, depth - 1);
+            twig(g, x + dx, y + dy, z + dz, len * 0.72, r * 0.75, lean + 0.45, turn + 0.9, depth - 1);
+            twig(g, x + dx, y + dy, z + dz, len * 0.72, r * 0.75, lean + 0.4, turn + 3.6, depth - 1);
         }
-        twig(0.2, BASE + SAND, -0.02, 0.07, 0.016, 0.1, 0.0, 2);
-        twig(0.24, BASE + SAND, 0.03, 0.05, 0.013, 0.3, 2.0, 1);
-        var brain = new THREE.Mesh(new THREE.IcosahedronGeometry(0.055, 1), coralOrange);
-        brain.position.set(0.42, BASE + SAND + 0.025, 0.02);
-        brain.scale.y = 0.6;
-        still.add(brain);
+        addDecor("coral", g =>
+        {
+            twig(g, 0.2, BASE + SAND, -0.02, 0.07, 0.016, 0.1, 0.0, 2);
+            twig(g, 0.24, BASE + SAND, 0.03, 0.05, 0.013, 0.3, 2.0, 1);
+            var brain = new THREE.Mesh(new THREE.IcosahedronGeometry(0.055, 1), coralOrange);
+            brain.position.set(0.42, BASE + SAND + 0.025, 0.02);
+            brain.scale.y = 0.6;
+            g.add(brain);
+        });
         // ---- shells on the sand at the front
-        var conch = new THREE.Mesh(new THREE.ConeGeometry(0.018, 0.05, 7), shell);
-        conch.position.set(-0.12, BASE + SAND + 0.014, 0.17);
-        conch.rotation.set(0, 0.6, Math.PI / 2.3);
-        still.add(conch);
-        var clam = new THREE.Mesh(new THREE.SphereGeometry(0.024, 10, 5, 0, Math.PI * 2, 0, Math.PI / 2), shellPink);
-        clam.position.set(0.66, BASE + SAND, 0.16);
-        clam.scale.set(1, 0.45, 0.85);
-        still.add(clam);
-        Merge.mergeStatic(still);
+        addDecor("shells", g =>
+        {
+            var conch = new THREE.Mesh(new THREE.ConeGeometry(0.018, 0.05, 7), shell);
+            conch.position.set(-0.12, BASE + SAND + 0.014, 0.17);
+            conch.rotation.set(0, 0.6, Math.PI / 2.3);
+            g.add(conch);
+            var clam = new THREE.Mesh(new THREE.SphereGeometry(0.024, 10, 5, 0, Math.PI * 2, 0, Math.PI / 2), shellPink);
+            clam.position.set(0.66, BASE + SAND, 0.16);
+            clam.scale.set(1, 0.45, 0.85);
+            g.add(clam);
+        });
 
         // ---- the bubbler's bubbles, rising and starting again at the stone (they move: see update)
         for (int i = 0; i < 9; i++)
@@ -365,7 +417,7 @@ public class Aquarium
             foreach (var sz in new[] { -1, 1 })
                 panes.add(box(g * 1.6, H - f * 2, g * 1.6, glassEdge, sx * (W / 2 + g / 2), BASE + H / 2, sz * (D / 2 + g / 2)));
         panes.traverse(o => { if (o is THREE.Mesh m) { m.castShadow = false; m.receiveShadow = false; m.renderOrder = 3; } });
-        group.add(still, life, waterBox, top, line, panes);
+        group.add(life, waterBox, top, line, panes);
         group.position.set(AT.x, 0, AT.z);
         group.rotation.y = AT.rot;
     }
@@ -406,21 +458,23 @@ public class Aquarium
     {
         var a = sea.creatures.spawnDetached(s.kind);
         if (a == null) return;
-        // the size each kind is shown at, where it lives in the tank and how far it wanders from there
-        var (scale, home, drift) = s.kind switch
+        // the size each kind is shown at, where it lives in the tank and how far it wanders from there; the animals of
+        // the sea floor stand on the sand bed, or on the dark floor plate in a bare tank (homeOff is their height above it)
+        double floor = floorY;
+        var (scale, home, drift, homeOff) = s.kind switch
         {
-            "crab" => (0.3, new THREE.Vector3(-0.3, BASE + SAND, 0.12), 0.22),
-            "octopus" => (0.15, new THREE.Vector3(0.62, BASE + SAND, 0.04), 0.06),
-            "seahorse" => (0.36, new THREE.Vector3(-0.72, BASE + SAND + 0.2, 0.02), 0.05),
-            "snake" => (0.2, new THREE.Vector3(0.12, BASE + SAND + 0.1, -0.06), 0.14),
-            _ => (0.17, new THREE.Vector3(0, BASE + H * 0.74, 0), 0.45),
+            "crab" => (0.3, new THREE.Vector3(-0.3, floor, 0.12), 0.22, 0.0),
+            "octopus" => (0.15, new THREE.Vector3(0.62, floor, 0.04), 0.06, 0.0),
+            "seahorse" => (0.36, new THREE.Vector3(-0.72, floor + 0.2, 0.02), 0.05, 0.2),
+            "snake" => (0.2, new THREE.Vector3(0.12, floor + 0.1, -0.06), 0.14, 0.1),
+            _ => (0.17, new THREE.Vector3(0, BASE + H * 0.74, 0), 0.45, double.NaN),
         };
         var wrap = new THREE.Group();
         wrap.scale.setScalar(scale);
         a.root.traverse(o => { if (o is THREE.Mesh m) m.castShadow = false; });
         wrap.add(a.root);
         life.add(wrap);
-        dwellers[s.id] = new Dweller { animal = a, wrap = wrap, scale = scale, home = home, drift = drift, phase = dwellers.Count * 1.7 };
+        dwellers[s.id] = new Dweller { animal = a, wrap = wrap, scale = scale, home = home, drift = drift, homeOff = homeOff, phase = dwellers.Count * 1.7 };
     }
 
     private readonly THREE.Box3 bounds = new THREE.Box3();
@@ -439,7 +493,8 @@ public class Aquarium
         group.worldToLocal(lo);
         group.worldToLocal(hi);
         const double m = 0.02;
-        double x0 = -W / 2 + m, x1 = W / 2 - m, y0 = BASE + SAND * 0.5, y1 = BASE + H - 0.07, z0 = -D / 2 + m, z1 = D / 2 - m;
+        // the bottom limit is the sand when the sand bed is in, the dark floor plate without it
+        double x0 = -W / 2 + m, x1 = W / 2 - m, y0 = BASE + (sandOn ? SAND * 0.5 : 0), y1 = BASE + H - 0.07, z0 = -D / 2 + m, z1 = D / 2 - m;
         double fix(double a, double b, double lowEdge, double highEdge)
         {
             // too big to fit: stay in the middle
@@ -453,16 +508,29 @@ public class Aquarium
         o.position.z += fix(lo.z, hi.z, z0, z1);
     }
 
+    /// <summary>Shows the pieces bought for the tank and hides the rest. The floor height follows the sand bed and the
+    /// bubbles only rise with the pump, so the sea floor animals' places are worked out again here.</summary>
+    public void setDecor(ICollection<string> owned)
+    {
+        sandOn = owned != null && owned.Contains("sand");
+        pumpOn = owned != null && owned.Contains("pump");
+        foreach (var kv in decorGroups) kv.Value.visible = owned != null && owned.Contains(kv.Key);
+        foreach (var b in bubbles) b.visible = pumpOn;
+        double floor = floorY;
+        foreach (var d in dwellers.Values) if (!double.IsNaN(d.homeOff)) d.home.y = floor + d.homeOff;
+    }
+
     /// <summary>Only worth doing while someone is near enough to see it.</summary>
     public void update(double dt, double t)
     {
-        // the bubbles: each rises from the stone to the surface, wobbling a little, and starts again
-        for (int i = 0; i < bubbles.Count; i++)
-        {
-            double rise = H - SAND - 0.12;
-            double k = (t * 0.22 + i / (double)bubbles.Count) % 1;
-            bubbles[i].position.set(BUBBLER.x + Math.Sin(t * 5 + i * 1.7) * 0.008 * k, BASE + SAND + 0.05 + k * rise, BUBBLER.z + Math.Cos(t * 4 + i) * 0.006 * k);
-        }
+        // the bubbles: each rises from the stone to the surface, wobbling a little, and starts again; only with the pump
+        if (pumpOn)
+            for (int i = 0; i < bubbles.Count; i++)
+            {
+                double rise = H - SAND - 0.12;
+                double k = (t * 0.22 + i / (double)bubbles.Count) % 1;
+                bubbles[i].position.set(BUBBLER.x + Math.Sin(t * 5 + i * 1.7) * 0.008 * k, BASE + SAND + 0.05 + k * rise, BUBBLER.z + Math.Cos(t * 4 + i) * 0.006 * k);
+            }
         foreach (var f in swimmers.Values)
         {
             if (!f.root.visible) continue;

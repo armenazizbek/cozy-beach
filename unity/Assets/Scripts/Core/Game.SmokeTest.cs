@@ -524,10 +524,17 @@ public partial class Game
         return $"net in hand: {altTool == 11}, caught: {got?.name ?? "nothing"}";
     }
 
-    /// <summary>For the -autoshot-fish test: fills the aquarium (in the test's own save) and stands in front of it.</summary>
+    /// <summary>For the -autoshot-fish test: fills the aquarium and the tank's shop (in the test's own save) and stands in front of it.</summary>
     internal void smokeTestAquarium(bool fill)
     {
-        if (fill) foreach (var s in Catches.ALL) state.addToAquarium(s.id);
+        if (fill)
+        {
+            // the full shots show the tank as a fully bought one: every piece in it
+            var decor = state.data.tankDecor ??= new List<string>();
+            foreach (var x in TANK_DECOR) if (!decor.Contains(x.id)) decor.Add(x.id);
+            foreach (var s in Catches.ALL) state.addToAquarium(s.id);
+            refreshAquarium();
+        }
         double r = Aquarium.AT.rot;
         player.x = Aquarium.AT.x + Math.Sin(r) * 2.3;
         player.z = CAMP_Z + Aquarium.AT.z + Math.Cos(r) * 2.3;

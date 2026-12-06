@@ -126,14 +126,16 @@ public partial class Game
         }
     }
 
-    /// <summary>Shows in the tank at camp what has been caught alive so far.</summary>
+    /// <summary>Shows in the tank at camp what has been caught alive so far, and what has been bought for it.</summary>
     private void refreshAquarium()
     {
         var have = state.aquarium;
-        var key = string.Join(",", have);
+        var decor = state.data.tankDecor ?? new List<string>();
+        var key = string.Join(",", have) + "|" + string.Join(",", decor);
         if (key == tankKey) return;
         tankKey = key;
         aquarium.setCaught(have);
+        aquarium.setDecor(decor);
         under.setGoldCaught(have.Contains("goldfish"));
         if (have.Count > 0) discover("aquarium_first");
     }
