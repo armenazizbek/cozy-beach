@@ -127,7 +127,7 @@ public partial class Game
         }
         if (button == 2)
         {
-            if (gameState == "EXPLORE" && tool == 8) knockCastle();
+            if (gameState == "EXPLORE" && tool == 8) { /* the bucket works on press and release (onPointerDown / onPointerUp) */ }
             else if (binocView || camView) setBinocView(false);
             return;
         }
@@ -172,7 +172,6 @@ public partial class Game
         if (gameState == "EXPLORE" && tool == 2 && toolHit != null) tryDig(toolHit);
         if (gameState == "EXPLORE" && tool == 4) shoot();
         if (gameState == "EXPLORE" && tool == 7) plantFlag();
-        if (gameState == "EXPLORE" && tool == 8) buildCastle();
     }
 
     private void plantFlag()
@@ -266,6 +265,13 @@ public partial class Game
             if (fishing.phase == "bite") fishClick();
             return;
         }
+        if (tool == 8 && gameState == "EXPLORE")
+        {
+            // the bucket: hold to pack and let go to tip it out; the spade is held and swept; right-click knocks off
+            if (button == 0) castleDown();
+            else if (button == 2) castleRightDown();
+            return;
+        }
         if (!canUseBow()) return;
         if (button == 2 && drawing)
         {
@@ -283,6 +289,16 @@ public partial class Game
     {
         if (button == 0) fishHeld = false;
         if (button == 2) surfDive = false;
+        if (button == 0 && (packing || spading))
+        {
+            castleUp();
+            return;
+        }
+        if (button == 2 && knocking)
+        {
+            castleRightUp();
+            return;
+        }
         if (button == 0 && stoneWinding)
         {
             throwStone();
@@ -760,6 +776,7 @@ public partial class Game
         {
             if (gameState != "EXPLORE" || transitioning) return;
             if (interaction2 != null) interaction2.run();
+            else if (bucketOn) cycleMould();
             else if (vehicle == "boat")
             {
                 audio.error();

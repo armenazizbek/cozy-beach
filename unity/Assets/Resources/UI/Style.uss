@@ -481,6 +481,20 @@
   transition-duration: 0s;
 }
 
+/* packing a bucket of sand: the stretch of the meter where a release packs it firm */
+.drawbar .band {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  right: 0;
+  width: 20%;
+  background-color: rgba(126, 214, 140, 0.55);
+}
+
+.drawbar.packing .fill {
+  background-color: rgba(255, 241, 201, 0.85);
+}
+
 /* ---------- HUD ---------- */
 .hud {
   position: absolute;

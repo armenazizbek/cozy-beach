@@ -101,6 +101,18 @@ public partial class Game
         if (tank.Contains(Catches.GOLD.id)) a.unlock("GOLDFISH");
         if (Catches.ALL.All(x => tank.Contains(x.id))) a.unlock("AQUARIUM_ALL");
         if (d.pages != null && JOURNAL_PAGES.All(p => d.pages.Contains(p.id))) a.unlock("BOOK");
+        // sandcastles (unity/SANDCASTLE_PLAN.md)
+        if (d.castleFirm >= 25) a.unlock("CASTLE_FIRM");
+        if (d.moatsFilled >= 1) a.unlock("CASTLE_MOAT");
+        if (d.castleWishes != null && CastleWishes.ALL.All(w => d.castleWishes.TryGetValue(w.id, out var st) && st >= 2)) a.unlock("CASTLE_WISHES");
+        if (d.ribbons != null && d.ribbons.Sum() > 0) a.unlock("CASTLE_SUNDAY");
+        foreach (var c in castles.castles)
+        {
+            if (c.smashed || c.pieces.Count == 0) continue;
+            var s = CastleScore.Of(castles, c);
+            if (s.stars[1] >= 5) a.unlock("CASTLE_TALL");
+            if (s.ribbon >= CastleScore.LEGENDARY) a.unlock("CASTLE_LEGEND");
+        }
     }
 
     /// <summary>The list of achievements on screen, with the earned ones marked.</summary>

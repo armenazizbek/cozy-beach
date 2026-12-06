@@ -25,7 +25,7 @@ public class Birds
         public double wing;
         public bool grounded;
         public Target target;
-        /// <summary>'fly' | 'ground' | 'flee' | 'away'</summary>
+        /// <summary>'fly' | 'ground' | 'flee' | 'away' | 'perch' (on top of a sandcastle's pennant)</summary>
         public string mode;
         // circling flight
         public double cx, cz, r, ang, omega, alt, phase;
@@ -256,7 +256,13 @@ public class Birds
     public List<Target> targets() => gulls.Where(g => g.mode != "away" && g.shown).Select(g => g.target).ToList();
 
     /// <summary>Whether the gull a target stands for is on the sand (and not in the air).</summary>
-    public bool standing(object gull) => (gull as Gull)?.mode == "ground";
+    public bool standing(object gull) => (gull as Gull)?.mode is "ground" or "perch";
+
+    /// <summary>
+    /// The top of the tallest sandcastle pennant near the player, set by the game (null when there is none): a gull that comes
+    /// back to the beach may land on it instead of on the sand, and stays while it is there and nobody comes too close.
+    /// </summary>
+    public THREE.Vector3 perch;
 
     /// <summary>whether the gull that was last shot was in the air, which is the harder shot</summary>
     public bool lastShotAirborne = false;
@@ -279,7 +285,7 @@ public class Birds
     /// <summary>Wing angle in radians; positive lifts the tips.</summary>
     private void setWings(Gull g, double a)
     {
-        g.grounded = g.mode == "ground";
+        g.grounded = g.mode == "ground" || g.mode == "perch";
         g.wing = a;
     }
 
@@ -353,6 +359,31 @@ public class Birds
                     onCry(d);
                 }
             }
+            else if (g.mode == "perch")
+            {
+                // on a pennant: it turns its head into the wind now and then, and leaves if the pennant goes or someone comes close
+                g.timer -= dt;
+                if (g.timer <= 0)
+                {
+                    g.timer = rand(2, 5);
+                    g.ry += rand(-0.8, 0.8);
+                }
+                g.rz = 0;
+                g.rx = 0;
+                setWings(g, -1.15);
+                double d = JS.Hypot(px - g.x, pz - g.z);
+                if (perch == null || JS.Hypot(perch.x - g.x, perch.z - g.z) > 0.2 || d < g.alert * 0.45)
+                {
+                    g.mode = "flee";
+                    g.climb = 0;
+                    double away = Math.Atan2(g.x - px, g.z - pz);
+                    g.vx = Math.Sin(away) * 5.5;
+                    g.vz = Math.Cos(away) * 5.5;
+                    g.ry = away;
+                    if (d < 40) onCry(d);
+                }
+                else g.y = perch.y + 0.4;
+            }
             else if (g.mode == "flee")
             {
                 g.climb += dt * 4;
@@ -372,7 +403,22 @@ public class Birds
             else
             {
                 g.timer -= dt;
-                if (g.timer <= 0) landSpot(g);
+                if (g.timer <= 0)
+                {
+                    // back to the beach: onto a sandcastle's pennant if there is one free and nobody is right beside it
+                    if (perch != null && !gulls.Any(o => o.mode == "perch") && JS.Hypot(px - perch.x, pz - perch.z) > 9)
+                    {
+                        g.x = perch.x;
+                        g.y = perch.y + 0.4;
+                        g.z = perch.z;
+                        g.mode = "perch";
+                        g.timer = rand(2, 5);
+                        g.vx = g.vz = 0;
+                        g.yxz = false;
+                        g.shown = true;
+                    }
+                    else landSpot(g);
+                }
             }
         }
 

@@ -170,7 +170,9 @@ public partial class Game
         petReach = petRub = 0;
         // the dog gets up from its spot and lies down on the sand right beside the stump, going round the fire, not through
         // it (or goes there when it is back from a find)
-        dogHomeAway = dog.homeSpot;
+        // (a dog lying by a sandcastle goes back to its own spot afterwards)
+        dogHomeAway = dogAtCastle ? dogCastleHome : dog.homeSpot;
+        dogAtCastle = false;
         var by = camp.dogBySeat(seatIdx);
         dog.cozy = true;
         dog.comeTo(by.x, by.z, by.heading, camp.routeRoundFire(dog.x, dog.z, by.x, by.z, seatIdx));

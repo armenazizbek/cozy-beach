@@ -1726,6 +1726,36 @@ public class AutoShot : MonoBehaviour
             game.input.held.Clear();
         }
 
+        // -autoshot-castle: a whole castle built from pieces, the bucket's ghost and meter, a piece packed, the save round trip,
+        // and the castle's card (unity/SANDCASTLE_PLAN.md)
+        if (Array.IndexOf(args, "-autoshot-castle") >= 0)
+        {
+            Debug.Log("[AutoShot] castle demo: " + game.smokeTestCastle("demo", -8, 8));
+            yield return Wait(2.5f);
+            yield return Shot("32-castle-demo.png");
+            Debug.Log("[AutoShot] castle side: " + game.smokeTestCastle("side", -8, 8));
+            yield return Wait(1.2f);
+            yield return Shot("32-castle-side.png");
+            Debug.Log("[AutoShot] castle: " + game.smokeTestCastle("bucket", -8, 8));
+            yield return Wait(1.5f);
+            Debug.Log("[AutoShot] castle aim: " + game.smokeTestCastle("hint", -8, 8));
+            yield return Shot("32-castle-ghost.png");
+            Debug.Log("[AutoShot] castle press: " + game.smokeTestCastle("press", -8, 8));
+            yield return Wait(0.55f);
+            yield return Shot("32-castle-packing.png");
+            yield return Wait(0.2f);
+            Debug.Log("[AutoShot] castle release: " + game.smokeTestCastle("release", -8, 8));
+            yield return Wait(1.2f);
+            yield return Shot("32-castle-packed.png");
+            yield return Wait(6);
+            Debug.Log("[AutoShot] castle life: " + game.smokeTestCastle("life", -8, 8));
+            yield return Shot("32-castle-life.png");
+            Debug.Log("[AutoShot] castle save: " + game.smokeTestCastle("save", -8, 8));
+            Debug.Log("[AutoShot] castle card: " + game.smokeTestCastle("card", -8, 8));
+            yield return Wait(1.2f);
+            yield return Shot("32-castle-card.png");
+        }
+
         // -autoshot-newgame: New Game from the pause menu must play the opening, as New Game on the title screen does
         if (Array.IndexOf(args, "-autoshot-newgame") >= 0)
         {

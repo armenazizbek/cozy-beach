@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 
 /// <summary>
@@ -184,6 +185,22 @@ public static class ShopArt
             "<path d='M13 34H39' stroke='#f08a76' stroke-width='2.4'/>" +
             "<path d='M52 8V38' stroke='#e6a91e' stroke-width='3.4' stroke-linecap='round'/><rect x='47' y='5' width='10' height='5' rx='2.5' fill='#e6a91e'/>" +
             "<path d='M45 38H59L57 50C56 54 54 56 52 56C50 56 48 54 47 50Z' fill='#f2c230' stroke='#a07d1f' stroke-width='1.6' stroke-linejoin='round'/>",
+        ["mould_square"] =
+            "<path d='M6 18H28L26 44H8Z' fill='#e0503c' stroke='#9a2f1f' stroke-width='1.6' stroke-linejoin='round'/><path d='M7 24H27' stroke='#f08a76' stroke-width='2.2'/><path d='M34 56V30H38V26H43V30H47V26H52V30H56V26H60V56Z' fill='#e3c98f' stroke='#9c7a45' stroke-width='1.6' stroke-linejoin='round'/><rect x='44' y='42' width='6' height='9' rx='3' fill='#5a4632'/><ellipse cx='47' cy='57' rx='16' ry='2.6' fill='#d9c08a' opacity='0.7'/>",
+        ["mould_turret"] =
+            "<path d='M17 8L28 40H6Z' fill='#e0503c' stroke='#9a2f1f' stroke-width='1.6' stroke-linejoin='round'/><path d='M10 30H24' stroke='#f08a76' stroke-width='2.2'/><path d='M38 56V36H56V56Z' fill='#e3c98f' stroke='#9c7a45' stroke-width='1.6' stroke-linejoin='round'/><path d='M35 37L47 14L59 37Z' fill='#e3c98f' stroke='#9c7a45' stroke-width='1.6' stroke-linejoin='round'/><ellipse cx='47' cy='57' rx='14' ry='2.6' fill='#d9c08a' opacity='0.7'/>",
+        ["mould_pennant"] =
+            "<path d='M10 12V40M20 16V40' stroke='#6b5a3c' stroke-width='2' stroke-linecap='round'/><path d='M11 12L19 15L11 18Z' fill='#e0503c'/><path d='M21 16L29 19L21 22Z' fill='#3e8fd6'/><path d='M36 56V30H40V26H45V30H49V26H54V30H58V56Z' fill='#e3c98f' stroke='#9c7a45' stroke-width='1.6' stroke-linejoin='round'/><path d='M47 26V8' stroke='#6b5a3c' stroke-width='1.8' stroke-linecap='round'/><path d='M48 8L58 11.5L48 15Z' fill='#f2c230' stroke='#a07d1f' stroke-width='1'/><ellipse cx='47' cy='57' rx='14' ry='2.6' fill='#d9c08a' opacity='0.7'/>",
+        ["mould_classic"] =
+            "<path d='M4 22H24L22 44H6Z' fill='#2fa8a0' stroke='#1d6f69' stroke-width='1.6' stroke-linejoin='round'/><path d='M5 28H23' stroke='#7fd3cc' stroke-width='2.2'/><path d='M28 56V38H32V34H36V38H56V34H60V38H62V56Z' fill='#e3c98f' stroke='#9c7a45' stroke-width='1.6' stroke-linejoin='round'/><path d='M38 38V24H42V20H46V24H50V38Z' fill='#e3c98f' stroke='#9c7a45' stroke-width='1.6' stroke-linejoin='round'/><path d='M44 20V8' stroke='#6b5a3c' stroke-width='1.6'/><path d='M45 8L53 11L45 14Z' fill='#e0503c'/><path d='M42 56V49C42 46 48 46 48 49V56Z' fill='#5a4632'/><ellipse cx='45' cy='57' rx='18' ry='2.6' fill='#d9c08a' opacity='0.7'/>",
+        ["ribbon_sandy"] =
+            "<path d='M24 34L16 60L24 55L29 61L32 38Z' fill='#c9ab72' stroke='#3a2a1a' stroke-width='1' stroke-linejoin='round'/><path d='M40 34L48 60L40 55L35 61L32 38Z' fill='#c9ab72' stroke='#3a2a1a' stroke-width='1' stroke-linejoin='round'/><circle cx='32' cy='24' r='17' fill='#d9c08a' stroke='#3a2a1a' stroke-width='1.4'/><circle cx='32' cy='24' r='11' fill='#efe0b8' stroke='#3a2a1a' stroke-width='1'/><path d='M26 28V22L29 24V20L32 23L35 20V24L38 22V28Z' fill='#e3c98f' stroke='#9c7a45' stroke-width='1'/>",
+        ["ribbon_fine"] =
+            "<path d='M24 34L16 60L24 55L29 61L32 38Z' fill='#2f6fa8' stroke='#3a2a1a' stroke-width='1' stroke-linejoin='round'/><path d='M40 34L48 60L40 55L35 61L32 38Z' fill='#2f6fa8' stroke='#3a2a1a' stroke-width='1' stroke-linejoin='round'/><circle cx='32' cy='24' r='17' fill='#3e8fd6' stroke='#3a2a1a' stroke-width='1.4'/><circle cx='32' cy='24' r='11' fill='#9cc8f0' stroke='#3a2a1a' stroke-width='1'/><path d='M26 28V22L29 24V20L32 23L35 20V24L38 22V28Z' fill='#e3c98f' stroke='#9c7a45' stroke-width='1'/>",
+        ["ribbon_grand"] =
+            "<path d='M24 34L16 60L24 55L29 61L32 38Z' fill='#a8382a' stroke='#3a2a1a' stroke-width='1' stroke-linejoin='round'/><path d='M40 34L48 60L40 55L35 61L32 38Z' fill='#a8382a' stroke='#3a2a1a' stroke-width='1' stroke-linejoin='round'/><circle cx='32' cy='24' r='17' fill='#e0503c' stroke='#3a2a1a' stroke-width='1.4'/><circle cx='32' cy='24' r='11' fill='#f5a596' stroke='#3a2a1a' stroke-width='1'/><path d='M26 28V22L29 24V20L32 23L35 20V24L38 22V28Z' fill='#e3c98f' stroke='#9c7a45' stroke-width='1'/>",
+        ["ribbon_legendary"] =
+            "<path d='M24 34L16 60L24 55L29 61L32 38Z' fill='#c99a1c' stroke='#3a2a1a' stroke-width='1' stroke-linejoin='round'/><path d='M40 34L48 60L40 55L35 61L32 38Z' fill='#c99a1c' stroke='#3a2a1a' stroke-width='1' stroke-linejoin='round'/><circle cx='32' cy='24' r='17' fill='#f2c230' stroke='#3a2a1a' stroke-width='1.4'/><circle cx='32' cy='24' r='11' fill='#fff0b0' stroke='#3a2a1a' stroke-width='1'/><path d='M26 28V22L29 24V20L32 23L35 20V24L38 22V28Z' fill='#e3c98f' stroke='#9c7a45' stroke-width='1'/>",
         ["kite"] =
             // a red and yellow diamond kite on its cross of sticks, with a tail of bows and the line running down to the corner
             "<path d='M34 4L52 22L34 46L16 22Z' fill='#f2c23a' stroke='#a07d1f' stroke-width='1.6' stroke-linejoin='round'/>" +
@@ -347,6 +364,26 @@ public static class ShopArt
     public static System.Collections.Generic.IEnumerable<string> All()
     {
         foreach (var id in ART.Keys) yield return svg(id);
+        for (int n = 0; n <= 5; n++) yield return Stars(n);
+    }
+
+    /// <summary>Five stars in a row, `n` of them filled, drawn (the fonts have no star); baked with the rest.</summary>
+    public static string Stars(int n)
+    {
+        var sb = new System.Text.StringBuilder("<svg viewBox='0 0 100 20' width='100px' height='20px'>");
+        for (int i = 0; i < 5; i++)
+        {
+            double cx = 10 + i * 20, cy = 10.6;
+            sb.Append("<path d='");
+            for (int k = 0; k < 10; k++)
+            {
+                double r = k % 2 == 0 ? 9 : 3.8, a = -Math.PI / 2 + k * Math.PI / 5;
+                sb.Append(k == 0 ? "M" : "L").Append((cx + Math.Cos(a) * r).ToString("0.##", System.Globalization.CultureInfo.InvariantCulture))
+                    .Append(' ').Append((cy + Math.Sin(a) * r).ToString("0.##", System.Globalization.CultureInfo.InvariantCulture));
+            }
+            sb.Append(i < n ? "Z' fill='#f2c230' stroke='#a07d1f' stroke-width='1.2' stroke-linejoin='round'/>" : "Z' fill='none' stroke='#b39c72' stroke-width='1.2' stroke-linejoin='round'/>");
+        }
+        return sb.Append("</svg>").ToString();
     }
 
     public static string svg(string id) => id != null && ART.TryGetValue(id, out var body) ? OPEN + body + "</svg>" : null;

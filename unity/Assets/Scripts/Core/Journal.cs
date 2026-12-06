@@ -337,7 +337,7 @@ public static class Journal
         new JournalPage
         {
             id = "castle_first",
-            group = "Journeys",
+            group = "Castles",
             icon = "🏰",
             title = "A Castle of Sand",
             text = "Pack the bucket, flip it over, tap it three times. Somewhere between the first mound and the last tiny tower, you stop being a treasure hunter and are just a kid on a beach.",
@@ -369,15 +369,15 @@ public static class Journal
         new JournalPage
         {
             id = "castle_grand",
-            group = "Journeys",
+            group = "Castles",
             icon = "🚩",
             title = "A Proper Castle",
-            text = "Four towers, a wall with battlements, a dark little gate and a flag on top. It will not last, but nobody ever built a sandcastle to keep.",
+            text = "Towers, walls with a gate, roofs and flags: a castle with a Grand ribbon. It will not last, but nobody ever built a sandcastle to keep.",
         },
         new JournalPage
         {
             id = "castle_shot",
-            group = "Journeys",
+            group = "Castles",
             icon = "💥",
             title = "Target Practice",
             text = "A sandcastle takes a hit like a sandcastle: a puff, a tumbling tower, and then the long quiet slump. It is the most forgiving target on the beach, and it never holds a grudge.",
@@ -385,10 +385,66 @@ public static class Journal
         new JournalPage
         {
             id = "castle_washed",
-            group = "Sky",
+            group = "Castles",
             icon = "🌊",
             title = "Washed Away",
             text = "The rain softens the walls and the shore takes the rest. A sandcastle is a promise to the tide, and the tide always collects. Build another one tomorrow.",
+        },
+        new JournalPage
+        {
+            id = "castle_firm",
+            group = "Castles",
+            icon = "🪣",
+            title = "Packed Firm",
+            text = "Pat, pat, pat, and let go at just the right moment: the sand turns out with sharp edges and stands. Damp sand near the shore is the most forgiving. Dry sand is a lesson in patience.",
+        },
+        new JournalPage
+        {
+            id = "castle_wall",
+            group = "Castles",
+            icon = "🧱",
+            title = "Between Two Towers",
+            text = "Drag the spade from one tower to another and a wall comes up between them, battlements and all. Close the ring and a little gate appears in the wall that faces the sea.",
+        },
+        new JournalPage
+        {
+            id = "castle_moat",
+            group = "Castles",
+            icon = "💧",
+            title = "A Moat of Your Own",
+            text = "Sweep the spade all the way round and the castle has a moat. Carry sea water up in the bucket and pour it in: while it holds water, the sea leaves the castle alone.",
+        },
+        new JournalPage
+        {
+            id = "castle_wish",
+            group = "Castles",
+            icon = "📬",
+            title = "Castles by Request",
+            text = "Some letters ask for more than thanks: a moat, a gate, a tower three storeys high. Build what they ask for and they will hear of it, somehow. The beach talks.",
+        },
+        new JournalPage
+        {
+            id = "castle_crab",
+            group = "Castles",
+            icon = "🦀",
+            title = "A Tenant",
+            text = "A crab has moved into one of your castles, in through the gate and straight to the keep. It seems to approve of the walls. It did not ask.",
+        },
+        new JournalPage
+        {
+            id = "castle_sunday",
+            group = "Castles",
+            icon = "🎀",
+            title = "Sandcastle Sunday",
+            text = "Every seventh day the beach judge walks the sand at noon, notebook in hand, and stops at the best castle. A letter follows with a ribbon and a little gold.",
+        },
+        new JournalPage
+        {
+            id = "castle_log",
+            group = "Castles",
+            icon = "📖",
+            title = "Castles Remembered",
+            text = "A castle lasts a day or two. A page in the journal lasts rather longer. The ones you chose to remember are written after this page, with their names and their ribbons.",
         },
         new JournalPage
         {

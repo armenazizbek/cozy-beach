@@ -8,6 +8,7 @@
     <El name="flash" class="binoc photo-flash hidden" />
     <El name="cross" class="cross" />
     <El name="drawbar" class="drawbar hidden">
+        <El name="drawBand" class="band hidden" />
         <El name="drawFill" class="fill" />
     </El>
     <El class="prompt-row">

@@ -238,10 +238,52 @@ public class Ecology
         return new THREE.Vector3(crab.x, crab.y, crab.z);
     }
 
+    /// <summary>
+    /// A sandcastle with a ring of walls and a gate, set by the game: the nearest crab walks in through the gate and stays
+    /// (just inside it) while the castle stands. Null sends it back to the beach. `crabHomed` is true once it is in.
+    /// </summary>
+    public THREE.Vector3 crabHome;
+    public bool crabHomed;
+    private Crab tenant;
+
     public void update(double dt, double px = 1e9, double pz = 1e9)
     {
+        if (crabHome == null) { tenant = null; crabHomed = false; }
+        else if (tenant == null || !tenant.alive)
+        {
+            crabHomed = false;
+            tenant = crabs.Where(c => c.alive).OrderBy(c => JS.Hypot(c.x - crabHome.x, c.z - crabHome.z)).FirstOrDefault();
+        }
         foreach (var c in crabs)
         {
+            if (c == tenant && c.alive)
+            {
+                // the castle's tenant: in through the gate, and it stays put there, whoever comes by
+                double hx = crabHome.x - c.x, hz = crabHome.z - c.z, hd = JS.Hypot(hx, hz);
+                if (hd > 0.08)
+                {
+                    double sp = Math.Min(0.8, hd * 4);
+                    c.vx = hx / hd * sp;
+                    c.vz = hz / hd * sp;
+                }
+                else
+                {
+                    c.vx = c.vz = 0;
+                    crabHomed = true;
+                }
+                c.x += c.vx * dt;
+                c.z += c.vz * dt;
+                c.y = beach.heightAt(c.x, c.z);
+                c.shown = JS.Hypot(c.x - px, c.z - pz) < 70;
+                if (Math.Abs(c.vx) + Math.Abs(c.vz) > 0.01)
+                {
+                    c.phase += dt * 22;
+                    c.y += Math.Abs(Math.Sin(c.phase)) * 0.012;
+                    c.rock = Math.Sin(c.phase) * 0.05;
+                    c.ry += (Math.Atan2(c.vx, c.vz) - Math.PI / 2 - c.ry) * Math.Min(1, dt * 4);
+                }
+                continue;
+            }
             if (!c.alive)
             {
                 c.respawn -= dt;

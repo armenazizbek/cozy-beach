@@ -659,13 +659,13 @@ public partial class Game
     {
         if (what == "watch")
         {
-            var c = castles.add(x, z, 3);
+            var c = castles.addClassic(x, z, 3);
             player.x = x;
             player.z = z + 5.5;
             player.yaw = 0;
             player.pitch = -0.12;
             eyeY = 0;
-            return $"castle at {x:0.0}, {z:0.0}, style {c.style}";
+            return $"castle at {x:0.0}, {z:0.0}, style {c.classic?.style}";
         }
         if (what == "burst")
         {
@@ -675,8 +675,8 @@ public partial class Game
         }
         if (what == "drive")
         {
-            castles.add(x, z + 7, 3);
-            castles.add(x + 0.4, z + 13, 3);
+            castles.addClassic(x, z + 7, 3);
+            castles.addClassic(x + 0.4, z + 13, 3);
             state.data.ownsCartKey = true;
             cart.x = x;
             cart.z = z;
@@ -686,6 +686,92 @@ public partial class Game
             return $"cart at {cart.x:0.0}, {cart.z:0.0}, {castles.count} castles standing ahead";
         }
         return $"cart at {cart.x:0.0}, {cart.z:0.0} going {cart.speed:0.0} m/s, {castles.count} castles standing";
+    }
+
+    /// <summary>
+    /// For the -autoshot-castle test (unity/SANDCASTLE_PLAN.md). "demo" builds a whole castle with a filled moat at (x, z) and
+    /// a classic one beside it; "side" looks from lower down; "bucket" takes the square mould out, aimed at the sand inside
+    /// the moat; "hint" says what the bucket would do; "press" and "release" pack a piece; "save" checks that castles come
+    /// back the same from a save, and that a castle from an old save loads as a classic one; "card" opens the castle card.
+    /// </summary>
+    internal string smokeTestCastle(string what, double x, double z)
+    {
+        string stats(Castle c)
+        {
+            if (c == null) return "no castle";
+            var s = CastleScore.Of(castles, c);
+            return $"{CastleScore.Name(c, s)}: {s.pieces} pieces ({s.towers} towers, {s.walls} walls, {s.roofs} roofs, {s.pennants} pennants, {s.decor} decor), " +
+                $"{s.height:0.00} m tall, ring {s.ring} gate {s.gate}, moat {s.moatArcs}/{ARCS} water {s.water}, stars [{string.Join(",", s.stars)}] = {s.total}, ribbon {CastleScore.RIBBONS[s.ribbon]}";
+        }
+        switch (what)
+        {
+            case "demo":
+            {
+                foreach (var k in castles.castles.ToList()) castles.remove(k);
+                var c = castles.addDemo(x, z, true);
+                castles.addClassic(x + 5.6, z, 3);
+                smokeTestStandAt(x + 2.2, z + 5.2, Math.Atan2(-(-2.2), -(-5.2)), -0.3);
+                return stats(c);
+            }
+            case "side":
+                smokeTestStandAt(x - 3.6, z + 0.6, Math.Atan2(-(3.6), -(-0.6)), -0.12);
+                return stats(castles.nearest(x, z, 1));
+            case "bucket":
+            {
+                state.data.ownsBucket = true;
+                migrateMoulds();
+                state.giveMould("square");
+                state.data.castleMould = "square";
+                selectSlot(8);
+                refreshBucketBadge();
+                smokeTestStandAt(x, z + 3.6, 0, -0.67);
+                return $"bucket out, mould {mould}";
+            }
+            case "hint":
+                return $"plan {(castlePlan?.ok == true ? "ok " + castlePlan.kind : "no")}, aimed at {aimPiece?.kind ?? "sand"}; hint: {castleHint()}";
+            case "press":
+                castleDown();
+                return $"packing {packing}, band {packBand:0.00}";
+            case "release":
+            {
+                var c = castles.nearest(x, z, 1);
+                int before = c?.pieces.Count ?? 0;
+                double v = packV;
+                castleUp();
+                var p = c?.pieces.LastOrDefault();
+                return $"released at {v:0.00}: {before} -> {c?.pieces.Count ?? 0} pieces, last {p?.kind} quality {p?.quality}";
+            }
+            case "save":
+            {
+                var before = castles.castles.Where(k => !k.smashed).Select(k => stats(k)).ToList();
+                var saved = castles.data();
+                castles.setAll(Newtonsoft.Json.JsonConvert.DeserializeObject<List<CastleSave>>(Newtonsoft.Json.JsonConvert.SerializeObject(saved, Json), Json));
+                var after = castles.castles.Where(k => !k.smashed).Select(k => stats(k)).ToList();
+                bool same = before.SequenceEqual(after);
+                // a castle from a save made before pieces: the classic design, at its old stage
+                var old = castles.load(new CastleSave { x = x - 9, z = z, stage = 2, hp = 0.8, seed = 4242 });
+                string oldLine = old != null ? $"old save -> {old.pieces.Count} piece {old.classic?.kind} stage {old.classic?.stage} style {old.classic?.style}" : "old save -> NOTHING";
+                if (old != null) castles.remove(old);
+                return $"round trip {(same ? "SAME" : "DIFFERENT")} ({after.Count} castles); {oldLine}" + (same ? "" : $" BEFORE: {string.Join(" | ", before)} AFTER: {string.Join(" | ", after)}");
+            }
+            case "life":
+            {
+                var tenant = ecology.crabHome != null ? $"{JS.Hypot(ecology.crabHome.x - x, ecology.crabHome.z - z):0.0} m from the middle" : "none";
+                return $"crab's castle: {tenant}, moved in {ecology.crabHomed}; gull perch {(birds.perch != null ? $"{birds.perch.y:0.00} m up" : "none")}; " +
+                    $"dog by the castle {dogAtCastle}, {JS.Hypot(dog.x - x, dog.z - z):0.0} m from it ({dog.state})";
+            }
+            case "card":
+            {
+                var c = castles.nearest(x, z, 1);
+                if (c == null) return "no castle";
+                state.data.castleWishes["wish_mo"] = 1;
+                state.data.castleWishes["wish_plum"] = 2;
+                openCastleCard(c);
+                var card = castleCard();
+                return card != null ? $"card: {card.name}, {card.line}, {card.wishes.Count} wishes" : "card: NOTHING";
+            }
+        }
+        return "?";
     }
 
     internal string smokeTestCartOnHole(double x, double z)
@@ -762,7 +848,7 @@ public partial class Game
     {
         for (int i = 0; i < 6; i++) beach.digAt(RAIN_TEST_X, RAIN_TEST_Z, 1.1, 0.5);
         holes.Add(new[] { RAIN_TEST_X, RAIN_TEST_Z });
-        castles.add(RAIN_TEST_X - 3.5, RAIN_TEST_Z, 3);
+        castles.addClassic(RAIN_TEST_X - 3.5, RAIN_TEST_Z, 3);
         player.x = RAIN_TEST_X - 1;
         player.z = RAIN_TEST_Z - 6;
         player.yaw = Math.PI - 0.25;

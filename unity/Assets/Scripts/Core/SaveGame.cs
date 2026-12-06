@@ -19,8 +19,28 @@ public class PlayerPose
 
 public class CastleSave
 {
+    /// <summary>the middle of the site, how worn it is (1 fresh), and the seed of its name. `stage` is only read from old
+    /// saves, which kept one of the four classic designs: such a castle loads as a single classic piece at that stage.</summary>
     public double x, z, stage, hp;
     public double? seed;
+    /// <summary>what it is built of (null in saves from before pieces)</summary>
+    public List<PieceSave> pieces;
+    /// <summary>which arcs of the moat are cut (a bit each), the moat's radius, and how full of water it is (0..1)</summary>
+    public int moat;
+    public double moatR, water;
+    /// <summary>when it was started (GameData.treeClock, in days), and whether it was raining then</summary>
+    public double born;
+    public bool rain;
+}
+
+/// <summary>One piece of a sandcastle (unity/SANDCASTLE_PLAN.md): see Piece in World/Sandcastles.cs.</summary>
+public class PieceSave
+{
+    public int id;
+    public string k;
+    public double x, z, r;
+    public int lv, on = -1, a = -1, b = -1, q = 1, s, st, c;
+    public string sty;
 }
 
 public class DogSave

@@ -379,6 +379,12 @@ public partial class Game
                     },
                 };
         }
+        if (interaction == null && !stoneHeld && !discHeld && vehicle == null)
+        {
+            // beside a sandcastle: its card
+            var kc = castleBeside();
+            if (kc != null) interaction = new Interaction { label = Loc.T("prompt.castle_card"), run = () => openCastleCard(kc) };
+        }
         if (interaction == null && !stoneHeld && !discHeld && canDive())
         {
             interaction = new Interaction { label = state.data.ownsDiveGear ? Loc.T("prompt.dive") : Loc.T("prompt.dive_needs_gear"), run = () => enterDive() };

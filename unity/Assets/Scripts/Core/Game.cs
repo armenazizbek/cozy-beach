@@ -375,6 +375,7 @@ public partial class Game
         coveNets = new CoveNets(scenery.trunks);
         grass = new Grass(beach);
         castles = new Sandcastles(beach);
+        ghost = new CastleGhost(beach);
 
         renderer = new NativeRender.GameRenderer(onScreen: true);
         renderer.setPixelRatio(pixelRatio(true));
@@ -448,6 +449,7 @@ public partial class Game
         ecology.Place();
         birds.Place();
         castles.Place();
+        ghost.Place();
         // native since unity/NATIVE_PLAN.md S22: the detector's overlays, the dig rings, the arrows and the shadow proxy hang
         // under World.Land (the dive hides them, as it hid them in the scene); bullets and the dig particles stay with the
         // bridge until particles are native (S24)
@@ -551,6 +553,8 @@ public partial class Game
             toast = m => ui.toast(m),
             onSurf = id => startSurf(id),
             onDarts = i => startDarts(i),
+            castleCard = () => castleCard(),
+            onRememberCastle = () => rememberCastle(),
         });
 
         yield return null;
@@ -688,6 +692,7 @@ public partial class Game
         placeGrate();
         ensureDiveFinds();
         restoreGrownPalms();
+        migrateMoulds();
         // nothing is buried under the piles of skimming stones at the water's edge
         // (on a sequence of its own, so the rest of the game's random numbers come out as they did before the piles were there)
         JS.Aside(4141, () => { foreach (var pile in skim.piles) spawner.keepClear(pile.x, pile.z, 1.6); });

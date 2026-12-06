@@ -20,6 +20,9 @@ public class CampHooks
     public Action<string> onSurf;
     /// <summary>a line has been chosen on the dartboard's page (0 close, 1 the pub's, 2 far): step up to it</summary>
     public Action<int> onDarts;
+    /// <summary>the castle the card is open for (null once it is gone), and its "Remember it" button</summary>
+    public Func<CastleCard> castleCard;
+    public Action onRememberCastle;
 }
 
 public class CampModal
@@ -112,7 +115,7 @@ public class CampModal
     public void stepTab(int dir)
     {
         // the surfboard rack and the dartboard are pages of their own, with no others beside them
-        if (this.tab == "surf" || this.tab == "darts") return;
+        if (this.tab == "surf" || this.tab == "darts" || this.tab == "castle") return;
         var ids = TABS.Select(t => t[0]).Where(id => id != "luxury" || this.state.data.hoardTaken).ToList();
         this.tab = ids[(ids.IndexOf(this.tab) + dir + ids.Count) % ids.Count];
         this.audio.ui();
@@ -159,6 +162,12 @@ public class CampModal
         {
             this.body.Clear();
             this.renderDarts();
+            return;
+        }
+        if (this.tab == "castle")
+        {
+            this.body.Clear();
+            this.renderCastle();
             return;
         }
         // the tabs wrap between the two keys that turn the pages
@@ -457,6 +466,70 @@ public class CampModal
         stats.Add(this.row(Loc.T("camp.darts.rounds"), d.dartsRounds.ToString()));
         stats.Add(this.row(Loc.T("camp.darts.bulls"), d.dartsBulls.ToString()));
         this.body.Add(stats, this.p(Loc.Hint("camp.darts.how"), "faint"));
+    }
+
+    /// <summary>
+    /// A sandcastle's card (unity/SANDCASTLE_PLAN.md 4 D): its name, its ribbon and five rows of stars, the letters asking for
+    /// castles and whether this one is what was asked for, Sandcastle Sunday, and a button to remember it in the journal.
+    /// </summary>
+    private void renderCastle()
+    {
+        var card = this.hooks.castleCard?.Invoke();
+        var d = this.state.data;
+        var h = new UiNode("h3");
+        if (card == null)
+        {
+            h.Text = "🏰 " + Loc.T("castle.card.title");
+            this.body.Add(h, this.p(Loc.T("castle.card.gone"), "faint"));
+            return;
+        }
+        h.Text = "🏰 " + card.name;
+        this.body.Add(h);
+        if (!string.IsNullOrEmpty(card.line)) this.body.Add(this.p(card.line, "faint"));
+        var top = new UiNode("div");
+        top.ClassName = "section";
+        var cell = new UiNode("div");
+        cell.ClassName = "ucell";
+        var rib = new UiNode("b");
+        string ribbon = CastleScore.RIBBONS[card.ribbon];
+        rib.Text = Loc.T("castle.ribbon." + ribbon);
+        cell.Add(rib, this.p(Loc.T("castle.ribbon." + ribbon + ".desc"), "faint"),
+            this.p(Loc.F("castle.card.total", card.total, (int)Math.Round(card.condition * 100)), "tag"));
+        top.Add(this.pictured(cell, "ribbon_" + ribbon));
+        this.body.Add(top);
+        var rows = new UiNode("div");
+        rows.ClassName = "list";
+        for (int i = 0; i < CastleScore.ROWS.Length; i++)
+        {
+            var st = new UiNode("div");
+            st.ClassName = "stars";
+            st.Svg(ShopArt.Stars(card.stars[i]));
+            rows.Add(this.row(Loc.T("castle.card.row." + CastleScore.ROWS[i]), "", st));
+        }
+        this.body.Add(rows, this.p(Loc.T("castle.card.rows_how"), "faint"));
+        if (card.wishes.Count > 0)
+        {
+            var wh = new UiNode("h4");
+            wh.Text = "📬 " + Loc.T("castle.card.wishes");
+            var list = new UiNode("div");
+            list.ClassName = "list";
+            foreach (var w in card.wishes)
+            {
+                string who = Loc.MailFrom(w.id, Mail.LETTER_BY_ID.TryGetValue(w.id, out var l) ? l.from : w.id);
+                list.Add(this.row($"{who}: {Loc.T("castle.wish." + w.id)}", Loc.T(w.done ? "castle.card.wish_done" : w.met ? "castle.card.wish_met" : "castle.card.wish_open")));
+            }
+            this.body.Add(wh, list);
+        }
+        var sun = new UiNode("div");
+        sun.ClassName = "list";
+        int left = (7 - d.day % 7) % 7;
+        sun.Add(this.row(Loc.T("castle.card.sunday"), left == 0 ? Loc.T("castle.card.sunday_today") : Loc.F("castle.card.sunday_on", d.day + left)));
+        var r = d.ribbons ?? new int[3];
+        sun.Add(this.row(Loc.T("castle.card.ribbons"), Loc.F("castle.card.ribbons_count", r[0], r[1], r[2])));
+        this.body.Add(sun);
+        this.body.Add(card.remembered
+            ? this.p(Loc.T("castle.card.remembered"), "tag")
+            : this.btn("📖 " + Loc.T("castle.card.remember"), () => this.hooks.onRememberCastle?.Invoke(), "big"));
     }
 
     /// <summary>The camera's album: every photo, newest first, to look at, pin to the board by the fire, or throw away.</summary>
@@ -923,7 +996,39 @@ public class CampModal
         this.pictured(diveCell, "dive");
         this.pictured(boneCell, "bone");
         this.pictured(cell, "gun");
-        fun.Add(fh, keyCell, boatCell, bowCell, flagCell, bucketCell, kiteCell, discCell, rodCell, diveCell, netCell);
+        fun.Add(fh, keyCell, boatCell, bowCell, flagCell, bucketCell);
+        // the bucket's moulds, once there is a bucket to put them in
+        if (this.state.data.ownsBucket)
+        {
+            foreach (var kv in MOULD_COSTS)
+            {
+                string id = kv.Key;
+                double cost = kv.Value;
+                bool owned = this.state.hasMould(id);
+                var mc = new UiNode("div");
+                mc.ClassName = $"ucell {(owned ? "owned" : "")}";
+                var mn = new UiNode("b");
+                mn.Text = Loc.T("shop.mould." + id + ".name");
+                mc.Add(mn, this.p(Loc.T("shop.mould." + id + ".desc"), "faint"));
+                if (owned) mc.Add(this.p(Loc.T("shop.owned"), "tag"));
+                else
+                    mc.Add(this.btn(Loc.F("shop.buy", cost), () =>
+                    {
+                        if (this.state.buyMould(id))
+                        {
+                            this.audio.discover();
+                            this.hooks.toast(Loc.Hint("shop.mould.bought", Loc.T("castle.mould." + id), Controls.KeyName(Act.Use2)));
+                        }
+                        else
+                        {
+                            this.audio.error();
+                            this.hooks.toast(Loc.F("shop.need_coins", cost));
+                        }
+                    }, "small", this.state.data.coins < cost));
+                fun.Add(this.pictured(mc, "mould_" + id));
+            }
+        }
+        fun.Add(kiteCell, discCell, rodCell, diveCell, netCell);
         foreach (var dc in decorCells) fun.Add(dc);
         fun.Add(boneCell, cell);
         this.body.Add(fun);

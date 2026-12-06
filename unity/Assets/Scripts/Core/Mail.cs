@@ -119,6 +119,135 @@ public static class Mail
             text = "I do not use the word lightly, but this is a remarkable day. An emperor's face, worn soft by two thousand years, now rests on my desk. I have written four pages about it already and I am only on the second sentence. You have made my whole year, as I said you would. Come and see it any time. I shall make tea and pretend to be calm.",
             sign = "With deepest appreciation, Professor Plum",
         },
+        // a castle asked for, some while after a lost belonging came home, and the thanks when it is built (CastleWishes)
+        new Letter
+        {
+            id = "wish_mo",
+            from = "Little Mo",
+            greeting = "Dear treasure finder,",
+            text = "Mum says you build sandcastles now. Can you build one with a moat ALL the way round and fill it with real sea water? My boat wants to sail round a castle. Please. It is very important.",
+            sign = "From Mo (age 7)",
+        },
+        new Letter
+        {
+            id = "wish_mo_thanks",
+            from = "Little Mo",
+            greeting = "Dear treasure finder,",
+            text = "I saw it! My boat went round and round and round. Mum says I can send you this mould. It makes shells. Also some coins from my piggy bank.",
+            sign = "Your friend, Mo (age 7)",
+        },
+        new Letter
+        {
+            id = "wish_pim",
+            from = "Old Pim",
+            greeting = "Dear treasure hunter,",
+            text = "When I was a boy we built towers three storeys high and put a roof on top, and nobody believed they would stand. Build me one like that, would you? Three high, with a roof or a spire to finish it.",
+            sign = "Old Pim",
+        },
+        new Letter
+        {
+            id = "wish_pim_thanks",
+            from = "Old Pim",
+            greeting = "Dear treasure hunter,",
+            text = "Three storeys and a roof! I walked past twice to be sure. Here is a spire mould I have kept in a drawer for sixty years, and a little something for your trouble.",
+            sign = "Gratefully yours, Old Pim",
+        },
+        new Letter
+        {
+            id = "wish_brine",
+            from = "Captain Brine",
+            greeting = "Ahoy there,",
+            text = "A castle is no castle without walls all round and a gate to let the crew in. Build me a proper ring o' walls with a gate, and I'll drink to it.",
+            sign = "Captain Brine",
+        },
+        new Letter
+        {
+            id = "wish_brine_thanks",
+            from = "Captain Brine",
+            greeting = "Ahoy there,",
+            text = "Walls all round and a gate to the sea! Ye've a builder's eye. Here's the mould of a little ship, so yer castle has a fleet, and coin for the crew.",
+            sign = "Yer friend, Captain Brine",
+        },
+        new Letter
+        {
+            id = "wish_plum",
+            from = "Professor Plum",
+            greeting = "My dear colleague,",
+            text = "The legions built their camps square, four walls at the least, each joined to the next. Would you build me a ring of four walls or more? I should like to see whether sand agrees with Rome.",
+            sign = "Professor Plum",
+        },
+        new Letter
+        {
+            id = "wish_plum_thanks",
+            from = "Professor Plum",
+            greeting = "My dear colleague,",
+            text = "Four walls, closed, as the legions would have had it. Splendid. Please accept this column mould, after the temples, and a small honorarium.",
+            sign = "With deepest appreciation, Professor Plum",
+        },
+        new Letter
+        {
+            id = "wish_celeste",
+            from = "Celeste",
+            greeting = "Dear friend,",
+            text = "My grandmother said a castle is only as good as its packing. Build one of six pieces or more, every one packed firm, and I will know she taught me right.",
+            sign = "Celeste",
+        },
+        new Letter
+        {
+            id = "wish_celeste_thanks",
+            from = "Celeste",
+            greeting = "Dear friend,",
+            text = "Every piece firm! Grandmother would have clapped. I am sending a starfish mould for the finishing touches, with my thanks.",
+            sign = "Yours with a happy heart, Celeste",
+        },
+        new Letter
+        {
+            id = "wish_juno",
+            from = "Juno",
+            greeting = "Dear kind digger,",
+            text = "Here is a silly one: build a castle down on the wet sand, where the sea can almost reach it, and see if it lasts a whole day. I always lost mine by lunchtime.",
+            sign = "Juno",
+        },
+        new Letter
+        {
+            id = "wish_juno_thanks",
+            from = "Juno",
+            greeting = "Dear kind digger,",
+            text = "A whole day on the wet sand! You beat the tide, which I never did. Pennants for your towers, so everyone can see who won.",
+            sign = "Warmly, Juno",
+        },
+        new Letter
+        {
+            id = "wish_bo",
+            from = "Busker Bo",
+            greeting = "Hey there,",
+            text = "I play best at sunset, and I would love a picture of a fine castle in that light to pin above my bed. Could you take one for me? A Fine ribbon at least, mind.",
+            sign = "Bo",
+        },
+        new Letter
+        {
+            id = "wish_bo_thanks",
+            from = "Busker Bo",
+            greeting = "Hey there,",
+            text = "The sunset, the castle, the long shadows: I have pinned it up already. A few coins from the hat, with my thanks.",
+            sign = "Keep listening, Bo",
+        },
+        new Letter
+        {
+            id = "wish_ines",
+            from = "Grandma Ines",
+            greeting = "Dear child,",
+            text = "When I was a girl we built castles in the rain, when nobody else was on the beach. Build one in the rain for me, four pieces at least, and think of me.",
+            sign = "Grandma Ines",
+        },
+        new Letter
+        {
+            id = "wish_ines_thanks",
+            from = "Grandma Ines",
+            greeting = "Dear child,",
+            text = "Built in the rain, the way we used to. You have made an old woman very happy. Here is something for the lemon cake fund.",
+            sign = "With love, Grandma Ines",
+        },
     };
 
     public static readonly Dictionary<string, Letter> LETTER_BY_ID = LETTERS.ToDictionary(l => l.id);

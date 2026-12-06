@@ -66,6 +66,24 @@ public class GameData
     public bool ownsFlags;
     /// <summary>bought the bucket and spade, so the sandcastle tool is in the hands</summary>
     public bool ownsBucket;
+    /// <summary>
+    /// the bucket's moulds owned besides the round one and the spade, which come with it (unity/SANDCASTLE_PLAN.md 4 B). Null
+    /// in saves from before moulds: those get the classic castle mould if they already had the bucket.
+    /// </summary>
+    public List<string> moulds;
+    /// <summary>the mould in the bucket now</summary>
+    public string castleMould = "round";
+    /// <summary>pieces of castle packed, how many of them firm, and how many moats have been filled with sea water</summary>
+    public int castlePieces, castleFirm, moatsFilled;
+    /// <summary>castles remembered in the journal, oldest first</summary>
+    public List<CastleLogEntry> castleLog = new List<CastleLogEntry>();
+    /// <summary>castles asked for by letter: 1 asked, 2 built (CastleWishes)</summary>
+    public Dictionary<string, int> castleWishes = new Dictionary<string, int>();
+    /// <summary>Sandcastle Sunday: the last day judged and the last day it was announced, and every result so far</summary>
+    public int sundayLast, sundayTold;
+    public List<SundayResult> sundays = new List<SundayResult>();
+    /// <summary>ribbons won at Sandcastle Sunday: Fine, Grand, Legendary</summary>
+    public int[] ribbons = new int[3];
     /// <summary>picked up the old treasure map from the island's altar</summary>
     public bool hasTreasureMap;
     /// <summary>found the message in a bottle, which holds a second map</summary>
@@ -157,6 +175,22 @@ public class GameData
     public GameData DeepClone() => JsonConvert.DeserializeObject<GameData>(JsonConvert.SerializeObject(this, SaveGame.Json), SaveGame.Json);
 }
 
+/// <summary>A castle written into the journal from its card.</summary>
+public class CastleLogEntry
+{
+    public string name, line;
+    public int ribbon, total, day, seed;
+    public int[] stars;
+}
+
+/// <summary>What the judge made of the best castle on the beach one Sandcastle Sunday.</summary>
+public class SundayResult
+{
+    public int day, ribbon, total;
+    public string name;
+    public double coins;
+}
+
 public class LuxuryDef
 {
     public string id, name, desc;
@@ -195,6 +229,11 @@ public class StateManager
     public const double BOW_COST = 220;
     public const double BONE_COST = 8;
     public const double BUCKET_COST = 40;
+    /// <summary>the moulds the camper sells for the bucket; the others come as thanks for a castle someone asked for</summary>
+    public static readonly Dictionary<string, double> MOULD_COSTS = new Dictionary<string, double>
+    {
+        ["square"] = 35, ["turret"] = 45, ["pennant"] = 40, ["classic"] = 90,
+    };
     public const double DIVE_COST = 1500;
     public const double KITE_COST = 120;
     public const double DISC_COST = 60;
@@ -601,6 +640,27 @@ public class StateManager
         data.ownsDisc = true;
         emit();
         return true;
+    }
+
+    /// <summary>A mould for the bucket from the camper.</summary>
+    public bool buyMould(string id)
+    {
+        if (!data.ownsBucket || !MOULD_COSTS.TryGetValue(id, out var cost) || hasMould(id) || data.coins < cost) return false;
+        data.coins -= cost;
+        (data.moulds ??= new List<string>()).Add(id);
+        emit();
+        return true;
+    }
+
+    /// <summary>Whether the bucket has this mould: the round one and the spade come with it.</summary>
+    public bool hasMould(string id) => data.ownsBucket && (id == "round" || id == "spade" || (data.moulds?.Contains(id) ?? false));
+
+    /// <summary>A mould sent as thanks.</summary>
+    public void giveMould(string id)
+    {
+        data.moulds ??= new List<string>();
+        if (!data.moulds.Contains(id)) data.moulds.Add(id);
+        emit();
     }
 
     public bool buyBucket()

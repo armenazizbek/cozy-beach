@@ -167,6 +167,7 @@ public class UIManager
     private UiNode cross;
     private UiNode drawbar;
     private UiNode drawFill;
+    private UiNode drawBand;
     private UiNode score, scoreBig, scoreSub;
     private string scoreShown;
     private UiCanvas binoc = new UiCanvas("binoc hidden");
@@ -242,6 +243,7 @@ public class UIManager
         this.cross = find("cross");
         this.drawbar = find("drawbar");
         this.drawFill = find("drawFill");
+        this.drawBand = find("drawBand");
         this.score = find("score");
         this.scoreBig = find("scoreBig");
         this.scoreSub = find("scoreSub");
@@ -373,7 +375,7 @@ public class UIManager
             [5] = new[] { BINOC_ICON, Loc.T("tool.binoculars", "Binoculars") },
             [6] = new[] { "🏹", Loc.T("tool.bow", "Bow") },
             [7] = new[] { "🚩", Loc.T("tool.flags", "Flags") },
-            [8] = new[] { "🪣", Loc.T("tool.bucket", "Bucket") },
+            [8] = new[] { bucketIcon ?? "🪣", bucketName ?? Loc.T("tool.bucket", "Bucket") },
         };
         this.curTool = n;
         this.badgeOverride = false;
@@ -420,7 +422,7 @@ public class UIManager
             [6] = new[] { "🏹", Loc.T("tool.bow", "Bow") },
             [4] = new[] { "🔫", Loc.T("tool.gun", "Gun") },
             [7] = new[] { "🚩", Loc.T("tool.flags", "Flags") },
-            [8] = new[] { "🪣", Loc.T("tool.bucket", "Bucket") },
+            [8] = new[] { bucketIcon ?? "🪣", bucketName ?? Loc.T("tool.bucket", "Bucket") },
         };
         var others = this.padOtherTools();
         int leftTool = others.Contains(this.curTool) ? this.curTool : (others.Count > 0 ? others[0] : 0);
@@ -1759,6 +1761,21 @@ public class UIManager
         this.drawbar.Toggle("hidden", p <= 0.001);
         this.drawFill.ve.style.width = UnityEngine.UIElements.Length.Percent((float)JS.Round(p * 100));
     }
+
+    /// <summary>
+    /// Packing a bucket: the meter shows how hard the sand is packed, with the stretch at its top end where a release packs it
+    /// firm (`band`, a share of the meter; wider on damp sand). 0 takes the band away again.
+    /// </summary>
+    public void setPackBand(double band)
+    {
+        bool on = band > 0.001;
+        this.drawBand.Toggle("hidden", !on);
+        this.drawbar.Toggle("packing", on);
+        if (on) this.drawBand.ve.style.width = UnityEngine.UIElements.Length.Percent((float)JS.Round(band * 100));
+    }
+
+    /// <summary>The bucket's badge: the mould in it (or the spade), set by the game. Null keeps the plain bucket.</summary>
+    public string bucketIcon, bucketName;
 
     /// <summary>
     /// The counter over the view: a big number and a line under it (a stone's skips, a ride's seconds). Null hides it. When the

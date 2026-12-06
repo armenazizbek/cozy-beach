@@ -250,8 +250,7 @@ public partial class Game
         }
         else if (gameState == "EXPLORE" && tool == 8)
         {
-            var c = toolHit != null ? castles.nearest(toolHit.x, toolHit.z, 1.6) : null;
-            hint = c != null ? (c.stage >= 3 ? Loc.Hint("hint.castle_done") : Loc.Hint("hint.castle_add")) : Loc.Hint("hint.castle_start");
+            hint = castleHint();
         }
         else if (gameState == "EXPLORE" && tool == 7)
         {

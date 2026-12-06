@@ -348,6 +348,12 @@ public class ViewModel
         var fill = new THREE.Mesh(new THREE.CircleGeometry(0.115, 18), sand);
         fill.rotation.x = -Math.PI / 2;
         fill.position.set(0.3, -0.3, -0.55);
+        bucketSand = fill;
+        // sea water carried for a moat
+        bucketSea = new THREE.Mesh(new THREE.CircleGeometry(0.113, 18), new THREE.MeshStandardMaterial { color = 0x5fa3ad, roughness = 0.15, transparent = true, opacity = 0.85 });
+        bucketSea.rotation.x = -Math.PI / 2;
+        bucketSea.position.set(0.3, -0.295, -0.55);
+        bucketSea.visible = false;
         var bottom = new THREE.Mesh(new THREE.CircleGeometry(0.09, 16), red);
         bottom.rotation.x = Math.PI / 2;
         bottom.position.set(0.3, -0.48, -0.55);
@@ -360,7 +366,7 @@ public class ViewModel
         var blade = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.012, 0.11), yellow);
         blade.position.set(0.17, 0.02, -0.6);
         blade.rotation.set(0.2, 0, 0.35);
-        g.add(pail, rim, band, fill, bottom, handle, stick, blade);
+        g.add(pail, rim, band, fill, bucketSea, bottom, handle, stick, blade);
         // carried by the top of the bail, hanging a little lower in the view
         armOn(g, v(0.33, -0.163, -0.55), v(-1, 0, 0), v(0.66, -0.95, 0.2), 1, 0.008);
         g.position.set(-0.08, -0.06, 0);
@@ -1486,6 +1492,25 @@ public class ViewModel
         proxy.add(proxyDetector, proxyTrowel, proxyGun);
     }
 
+    private THREE.Mesh bucketSand, bucketSea;
+    /// <summary>packing the bucket: how hard (0 none), shaken in the hand; and sea water in it</summary>
+    public double bucketPack;
+    private bool bucketWet;
+    public bool bucketWater
+    {
+        get => bucketWet;
+        set
+        {
+            bucketWet = value;
+            if (bucketSea != null) bucketSea.visible = value;
+            if (bucketSand != null) bucketSand.visible = !value;
+        }
+    }
+    private double bucketTipT;
+
+    /// <summary>The bucket is turned over and lifted off (a piece tipped out, or the water poured).</summary>
+    public void tipBucket() => bucketTipT = 1;
+
     /// <summary>0 hides both tools.</summary>
     public void setTool(int n)
     {
@@ -1534,6 +1559,15 @@ public class ViewModel
             screenMat.emissive.set(signalKind == "trash" ? 0xff9a3c : signalKind == "deep" ? 0xc79bff : 0x39ff88);
         }
         kickT = Math.Max(0, kickT - dt * 7);
+        if (tool == 8)
+        {
+            // packing shakes it in the hand (patting the sand down); tipping it out rolls it over and back
+            bucketTipT = Math.Max(0, bucketTipT - dt / 0.45);
+            double tip = Math.Sin(bucketTipT * Math.PI);
+            double shake = bucketPack > 0 ? Math.Sin(clock * 34) * 0.025 * bucketPack : 0;
+            bucket.rotation.set(-0.25 * tip, 0, -0.6 * tip + shake);
+            bucket.position.set(-0.08 + 0.05 * tip, -0.06 - 0.07 * tip - Math.Abs(shake) * 0.4, 0);
+        }
         flashT = Math.Max(0, flashT - dt);
         flash.visible = flashT > 0;
         double s = Math.Sin(swing * Math.PI);

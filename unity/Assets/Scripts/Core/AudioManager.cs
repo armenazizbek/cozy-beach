@@ -239,6 +239,26 @@ public class AudioManager
         tone(110, 0.14, Wave.Sine, 0.14, 0.12, 70);
     }
 
+    /// <summary>Three soft pats on a bucket of sand (packing it down), or one scrape of the spade.</summary>
+    public void sandPat()
+    {
+        for (int i = 0; i < 3; i++) noise(0.05, 0.1, Filter.Lowpass, 520, 1, i * 0.11);
+    }
+
+    /// <summary>The bucket dipped in the sea and lifted out full.</summary>
+    public void scoop()
+    {
+        noise(0.35, 0.14, Filter.Bandpass, 1400, 0.8, 0, 600);
+        tone(240, 0.12, Wave.Sine, 0.05, 0.05, 140);
+    }
+
+    /// <summary>A bucket of water poured out.</summary>
+    public void pour()
+    {
+        noise(0.7, 0.12, Filter.Bandpass, 900, 0.7, 0, 1600);
+        noise(0.4, 0.08, Filter.Lowpass, 500, 1, 0.3);
+    }
+
     /// <summary>A sandcastle slumping into the sand.</summary>
     public void crumble()
     {

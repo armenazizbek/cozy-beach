@@ -56,20 +56,33 @@ public partial class Game
         audio.setOceanLevel(0.02);
         var unread = new HashSet<string>(state.data.unreadPages ?? new List<string>());
         var shown = BOOK_SHOW_ALL ? JOURNAL_PAGES.ToList() : JOURNAL_PAGES.Where(p => state.data.pages.Contains(p.id)).ToList();
-        ui.showBook(
-            shown.Select(p => new BookPage
+        var pages = shown.Select(p => new BookPage
+        {
+            id = p.id,
+            group = p.group,
+            icon = p.icon,
+            title = Loc.JournalTitle(p.id, p.title),
+            text = Loc.JournalText(p.id, p.text),
+            initial = p.initial,
+            isNew = unread.Contains(p.id),
+            found = state.data.pages.Contains(p.id),
+        }).ToList();
+        // the castles remembered from their cards follow the castle log's page, newest first
+        int logAt = pages.FindIndex(p => p.id == "castle_log" && p.found);
+        if (logAt >= 0 && state.data.castleLog != null)
+        {
+            var log = state.data.castleLog.AsEnumerable().Reverse().Select((e, i) => new BookPage
             {
-                id = p.id,
-                group = p.group,
-                icon = p.icon,
-                title = Loc.JournalTitle(p.id, p.title),
-                text = Loc.JournalText(p.id, p.text),
-                initial = p.initial,
-                isNew = unread.Contains(p.id),
-                found = state.data.pages.Contains(p.id),
-            }).ToList(),
-            () => closeBook()
-        );
+                id = "castle_log:" + i,
+                group = "Castles",
+                icon = e.ribbon >= CastleScore.LEGENDARY ? "👑" : e.ribbon >= CastleScore.GRAND ? "🚩" : "🏰",
+                title = e.name,
+                text = Loc.F("journal.castle_log.entry", e.day, Loc.T("castle.ribbon." + CastleScore.RIBBONS[Math.Max(0, Math.Min(3, e.ribbon))]), e.total, e.line ?? ""),
+                found = true,
+            });
+            pages.InsertRange(logAt + 1, log);
+        }
+        ui.showBook(pages, () => closeBook());
     }
 
     /// <summary>The post at camp: read the letters the owners have sent.</summary>
@@ -85,7 +98,7 @@ public partial class Game
         audio.setOceanLevel(0.02);
         var unread = new HashSet<string>(state.data.unreadLetters ?? new List<string>());
         var got = (state.data.letters ?? new List<string>())
-            .Select(id => LETTER_BY_ID.TryGetValue(id, out var l) ? l : null)
+            .Select(id => letterFor(id))
             .Where(l => l != null)
             .ToList();
         ui.showMail(

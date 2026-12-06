@@ -220,7 +220,9 @@ public partial class Game
             var arrived = state.tickMail(dt * (hammock != null ? hammockSpeed : 1));
             foreach (var id in arrived)
             {
-                string from = LETTER_BY_ID.TryGetValue(id, out var l) && l != null ? Loc.MailFrom(l.id, l.from) : Loc.T("mail.someone");
+                var l = letterFor(id);
+                string from = l != null ? Loc.MailFrom(l.id, l.from) : Loc.T("mail.someone");
+                onCastleLetter(id);
                 discover("mail_first");
                 audio.discover();
                 ui.toast("📬 " + Loc.F("toast.letter_arrived", from));
@@ -260,6 +262,7 @@ public partial class Game
         using (NativeRender.FrameStats.Time("music")) updateMusic();
         using (NativeRender.FrameStats.Time("interaction")) updateInteraction();
         using (NativeRender.FrameStats.Time("hover")) updateHover(dt);
+        using (NativeRender.FrameStats.Time("castles")) updateCastleTool(dt);
 
         bool detectorRumble = false;
         if (gameState == "EXPLORE")

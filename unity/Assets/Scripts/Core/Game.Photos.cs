@@ -54,6 +54,8 @@ public partial class Game
         if (!(camView && holdingCamera && gameState == "EXPLORE")) return;
         // the caption is written now, as the shutter goes; the picture arrives from the GPU a frame or two later
         string caption = photoCaption();
+        // a fine sandcastle in the picture at sunset is what Busker Bo asked for (CastleWishes)
+        bool sunset = !diving && !underground && rain.amount <= 0.4 && dayTime >= 0.5 && dayTime < 0.64;
         void developed(UnityEngine.Texture2D tex)
         {
             string id = tex != null ? Photos.save(tex) : null;
@@ -68,6 +70,7 @@ public partial class Game
             dog.photographed();
             state.addPhoto(id, caption);
             discover("photo_first");
+            checkPhotoWish(sunset);
         }
         // underwater the page lays a soft blue over the whole view; the photo gets the same, so it shows what the diver saw
         if (diving) renderer.CapturePhoto(camera, developed, 900, new UnityEngine.Color32(15, 85, 125, 255), 0.24f);
