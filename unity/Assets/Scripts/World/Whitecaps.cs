@@ -69,6 +69,32 @@ public class Whitecaps
     /// <summary>the foam's own clock, and when its patches were last sent to the GPU</summary>
     private double clock = 0, sentAt = -1;
     private bool dirty = true;
+    /// <summary>a patch of water kept clear of foam (around the fishing float), or r 0 for none</summary>
+    private double clearX, clearZ, clearR;
+
+    /// <summary>
+    /// Keeps foam off a patch of water around this spot (the float, so it is never lost in white). Patches already over it
+    /// are moved on at once; new ones are not put down there. r 0 lets the foam back.
+    /// </summary>
+    public void keepClear(double x, double z, double r)
+    {
+        bool changed = r != clearR || JS.Hypot(x - clearX, z - clearZ) > 0.5;
+        clearX = x;
+        clearZ = z;
+        clearR = r;
+        if (!changed || r <= 0) return;
+        for (int i = 0; i < COUNT; i++)
+            if (overClear(patches[i])) spawn(i, patches[i], clearX, clearZ + 40);
+    }
+
+    /// <summary>Whether a patch, where it has drifted to now, lies over the clear patch.</summary>
+    private bool overClear(Patch p)
+    {
+        if (clearR <= 0) return false;
+        double age = clock - p.born;
+        double x = p.x + DRIFT_X * age, z = p.z + DRIFT_Z * age;
+        return JS.Hypot(x - clearX, z - clearZ) < clearR + p.len * 0.5;
+    }
 
     public Whitecaps()
     {
@@ -139,7 +165,8 @@ public class Whitecaps
             double r = Math.Sqrt(JS.Random()) * RADIUS;
             p.x = px + Math.Cos(a) * r;
             p.z = pz + Math.Sin(a) * r;
-            if (p.z > SHORE_Z + 4 && islandNear(p.x, p.z) == null) break; // only open water
+            // only open water, and not over the clear patch (where the patch will be over its life, near enough)
+            if (p.z > SHORE_Z + 4 && islandNear(p.x, p.z) == null && (clearR <= 0 || JS.Hypot(p.x - clearX, p.z - clearZ) > clearR + 9)) break;
         }
         if (p.z <= SHORE_Z + 4) p.z = SHORE_Z + 6 + JS.Random() * 80;
         p.life = 7 + JS.Random() * 9;
@@ -169,7 +196,7 @@ public class Whitecaps
             double age = clock - p.born;
             double x = p.x + DRIFT_X * age, z = p.z + DRIFT_Z * age;
             bool far = JS.Hypot(x - px, z - pz) > RADIUS * 1.15;
-            if (age >= p.life || far) spawn(i, p, px, pz);
+            if (age >= p.life || far || overClear(p)) spawn(i, p, px, pz);
         }
         // a spent patch is invisible in the shader until it is sent again, so a tenth of a second's wait shows nothing
         if (dirty && (clock - sentAt >= 0.1 || sentAt < 0))

@@ -23,6 +23,8 @@ public class CampHooks
     /// <summary>the castle the card is open for (null once it is gone), and its "Remember it" button</summary>
     public Func<CastleCard> castleCard;
     public Action onRememberCastle;
+    /// <summary>what the weather will do (for the rain fish), worded for the player</summary>
+    public Func<string> forecast;
 }
 
 public class CampModal
@@ -419,6 +421,7 @@ public class CampModal
             shop.Add(this.pictured(c, "tank_" + x.id));
         }
         this.body.Add(shop);
+        var records = this.state.fishRecords;
         void section(string title, string how, SeaSpecies[] list)
         {
             var h = new UiNode("h3");
@@ -429,11 +432,17 @@ public class CampModal
             foreach (var s in list)
             {
                 bool got = have.Contains(s.id);
-                box.Add(this.row(got ? $"✓ {Loc.CatchName(s.id, s.name)}" : $"? · {Loc.CatchHint(s.id, s.hint)}", got ? Loc.T("camp.aq.in_tank") : ""));
+                // a rod fish shows the longest landed so far beside its tick
+                string best = s.how == "rod" && records.TryGetValue(s.id, out var cm) ? Loc.F("camp.aq.best", JS.Str(cm)) : "";
+                string right = got ? (best != "" ? best : Loc.T("camp.aq.in_tank")) : best;
+                box.Add(this.row(got ? $"✓ {Loc.CatchName(s.id, s.name)}" : $"? · {Loc.CatchHint(s.id, s.hint)}", right));
             }
             this.body.Add(box);
         }
         section(Loc.T("camp.aq.pier_title"), this.state.data.ownsRod ? Loc.T("camp.aq.pier_owned") : Loc.T("camp.aq.pier_buy"), Catches.ROD);
+        // the weather to come, for the Rain Darter (unity/FISHING_PLAN.md F)
+        var fc = this.hooks.forecast?.Invoke();
+        if (!string.IsNullOrEmpty(fc)) this.body.Add(this.p("📻 " + Loc.F("camp.aq.forecast", fc), "faint"));
         section(Loc.T("camp.aq.reef_title"), this.state.data.ownsNet ? Loc.T("camp.aq.reef_owned") : Loc.T("camp.aq.reef_buy"), Catches.REEF);
         section(Loc.T("camp.aq.gold_title"), Loc.T("camp.aq.gold_desc"), new[] { Catches.GOLD });
         section(Loc.T("camp.aq.floor_title"), Loc.T("camp.aq.floor_desc"), Catches.ANIMALS);
@@ -980,6 +989,61 @@ public class CampModal
             this.state.data.ownsRod, Catches.ROD_COST, () => this.state.buyRod(), Loc.T("shop.rod.bought"));
         var netCell = gearCell("net", Loc.T("shop.net.name"), Loc.T("shop.net.desc"),
             this.state.data.ownsNet, Catches.NET_COST, () => this.state.buyNet(), Loc.T("shop.net.bought"));
+        // the rod's own gear (unity/FISHING_PLAN.md E): bait by the pack, and a better reel and a longer rod, once there is a rod
+        bool hasRod = this.state.data.ownsRod;
+        UiNode baitCell(string kind, int have, double cost)
+        {
+            var c = new UiNode("div");
+            c.ClassName = "ucell";
+            var name = new UiNode("b");
+            name.Text = Loc.T("shop.bait." + kind + ".name");
+            c.Add(name, this.p(Loc.F("shop.bait." + kind + ".desc", BAIT_PACK_SIZE), "faint"), this.p(Loc.F("shop.in_bag", have), "tag"));
+            if (!hasRod) c.Add(this.p(Loc.T("shop.needs_rod"), "tag"));
+            else
+                c.Add(this.btn(Loc.F("shop.bait.buy", BAIT_PACK_SIZE, cost), () =>
+                {
+                    if (this.state.buyBait(kind))
+                    {
+                        this.audio.discover();
+                        this.hooks.toast(Loc.F("shop.bait." + kind + ".bought", BAIT_PACK_SIZE));
+                    }
+                    else
+                    {
+                        this.audio.error();
+                        this.hooks.toast(Loc.F("shop.need_coins", cost));
+                    }
+                }, "small", this.state.data.coins < cost));
+            return this.pictured(c, "bait_" + kind);
+        }
+        UiNode rodGearCell(string id, bool owned, double cost, Func<bool> buy)
+        {
+            var c = new UiNode("div");
+            c.ClassName = $"ucell {(owned ? "owned" : "")}";
+            var name = new UiNode("b");
+            name.Text = Loc.T("shop." + id + ".name");
+            c.Add(name, this.p(Loc.T("shop." + id + ".desc"), "faint"));
+            if (owned) c.Add(this.p(Loc.T("shop.owned"), "tag"));
+            else if (!hasRod) c.Add(this.p(Loc.T("shop.needs_rod"), "tag"));
+            else
+                c.Add(this.btn(Loc.F("shop.buy", cost), () =>
+                {
+                    if (buy())
+                    {
+                        this.audio.discover();
+                        this.hooks.toast(Loc.T("shop." + id + ".bought"));
+                    }
+                    else
+                    {
+                        this.audio.error();
+                        this.hooks.toast(Loc.F("shop.need_coins", cost));
+                    }
+                }, "small", this.state.data.coins < cost));
+            return this.pictured(c, id);
+        }
+        var shrimpCell = baitCell("shrimp", this.state.data.baitShrimp, SHRIMP_PACK_COST);
+        var glowCell = baitCell("glow", this.state.data.baitGlow, GLOW_PACK_COST);
+        var reelCell = rodGearCell("reel", this.state.data.ownsReel, REEL_COST, () => this.state.buyReel());
+        var longRodCell = rodGearCell("long_rod", this.state.data.ownsLongRod, LONG_ROD_COST, () => this.state.buyLongRod());
         var tankCell = gearCell("aquarium", Loc.T("shop.aquarium.name"), Loc.T("shop.aquarium.desc"),
             this.state.ownsAquarium, Catches.AQUARIUM_COST, () => this.state.buyAquarium(), Loc.T("shop.aquarium.bought"));
         var kiteCell = gearCell("kite", Loc.T("shop.kite.name"), Loc.T("shop.kite.desc"),
@@ -1017,7 +1081,7 @@ public class CampModal
         this.pictured(boneCell, "bone");
         this.pictured(cell, "gun");
         fun.Add(fh, keyCell, boatCell, bowCell, flagCell);
-        fun.Add(kiteCell, discCell, rodCell, diveCell, netCell, tankCell);
+        fun.Add(kiteCell, discCell, rodCell, shrimpCell, glowCell, reelCell, longRodCell, diveCell, netCell, tankCell);
         foreach (var dc in decorCells) fun.Add(dc);
         fun.Add(boneCell, cell);
         this.body.Add(fun);
@@ -1163,7 +1227,15 @@ public class CampModal
                 this.body.Add(n);
             }
         }
-        if (d.assembled.Count == 0) this.body.Add(this.p(Loc.T("camp.shelf.empty"), "faint"));
+        if (d.oldOneCm > 0)
+        {
+            // the Old One of the Pier, landed once and kept here
+            var n = new UiNode("div");
+            n.ClassName = "note";
+            n.Add(this.p("👑 " + Loc.F("camp.shelf.old_one", JS.Str(d.oldOneCm), d.oldOneDay)), this.p(Loc.T("camp.shelf.old_one_lore"), "faint"));
+            this.body.Add(n);
+        }
+        if (d.assembled.Count == 0 && d.oldOneCm <= 0) this.body.Add(this.p(Loc.T("camp.shelf.empty"), "faint"));
         var h = new UiNode("h3");
         h.Text = Loc.F("camp.shelf.discoveries", d.found.Count, ITEM_DEFS.Length);
         this.body.Add(h);

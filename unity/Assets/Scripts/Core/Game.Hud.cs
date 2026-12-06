@@ -128,7 +128,12 @@ public partial class Game
         if (seated)
         {
             ui.setBinoculars(false, "", "");
-            ui.setHint(gameState == "EXPLORE" ? fishing.hint(usingPad) : null);
+            // what is on the hook, while the float is in hand or on the water
+            string h = gameState == "EXPLORE" ? fishing.hint(usingPad) : null;
+            string bait = baitNow();
+            if (h != null && bait != null && (fishing.phase == "idle" || fishing.phase == "wait"))
+                h += " · " + Loc.F("fishing.bait." + bait, bait == "glow" ? state.data.baitGlow : state.data.baitShrimp);
+            ui.setHint(h);
             ui.setCrosshair(false);
             return;
         }

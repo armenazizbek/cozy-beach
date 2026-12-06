@@ -130,6 +130,11 @@ public class ViewModel
     private readonly THREE.Group rod = new THREE.Group(), net = new THREE.Group();
     /// <summary>sits at the very tip of the rod; the fishing line starts here</summary>
     public readonly THREE.Object3D rodTip = new THREE.Object3D();
+    /// <summary>the joints in the rod's top half, each hung from the one below, which bend it toward the line when a fish pulls (setRodBend)</summary>
+    private readonly THREE.Group[] rodJoints = { new THREE.Group(), new THREE.Group(), new THREE.Group() };
+    /// <summary>how far along the rod each joint is, and how far it turns at full bend</summary>
+    private static readonly double[] BEND_AT = { 1.1, 1.5, 1.82 }, BEND_ANGLE = { 0.1, 0.15, 0.2 };
+    private THREE.Vector3 rodBendAxis = new THREE.Vector3(1, 0, 0);
     /// <summary>a flat stone for skimming (tool 12): the arm swings back as it winds up and sweeps forward as it lets go</summary>
     private readonly THREE.Group stone = new THREE.Group(), stoneSwing = new THREE.Group();
     private THREE.Mesh stoneHeld;
@@ -893,16 +898,44 @@ public class ViewModel
         g.add(limb(on(-0.17), on(0.2), 0.017, cork, 0.015));
         g.add(limb(on(-0.19), on(-0.17), 0.019, blank));
         g.add(limb(on(0.2), on(0.26), 0.014, metal, 0.011));
-        g.add(limb(on(0.26), on(2.15), 0.0105, blank, 0.0028));
+        // the blank: the butt half fixed in the hand, the top half in three pieces each hung from a joint on the one below,
+        // so that when they all turn a little the top bows toward the line in a curve rather than folding at one point
+        double rAt(double d) => 0.0105 - (d - 0.26) / (2.15 - 0.26) * (0.0105 - 0.0028);
+        g.add(limb(on(0.26), on(BEND_AT[0]), 0.0105, blank, rAt(BEND_AT[0])));
+        THREE.Object3D parent = g;
+        var parentAt = v(0, 0, 0);
+        for (int i = 0; i < BEND_AT.Length; i++)
+        {
+            var joint = rodJoints[i];
+            joint.position.copy(on(BEND_AT[i])).sub(parentAt);
+            parent.add(joint);
+            parent = joint;
+            parentAt = on(BEND_AT[i]);
+            double end = i + 1 < BEND_AT.Length ? BEND_AT[i + 1] : 2.15;
+            var piece = limb(on(BEND_AT[i]), on(end), rAt(BEND_AT[i]), blank, rAt(end));
+            piece.position.sub(parentAt);
+            joint.add(piece);
+        }
+        // a part that belongs past distance `d` along the rod goes on the joint it lies beyond
+        void top(THREE.Object3D o, double d)
+        {
+            int i = BEND_AT.Length - 1;
+            while (i > 0 && d < BEND_AT[i]) i--;
+            o.position.sub(on(BEND_AT[i]));
+            rodJoints[i].add(o);
+        }
         // line guides: small rings standing under the blank
         var down = v(0, -1, 0).addScaledVector(dir, dir.y).normalize();
+        // the top bends about the line across the blank, so its tip dips down and toward the water
+        rodBendAxis = dir.clone().cross(down).normalize();
         foreach (var d in new[] { 0.55, 0.95, 1.35, 1.7, 2.0, 2.14 })
         {
             double r = 0.016 - d * 0.004;
             var ring = new THREE.Mesh(new THREE.TorusGeometry(r, 0.0025, 5, 10), metal);
             ring.position.copy(on(d)).addScaledVector(down, r + 0.004);
             ring.quaternion.setFromUnitVectors(v(0, 0, 1), dir);
-            g.add(ring);
+            if (d > BEND_AT[0]) top(ring, d);
+            else g.add(ring);
         }
         // the reel, hanging under the handle just ahead of the hand
         var reelAt = on(0.15).addScaledVector(down, 0.045);
@@ -914,9 +947,17 @@ public class ViewModel
         knob.position.copy(reelAt).add(v(0.026, -0.018, 0));
         g.add(foot, spool, knob);
         rodTip.position.copy(on(2.15));
-        g.add(rodTip);
+        top(rodTip, 2.15);
         armOn(g, grip, dir, v(0.47, -0.78, 0.3), 1, 0.017, 1, BARE, HANDSHAKE);
         g.visible = false;
+    }
+
+    /// <summary>Bends the rod's top half: 0 straight, 1 hard over with a fish on a run.</summary>
+    public void setRodBend(double k)
+    {
+        // each joint turns a share, the upper ones more, as a real blank is softer toward its tip
+        double a = Math.Max(0, Math.Min(1, k));
+        for (int i = 0; i < rodJoints.Length; i++) rodJoints[i].quaternion.setFromAxisAngle(rodBendAxis, a * BEND_ANGLE[i]);
     }
 
     /// <summary>

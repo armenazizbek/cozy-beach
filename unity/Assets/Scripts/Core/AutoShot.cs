@@ -2127,29 +2127,54 @@ public class AutoShot : MonoBehaviour
             game.smokeTestSit();
             yield return Wait(1.5f);
             yield return Shot("7-fish-1-seated.png");
-            // fish as a player would until two are in the bucket, or a minute has gone by
+            Debug.Log("[AutoShot] fish rules:\n" + game.smokeTestFishRules());
+            // each sign on the water, a few metres out in front of the bench
+            foreach (var kind in new[] { "rings", "fin", "bubbles" })
+            {
+                game.smokeTestSignAt(kind, Pier.SEAT.x - 0.6, Pier.SEAT.z + 6.5);
+                game.smokeTestLook(Math.PI, -0.32);
+                yield return Wait(1.2f);
+                yield return Shot($"7-fish-sign-{kind}.png");
+            }
+            game.smokeTestLook(Math.PI, -0.12);
+            // fish as a player would until three are in the bucket, or a while has gone by
             float fishT0 = Now;
             string last = "";
-            bool shotWait = false, shotReel = false;
-            while (Now - fishT0 < 70)
+            bool shotWait = false, shotReel = false, shotRun = false;
+            while (Now - fishT0 < 110)
             {
                 string now = game.smokeTestFish();
-                if (now.Substring(0, 4) != (last.Length >= 4 ? last.Substring(0, 4) : "")) Debug.Log("[AutoShot] fishing: " + now);
+                if (now.Substring(0, 4) != (last.Length >= 4 ? last.Substring(0, 4) : "") || now.Contains("RUN") != last.Contains("RUN")) Debug.Log("[AutoShot] fishing: " + now);
                 last = now;
                 if (!shotWait && now.StartsWith("wait"))
                 {
                     shotWait = true;
                     yield return Wait(1.2f);
                     yield return Shot("7-fish-2-waiting.png");
+                    game.smokeFov = 20;
+                    yield return Wait(0.2f);
+                    yield return Shot("7-fish-2-float-close.png");
+                    game.smokeFov = 0;
                 }
-                if (!shotReel && now.StartsWith("reel"))
+                if (!shotReel && now.StartsWith("reel") && !now.Contains("RUN"))
                 {
                     shotReel = true;
-                    yield return Wait(0.8f);
+                    yield return Wait(0.5f);
                     game.smokeTestFish();
                     yield return Shot("7-fish-3-reeling.png");
                 }
-                if (now.Contains("caught 2")) break;
+                if (!shotRun && game.smokeTestFishRunning)
+                {
+                    // held against the run for a moment: the rod bends hard and the bar goes red
+                    shotRun = true;
+                    for (int i = 0; i < 8; i++)
+                    {
+                        Debug.Log("[AutoShot] holding a run: " + game.smokeTestFishHoldRun());
+                        yield return Wait(0.1f);
+                    }
+                    yield return Shot("7-fish-3-run-held.png");
+                }
+                if (now.Contains("caught 3")) break;
                 yield return Wait(0.1f);
             }
             Debug.Log("[AutoShot] fishing ended: " + game.smokeTestFish());
@@ -2239,11 +2264,25 @@ public class AutoShot : MonoBehaviour
             game.smokeTestOpen("camp:aquarium");
             yield return Wait(1.5f);
             yield return Shot("7-aquarium-page.png");
+            // further down: the pier's fish with their records, and the forecast
+            foreach (var y in new[] { 1600, 99999 })
+            {
+                game.smokeTestCampScroll(y);
+                yield return Wait(0.6f);
+                yield return Shot($"7-aquarium-page-{y}.png");
+            }
             game.smokeTestClose("camp:aquarium");
             yield return Wait(0.5f);
             game.smokeTestOpen("camp:upgrades");
             yield return Wait(1.5f);
             yield return Shot("7-shop.png");
+            // the bait and the rod's gear, among the camper's other things
+            foreach (var y in new[] { 1100, 1500, 1900, 2300 })
+            {
+                game.smokeTestCampScroll(y);
+                yield return Wait(0.6f);
+                yield return Shot($"7-shop-{y}.png");
+            }
             game.smokeTestClose("camp:upgrades");
             yield return Wait(0.5f);
         }

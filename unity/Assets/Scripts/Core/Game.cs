@@ -405,8 +405,13 @@ public partial class Game
         camp.follow(aquarium.Moving);
         fishing.makeFish = s => under.makeFish(s);
         fishing.waterAt = (x, z) => ocean.heightAt(x, z);
-        fishing.pick = () => Catches.pickRod(dayTime, rain.amount > 0.4, state.aquarium, JS.Random);
-        fishing.onCatch = s => onFishLanded(s);
+        fishing.pick = sign => pickCatch(sign);
+        fishing.onCatch = (s, cm, big) => onFishLanded(s, cm, big);
+        fishing.signs.waterAt = (x, z) => ocean.heightAt(x, z);
+        fishing.signs.kinds = () => Catches.signKinds(dayTime, rain.amount > 0.4);
+        fishing.signs.cx = Pier.SEAT.x;
+        fishing.signs.cz = Pier.SEAT.z;
+        fishing.signs.yaw = Pier.SEAT.yaw;
         fishing.sound = name =>
         {
             audio.fishing(name);
@@ -547,6 +552,7 @@ public partial class Game
         {
             onSip = () => drinkCoffee(),
             onClose = () => closeCamp(),
+            forecast = () => forecastText(),
             onLighting = () => cycleLighting(),
             onRecycled = _ => { },
             onAssembled = id => camp.showTrophy(id),

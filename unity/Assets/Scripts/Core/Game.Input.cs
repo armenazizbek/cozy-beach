@@ -55,9 +55,11 @@ public partial class Game
             if (button == 0 && gameState == "EXPLORE")
             {
                 if (!locked && !usingPad) requestLock(true);
-                // a bite is struck the moment the button goes down (see onPointerDown); the release casts or brings the line in
-                if (fishing.phase == "idle" || fishing.phase == "wait") fishClick();
+                // a twitch or a strike happens the moment the button goes down (see onPointerDown); the release casts
+                if (fishing.phase == "idle") fishClick();
             }
+            // right-click (LT on a controller) brings the line in, to cast somewhere else
+            else if (button == 2 && gameState == "EXPLORE") fishing.reelIn();
             return;
         }
         if (underground)
@@ -262,7 +264,8 @@ public partial class Game
         {
             if (button != 0 || !started || paused || gameState != "EXPLORE") return;
             fishHeld = true;
-            if (fishing.phase == "bite") fishClick();
+            // while the float sits a press only twitches it; at a bite (or just before one) it strikes
+            if (fishing.phase == "bite" || fishing.phase == "wait") fishClick();
             return;
         }
         if (tool == 8 && gameState == "EXPLORE")

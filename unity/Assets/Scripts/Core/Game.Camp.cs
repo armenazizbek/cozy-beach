@@ -84,7 +84,8 @@ public partial class Game
             camp.setRadio(on);
             if (on) discover("radio_on");
             audio.ui();
-            ui.toast(on ? $"📻 {audio.trackName}" : Loc.T("toast.radio_off"));
+            // switched on, it plays and then gives the weather
+            ui.toast(on ? Loc.F("toast.radio_forecast", audio.trackName, forecastText()) : Loc.T("toast.radio_off"));
             return;
         }
         if (tabs.TryGetValue(kind, out var tab) && tab != null)

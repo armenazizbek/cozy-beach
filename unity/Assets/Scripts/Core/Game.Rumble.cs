@@ -81,6 +81,9 @@ public partial class Game
             case "hook": rumble("fish hooked", 0.18, 0.1, 0.14); break;
             case "reel": rumble("reel", 0, 0.05, 0.05); break;
             case "catch": rumble("fish out", 0.14, 0.18, 0.22); break;
+            case "twitch": rumble("float twitch", 0, 0.05, 0.05); break;
+            case "run": rumble("fish run", 0.28, 0.14, 0.5, 1.1); break;
+            case "strain": rumble("line strain", 0.12, 0.06, 0.12); break;
         }
     }
 }

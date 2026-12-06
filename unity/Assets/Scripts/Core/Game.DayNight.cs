@@ -122,4 +122,29 @@ public partial class Game
     private bool? lanternForce = null;
 
     private bool lanternOn => lanternForce ?? sky.isDark;
+
+    /// <summary>
+    /// What the weather will do, in a few words, for the radio and the Aquarium page (unity/FISHING_PLAN.md F): the rain spells
+    /// are fixed in advance by Rain.rainWindow, so the next one can be told. With the sky held still at the lantern none comes.
+    /// </summary>
+    internal string forecastText()
+    {
+        string mode = state.data.lighting ?? "cycle";
+        if (mode == "rain") return Loc.T("forecast.held_rain");
+        if (mode != "cycle") return Loc.T("forecast.held");
+        int day = state.data.day;
+        var today = rainWindow(day);
+        if (today != null && dayTime > today.start && dayTime < today.end) return Loc.F("forecast.raining_until", partOfDay(today.end));
+        if (today != null && dayTime <= today.start) return Loc.F("forecast.today", partOfDay(today.start));
+        for (int i = 1; i <= 7; i++)
+        {
+            var w = rainWindow(day + i);
+            if (w == null) continue;
+            return i == 1 ? Loc.F("forecast.tomorrow", partOfDay(w.start)) : Loc.F("forecast.day", day + i, partOfDay(w.start));
+        }
+        return Loc.T("forecast.dry");
+    }
+
+    private static string partOfDay(double t) =>
+        Loc.T("forecast.part." + (t < 0.17 ? "morning" : t < 0.33 ? "midday" : t < 0.5 ? "afternoon" : t < 0.64 ? "evening" : "night"));
 }

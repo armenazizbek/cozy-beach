@@ -222,8 +222,168 @@ public partial class Game
     {
         if (!seated) return "not seated";
         if (fishing.phase == "idle" || fishing.phase == "bite") fishClick();
-        fishHeld = fishing.phase == "reel";
-        return $"{fishing.phase} {fishing.progress:0.00}, caught {state.data.fishCaught}, tank {state.aquarium.Count}";
+        // reels while it rests, eases off while it runs
+        fishHeld = fishing.phase == "reel" && !fishing.running;
+        return $"{fishing.phase} {fishing.progress:0.00}{(fishing.running ? " RUN" : "")} t{fishing.tension:0.00}, caught {state.data.fishCaught}, tank {state.aquarium.Count}, coins {state.data.coins:0}";
+    }
+
+    /// <summary>For the -autoshot-fish test: holds the reel through a run (to see the rod bent and the bar strained).</summary>
+    internal string smokeTestFishHoldRun()
+    {
+        if (fishing.phase == "reel") fishHeld = true;
+        return $"{fishing.phase}{(fishing.running ? " RUN" : "")} tension {fishing.tension:0.00} bend {fishing.bend:0.00}";
+    }
+
+    internal bool smokeTestFishRunning => fishing.phase == "reel" && fishing.running;
+
+    /// <summary>For the -autoshot-fish test: a sign put on the water at this spot, of this kind ("rings" | "fin" | "bubbles").</summary>
+    internal void smokeTestSignAt(string kind, double x, double z)
+    {
+        foreach (var s in fishing.signs.signs) { s.on = false; s.root.visible = false; }
+        var g = fishing.signs.signs[0];
+        g.kind = kind;
+        g.x = x;
+        g.z = z;
+        g.age = 2.5;
+        g.life = 60;
+        g.on = true;
+    }
+
+    /// <summary>
+    /// For the -autoshot-fish test: the rules of the rod checked headless on fresh Fishing objects and StateManagers: the
+    /// strike and its grace, the twitch, the wait at a sign and away from one, a fight with every fish played well, held
+    /// all through and in Easy reeling, what a fish fetches, and the records surviving a save.
+    /// </summary>
+    internal string smokeTestFishRules()
+    {
+        var log = new List<string>();
+        var tip = new THREE.Vector3(Pier.SEAT.x, 3, Pier.SEAT.z);
+        const double DT = 1 / 60.0;
+        double castX = Pier.SEAT.x, castZ = Pier.SEAT.z + 8;
+        Fishing make(int seed, SeaSpecies s, bool easy = false)
+        {
+            var r = new System.Random(seed);
+            var f = new Fishing { rnd = () => r.NextDouble(), pick = _ => s, makeFish = fishing.makeFish, easy = easy };
+            f.signs.cx = Pier.SEAT.x;
+            f.signs.cz = Pier.SEAT.z;
+            f.signs.yaw = Pier.SEAT.yaw;
+            f.signs.kinds = () => new List<string>();
+            f.sit();
+            return f;
+        }
+        double clock = 0;
+        void step(Fishing f) { f.update(DT, clock, tip); clock += DT; }
+
+        // a press while the float only sits is a twitch, not a strike; one that counts brings the bite closer
+        {
+            var f = make(1, Catches.ROD[0]);
+            f.smokeCastAt(castX, castZ);
+            for (int i = 0; i < 30; i++) step(f);
+            double before = f.smokeWaitLeft;
+            f.click(castX, castZ);
+            double after = f.smokeWaitLeft;
+            log.Add($"twitch: still {f.phase}, bite {before:0.0}s -> {after:0.0}s away");
+            // a second press straight after does not tempt it again
+            f.click(castX, castZ);
+            log.Add($"second twitch at once: {f.smokeWaitLeft:0.0}s");
+        }
+        // a press a moment before the float goes under still hooks it
+        {
+            var f = make(2, Catches.ROD[0]);
+            f.smokeCastAt(castX, castZ);
+            while (f.phase == "wait" && f.smokeWaitLeft > 0.12) step(f);
+            f.click(castX, castZ);
+            while (f.phase == "wait") step(f);
+            log.Add($"press 0.12s early: {f.phase}");
+            var g = make(3, Catches.ROD[0]);
+            g.smokeCastAt(castX, castZ);
+            while (g.phase == "wait" && g.smokeWaitLeft > 0.6) step(g);
+            g.click(castX, castZ);
+            while (g.phase == "wait") step(g);
+            log.Add($"press 0.6s early: {g.phase}");
+        }
+        // the wait, away from any sign and at one
+        {
+            double away = 0, at = 0;
+            for (int i = 0; i < 40; i++)
+            {
+                var f = make(100 + i, Catches.ROD[0]);
+                f.smokeCastAt(castX, castZ);
+                away += f.smokeWaitLeft;
+                var g = make(100 + i, Catches.ROD[0]);
+                var s = g.signs.signs[0];
+                s.kind = "rings"; s.x = castX + 0.5; s.z = castZ; s.age = 2.5; s.life = 60; s.on = true;
+                g.smokeCastAt(castX, castZ);
+                at += g.smokeWaitLeft;
+            }
+            log.Add($"first wait: away {away / 40:0.0}s, at a sign {at / 40:0.0}s");
+        }
+        // the fight with each fish: played well (eased off on runs), held all through, and in Easy reeling
+        var fish = Catches.ROD.Concat(new[] { Catches.OLD_ONE }).ToList();
+        foreach (var s in fish)
+        {
+            var parts = new List<string>();
+            foreach (var how in new[] { "good", "hold", "easy" })
+            {
+                double total = 0, worst = 0;
+                int runs = 0, landed = 0;
+                double maxT = 0;
+                for (int n = 0; n < 6; n++)
+                {
+                    var f = make(500 + n, s, how == "easy");
+                    f.smokeCastAt(castX, castZ);
+                    while (f.phase == "wait") step(f);
+                    f.click(castX, castZ);
+                    double t0 = clock;
+                    bool was = false;
+                    while (f.phase == "reel" && clock - t0 < 90)
+                    {
+                        f.held = how == "good" ? !f.running : true;
+                        step(f);
+                        if (f.running && !was) runs++;
+                        was = f.running;
+                        maxT = Math.Max(maxT, f.tension);
+                    }
+                    if (f.phase == "land") landed++;
+                    total += clock - t0;
+                    worst = Math.Max(worst, clock - t0);
+                }
+                parts.Add($"{how} {total / 6:0.0}s (worst {worst:0.0}) runs {runs / 6.0:0.0} strain {maxT:0.00} landed {landed}/6");
+            }
+            log.Add($"fight {s.id}: " + string.Join(" | ", parts));
+        }
+        // what each fetches: smallest, largest and a big one, and the average over many
+        foreach (var s in fish)
+        {
+            var r = new System.Random(7);
+            double sum = 0;
+            for (int i = 0; i < 400; i++)
+            {
+                var (cm, big) = Catches.rollSize(s, () => r.NextDouble());
+                sum += Catches.price(s, cm, big);
+            }
+            log.Add($"price {s.id}: {Catches.price(s, s.minCm, false):0}-{Catches.price(s, s.maxCm, false):0}g, big {Catches.price(s, s.maxCm * 1.2, true):0}g, avg {sum / 400:0.0}g");
+        }
+        // the records, the bait and the gear in a fresh save, and through a save and load
+        {
+            var st = new StateManager(null);
+            st.data.coins = 1000;
+            log.Add("bait needs the rod: " + !st.buyBait("shrimp"));
+            st.data.ownsRod = true;
+            log.Add($"buy shrimp: {st.buyBait("shrimp")} ({st.data.baitShrimp}), glow: {st.buyBait("glow")} ({st.data.baitGlow}), reel: {st.buyReel()}, again: {st.buyReel()}, long rod: {st.buyLongRod()}, coins left {st.data.coins:0}");
+            log.Add($"use shrimp: {st.useBait("shrimp")} ({st.data.baitShrimp})");
+            var s0 = Catches.ROD[1];
+            var a = st.landFish(s0, 30, false);
+            var b = st.landFish(s0, 25, false);
+            var c = st.landFish(s0, 33, true);
+            log.Add($"records: first best {a.best}, shorter best {b.best}, longer best {c.best}; kept {st.fishRecords[s0.id]} cm, big {st.data.fishBig}");
+            var json = JsonConvert.SerializeObject(st.data);
+            var back = new StateManager(JsonConvert.DeserializeObject<GameData>(json));
+            log.Add($"after a save: record {back.fishRecords[s0.id]} cm, shrimp {back.data.baitShrimp}, reel {back.data.ownsReel}, long rod {back.data.ownsLongRod}");
+            var old = new StateManager(new GameData { fishRecords = null });
+            log.Add($"old save: records {old.fishRecords.Count}, all fish {old.allRodFish}");
+        }
+        return string.Join("\n", log);
     }
 
     internal void smokeTestStand() => standUp();

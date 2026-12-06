@@ -698,7 +698,7 @@ public class UIManager
         }
         void toggle(string label, string hintText, string key)
         {
-            bool get() => key == "shadows" ? settings.shadows : key == "vsync" ? settings.vsync : key == "invertMouse" ? settings.invertMouse : key == "invertStick" ? settings.invertStick : key == "vibration" ? settings.vibration : key == "perfOverlay" ? settings.perfOverlay : settings.sharp;
+            bool get() => key == "shadows" ? settings.shadows : key == "vsync" ? settings.vsync : key == "invertMouse" ? settings.invertMouse : key == "invertStick" ? settings.invertStick : key == "vibration" ? settings.vibration : key == "perfOverlay" ? settings.perfOverlay : key == "easyReel" ? settings.easyReel : settings.sharp;
             var row = rowEl(label, hintText);
             var val = new UiNode("span", "set-val");
             void put(bool on)
@@ -710,6 +710,7 @@ public class UIManager
                 else if (key == "invertStick") settings.invertStick = on;
                 else if (key == "vibration") settings.vibration = on;
                 else if (key == "perfOverlay") settings.perfOverlay = on;
+                else if (key == "easyReel") settings.easyReel = on;
             }
             void show()
             {
@@ -747,6 +748,7 @@ public class UIManager
         toggle(Loc.T("settings.invert_stick"), Loc.T("settings.invert_stick_hint"), "invertStick");
         toggle(Loc.T("settings.vibration"), Loc.T("settings.vibration_hint"), "vibration");
         slider(Loc.T("settings.vibration_sens"), "vibrationSensitivity", GameSettings.VIBRATION_MIN, GameSettings.VIBRATION_MAX, 0.05, pct);
+        toggle(Loc.T("settings.easy_reel"), Loc.T("settings.easy_reel_hint"), "easyReel");
         // the keys have a window of their own (openKeys), so Settings stays short
         var keysRow = rowEl(Loc.T("settings.keys"), Loc.T("settings.keys_hint"));
         keysRow.AddClass("open-row");
@@ -1756,6 +1758,13 @@ public class UIManager
     }
 
     /// <summary>The strength meter under the crosshair while a bow is drawn. 0 hides it.</summary>
+    /// <summary>The strain on a fishing line, shown on the draw meter: yellow, orange from half, red near the top.</summary>
+    public void setDrawTension(double k)
+    {
+        this.drawbar.Toggle("tense", k > 0.45 && k <= 0.85);
+        this.drawbar.Toggle("strained", k > 0.85);
+    }
+
     public void setDraw(double p)
     {
         this.drawbar.Toggle("hidden", p <= 0.001);

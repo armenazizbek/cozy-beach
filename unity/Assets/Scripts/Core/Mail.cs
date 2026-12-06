@@ -248,7 +248,35 @@ public static class Mail
             text = "Built in the rain, the way we used to. You have made an old woman very happy. Here is something for the lemon cake fund.",
             sign = "With love, Grandma Ines",
         },
+        // notes in bottles fished up from the pier (unity/FISHING_PLAN.md D): read in this order, one a bottle
+        new Letter
+        {
+            id = "bottle_1",
+            from = "A sailor, long ago",
+            greeting = "To whoever finds this,",
+            text = "We are three days becalmed and the cook has started singing. If this reaches a shore, know that the sea was very blue today and I was thinking of a beach with a pier on it, and of sitting at the end of it with a line in the water and nowhere to be.",
+            sign = "A sailor who would rather be fishing",
+        },
+        new Letter
+        {
+            id = "bottle_2",
+            from = "Ellie, aged nine",
+            greeting = "Hello fish person!",
+            text = "I am throwing this off the end of the pier. If you catch it, you caught the best fish in the sea, because it is a letter. My dad says there is a giant old fish that lives under here and nobody has ever landed it. I think it is just shy.",
+            sign = "Love from Ellie",
+        },
+        new Letter
+        {
+            id = "bottle_3",
+            from = "The lighthouse keeper",
+            greeting = "Friend on the pier,",
+            text = "I have watched your float from the lamp room more evenings than I can count. Cast where the fins show, ease off when they run, and you will want for nothing. And keep an eye on the dark water at the end of the pier. The Old One is still down there.",
+            sign = "Yours, from the top of the light",
+        },
     };
+
+    /// <summary>the letters found in bottles, in the order they come up</summary>
+    public static readonly string[] BOTTLE_LETTERS = { "bottle_1", "bottle_2", "bottle_3" };
 
     public static readonly Dictionary<string, Letter> LETTER_BY_ID = LETTERS.ToDictionary(l => l.id);
 }

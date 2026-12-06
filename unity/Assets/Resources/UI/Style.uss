@@ -491,6 +491,15 @@
   background-color: rgba(126, 214, 140, 0.55);
 }
 
+/* a fishing line under strain, while a fish runs */
+.drawbar.tense .fill {
+  background-color: #ff9a3a;
+}
+
+.drawbar.strained .fill {
+  background-color: #ff5a3a;
+}
+
 .drawbar.packing .fill {
   background-color: rgba(255, 241, 201, 0.85);
 }

@@ -506,6 +506,20 @@ public class AudioManager
             case "away":
                 tone(330, 0.2, Wave.Sine, 0.08, 0, 200);
                 break;
+            case "twitch":
+                // a little creak of the reel and a tap of the float on the water
+                noise(0.05, 0.07, Filter.Highpass, 2600, 1);
+                tone(700, 0.04, Wave.Sine, 0.04, 0.03, 560);
+                break;
+            case "run":
+                // the fish takes line: the reel's ratchet spins backwards and the line hums
+                for (int i = 0; i < 6; i++) noise(0.02, 0.1, Filter.Highpass, 2400, 1, i * 0.045);
+                tone(180, 0.5, Wave.Triangle, 0.05, 0, 240);
+                break;
+            case "strain":
+                // the line taut and singing
+                tone(520, 0.12, Wave.Sine, 0.035, 0, 600);
+                break;
             case "net":
                 noise(0.3, 0.14, Filter.Lowpass, 700, 1, 0, 300);
                 break;

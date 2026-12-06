@@ -82,6 +82,17 @@ public partial class Game
             });
             pages.InsertRange(logAt + 1, log);
         }
+        // the fishing log lists the longest of each fish landed so far, under its own words
+        var fishLog = pages.FirstOrDefault(p => p.id == "fish_log" && p.found);
+        if (fishLog != null)
+        {
+            var rec = state.fishRecords;
+            var lines = Catches.ROD.Select(s => rec.TryGetValue(s.id, out var cm)
+                ? Loc.F("journal.fish_log.entry", Loc.CatchName(s.id, s.name), JS.Str(cm))
+                : Loc.F("journal.fish_log.missing", Loc.CatchHint(s.id, s.hint)));
+            if (state.data.oldOneCm > 0) lines = lines.Concat(new[] { Loc.F("journal.fish_log.entry", Loc.CatchName(Catches.OLD_ONE.id, Catches.OLD_ONE.name), JS.Str(state.data.oldOneCm)) });
+            fishLog.text += "\n\n" + string.Join("\n", lines);
+        }
         ui.showBook(pages, () => closeBook());
     }
 

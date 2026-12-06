@@ -262,6 +262,41 @@ public static class ShopArt
             "<g fill='none' stroke='#b9b2a2' stroke-width='1'><path d='M33 34C34 44 41 52 47 52'/><path d='M38 30C40 40 45 48 50 49'/><path d='M44 28C46 36 50 42 53 43'/>" +
             "<path d='M31 39C38 38 45 35 52 30'/><path d='M34 46C41 44 48 41 54 37'/><path d='M40 52C46 49 51 46 54 43'/></g>" +
             "<ellipse cx='42' cy='28' rx='13' ry='8' transform='rotate(-32 42 28)' fill='none' stroke='#6b6f75' stroke-width='2.6'/>",
+        ["bait_shrimp"] =
+            // a little tin of shrimp with its lid off, two curled pink shrimp on top
+            "<ellipse cx='32' cy='50' rx='20' ry='6' fill='#000' opacity='0.12'/>" +
+            "<path d='M12 30V46C12 50 20 53 32 53C44 53 52 50 52 46V30Z' fill='#c9ced4' stroke='#6b737c' stroke-width='1.6'/>" +
+            "<ellipse cx='32' cy='30' rx='20' ry='6' fill='#8a929b' stroke='#6b737c' stroke-width='1.6'/>" +
+            "<path d='M13 38H51' stroke='#2f8fd0' stroke-width='5'/>" +
+            "<g fill='#f29a8a' stroke='#c0604e' stroke-width='1.2'><path d='M20 30C20 22 30 20 33 26C30 25 26 26 26 31Z'/><path d='M34 30C35 21 46 21 47 28C44 25 40 26 39 31Z'/></g>" +
+            "<g stroke='#c0604e' stroke-width='1' fill='none'><path d='M21 25L17 21M23 23L20 18'/><path d='M36 24L33 19M38 23L37 17'/></g>",
+        ["bait_glow"] =
+            // a small fish-shaped lure that glows green, with its hook, on a dark night
+            "<rect x='4' y='4' width='56' height='56' rx='8' fill='#1c2a3e'/>" +
+            "<circle cx='30' cy='30' r='16' fill='#7dffb0' opacity='0.22'/><circle cx='30' cy='30' r='10' fill='#7dffb0' opacity='0.3'/>" +
+            "<path d='M16 30C20 22 34 22 40 30C34 38 20 38 16 30Z' fill='#b8ffd4' stroke='#4fd48a' stroke-width='1.4'/>" +
+            "<path d='M40 30L47 25V35Z' fill='#7dffb0'/><circle cx='21' cy='29' r='1.6' fill='#1c2a3e'/>" +
+            "<path d='M12 30H16' stroke='#c9ced4' stroke-width='1.4'/>" +
+            "<path d='M32 37V45C32 49 37 49 37 45' fill='none' stroke='#c9ced4' stroke-width='1.6' stroke-linecap='round'/>" +
+            "<g fill='#fff6c0'><circle cx='50' cy='12' r='1'/><circle cx='12' cy='50' r='0.8'/><circle cx='54' cy='46' r='0.8'/></g>",
+        ["reel"] =
+            // a bigger reel with a silver spool, a gold rim and a crank
+            "<ellipse cx='32' cy='54' rx='18' ry='4' fill='#000' opacity='0.12'/>" +
+            "<rect x='29' y='6' width='6' height='14' rx='1.5' fill='#5f6771'/>" +
+            "<circle cx='32' cy='34' r='17' fill='#c9ced4' stroke='#5f6771' stroke-width='2'/>" +
+            "<circle cx='32' cy='34' r='12' fill='none' stroke='#d9a83a' stroke-width='2.4'/>" +
+            "<circle cx='32' cy='34' r='5' fill='#5f6771'/>" +
+            "<path d='M32 34L46 44' stroke='#2b2f35' stroke-width='3' stroke-linecap='round'/><circle cx='47' cy='45' r='3.4' fill='#e0503c'/>" +
+            "<path d='M20 26A14 14 0 0 1 30 20.5' fill='none' stroke='#f4f6f8' stroke-width='1.6' stroke-linecap='round'/>",
+        ["long_rod"] =
+            // a long rod laid corner to corner, reaching well past the old one's length
+            "<path d='M4 60L62 2' stroke='#2a3038' stroke-width='2.2' stroke-linecap='round'/>" +
+            "<path d='M4 60L14 50' stroke='#c9a36a' stroke-width='5' stroke-linecap='round'/>" +
+            "<circle cx='17' cy='51' r='4.4' fill='#c9ced4' stroke='#5f6771' stroke-width='1.2'/>" +
+            "<g fill='none' stroke='#9aa3ad' stroke-width='1.1'><circle cx='27' cy='38' r='1.3'/><circle cx='38' cy='27' r='1.2'/><circle cx='49' cy='16' r='1'/></g>" +
+            "<path d='M62 2C63 16 60 30 54 40' fill='none' stroke='#e4e8ec' stroke-width='0.9'/>" +
+            "<path d='M40 52C44 50 48 54 52 52C56 50 60 54 63 52' fill='none' stroke='#5b9fd0' stroke-width='1.8' stroke-linecap='round'/>" +
+            "<circle cx='54' cy='44' r='3' fill='#f4f1e8' stroke='#6b6f75' stroke-width='0.8'/><path d='M51 44A3 3 0 0 1 57 44Z' fill='#e0503c'/>",
         ["aquarium"] =
             // the bare glass tank with its lit hood on the wooden cabinet, a fish in the water and its doors below
             "<rect x='10' y='8' width='44' height='5' rx='1.2' fill='#23292e'/><rect x='16' y='12' width='32' height='1.6' fill='#fff1cc'/>" +

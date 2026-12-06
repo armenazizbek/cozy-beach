@@ -22,6 +22,8 @@ public class GameSettings
     public bool invertStick = false;
     /// <summary>controller vibration: the detector's sweep, and short soft pulses for digs, shots, bumps and the like</summary>
     public bool vibration = true;
+    /// <summary>fishing without the fish's runs: a plain hold reels it in (unity/FISHING_PLAN.md C)</summary>
+    public bool easyReel = false;
     /// <summary>controller vibration strength and sensitivity, VIBRATION_MIN..VIBRATION_MAX</summary>
     public double vibrationSensitivity = 1;
     public const double VIBRATION_MIN = 0.1, VIBRATION_MAX = 2.0, VIBRATION_DEFAULT = 1.0;

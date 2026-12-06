@@ -97,6 +97,9 @@ public partial class Game
         if (d.hoardTaken && LUXURY.All(l => d.luxury != null && d.luxury.Contains(l.id))) a.unlock("GILDED");
         if (d.bounties >= 50) a.unlock("BOUNTY");
         if (d.fishCaught >= 25) a.unlock("FISH_25");
+        if (state.allRodFish) a.unlock("FISH_ALL");
+        if (d.fishBig > 0) a.unlock("FISH_BIG");
+        if (d.oldOneCm > 0) a.unlock("FISH_OLD_ONE");
         var tank = state.aquarium;
         if (tank.Contains(Catches.GOLD.id)) a.unlock("GOLDFISH");
         if (Catches.ALL.All(x => tank.Contains(x.id))) a.unlock("AQUARIUM_ALL");

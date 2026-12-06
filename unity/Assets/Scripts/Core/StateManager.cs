@@ -142,6 +142,19 @@ public class GameData
     public List<string> tankDecor;
     /// <summary>fish landed with the rod, all told</summary>
     public int fishCaught = 0;
+    /// <summary>the longest of each rod fish landed so far, in cm (unity/FISHING_PLAN.md D); null in older saves</summary>
+    public Dictionary<string, double> fishRecords;
+    /// <summary>big ones landed (past a species' usual size)</summary>
+    public int fishBig = 0;
+    /// <summary>the Old One of the Pier, once landed: its length, and the day</summary>
+    public double oldOneCm = 0;
+    public int oldOneDay = 0;
+    /// <summary>bottles with a note fished up so far (each brings the next letter, Mail.BOTTLE_LETTERS)</summary>
+    public int bottleNotes = 0;
+    /// <summary>bait left: shrimp (more fins, more big ones) and glow lures (night fish bite sooner and more often)</summary>
+    public int baitShrimp = 0, baitGlow = 0;
+    /// <summary>the camper's better reel (faster, gentler on the line) and longer rod (casts further)</summary>
+    public bool ownsReel, ownsLongRod;
     /// <summary>the lighthouse on the ember rock has been brushed clean, so its lamp shines at night and ships sail the horizon</summary>
     public bool lighthouseCleaned = false;
     /// <summary>the player has switched the cleaned lamp off at the top: no beam and no ships on the horizon until it is switched on again</summary>
@@ -256,6 +269,9 @@ public class StateManager
     public const double DIVE_COST = 1500;
     public const double KITE_COST = 120;
     public const double DISC_COST = 60;
+    /// <summary>fishing gear from the camper (unity/FISHING_PLAN.md E)</summary>
+    public const double SHRIMP_PACK_COST = 20, GLOW_PACK_COST = 30, REEL_COST = 180, LONG_ROD_COST = 220;
+    public const int BAIT_PACK_SIZE = 5;
 
     /// <summary>Things to make the camp feel like home. Each is bought once and appears at a fixed place in the camp.</summary>
     public static readonly DecorDef[] DECOR =
@@ -829,12 +845,69 @@ public class StateManager
         return true;
     }
 
-    /// <summary>A fish landed with the rod: it is counted and paid for.</summary>
-    public void landFish(SeaSpecies s)
+    public Dictionary<string, double> fishRecords => data.fishRecords ??= new Dictionary<string, double>();
+
+    /// <summary>
+    /// A fish landed with the rod: it is counted, paid for by its size, and its length kept if it is the longest of its kind.
+    /// Returns what it fetched and whether it is a new best (the first of a kind is a best too).
+    /// </summary>
+    public (double pay, bool best) landFish(SeaSpecies s, double cm, bool big)
     {
+        double pay = Catches.price(s, cm, big);
         data.fishCaught += 1;
-        data.coins += s.value;
+        if (big) data.fishBig += 1;
+        data.coins += pay;
+        bool best = !fishRecords.TryGetValue(s.id, out var had) || cm > had;
+        if (best) fishRecords[s.id] = cm;
+        if (s == Catches.OLD_ONE)
+        {
+            data.oldOneCm = cm;
+            data.oldOneDay = data.day;
+        }
         emit();
+        return (pay, best);
+    }
+
+    /// <summary>Whether every rod fish has been landed at least once.</summary>
+    public bool allRodFish => Catches.ROD.All(s => fishRecords.ContainsKey(s.id));
+
+    /// <summary>Uses up one bait of this kind ('shrimp' | 'glow'), if there is one.</summary>
+    public bool useBait(string kind)
+    {
+        if (kind == "shrimp" && data.baitShrimp > 0) data.baitShrimp--;
+        else if (kind == "glow" && data.baitGlow > 0) data.baitGlow--;
+        else return false;
+        emit();
+        return true;
+    }
+
+    public bool buyBait(string kind)
+    {
+        double cost = kind == "glow" ? GLOW_PACK_COST : SHRIMP_PACK_COST;
+        if (!data.ownsRod || data.coins < cost) return false;
+        data.coins -= cost;
+        if (kind == "glow") data.baitGlow += BAIT_PACK_SIZE;
+        else data.baitShrimp += BAIT_PACK_SIZE;
+        emit();
+        return true;
+    }
+
+    public bool buyReel()
+    {
+        if (!data.ownsRod || data.ownsReel || data.coins < REEL_COST) return false;
+        data.coins -= REEL_COST;
+        data.ownsReel = true;
+        emit();
+        return true;
+    }
+
+    public bool buyLongRod()
+    {
+        if (!data.ownsRod || data.ownsLongRod || data.coins < LONG_ROD_COST) return false;
+        data.coins -= LONG_ROD_COST;
+        data.ownsLongRod = true;
+        emit();
+        return true;
     }
 
     // ---------------------------------------------------------------- photos

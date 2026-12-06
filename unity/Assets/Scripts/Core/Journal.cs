@@ -256,6 +256,30 @@ public static class Journal
         },
         new JournalPage
         {
+            id = "fish_log",
+            group = "Creatures",
+            icon = "📏",
+            title = "Fishing Log",
+            text = "The longest of each fish landed from the pier, measured against the rod's butt and written down with wet fingers.",
+        },
+        new JournalPage
+        {
+            id = "fish_big",
+            group = "Creatures",
+            icon = "🐟",
+            title = "A Big One",
+            text = "It bent the rod nearly double and ran three times before it gave in. It barely fitted in the bucket. Somebody should have seen that.",
+        },
+        new JournalPage
+        {
+            id = "old_one",
+            group = "Creatures",
+            icon = "👑",
+            title = "The Old One of the Pier",
+            text = "Older than the pier, some say. It came up out of the dark water slowly, looked at you with one patient eye, and then it was on the boards, as long as you are tall. It has a place of honour on the Trophy Shelf now.",
+        },
+        new JournalPage
+        {
             id = "net_first",
             group = "Creatures",
             icon = "🐠",
