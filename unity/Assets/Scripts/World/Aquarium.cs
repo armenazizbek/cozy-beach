@@ -67,6 +67,8 @@ public class Aquarium
             yield return f.tail;
         }
         foreach (var b in bubbles) yield return b;
+        foreach (var b in chestBubbles) yield return b;
+        if (chestLid != null) yield return chestLid;
         foreach (var d in dwellers.Values)
         {
             yield return d.wrap;
@@ -129,6 +131,18 @@ public class Aquarium
         return g;
     }
 
+    /// <summary>A thin tube between two points (the air line, masts), built along +y and turned to reach.</summary>
+    private static THREE.Mesh tube(double ax, double ay, double az, double bx, double by, double bz, double r, THREE.Material mat)
+    {
+        double len = Math.Sqrt((bx - ax) * (bx - ax) + (by - ay) * (by - ay) + (bz - az) * (bz - az));
+        var m = new THREE.Mesh(new THREE.CylinderGeometry(r, r, len, 5), mat);
+        m.position.set((ax + bx) / 2, (ay + by) / 2, (az + bz) / 2);
+        m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), new THREE.Vector3(bx - ax, by - ay, bz - az).normalize());
+        m.castShadow = true;
+        m.receiveShadow = true;
+        return m;
+    }
+
     /// <summary>A flat panel coloured from `bottom` to `top` (the painted sea on the back glass).</summary>
     private static THREE.BufferGeometry gradient(double w, double h, THREE.Color bottom, THREE.Color top)
     {
@@ -149,6 +163,11 @@ public class Aquarium
     /// <summary>the bubbles rising from the stone in the back corner</summary>
     private readonly List<THREE.Mesh> bubbles = new List<THREE.Mesh>();
     private static readonly (double x, double z) BUBBLER = (-0.66, -0.15);
+
+    /// <summary>the treasure chest's lid, kept out of the weld so it can lift, and the bubbles its burst lets out.
+    /// They only move with the Air Pump bought (unity/AQUARIUM_DECOR_PLAN.md 2).</summary>
+    private THREE.Group chestLid;
+    private readonly List<THREE.Mesh> chestBubbles = new List<THREE.Mesh>();
 
     public Aquarium(Underwater sea)
     {
@@ -186,11 +205,11 @@ public class Aquarium
         // ---- the catalog pieces: each is built into its own group, welded on its own and hidden until bought
         // (unity/AQUARIUM_DECOR_PLAN.md 3 B). The geometry, the materials, the positions and the hash() seeds are the
         // old tank's own, so a fully bought tank looks exactly as the furnished tank always did.
-        void addDecor(string id, Action<THREE.Group> build)
+        void addDecor(string id, Action<THREE.Group> build, HashSet<THREE.Object3D> keep = null)
         {
             var g = new THREE.Group { name = "TankDecor-" + id, visible = false };
             build(g);
-            Merge.mergeStatic(g);
+            Merge.mergeStatic(g, keep);
             decorGroups[id] = g;
             group.add(g);
         }
@@ -282,7 +301,19 @@ public class Aquarium
             m.receiveShadow = true;
             g.add(m);
         }
-        addDecor("pump", g => stone(g, BUBBLER.x, 0.02, BUBBLER.z, 0.05, 0.6, rockDark, 5));
+        addDecor("pump", g =>
+        {
+            stone(g, BUBBLER.x, 0.02, BUBBLER.z, 0.05, 0.6, rockDark, 5);
+            // the pump itself: a small box on the cabinet top behind the tank, and a thin air line down the back glass
+            // to the stone; the line's top ends near the water's surface, over the rim's shadow
+            g.add(box(0.12, 0.07, 0.055, trim, 0.55, BASE - 0.02 + 0.035, -0.3));
+            g.add(tube(0.55, BASE + 0.05, -0.3, 0.55, BASE + 0.075, -0.3, 0.006, brass));
+            g.add(tube(0.55, BASE + H - 0.08, -D / 2 + 0.014, 0.55, BASE + SAND + 0.045, -D / 2 + 0.014, 0.0035, trim));
+            g.add(tube(0.55, BASE + SAND + 0.045, -D / 2 + 0.014, BUBBLER.x, BASE + SAND + 0.035, -D / 2 + 0.014, 0.0035, trim));
+            var elbow = new THREE.Mesh(new THREE.SphereGeometry(0.005, 6, 5), trim);
+            elbow.position.set(0.55, BASE + SAND + 0.045, -D / 2 + 0.014);
+            g.add(elbow);
+        });
         addDecor("rocks", g =>
         {
             stone(g, 0.66, 0.06, -0.12, 0.12, 0.75, rock, 1);
@@ -388,6 +419,86 @@ public class Aquarium
             clam.scale.set(1, 0.45, 0.85);
             g.add(clam);
         });
+        // ---- the Diver's Helmet: an old brass helmet half sunk in the sand, front centre-right, clear of the crab's
+        // loop, the snake's run and the carpet plants (unity/AQUARIUM_DECOR_PLAN.md 2)
+        addDecor("helmet", g =>
+        {
+            const double x = 0.2, z = 0.115;
+            var dome = new THREE.Mesh(new THREE.SphereGeometry(0.05, 10, 8), brass);
+            dome.position.set(x, BASE + SAND + 0.03, z);
+            dome.castShadow = true;
+            g.add(dome);
+            var neck = new THREE.Mesh(new THREE.CylinderGeometry(0.046, 0.052, 0.035, 10), brass);
+            neck.position.set(x, BASE + SAND + 0.008, z);
+            neck.castShadow = true;
+            g.add(neck);
+            // the dark round faceplate in its brass ring, with a ring of bolts, facing the front glass
+            var ring = new THREE.Mesh(new THREE.TorusGeometry(0.026, 0.006, 6, 12), brass);
+            ring.position.set(x, BASE + SAND + 0.045, z + 0.05);
+            g.add(ring);
+            var plate = new THREE.Mesh(new THREE.CylinderGeometry(0.021, 0.021, 0.012, 10), trim);
+            plate.rotation.x = Math.PI / 2;
+            plate.position.set(x, BASE + SAND + 0.045, z + 0.048);
+            g.add(plate);
+            for (int i = 0; i < 6; i++)
+            {
+                double a = i * Math.PI / 3 + 0.26;
+                var bolt = new THREE.Mesh(new THREE.SphereGeometry(0.0035, 5, 4), brass);
+                bolt.position.set(x + Math.Cos(a) * 0.026, BASE + SAND + 0.045 + Math.Sin(a) * 0.026, z + 0.055);
+                g.add(bolt);
+            }
+            // the little exhaust at the top
+            g.add(tube(x, BASE + SAND + 0.075, z, x, BASE + SAND + 0.1, z, 0.007, brass));
+            var cap = new THREE.Mesh(new THREE.SphereGeometry(0.009, 6, 5), brass);
+            cap.position.set(x, BASE + SAND + 0.1, z);
+            g.add(cap);
+        });
+        // ---- the Treasure Chest: a small wooden chest with brass bands, front left of centre, clear of the crab's
+        // loop; with the Air Pump bought its lid lifts now and then and lets out a burst of bubbles (see update)
+        var chestLidGroup = new THREE.Group { name = "TankDecor-chest-lid" };
+        chestLidGroup.position.set(-0.1, BASE + SAND + 0.045, 0.1 - 0.0425);
+        chestLid = chestLidGroup;
+        {
+            // the lid, hinged along its back edge: the box and its bands ride the hinge when it lifts
+            var lidBox = new THREE.Mesh(new THREE.BoxGeometry(0.13, 0.03, 0.085), wood);
+            lidBox.position.set(0, 0.015, 0.0425);
+            lidBox.castShadow = true;
+            chestLidGroup.add(lidBox);
+            foreach (var bx in new[] { -0.04, 0.04 })
+            {
+                var band = new THREE.Mesh(new THREE.BoxGeometry(0.014, 0.032, 0.087), brass);
+                band.position.set(bx, 0.015, 0.0425);
+                chestLidGroup.add(band);
+            }
+        }
+        addDecor("chest", g =>
+        {
+            const double x = -0.1, z = 0.1;
+            // the box itself, sunk a little into the sand, its brass bands and its lock on the front
+            g.add(box(0.13, 0.055, 0.085, wood, x, BASE + SAND + 0.0175, z));
+            foreach (var bx in new[] { -0.04, 0.04 })
+                g.add(box(0.014, 0.057, 0.087, brass, x + bx, BASE + SAND + 0.0175, z));
+            g.add(box(0.02, 0.025, 0.012, brass, x, BASE + SAND + 0.03, z + 0.045));
+            g.add(chestLidGroup);
+        }, new HashSet<THREE.Object3D> { chestLidGroup });
+        // ---- the Little Wreck: a small broken sailing ship lying tilted in the sand along the back middle, under the
+        // driftwood's tip and clear of the rock pile (unity/AQUARIUM_DECOR_PLAN.md 2)
+        addDecor("wreck", g =>
+        {
+            // everything is laid out around the hull's middle and then rolled and sunk as one
+            var w = new THREE.Group();
+            w.position.set(0.19, BASE + SAND + 0.018, -0.155);
+            w.rotation.set(0.28, 0.12, -0.05);
+            w.add(box(0.24, 0.05, 0.075, drift, 0, 0, 0));
+            foreach (var sz in new[] { -1, 1 })
+                w.add(box(0.24, 0.012, 0.012, drift, 0, 0.03, sz * 0.032));
+            // the stern castle, the snapped mast with its broken yardarm and the bowsprit gone into the sand
+            w.add(box(0.055, 0.05, 0.055, darkWood, 0.09, 0.045, 0));
+            w.add(tube(-0.02, 0.02, 0, -0.02, 0.12, 0.012, 0.008, drift));
+            w.add(tube(-0.02, 0.11, 0.011, 0.03, 0.09, 0.03, 0.004, darkWood));
+            w.add(tube(-0.12, 0.03, 0, -0.17, 0.005, 0.03, 0.006, drift));
+            g.add(w);
+        });
 
         // ---- the bubbler's bubbles, rising and starting again at the stone (they move: see update)
         for (int i = 0; i < 9; i++)
@@ -395,6 +506,15 @@ public class Aquarium
             var b = new THREE.Mesh(new THREE.SphereGeometry(0.007 + (i % 3) * 0.003, 8, 6), bubbleMat);
             b.renderOrder = 1;
             bubbles.Add(b);
+            life.add(b);
+        }
+        // ---- the chest's bubble burst: a few more that only show while its lid is up (they move: see update)
+        for (int i = 0; i < 6; i++)
+        {
+            var b = new THREE.Mesh(new THREE.SphereGeometry(0.004 + (i % 3) * 0.002, 6, 5), bubbleMat);
+            b.renderOrder = 1;
+            b.visible = false;
+            chestBubbles.Add(b);
             life.add(b);
         }
         // ---- the water (drawn after everything in it, so the life inside shows through), its surface and the glass
@@ -508,6 +628,30 @@ public class Aquarium
         o.position.z += fix(lo.z, hi.z, z0, z1);
     }
 
+    /// <summary>
+    /// How far the treasure chest's lid is open at time t: 0 shut, up to 1 open. It lifts for a couple of seconds every
+    /// 15 to 25 s, worked out from the clock alone (the same sums every time) so the same moment always looks the same.
+    /// </summary>
+    private double chestLiftAt(double t)
+    {
+        double start = 6;
+        int i = 0;
+        while (t >= start)
+        {
+            double len = 15 + hash(i * 7 + 3) * 10;
+            double u = t - start;
+            if (u < 2.4)
+            {
+                // up over the first second, held, then down over the last, smoothed
+                double k = u < 1 ? u : u < 1.7 ? 1 : (2.4 - u) / 0.7;
+                return k * k * (3 - 2 * k);
+            }
+            start += len;
+            i++;
+        }
+        return 0;
+    }
+
     /// <summary>Shows the pieces bought for the tank and hides the rest. The floor height follows the sand bed and the
     /// bubbles only rise with the pump, so the sea floor animals' places are worked out again here.</summary>
     public void setDecor(ICollection<string> owned)
@@ -540,6 +684,25 @@ public class Aquarium
             // the nose (+z of the model) points along the loop
             f.root.rotation.y = Math.Atan2(-Math.Sin(u) * f.ax, Math.Cos(u) * f.az);
             f.tail.rotation.y = Math.Sin(t * 7 + f.phase) * 0.5;
+        }
+        // the treasure chest's lid: with the pump running it lifts every 15 to 25 s and lets out a burst of bubbles
+        if (chestLid != null && pumpOn && decorGroups.TryGetValue("chest", out var chestG) && chestG.visible)
+        {
+            double lift = chestLiftAt(t);
+            chestLid.rotation.x = -lift * 1.1;
+            for (int i = 0; i < chestBubbles.Count; i++)
+            {
+                var b = chestBubbles[i];
+                b.visible = lift > 0.15;
+                if (!b.visible) continue;
+                double k = (t * 0.45 + i / (double)chestBubbles.Count) % 1;
+                b.position.set(-0.1 + Math.Sin(t * 4 + i * 2.1) * 0.012 * k, BASE + SAND + 0.08 + k * 0.3, 0.1 + Math.Cos(t * 3.4 + i) * 0.01 * k);
+            }
+        }
+        else
+        {
+            if (chestLid != null) chestLid.rotation.x = 0;
+            foreach (var b in chestBubbles) b.visible = false;
         }
         foreach (var d in dwellers.Values)
         {
