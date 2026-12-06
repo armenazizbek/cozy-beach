@@ -33,10 +33,9 @@ public static class LoadingScreen
         root.Add(h1);
         root.Add(p);
         root.Add(track);
-        // behind the words and the bar: the live sea, which answers the pointer and a controller
+        // behind the words and the bar: the moving sea, only a picture (nothing on the loading screen answers input)
         var sea = new LoadingSea();
         root.Insert(0, sea);
-        sea.Listen(root);
         return root;
     }
 

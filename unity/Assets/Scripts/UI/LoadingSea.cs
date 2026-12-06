@@ -1,14 +1,12 @@
 using System;
 using System.Collections.Generic;
 using UnityEngine;
-using UnityEngine.InputSystem;
 using UnityEngine.UIElements;
 
 /// <summary>
 /// The loading screen's picture: a golden morning over the sea, drawn by the GPU as one UI Toolkit layer and moving all the
 /// time the world is being built. Layers of waves roll in, the sun glints on the water, gulls drift past and a message in a
-/// bottle bobs on the swell. It answers the player while they wait: the water rises under the pointer, a click (a tap on a
-/// Deck's screen, A on a controller, Space on a keyboard) makes a splash, and a click on the bottle makes it hop.
+/// bottle bobs on the swell. It is only a picture: nothing on it answers the pointer, a tap, a controller or the keys.
 /// </summary>
 public class LoadingSea : VisualElement
 {
@@ -38,20 +36,6 @@ public class LoadingSea : VisualElement
 
     private float t;
     private float last = -1;
-    private float pointerX = -1;
-    private float pointerLift;
-    private float pointerIdle = 99;
-
-    private struct Ripple { public float x, age, power; }
-    private struct Drop { public float x, y, vx, vy, life, size; }
-    private readonly List<Ripple> ripples = new List<Ripple>();
-    private readonly List<Drop> drops = new List<Drop>();
-    private readonly System.Random rand = new System.Random();
-
-    // the bottle: where it floats across the screen (0..1), and its own hop above the water
-    private float bottleHop;
-    private float bottleHopV;
-    private Vector2 bottleAt;
 
     public LoadingSea()
     {
@@ -65,27 +49,8 @@ public class LoadingSea : VisualElement
         schedule.Execute(Step).Every(0);
     }
 
-    /// <summary>Listens on the whole loading screen (its texts and bar included), so the sea answers wherever the pointer is.</summary>
-    public void Listen(VisualElement screen)
-    {
-        screen.RegisterCallback<PointerMoveEvent>(e =>
-        {
-            pointerX = this.WorldToLocal(e.position).x;
-            pointerIdle = 0;
-        });
-        screen.RegisterCallback<PointerDownEvent>(e =>
-        {
-            var at = this.WorldToLocal(e.position);
-            pointerX = at.x;
-            pointerIdle = 0;
-            if (Vector2.Distance(at, bottleAt) < Size * 0.06f) Hop();
-            else Splash(at.x, 1f);
-        });
-    }
-
     private float W => contentRect.width;
     private float H => contentRect.height;
-    private float Size => Math.Min(W, H);
 
     private void Step()
     {
@@ -93,90 +58,14 @@ public class LoadingSea : VisualElement
         // a long frame (a big piece of the world being built) only moves the sea on by a short step, never in a jump
         float dt = last < 0 ? 0.016f : Mathf.Clamp(now - last, 0f, 0.05f);
         last = now;
-        // before the first layout the size is not known yet (NaN), and it would poison the bottle's hop for good
+        // before the first layout the size is not known yet (NaN): nothing to draw
         if (!(W > 1 && H > 1)) return;
         t += dt;
-
-        try
-        {
-            if (Gamepad.current?.buttonSouth.wasPressedThisFrame == true || Keyboard.current?.spaceKey.wasPressedThisFrame == true)
-                Splash(W * (0.15f + 0.7f * (float)rand.NextDouble()), 1f);
-        }
-        catch
-        {
-            /* no input devices: the sea simply rolls on */
-        }
-
-        pointerIdle += dt;
-        float lift = pointerX >= 0 && pointerIdle < 1.2f ? 1f : 0f;
-        pointerLift += (lift - pointerLift) * Math.Min(1f, dt * 3f);
-
-        for (int i = ripples.Count - 1; i >= 0; i--)
-        {
-            var r = ripples[i];
-            r.age += dt;
-            if (r.age > 4f) ripples.RemoveAt(i);
-            else ripples[i] = r;
-        }
-
-        float g = Size * 1.6f;
-        for (int i = drops.Count - 1; i >= 0; i--)
-        {
-            var d = drops[i];
-            d.vy += g * dt;
-            d.x += d.vx * dt;
-            d.y += d.vy * dt;
-            d.life -= dt;
-            if (d.life <= 0) drops.RemoveAt(i);
-            else drops[i] = d;
-        }
-
-        // the bottle falls back onto the water after a hop
-        bottleHopV -= Size * 2.2f * dt;
-        bottleHop += bottleHopV * dt;
-        if (bottleHop < 0)
-        {
-            if (bottleHopV < -Size * 0.3f) Splash(bottleAt.x, 0.6f);
-            bottleHop = 0;
-            bottleHopV = 0;
-        }
 
         MarkDirtyRepaint();
     }
 
-    private void Hop()
-    {
-        if (bottleHop > Size * 0.01f) return;
-        bottleHopV = Size * 0.75f;
-        Splash(bottleAt.x, 0.5f);
-    }
-
-    private void Splash(float x, float power)
-    {
-        if (W <= 0) return;
-        ripples.Add(new Ripple { x = x, power = power });
-        int layer = 3;
-        float y = WaveY(layer, x);
-        int n = (int)(14 * power) + 6;
-        for (int i = 0; i < n; i++)
-        {
-            float a = (float)(Math.PI * (0.15 + 0.7 * rand.NextDouble()));
-            float v = Size * (0.35f + 0.45f * (float)rand.NextDouble()) * (0.6f + 0.4f * power);
-            drops.Add(new Drop
-            {
-                x = x + (float)(rand.NextDouble() - 0.5) * Size * 0.03f,
-                y = y,
-                vx = -Mathf.Cos(a) * v * 0.6f,
-                vy = -Mathf.Sin(a) * v,
-                life = 0.8f + 0.5f * (float)rand.NextDouble(),
-                size = Size * (0.004f + 0.005f * (float)rand.NextDouble()),
-            });
-        }
-    }
-
-    private static float Bump(float d) => Mathf.Exp(-d * d);
-
-    /// <summary>The height of a wave layer's surface at x, with the pointer's swell and the splashes' rings in it.</summary>
+    /// <summary>The height of a wave layer's surface at x.</summary>
     private float WaveY(int k, float x)
     {
         float h = H, w = Math.Max(1f, W);
@@ -185,16 +74,6 @@ public class LoadingSea : VisualElement
         float u = x / w;
         float y = baseY + h * AMP[k] * (0.62f * Mathf.Sin(u * FREQ[k] * 6.283f + t * SPEED[k] * 2.1f + k * 1.7f)
                                         + 0.38f * Mathf.Sin(u * FREQ[k] * 11.1f - t * SPEED[k] * 1.3f + k));
-        float near = (k + 1) / 4f;
-        if (pointerLift > 0.001f && pointerX >= 0)
-            y -= h * 0.022f * near * pointerLift * Bump((x - pointerX) / (w * 0.07f)) * (0.85f + 0.15f * Mathf.Sin(t * 4f));
-        foreach (var r in ripples)
-        {
-            float spread = w * 0.16f * r.age;
-            float fade = Mathf.Exp(-r.age * 1.1f) * r.power;
-            float ring = Bump((x - r.x - spread) / (w * 0.035f)) + Bump((x - r.x + spread) / (w * 0.035f));
-            y -= h * 0.03f * near * fade * ring;
-        }
         return y;
     }
 
@@ -227,10 +106,6 @@ public class LoadingSea : VisualElement
         Reflection(mgc, sun, sunR, horizon, h);
         // the bottle rides the third wave
         Bottle(p, w, h);
-
-        // splash drops
-        foreach (var d in drops)
-            Circle(p, new Vector2(d.x, d.y), d.size, new Color(FOAM.r, FOAM.g, FOAM.b, Mathf.Clamp01(d.life * 1.4f) * 0.9f));
     }
 
     private void Wave(Painter2D p, int k, float w, float h)
@@ -266,8 +141,7 @@ public class LoadingSea : VisualElement
         float slope = (WaveY(2, x + 6) - WaveY(2, x - 6)) / 12f;
         float angle = Mathf.Atan(slope) * 0.9f + 0.18f * Mathf.Sin(t * 1.4f) + 1.3f;
         float s = h * 0.0024f;
-        var c = new Vector2(x, y - s * 5 - bottleHop);
-        bottleAt = c;
+        var c = new Vector2(x, y - s * 5);
         float cs = Mathf.Cos(angle), sn = Mathf.Sin(angle);
         // the bottle's own frame: x across it, y along it from the base (+) to the cork (-)
         Vector2 R(float bx, float by) => c + new Vector2(bx * cs - by * sn, bx * sn + by * cs) * s;
@@ -349,7 +223,6 @@ public class LoadingSea : VisualElement
         p.Stroke();
 
         // the water over its lower part, so it sits in the wave rather than on it
-        if (bottleHop < s * 2)
         {
             float half = s * 34;
             const int N = 14;
