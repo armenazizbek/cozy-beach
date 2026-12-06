@@ -121,7 +121,8 @@ Add `-autoshot-pier` to photograph the walk down to the pier, which must be free
 
 Add `-autoshot-bottles` to photograph the plastic bottles along the water's edge (`60-*`: the shore both ways, one of each kind
 close up), pick three up, then pick up and recycle all the rest: the log shows the prompt, the bag, and whether the
-"Not a Bottle Left" achievement was earned.
+"Not a Bottle Left" achievement was earned; then the mayor's letter and the notes with it are delivered and the post is
+photographed (`60-bottles-mail.png`, the mayor's letter on top).
 
 Add `-autoshot-hours` to photograph the same three views (the camp where a new game begins, the sea from the shore, and the
 dunes and the mountains from the middle of the beach) at eight hours of the day (`50-h<hour>-<view>.png`), with the HUD

@@ -273,7 +273,43 @@ public static class Mail
             text = "I have watched your float from the lamp room more evenings than I can count. Cast where the fins show, ease off when they run, and you will want for nothing. And keep an eye on the dark water at the end of the pier. The Old One is still down there.",
             sign = "Yours, from the top of the light",
         },
+        // once the last plastic bottle is gone from the water's edge: the mayor's thanks, and the notes that came with it
+        new Letter
+        {
+            id = "beach_mayor",
+            from = "Mayor Odile Marsh",
+            greeting = "Dear friend of the shore,",
+            text = "Word travels fast in a small town, and this week the word was bottles: every last one gone from the water's edge, carried up the beach by hand and into the bin at your camp. The children noticed first, then the fishermen, then the gulls, who are very put out. On behalf of the whole town, thank you. A few people pressed notes into my hands when they heard I was writing to you; they are tucked in behind this one. The beach has never looked better, and we all know whom to thank.",
+            sign = "With the town's gratitude, Mayor Odile Marsh",
+        },
+        new Letter
+        {
+            id = "beach_note_ellie",
+            from = "Ellie, aged nine",
+            greeting = "Dear beach cleaner!",
+            text = "I walked the whole beach with my dad and we did not find ONE bottle. I checked behind every rock. Dad says you did it all by yourself. I drew you a crab saying thank you, but the mayor said it would not fit in the envelope, so please imagine a very happy crab.",
+            sign = "Love from Ellie",
+        },
+        new Letter
+        {
+            id = "beach_note_pim",
+            from = "Old Pim",
+            greeting = "Dear treasure hunter,",
+            text = "Forty years I have walked these dunes, and forty years I have stepped over other people's bottles, grumbling. This morning I walked the whole shore and had nothing to grumble about. It was very strange. I may have to take up a new hobby.",
+            sign = "Gratefully yours, Old Pim",
+        },
+        new Letter
+        {
+            id = "beach_note_bo",
+            from = "Busker Bo",
+            greeting = "Hey there,",
+            text = "I have written a little song about the clean beach. It is mostly whistling, with one verse about a detergent bottle that I am rather proud of. Come down to the pier at sunset and I will play it for you.",
+            sign = "Keep listening, Bo",
+        },
     };
+
+    /// <summary>the mayor's thanks for a beach with no bottles left on it, and the notes that came in the same envelope</summary>
+    public static readonly string[] BEACH_LETTERS = { "beach_mayor", "beach_note_ellie", "beach_note_pim", "beach_note_bo" };
 
     /// <summary>the letters found in bottles, in the order they come up</summary>
     public static readonly string[] BOTTLE_LETTERS = { "bottle_1", "bottle_2", "bottle_3" };

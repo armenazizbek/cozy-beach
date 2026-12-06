@@ -218,6 +218,28 @@ public partial class Game
         return $"picked {n}, recycled {r.pieces} pieces for {r.coins}g";
     }
 
+    /// <summary>For the -autoshot-bottles test: the letters on their way and in the post, from the mayor and the town.</summary>
+    internal string smokeTestBeachLetters()
+    {
+        var d = state.data;
+        string Who(string id) => Loc.MailFrom(id, letterFor(id)?.from ?? id);
+        return "on the way: " + string.Join(", ", (d.pendingLetters ?? new List<PendingLetter>()).Where(p => BEACH_LETTERS.Contains(p.id)).Select(p => $"{Who(p.id)} in {p.inSeconds:0}s")) +
+            "; arrived: " + string.Join(", ", (d.letters ?? new List<string>()).Where(BEACH_LETTERS.Contains).Select(Who));
+    }
+
+    /// <summary>For the -autoshot-bottles test: the letters on their way arrive now.</summary>
+    internal void smokeTestDeliverLetters()
+    {
+        foreach (var p in state.data.pendingLetters ?? new List<PendingLetter>()) p.inSeconds = Math.Min(p.inSeconds, 0.1);
+    }
+
+    /// <summary>For the -autoshot-bottles test: opens the post at camp, to photograph the mayor's letter.</summary>
+    internal void smokeTestOpenMail(bool open)
+    {
+        if (open) openMail();
+        else closeBook();
+    }
+
     /// <summary>For the -autoshot-bottles test: one bottle of each kind in a row, looked at from up the beach, this far away.</summary>
     internal void smokeTestSeeBottles(double back, double pitch)
     {

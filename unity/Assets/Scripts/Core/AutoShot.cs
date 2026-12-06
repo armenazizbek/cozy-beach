@@ -1714,6 +1714,16 @@ public class AutoShot : MonoBehaviour
             yield return Wait(1);
             Debug.Log("[AutoShot] bottles after recycling: " + game.smokeTestBottleStatus());
             yield return Shot("60-bottles-all.png");
+            // the mayor's thanks and the town's notes, on their way and then in the post
+            Debug.Log("[AutoShot] beach letters: " + game.smokeTestBeachLetters());
+            game.smokeTestDeliverLetters();
+            yield return Wait(1);
+            Debug.Log("[AutoShot] beach letters: " + game.smokeTestBeachLetters());
+            yield return Shot("60-bottles-letters-toast.png");
+            game.smokeTestOpenMail(true);
+            yield return Wait(1);
+            yield return Shot("60-bottles-mail.png");
+            game.smokeTestOpenMail(false);
         }
 
         // -autoshot-pier: the walk down to the pier and along it, which must be free of palms
