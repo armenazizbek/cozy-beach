@@ -91,6 +91,17 @@ public partial class Game
         refreshBucketBadge();
     }
 
+    /// <summary>
+    /// Old saves: the tank decor list is new. The tank was furnished for free before, so a save from before this change
+    /// keeps the nine old furnishings; the three sculptures (helmet, chest, wreck) are for sale (unity/AQUARIUM_DECOR_PLAN.md 6.1).
+    /// </summary>
+    private void migrateTankDecor()
+    {
+        var d = state.data;
+        if (d.tankDecor == null)
+            d.tankDecor = StateManager.TANK_DECOR.Where(x => x.id != "helmet" && x.id != "chest" && x.id != "wreck").Select(x => x.id).ToList();
+    }
+
     /// <summary>The bucket's badge names the mould in it, or the water.</summary>
     private void refreshBucketBadge()
     {

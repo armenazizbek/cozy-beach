@@ -642,6 +642,8 @@ public partial class Game
         oldHouse.Place();
         // the chimney stands in everyone's way; the house itself only in the cart's (people walk in, see updateCamera)
         camp.obstacles.AddRange(oldHouse.solids);
+        // the tank decor list is migrated before the tank is first shown, so an old save keeps its furnished tank
+        migrateTankDecor();
         state.subscribe(refreshAquarium);
         refreshAquarium();
         achievements.onUnlock = a =>

@@ -130,6 +130,11 @@ public class GameData
     public bool ownsNet;
     /// <summary>ids of the sea creatures caught alive so far (see Catches); a small one of each lives in the camp aquarium</summary>
     public List<string> aquarium = new List<string>();
+    /// <summary>
+    /// pieces of the aquarium tank bought so far (ids from TANK_DECOR). Null in saves from before tank decor: those
+    /// get the nine old furnishings, so a long save keeps the look its tank always had (unity/AQUARIUM_DECOR_PLAN.md 6.1).
+    /// </summary>
+    public List<string> tankDecor;
     /// <summary>fish landed with the rod, all told</summary>
     public int fishCaught = 0;
     /// <summary>the lighthouse on the ember rock has been brushed clean, so its lamp shines at night and ships sail the horizon</summary>
@@ -203,6 +208,15 @@ public class DecorDef
     public double cost;
 }
 
+/// <summary>One piece for the aquarium tank (unity/AQUARIUM_DECOR_PLAN.md): bought once, and it appears in its own place.</summary>
+public class TankDecorDef
+{
+    public string id, name, blurb;
+    public double cost;
+    /// <summary>true when the piece stands on the sand and waits for the sand bed first, as the moulds wait for the bucket</summary>
+    public bool needsSand;
+}
+
 public class TierInfo
 {
     public string label;
@@ -250,6 +264,27 @@ public class StateManager
         new DecorDef { id = "surf", name = "Surfboard Rack", cost = 400, blurb = "A driftwood rack holding three colourful boards. Take one down and paddle out: the waves break at the east end of the beach." },
         new DecorDef { id = "darts", name = "Dartboard", cost = 300, blurb = "A cork dartboard on a post out on the open sand at the camp's east edge, with five darts and three lines in the sand: close, pub and far. Pick a line and throw a round of five." },
         new DecorDef { id = "tiki", name = "Tiki Torches", cost = 500, blurb = "Two bamboo torches with dancing flames to light the way up from the water." },
+    };
+
+    /// <summary>
+    /// Pieces to furnish the aquarium tank with. Each is bought once and appears at its own fixed place in the tank.
+    /// The first nine are what the tank was always furnished with; the last three are sculptures of its own.
+    /// Kept apart from DECOR so the DECOR achievement (buy every camp decoration) does not change.
+    /// </summary>
+    public static readonly TankDecorDef[] TANK_DECOR =
+    {
+        new TankDecorDef { id = "sand", name = "Sand Bed", cost = 40, blurb = "A bed of pale sand, banked up at the back, with pebbles scattered over it." },
+        new TankDecorDef { id = "backdrop", name = "Ocean Backdrop", cost = 60, blurb = "A painted sea on the back and end glass: deep blue at the sand, light toward the top." },
+        new TankDecorDef { id = "pump", name = "Air Pump", cost = 150, blurb = "A small pump on the cabinet top sends a thin air line down to a stone, and bubbles rise from it all evening." },
+        new TankDecorDef { id = "tallgrass", name = "Tall Water Plants", cost = 120, needsSand = true, blurb = "Five tall ribbon plants swaying along the back glass and in the corners." },
+        new TankDecorDef { id = "carpet", name = "Carpet Plants & Moss", cost = 80, needsSand = true, blurb = "Low green tufts along the front and three moss balls for the animals to potter around." },
+        new TankDecorDef { id = "rocks", name = "Rock Pile", cost = 100, needsSand = true, blurb = "A pile of grey stones at the back right, the sort of corner an octopus likes." },
+        new TankDecorDef { id = "driftwood", name = "Driftwood", cost = 90, needsSand = true, blurb = "A piece of driftwood leaning up from the middle of the back." },
+        new TankDecorDef { id = "coral", name = "Coral", cost = 200, needsSand = true, blurb = "A branching pink coral and a round orange one beside the rocks." },
+        new TankDecorDef { id = "shells", name = "Shells", cost = 40, needsSand = true, blurb = "A conch and a clam left on the sand at the front." },
+        new TankDecorDef { id = "helmet", name = "Diver's Helmet", cost = 250, needsSand = true, blurb = "An old brass diving helmet, half sunk in the sand, its round faceplate dark." },
+        new TankDecorDef { id = "chest", name = "Treasure Chest", cost = 300, needsSand = true, blurb = "A small wooden chest with brass bands. With the air pump running, its lid lifts now and then." },
+        new TankDecorDef { id = "wreck", name = "Little Wreck", cost = 400, needsSand = true, blurb = "A little broken sailing ship lying tilted in the sand, its mast snapped." },
     };
 
     public static readonly string[] SIGN_TEXTS = { "Cozy Camp", "Gone Treasure Hunting", "Treasure Hunter HQ", "Sandy Toes Welcome", "Dig Here (Maybe)", "Home Sweet Dune" };
@@ -306,7 +341,12 @@ public class StateManager
     public StateManager(GameData initial = null)
     {
         if (initial != null) data = initial;
-        else data.warmth = maxWarmth;
+        else
+        {
+            data.warmth = maxWarmth;
+            // a new game starts with a bare tank: the decorations are bought for it (unity/AQUARIUM_DECOR_PLAN.md)
+            data.tankDecor ??= new List<string>();
+        }
         data.tiers ??= new GameData().tiers;
         foreach (var k in new[] { "detector", "digging", "cleaning", "gear" }) if (!data.tiers.ContainsKey(k)) data.tiers[k] = 1;
     }
@@ -608,6 +648,21 @@ public class StateManager
         emit();
         return true;
     }
+
+    /// <summary>A piece for the aquarium tank. The floor pieces wait for the sand bed, as the moulds wait for the bucket.</summary>
+    public bool buyTankDecor(string id)
+    {
+        var d = TANK_DECOR.FirstOrDefault(x => x.id == id);
+        if (d == null || hasTankDecor(id) || data.coins < d.cost) return false;
+        if (d.needsSand && !hasTankDecor("sand")) return false;
+        data.coins -= d.cost;
+        (data.tankDecor ??= new List<string>()).Add(id);
+        emit();
+        return true;
+    }
+
+    /// <summary>Whether the tank has this piece.</summary>
+    public bool hasTankDecor(string id) => data.tankDecor?.Contains(id) ?? false;
 
     public void cycleSign()
     {
