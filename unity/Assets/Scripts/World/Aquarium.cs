@@ -304,11 +304,20 @@ public class Aquarium
         addDecor("pump", g =>
         {
             stone(g, BUBBLER.x, 0.02, BUBBLER.z, 0.05, 0.6, rockDark, 5);
-            // the pump itself: a small box on the cabinet top behind the tank, and a thin air line down the back glass
-            // to the stone; the line's top ends near the water's surface, over the rim's shadow
+            // the pump itself: a small box on the cabinet top behind the tank, and a thin air line from its nozzle up the
+            // outside of the back glass, in under the top rim and down the inside of the glass to the stone
             g.add(box(0.12, 0.07, 0.055, trim, 0.55, BASE - 0.02 + 0.035, -0.3));
             g.add(tube(0.55, BASE + 0.05, -0.3, 0.55, BASE + 0.075, -0.3, 0.006, brass));
-            g.add(tube(0.55, BASE + H - 0.08, -D / 2 + 0.014, 0.55, BASE + SAND + 0.045, -D / 2 + 0.014, 0.0035, trim));
+            double rimY = BASE + H - 0.011;
+            g.add(tube(0.55, BASE + 0.075, -0.3, 0.55, rimY, -0.3, 0.0035, trim));
+            g.add(tube(0.55, rimY, -0.3, 0.55, rimY, -D / 2 + 0.014, 0.0035, trim));
+            foreach (var bendZ in new[] { -0.3, -D / 2 + 0.014 })
+            {
+                var bend = new THREE.Mesh(new THREE.SphereGeometry(0.005, 6, 5), trim);
+                bend.position.set(0.55, rimY, bendZ);
+                g.add(bend);
+            }
+            g.add(tube(0.55, rimY, -D / 2 + 0.014, 0.55, BASE + SAND + 0.045, -D / 2 + 0.014, 0.0035, trim));
             g.add(tube(0.55, BASE + SAND + 0.045, -D / 2 + 0.014, BUBBLER.x, BASE + SAND + 0.035, -D / 2 + 0.014, 0.0035, trim));
             var elbow = new THREE.Mesh(new THREE.SphereGeometry(0.005, 6, 5), trim);
             elbow.position.set(0.55, BASE + SAND + 0.045, -D / 2 + 0.014);
