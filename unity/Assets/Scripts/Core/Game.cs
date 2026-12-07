@@ -976,7 +976,7 @@ public partial class Game
         clear.AddRange(coveNets.colliders);
         // and no boulder on the archery range, where it would stand in a lane (the grass may grow there)
         var rocks = new List<Spot>(clear);
-        for (double x = Archery.LINE_X - 1; x <= Archery.LINE_X + 23; x += 4)
+        for (double x = Archery.LINE_X - 1; x <= Archery.LINE_X + 33; x += 4)
             rocks.Add(new Spot { x = x, z = Archery.LINE_Z + 1.5, r = 6.5 });
         stones.scatter(rocks);
         stones.colliders.AddRange(coveNets.colliders);

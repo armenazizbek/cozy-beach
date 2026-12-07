@@ -7,7 +7,9 @@ using static Beach;
 /// land's east end, a straw boss with a painted face on each (gold, red, blue, black and white rings). The player stands at the
 /// line with the bow and shoots a level at a time: the near target, the far one, and one that slides from side to side along a
 /// rail. Each level has so many arrows and a score to reach; reach it and the next level's target is the one to shoot at, run
-/// out of arrows first and the level starts again. After the third the range starts again from the first.
+/// out of arrows first and the level starts again. After the third the range starts again from the first. Each target has a
+/// lane of its own (the player walks along the line to stand in front of it), and while a level is shot only its target is
+/// out on the range; all three stand there when nobody is shooting.
 /// This class owns the range, its targets, the arrows stuck in them and the score; the game moves the player and looses the
 /// arrows (Arrows), and hands each step of a flying arrow here to see whether it went into a target.
 /// </summary>
@@ -16,9 +18,9 @@ public class Archery
     /// <summary>the shooting line's middle: east of the court, shooting east (+x), away from the court and the camp</summary>
     public const double LINE_X = Volleyball.CX + Volleyball.HW + 10, LINE_Z = Volleyball.CZ - 1;
     /// <summary>where the map marks the range: halfway down it</summary>
-    public const double MAP_X = LINE_X + 10, MAP_Z = LINE_Z + 1;
+    public const double MAP_X = LINE_X + 15, MAP_Z = LINE_Z + 0.5;
     /// <summary>how far the line's rope runs either side of its middle</summary>
-    public const double LINE_HALF = 2.2;
+    public const double LINE_HALF = 5.2;
 
     /// <summary>One level: where its target stands (its face's middle, world x and z), how far it slides each way, the arrows and the score to reach.</summary>
     public sealed class Level
@@ -29,9 +31,9 @@ public class Archery
 
     public static readonly Level[] LEVELS =
     {
-        new Level { x = LINE_X + 10, z = LINE_Z - 2.6, swing = 0, arrows = 6, goal = 10 },
-        new Level { x = LINE_X + 20, z = LINE_Z, swing = 0, arrows = 6, goal = 10 },
-        new Level { x = LINE_X + 15, z = LINE_Z + 4.4, swing = 2.6, arrows = 8, goal = 10 },
+        new Level { x = LINE_X + 15, z = LINE_Z - 3.5, swing = 0, arrows = 6, goal = 10 },
+        new Level { x = LINE_X + 30, z = LINE_Z, swing = 0, arrows = 6, goal = 10 },
+        new Level { x = LINE_X + 22, z = LINE_Z + 4.5, swing = 3, arrows = 8, goal = 10 },
     };
 
     /// <summary>the face's radius, and the five rings from the middle out: gold, red, blue, black, white</summary>
@@ -82,6 +84,8 @@ public class Archery
     /// <summary>arrows in the air that this range is waiting for</summary>
     private int inFlight;
     private double phaseT, clock;
+    /// <summary>the sliding target's rail</summary>
+    private THREE.Mesh rail;
 
     public Level Current => LEVELS[level];
     public int arrowsLeft => Current.arrows - loosed;
@@ -120,14 +124,14 @@ public class Archery
 
     /// <summary>True on the range: from a little behind the line to past the far target, and across all three lanes.</summary>
     public static bool onRange(double x, double z, double margin = 0) =>
-        x > LINE_X - 3 - margin && x < LINE_X + 23 + margin && z > LINE_Z - 6 - margin && z < LINE_Z + 9.5 + margin;
+        x > LINE_X - 3 - margin && x < LINE_X + 33 + margin && z > LINE_Z - 7 - margin && z < LINE_Z + 9.5 + margin;
 
     /// <summary>A palm that would stand on the range (or right beside it) moves just outside, as off the volleyball court.</summary>
     public static (double x, double z) clearOfRange(double x, double z)
     {
         const double M = 2.5;
         if (!onRange(x, z, M)) return (x, z);
-        double x0 = LINE_X - 3 - M, x1 = LINE_X + 23 + M, z0 = LINE_Z - 6 - M, z1 = LINE_Z + 9.5 + M;
+        double x0 = LINE_X - 3 - M, x1 = LINE_X + 33 + M, z0 = LINE_Z - 7 - M, z1 = LINE_Z + 9.5 + M;
         // out through the nearest side
         double dl = x - x0, dr = x1 - x, db = z - z0, df = z1 - z;
         double m = Math.Min(Math.Min(dl, dr), Math.Min(db, df));
@@ -191,19 +195,25 @@ public class Archery
             group.add(b.root);
             if (l.swing > 0)
             {
+                var railParts = new List<THREE.BufferGeometry>();
                 // the rail it slides along: a low wooden beam on short posts, the length of its swing and a little more
                 double len = 2 * (l.swing + BOSS_HALF + 0.3);
                 double rx = l.x + 0.25, gy = ground(rx, l.z);
                 var beam = new THREE.BoxGeometry(0.14, 0.1, len);
                 beam.translate(rx, gy + 0.12, l.z);
-                wood.Add(Ecology.paint(beam, 0x7d654a));
+                railParts.Add(Ecology.paint(beam, 0x7d654a));
                 foreach (var s in new[] { -1, 1 })
                 {
                     double pz = l.z + s * len / 2;
                     var post = new THREE.BoxGeometry(0.16, 0.5, 0.16);
                     post.translate(rx, ground(rx, pz) + 0.15, pz);
-                    wood.Add(Ecology.paint(post, 0x9c8264));
+                    railParts.Add(Ecology.paint(post, 0x9c8264));
                 }
+                // its own part, so it hides with its target while another level is shot
+                var g = THREE.BufferGeometryUtils.mergeGeometries(railParts, false);
+                g.computeVertexNormals();
+                rail = new THREE.Mesh(g, new THREE.MeshStandardMaterial { vertexColors = true, roughness = 1 }) { castShadow = true, receiveShadow = true };
+                group.add(rail);
             }
         }
         add(wood, new THREE.MeshStandardMaterial { vertexColors = true, roughness = 1 });
@@ -305,6 +315,7 @@ public class Archery
     /// <summary>What moves or shows and hides: each target (the sliding one moves) and the arrows stuck in them.</summary>
     public IEnumerable<THREE.Object3D> Moving()
     {
+        if (rail != null) yield return rail;
         foreach (var b in butts)
         {
             yield return b.root;
@@ -321,8 +332,12 @@ public class Archery
         {
             var l = LEVELS[i];
             var b = butts[i];
-            // the sliding target rests at its far end while another level is shot, out of the other lanes
-            double z = l.z + (l.swing > 0 ? (active && level == i ? slide(l, clock) : l.swing) : 0);
+            // while a level is shot only its target stands on the range; the rest are back when the player leaves
+            bool shown = !active || level == i;
+            b.root.visible = shown;
+            if (l.swing > 0 && rail != null) rail.visible = shown;
+            // the sliding target rests in the middle of its rail when it is not being shot at
+            double z = l.z + (l.swing > 0 && active && level == i ? slide(l, clock) : 0);
             double gx = l.swing > 0 ? ground(l.x + 0.25, l.z) : ground(l.x, z);
             b.root.position.set(l.x, gx, z);
             b.x = l.x;
@@ -413,6 +428,8 @@ public class Archery
         for (int i = 0; i < butts.Length; i++)
         {
             var t = butts[i];
+            // the targets put away while a level is shot are not there to hit
+            if (active && i != level) continue;
             // the face's plane; the arrow has to come at it from the line's side
             double fx = t.x - 0.004;
             if (!(a.x < fx && b.x >= fx)) continue;

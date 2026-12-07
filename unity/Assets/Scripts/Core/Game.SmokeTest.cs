@@ -663,8 +663,9 @@ public partial class Game
                 break;
             case "look":
             {
-                double sx = Archery.LINE_X - 6, sz = Archery.LINE_Z - 7;
-                double tx = Archery.LINE_X + 12, tz = Archery.LINE_Z + 1;
+                // from the land side, behind the line, where no target hides another
+                double sx = Archery.LINE_X - 5, sz = Archery.LINE_Z - 12;
+                double tx = Archery.LINE_X + 17, tz = Archery.LINE_Z + 1;
                 smokeTestStandAt(sx, sz, Math.Atan2(-(tx - sx), -(tz - sz)), -0.12);
                 string room(double px, double pz) => camp.obstacles.Concat(coveNets.colliders.Concat(stones.colliders).Select(cc => new Camp.Solid { x = cc.x, z = cc.z, r = cc.r }))
                     .Where(o => !Archery.solids().Any(s => JS.Hypot(s.x - o.x, s.z - o.z) < 0.05))

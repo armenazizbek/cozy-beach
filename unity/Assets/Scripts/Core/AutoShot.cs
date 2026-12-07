@@ -955,13 +955,13 @@ public class AutoShot : MonoBehaviour
             yield return Loose(0, 0);
             yield return Wait(0.3f);
             yield return Shot("46-archery-near-cleared.png");
-            yield return Wait(3.2f);
+            yield return Wait(4.2f);
             Debug.Log("[AutoShot] archery, the far target: " + game.smokeTestArchery());
             yield return Shot("46-archery-far.png");
             yield return Loose(0, 0);
             yield return Loose(0, 0.15);
             yield return Loose(0, 0);
-            yield return Wait(3.2f);
+            yield return Wait(4.2f);
             Debug.Log("[AutoShot] archery, the sliding target: " + game.smokeTestArchery());
             yield return Shot("46-archery-moving.png");
             // every arrow over the top
