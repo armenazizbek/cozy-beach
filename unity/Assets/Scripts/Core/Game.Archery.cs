@@ -159,7 +159,11 @@ public partial class Game
         }
     }
 
-    /// <summary>A level cleared (the next is the one to start at from now on), the last one cleared, or the arrows gone.</summary>
+    /// <summary>
+    /// A level cleared (the next is the one to start at from now on), the last one cleared, or the arrows gone. One toast
+    /// each: the counter already shows the next level's points and arrows, and a second toast stacked under the first
+    /// covered it (the full level toast is shown on stepping up to the line).
+    /// </summary>
     private void onArcheryEvent(string e)
     {
         var d = state.data;
@@ -170,14 +174,12 @@ public partial class Game
             achievements.unlock("ARCHERY");
             discover("archery_done");
             ui.toast("🏹 " + Loc.T("toast.archery_all"));
-            GameTimers.After(2300, () => { if (archeryOn) archeryLevelToast(); });
         }
         else if (e.StartsWith("level:"))
         {
             int n = int.Parse(e.Substring(6));
             d.archeryLevel = Math.Max(1, Math.Min(Archery.LEVELS.Length, n + 1));
             ui.toast("🎯 " + Loc.F("toast.archery_cleared", n, Loc.T("archery.target." + (n + 1))));
-            GameTimers.After(2300, () => { if (archeryOn) archeryLevelToast(); });
         }
         else if (e == "again")
         {
