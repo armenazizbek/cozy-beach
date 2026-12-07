@@ -35,6 +35,8 @@
   "ach.CHEST_BURIED.name": "X Marks the Spot",
   "ach.CHEST_SEA.desc": "Haul in a treasure chest from the water.",
   "ach.CHEST_SEA.name": "Chest at Sea",
+  "ach.CRAB_CATCHER.desc": "Dig a hiding crab out of the sand three times.",
+  "ach.CRAB_CATCHER.name": "Crab Catcher",
   "ach.DARTS_150.desc": "Score 150 or more in one round of five darts.",
   "ach.DARTS_150.name": "Arrows Ace",
   "ach.DARTS_BULL.desc": "Hit the bullseye in darts.",

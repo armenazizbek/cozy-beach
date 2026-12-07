@@ -35,6 +35,8 @@
   "ach.CHEST_BURIED.name": "红叉所指",
   "ach.CHEST_SEA.desc": "从海里捞起一个宝箱。",
   "ach.CHEST_SEA.name": "海上宝箱",
+  "ach.CRAB_CATCHER.desc": "把躲进沙子里的螃蟹挖出来三次。",
+  "ach.CRAB_CATCHER.name": "捉蟹能手",
   "ach.DARTS_150.desc": "在一轮五支飞镖中得到 150 分或更多。",
   "ach.DARTS_150.name": "飞镖高手",
   "ach.DARTS_BULL.desc": "玩飞镖时射中靶心。",

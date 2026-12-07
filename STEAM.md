@@ -4,7 +4,7 @@ What the game already does for Steam, and what is left to do on Steam's side.
 
 ## What is built in
 
-- **Achievements.** 79 achievements, listed at the bottom. The game keeps its own list (the Achievements button on the main and pause menus). The Unity build uses Steamworks.NET (`Core/SteamService.cs`): when Steam is running, every achievement already earned is unlocked on Steam at start and new ones as they happen. It also pauses the game when the Steam overlay opens, opens Steam's on-screen keyboard for the save name on a controller, and adds saved photos to the Steam screenshot library. Outside Steam it works the same, without any Steam features.
+- **Achievements.** 80 achievements, listed at the bottom. The game keeps its own list (the Achievements button on the main and pause menus). The Unity build uses Steamworks.NET (`Core/SteamService.cs`): when Steam is running, every achievement already earned is unlocked on Steam at start and new ones as they happen. It also pauses the game when the Steam overlay opens, opens Steam's on-screen keyboard for the save name on a controller, and adds saved photos to the Steam screenshot library. Outside Steam it works the same, without any Steam features.
 - **Cloud saves.** Every save, the autosave and the achievement list are plain `.json` files in a `saves` folder inside the game's user-data folder, which Steam can copy to the cloud (see step 4).
 
 ## Steps on Steam's side
@@ -91,6 +91,7 @@ What the game already does for Steam, and what is left to do on Steam's side.
 | `CASTLE_WISHES` | Castles in the Air | Build every castle someone wrote to ask for. |
 | `CASTLE_SUNDAY` | Blue Ribbon | Win a ribbon on Sandcastle Sunday. |
 | `DOG_LOST` | Super Sniffer | Let Biscuit sniff out something somebody lost. |
+| `CRAB_CATCHER` | Crab Catcher | Dig a hiding crab out of the sand three times. |
 | `GULL_FRIENDS` | Friends of the Flock | Feed the gulls until they no longer fly off. |
 | `CART` | Beach Buggy | Take the golf cart for a drive. |
 | `DOLPHINS` | Company at Sea | Have dolphins race alongside the boat. |

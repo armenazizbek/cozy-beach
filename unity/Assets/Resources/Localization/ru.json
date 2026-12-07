@@ -35,6 +35,8 @@
   "ach.CHEST_BURIED.name": "Крестик на карте",
   "ach.CHEST_SEA.desc": "Вытащи из воды сундук с сокровищами.",
   "ach.CHEST_SEA.name": "Сундук в море",
+  "ach.CRAB_CATCHER.desc": "Трижды выкопай спрятавшегося в песке краба.",
+  "ach.CRAB_CATCHER.name": "Ловец крабов",
   "ach.DARTS_150.desc": "Набери 150 очков или больше за раунд из пяти дротиков.",
   "ach.DARTS_150.name": "Ас дартса",
   "ach.DARTS_BULL.desc": "Попади в яблочко в дартсе.",

@@ -97,6 +97,7 @@ public partial class Game
         if (new[] { "detector", "digging", "cleaning", "gear" }.All(k => state.tier(k) >= 3)) a.unlock("TOP_TIER");
         if (d.hoardTaken && LUXURY.All(l => d.luxury != null && d.luxury.Contains(l.id))) a.unlock("GILDED");
         if (d.fishCaught >= 25) a.unlock("FISH_25");
+        if (d.crabsDug >= 3) a.unlock("CRAB_CATCHER");
         if (state.allRodFish) a.unlock("FISH_ALL");
         if (d.fishBig > 0) a.unlock("FISH_BIG");
         if (d.oldOneCm > 0) a.unlock("FISH_OLD_ONE");

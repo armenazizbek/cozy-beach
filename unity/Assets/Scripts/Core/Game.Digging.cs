@@ -68,6 +68,12 @@ public partial class Game
         }
         dig.dig(hit.x, hit.z, beach, state);
         tidyGrateGround();
+        // a crab that dug itself in here comes flying out, offended
+        if (ecology.digOut(hit.x, hit.z, state.digRadius + 0.45))
+        {
+            state.data.crabsDug++;
+            if (state.data.crabsDug >= 3) achievements.unlock("CRAB_CATCHER");
+        }
         discover("dig_first");
         if (!holes.Any(h => JS.Hypot(h[0] - hit.x, h[1] - hit.z) < 0.9)) holes.Add(new[] { hit.x, hit.z });
         view.doSwing();

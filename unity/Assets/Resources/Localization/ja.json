@@ -35,6 +35,8 @@
   "ach.CHEST_BURIED.name": "バツ印の下へ",
   "ach.CHEST_SEA.desc": "海から宝箱を引き揚げる。",
   "ach.CHEST_SEA.name": "海に眠る宝箱",
+  "ach.CRAB_CATCHER.desc": "砂に隠れたカニを3回掘り出す。",
+  "ach.CRAB_CATCHER.name": "カニつかまえ名人",
   "ach.DARTS_150.desc": "ダーツ5本の1ラウンドで150点以上を出す。",
   "ach.DARTS_150.name": "ダーツの名手",
   "ach.DARTS_BULL.desc": "ダーツでブルズアイに当てる。",

@@ -35,6 +35,8 @@
   "ach.CHEST_BURIED.name": "X표시가 가리키는 곳",
   "ach.CHEST_SEA.desc": "바다에서 보물 상자를 건져 올리세요.",
   "ach.CHEST_SEA.name": "바다 위의 상자",
+  "ach.CRAB_CATCHER.desc": "모래 속에 숨은 게를 세 번 파내세요.",
+  "ach.CRAB_CATCHER.name": "게 잡이",
   "ach.DARTS_150.desc": "다트 5개로 한 라운드에서 150점 이상 얻기.",
   "ach.DARTS_150.name": "다트 에이스",
   "ach.DARTS_BULL.desc": "다트로 불스아이 맞히기.",

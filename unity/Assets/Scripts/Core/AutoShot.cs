@@ -1567,6 +1567,81 @@ public class AutoShot : MonoBehaviour
             game.smokeHour = null;
         }
 
+        // -autoshot-gulls: gulls close up, standing (looking about), walking (legs stepping, head bobbing), eating, and flying
+        if (Array.IndexOf(Environment.GetCommandLineArgs(), "-autoshot-gulls") >= 0)
+        {
+            Debug.Log("[AutoShot] gulls: " + game.smokeTestGulls("stand"));
+            yield return Wait(1.5f);
+            Debug.Log("[AutoShot] gulls standing: " + game.smokeTestGulls("status"));
+            yield return Shot("36-gulls-stand.png");
+            Debug.Log("[AutoShot] gulls: " + game.smokeTestGulls("walk"));
+            yield return Wait(0.6f);
+            Debug.Log("[AutoShot] gulls walking: " + game.smokeTestGulls("status"));
+            yield return Shot("36-gulls-walk-1.png");
+            yield return Wait(0.12f);
+            yield return Shot("36-gulls-walk-2.png");
+            Debug.Log("[AutoShot] gulls: " + game.smokeTestGulls("stand"));
+            Debug.Log("[AutoShot] gulls: " + game.smokeTestGulls("eat"));
+            yield return Wait(4f);
+            Debug.Log("[AutoShot] gulls eating: " + game.smokeTestGulls("status"));
+            yield return Shot("36-gulls-eat-1.png");
+            yield return Wait(0.2f);
+            yield return Shot("36-gulls-eat-2.png");
+            Debug.Log("[AutoShot] gulls: " + game.smokeTestGulls("fly"));
+            yield return Wait(1f);
+            yield return Shot("36-gulls-fly-1.png");
+            yield return Wait(0.15f);
+            yield return Shot("36-gulls-fly-2.png");
+            Debug.Log("[AutoShot] gulls: " + game.smokeTestGulls("done"));
+        }
+
+        // -autoshot-crabs: a crab close up, standing and walking; chased until it digs itself in, its eyes out of the sand; dug
+        // out with the trowel (claws up at the player), and twice more for the achievement
+        if (Array.IndexOf(Environment.GetCommandLineArgs(), "-autoshot-crabs") >= 0)
+        {
+            Debug.Log("[AutoShot] crabs: " + game.smokeTestCrabs("close"));
+            yield return Wait(1f);
+            yield return Shot("35-crab-close.png");
+            game.smokeTestCrabs("walk");
+            yield return Wait(0.5f);
+            yield return Shot("35-crab-walk-1.png");
+            yield return Wait(0.13f);
+            yield return Shot("35-crab-walk-2.png");
+            Debug.Log("[AutoShot] crabs chase: " + game.smokeTestCrabs("chase"));
+            yield return Wait(0.5f);
+            for (int i = 0; i < 40; i++)
+            {
+                game.smokeTestCrabs("chasestep");
+                yield return Wait(0.05f);
+                if (i % 8 == 0) Debug.Log("[AutoShot] crabs chasing: " + game.smokeTestCrabs("status"));
+                if (i == 30) yield return Shot("35-crab-burrow.png");
+            }
+            yield return Wait(1f);
+            Debug.Log("[AutoShot] crabs hid: " + game.smokeTestCrabs("status"));
+            yield return Shot("35-crab-hidden.png");
+            Debug.Log("[AutoShot] crabs: " + game.smokeTestCrabs("dig"));
+            yield return Wait(0.25f);
+            yield return Shot("35-crab-popped.png");
+            yield return Wait(0.6f);
+            yield return Shot("35-crab-claws.png");
+            yield return Wait(1.5f);
+            Debug.Log("[AutoShot] crabs ran: " + game.smokeTestCrabs("status"));
+            for (int k = 0; k < 2; k++)
+            {
+                game.smokeTestCrabs("hide");
+                yield return Wait(0.3f);
+                Debug.Log("[AutoShot] crabs: " + game.smokeTestCrabs("dig"));
+                yield return Wait(1.5f);
+            }
+            // a crab left alone comes up again once the player has walked off
+            game.smokeTestCrabs("hide");
+            yield return Wait(1f);
+            Debug.Log("[AutoShot] crabs still hiding: " + game.smokeTestCrabs("status"));
+            game.smokeTestCrabs("walkoff");
+            yield return Wait(4.5f);
+            Debug.Log("[AutoShot] crabs walked off: " + game.smokeTestCrabs("status"));
+        }
+
         // -autoshot-ships: each of the four horizon ships held still at night, near and far, broadside and from the bow, with the
         // lighthouse beam on her and without
         if (Array.IndexOf(Environment.GetCommandLineArgs(), "-autoshot-ships") >= 0)

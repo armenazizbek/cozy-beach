@@ -115,6 +115,8 @@ public class GameData
     /// <summary>letters that have arrived at the camp post</summary>
     public List<string> letters = new List<string>();
     public List<string> unreadLetters = new List<string>();
+    /// <summary>crabs dug out of the sand where they hid (three earn CRAB_CATCHER); 0 in older saves</summary>
+    public int crabsDug = 0;
     /// <summary>handfuls of fish scraps in the bag, for the gulls</summary>
     public int gullScraps = 0;
     /// <summary>

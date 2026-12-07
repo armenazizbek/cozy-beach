@@ -12,12 +12,12 @@ public class Birds
 
     private class Gull
     {
-        /// <summary>the gull's parts as built (descriptions), turned into GameObjects once by Place</summary>
-        public THREE.Group root, legs, left, right;
-        /// <summary>the wings tucked along the body, for a bird that is standing</summary>
-        public THREE.Group folded;
+        /// <summary>the gull as built (a description: one skinned mesh over GULL_BONES bones), turned into GameObjects once by Place</summary>
+        public THREE.Group root;
+        public THREE.Bone[] bones;
         /// <summary>its GameObjects, posed from the numbers below each frame (unity/UI_PLAN.md B1)</summary>
-        public UnityEngine.Transform rootT, legsT, foldedT, leftT, rightT;
+        public UnityEngine.Transform rootT;
+        public UnityEngine.Transform[] boneT;
         /// <summary>where it is and how it is turned, in the game's world; `yxz` once it has flown (Three's rotation order)</summary>
         public double x, y, z, rx, ry, rz;
         public bool yxz, shown = true;
@@ -36,6 +36,12 @@ public class Birds
         /// <summary>feeding: the spot by the scraps it makes for, how high it is over the sand on the way, and whether it has got there</summary>
         public double fx, fz, lift;
         public bool eating;
+        // how it moves on the sand, worked out each frame from where it went (animate): how far into a walk it is (0..1) and
+        // where in its stride, where its head is turned and where it means to turn it next, how far down a peck has its
+        // head (0..1), the outer wing trailing the inner one in flight, a wing shuffle and a tail flick now and then
+        public double lastX, lastZ, walk, gait, look, lookTo, lookT, peck, hand, shuffle, shuffleT, flick, flickT;
+        /// <summary>legs down: standing, or about to land</summary>
+        public bool legsOut;
     }
 
     public readonly THREE.Group group = new THREE.Group();
@@ -59,10 +65,7 @@ public class Birds
         foreach (var g in gulls)
         {
             g.rootT = live[g.root];
-            g.legsT = live[g.legs];
-            g.foldedT = live[g.folded];
-            g.leftT = live[g.left];
-            g.rightT = live[g.right];
+            g.boneT = g.bones.Select(b => live[b]).ToArray();
         }
         for (int i = 0; i < SCRAP_BITS; i++)
         {
@@ -71,29 +74,117 @@ public class Birds
         }
     }
 
-    /// <summary>Sets a gull's GameObjects from its numbers. A hidden gull is left where it was, as the scene copy left it.</summary>
-    private static void Pose(Gull g)
+    /// <summary>
+    /// Sets a gull's GameObjects from its numbers. A hidden gull is left where it was, as the scene copy left it. `near` poses
+    /// its legs, head and tail too (further off only the wings are moved: nobody can see a gull's feet from there).
+    /// </summary>
+    private static void Pose(Gull g, bool near, double t)
     {
         if (g.rootT == null) return;
         if (g.rootT.gameObject.activeSelf != g.shown) g.rootT.gameObject.SetActive(g.shown);
         if (!g.shown) return;
         g.rootT.localPosition = GameSpace.V(g.x, g.y, g.z);
         g.rootT.localRotation = GameSpace.Euler(g.rx, g.ry, g.rz, g.yxz ? "YXZ" : "XYZ");
-        if (g.legsT.gameObject.activeSelf != g.grounded) g.legsT.gameObject.SetActive(g.grounded);
-        if (g.foldedT.gameObject.activeSelf != g.grounded) g.foldedT.gameObject.SetActive(g.grounded);
-        if (g.rightT.gameObject.activeSelf == g.grounded) g.rightT.gameObject.SetActive(!g.grounded);
-        if (g.leftT.gameObject.activeSelf == g.grounded) g.leftT.gameObject.SetActive(!g.grounded);
+        var B = g.boneT;
+        // parts a gull does not have out just now are shrunk away on their bones: the open wings while it stands, the
+        // folded ones while it flies, the legs once tucked up in flight
+        void show(int b, bool on)
+        {
+            float k = on ? 1 : 0;
+            if (B[b].localScale.x != k) B[b].localScale = new UnityEngine.Vector3(k, k, k);
+        }
+        foreach (var s in new[] { -1, 1 })
+        {
+            show(wingBone(s), !g.grounded);
+            show(FOLD + side(s), g.grounded);
+            show(hipBone(s), g.legsOut);
+        }
         if (!g.grounded)
         {
-            g.rightT.localRotation = GameSpace.Euler(0, 0, g.wing);
-            g.leftT.localRotation = GameSpace.Euler(0, 0, -g.wing);
+            // the inner wing beats; the outer wing follows a moment behind, so the wing bends through each stroke
+            double bend = Math.Max(-0.6, Math.Min(0.6, (g.hand - g.wing) * 1.3));
+            foreach (var s in new[] { -1, 1 })
+            {
+                B[wingBone(s)].localRotation = GameSpace.Euler(0, 0, s * g.wing);
+                B[wingBone(s) + 1].localRotation = GameSpace.Euler(0, 0, s * bend);
+            }
+        }
+        if (!near) return;
+        var rest = GULL_BONES;
+        double w = g.walk;
+        // the body waddles from foot to foot over the legs and rides up a little at each step; a peck leans it forward
+        double bob = (Math.Abs(Math.Cos(g.gait)) - 0.6) * 0.012 * w;
+        B[BODY].localPosition = GameSpace.V(rest[BODY].at.x, rest[BODY].at.y + bob, rest[BODY].at.z);
+        B[BODY].localRotation = GameSpace.Euler(0.22 * g.peck, 0, Math.Sin(g.gait) * 0.08 * w);
+        // the head: pushed forward and drawn back with the steps, as a walking gull's is; turned to look about, or at the
+        // player; and down to the sand for a peck
+        double thrust = Math.Sin(g.gait * 2) * 0.016 * w;
+        var h = rest[HEAD].at;
+        B[HEAD].localPosition = GameSpace.V(h.x, h.y, h.z + thrust);
+        B[HEAD].localRotation = GameSpace.Euler(1.05 * g.peck + Math.Cos(g.gait * 2) * 0.05 * w, g.look * (1 - g.peck), g.look * 0.12);
+        // the tail swings with the waddle and flicks up now and then
+        double flick = g.flick > 0 ? Math.Sin(Math.PI * g.flick / FLICK) : 0;
+        B[TAIL].localRotation = GameSpace.Euler(0.3 * flick - 0.15 * g.peck, Math.Sin(g.gait) * 0.12 * w, 0);
+        // a shuffle of the folded wings: lifted a little off the back and settled again
+        double shuffle = g.shuffle > 0 ? Math.Sin(Math.PI * g.shuffle / SHUFFLE) : 0;
+        foreach (var s in new[] { -1, 1 })
+            B[FOLD + side(s)].localRotation = GameSpace.Euler(-0.1 * shuffle, -s * 0.22 * shuffle, s * 0.3 * shuffle);
+        // the legs step in turn: one swings forward with the foot lifted and its toes hanging, while the other pushes back on
+        // the sand; in flight they are tucked away
+        foreach (var s in new[] { -1, 1 })
+        {
+            double ph = g.gait + (s > 0 ? Math.PI : 0);
+            double swing = Math.Sin(ph) * 0.5 * w;
+            double lift = Math.Max(0, -Math.Cos(ph)) * 0.032 * w;
+            int hb = hipBone(s);
+            var hp = rest[hb].at;
+            B[hb].localPosition = GameSpace.V(hp.x, hp.y + lift, hp.z);
+            B[hb].localRotation = GameSpace.Euler(swing, 0, 0);
+            B[hb + 1].localRotation = GameSpace.Euler(-swing + lift * 9, 0, 0);
         }
     }
-    private readonly THREE.BufferGeometry wingGeo, tipGeo;
-    private readonly THREE.MeshStandardMaterial white = new THREE.MeshStandardMaterial { color = 0xf6f4ee, roughness = 0.8 };
-    private readonly THREE.MeshStandardMaterial grey = new THREE.MeshStandardMaterial { color = 0xb9bec4, roughness = 0.8 };
-    private readonly THREE.MeshStandardMaterial dark = new THREE.MeshStandardMaterial { color = 0x2a2c30, roughness = 0.8 };
-    private readonly THREE.MeshStandardMaterial beakMat = new THREE.MeshStandardMaterial { color = 0xf2a526, roughness = 0.6 };
+
+    // ---------------------------------------------------------------- the gull's bones
+    //
+    // A gull facing +z, built as one skinned mesh so it is one draw however it moves: the body (0), the head (1) and tail (2)
+    // on it, the folded wings (3, 4, left and right), each leg a hip and a foot (5..8), and each open wing an inner part and
+    // the hand that carries the dark tip (9..12). Every part is rigid on its bone, save the open wings, which bend where the
+    // inner part meets the hand.
+
+    private const int BODY = 0, HEAD = 1, TAIL = 2, FOLD = 3, HIP = 5, WING = 9, GULL_BONE_COUNT = 13;
+    private static int side(int s) => s < 0 ? 0 : 1;
+    private static int hipBone(int s) => HIP + side(s) * 2;
+    private static int wingBone(int s) => WING + side(s) * 2;
+    /// <summary>how far the hand starts out along the open wing</summary>
+    private const double HAND_AT = 0.55;
+    /// <summary>how long a tail flick and a wing shuffle take, and how far a gull goes with each step</summary>
+    private const double FLICK = 0.3, SHUFFLE = 0.7, STRIDE = 0.1;
+
+    /// <summary>Each bone's place in the gull at rest, and its parent bone (-1: the gull itself).</summary>
+    private static readonly (THREE.Vector3 at, int parent)[] GULL_BONES = gullBones();
+
+    private static (THREE.Vector3, int)[] gullBones()
+    {
+        THREE.Vector3 v(double x, double y, double z) => new THREE.Vector3(x, y, z);
+        var b = new (THREE.Vector3, int)[GULL_BONE_COUNT];
+        b[BODY] = (v(0, 0, 0), -1);
+        b[HEAD] = (v(0, 0.05, 0.25), BODY);
+        b[TAIL] = (v(0, 0.02, -0.24), BODY);
+        foreach (var s in new[] { -1, 1 })
+        {
+            b[FOLD + side(s)] = (v(s * 0.1, 0.07, 0.08), BODY);
+            // the legs hang from the gull itself, so the body can waddle over them
+            b[hipBone(s)] = (v(s * 0.05, -0.09, 0.02), -1);
+            b[hipBone(s) + 1] = (v(s * 0.05, -0.27, 0.02), hipBone(s));
+            b[wingBone(s)] = (v(s * 0.04, 0.05, 0.02), BODY);
+            b[wingBone(s) + 1] = (v(s * (0.04 + HAND_AT), 0.05, 0.02), wingBone(s));
+        }
+        return b;
+    }
+
+    private readonly THREE.BufferGeometry wingGeo, tipGeo, gullGeo;
+    private const int WHITE = 0xf6f4ee, GREY = 0xb9bec4, DARK = 0x2a2c30, BEAK = 0xf2a526, SPOT = 0xd8402a;
+    private readonly THREE.MeshStandardMaterial gullMat = new THREE.MeshStandardMaterial { vertexColors = true, roughness = 0.78 };
     private double cryTimer = 4;
 
     /// <summary>
@@ -176,6 +267,7 @@ public class Birds
         tipGeo = new THREE.ExtrudeGeometry(tipShape, new THREE.ExtrudeGeometryOptions { depth = 0.019, bevelEnabled = false });
         tipGeo.rotateX(-Math.PI / 2);
         tipGeo.translate(0, -0.002, 0);
+        gullGeo = gullGeometry();
 
         // the scraps a handful leaves on the sand: little pinkish bits, hidden until a handful is scattered
         var scrapMat = new THREE.MeshStandardMaterial { color = 0xc98f7a, roughness = 0.9 };
@@ -190,86 +282,129 @@ public class Birds
         for (int i = 0; i < 12; i++) addGround();
     }
 
+    /// <summary>The gull's shape, every part painted and weighted to its bone; built once and shared by the whole flock.</summary>
+    private THREE.BufferGeometry gullGeometry()
+    {
+        var parts = new List<THREE.BufferGeometry>();
+        // each part rides on one bone, wholly, save the open wing, whose points beyond HAND_AT ride on the hand
+        void add(THREE.BufferGeometry g, int color, int bone, int hand = -1)
+        {
+            if (g.index != null) g = g.toNonIndexed();
+            if (g.attributes.normal == null) g.computeVertexNormals();
+            g = Ecology.paint(g, color);
+            var pos = g.attributes.position;
+            int n = pos.count;
+            var idx = new int[n * 4];
+            var w = new double[n * 4];
+            for (int i = 0; i < n; i++)
+            {
+                idx[i * 4] = hand >= 0 && Math.Abs(pos.getX(i)) > HAND_AT + 0.06 ? hand : bone;
+                w[i * 4] = 1;
+            }
+            g.setAttribute("skinIndex", new THREE.Uint16BufferAttribute(new List<int>(idx), 4));
+            g.setAttribute("skinWeight", new THREE.Float32BufferAttribute(new List<double>(w), 4));
+            parts.Add(g);
+        }
+        THREE.BufferGeometry ball(double r, int ws, int hs, double sx, double sy, double sz, double x, double y, double z)
+        {
+            var g = new THREE.SphereGeometry(r, ws, hs);
+            g.scale(sx, sy, sz);
+            g.translate(x, y, z);
+            return g;
+        }
+        // the body: white with a grey back, a full breast, and a neck to carry the head
+        add(ball(0.16, 14, 10, 0.85, 0.8, 1.9, 0, 0, 0), WHITE, BODY);
+        add(ball(1, 12, 8, 0.14, 0.06, 0.3, 0, 0.09, -0.06), GREY, BODY);
+        add(ball(0.12, 12, 8, 1, 1, 1, 0, 0, 0.2), WHITE, BODY);
+        add(ball(0.07, 10, 8, 1, 1.15, 1, 0, 0.05, 0.27), WHITE, HEAD);
+        // the head: round and white, a yellow-orange beak with the red spot near its tip, and dark eyes
+        add(ball(0.085, 12, 9, 1, 1, 1.08, 0, 0.075, 0.34), WHITE, HEAD);
+        var beak = new THREE.ConeGeometry(0.028, 0.12, 7);
+        beak.rotateX(Math.PI / 2);
+        beak.translate(0, 0.055, 0.46);
+        add(beak, BEAK, HEAD);
+        var gonys = new THREE.SphereGeometry(0.011, 6, 4);
+        gonys.translate(0, 0.043, 0.475);
+        add(gonys, SPOT, HEAD);
+        foreach (var s in new[] { -1, 1 })
+        {
+            var eye = new THREE.SphereGeometry(0.013, 6, 5);
+            eye.translate(s * 0.05, 0.095, 0.39);
+            add(eye, DARK, HEAD);
+        }
+        // the tail: grey above, tapering
+        var tail = new THREE.CylinderGeometry(0.08, 0.04, 0.22, 4, 1);
+        tail.rotateY(Math.PI / 4);
+        tail.scale(1, 1, 0.14);
+        tail.rotateX(-Math.PI / 2);
+        tail.translate(0, 0.0, -0.35);
+        add(tail, GREY, TAIL);
+        foreach (var s in new[] { -1, 1 })
+        {
+            // folded: the wings lie along the flanks with dark tips crossing over the tail
+            int fb = FOLD + side(s);
+            var fw = new THREE.SphereGeometry(1, 10, 8);
+            fw.scale(0.05, 0.085, 0.3);
+            fw.applyQuaternion(new THREE.Quaternion().setFromEuler(new THREE.Euler(0.06, s * 0.05, s * -0.1)));
+            fw.translate(s * 0.12, 0.04, -0.08);
+            add(fw, GREY, fb);
+            var ftip = new THREE.ConeGeometry(0.03, 0.2, 6);
+            ftip.rotateX(-Math.PI / 2);
+            ftip.translate(s * 0.07, 0.04, -0.46);
+            add(ftip, DARK, fb);
+            // the legs: white feathers at the top, a thin orange shank, and a webbed foot, toes forward
+            int hb = hipBone(s);
+            add(ball(0.034, 8, 6, 1, 1.2, 1, s * 0.05, -0.095, 0.02), WHITE, hb);
+            var shank = new THREE.CylinderGeometry(0.011, 0.009, 0.19, 6);
+            shank.translate(s * 0.05, -0.175, 0.02);
+            add(shank, BEAK, hb);
+            var web = new THREE.Shape();
+            web.moveTo(-0.034, -0.08);
+            web.lineTo(0, -0.064);
+            web.lineTo(0.034, -0.08);
+            web.lineTo(0.006, 0.012);
+            web.lineTo(-0.006, 0.012);
+            web.closePath();
+            var foot = new THREE.ExtrudeGeometry(web, new THREE.ExtrudeGeometryOptions { depth = 0.008, bevelEnabled = false });
+            foot.rotateX(-Math.PI / 2);
+            foot.translate(s * 0.05, -0.284, 0.02);
+            add(foot, BEAK, hb + 1);
+            // open: the flat wing, its hand bending at HAND_AT; the left one is the right one turned over (a half turn about
+            // the body's length keeps its faces outward, where a mirror would turn them in)
+            int wb = wingBone(s);
+            var at = GULL_BONES[wb].at;
+            foreach (var (geo, color) in new[] { (wingGeo, GREY), (tipGeo, DARK) })
+            {
+                var g = geo.clone();
+                if (s < 0) { g.rotateZ(Math.PI); g.translate(0, 0.015, 0); }
+                g.translate(at.x, at.y, at.z);
+                add(g, color, wb, wb + 1);
+            }
+        }
+        return THREE.BufferGeometryUtils.mergeGeometries(parts, false);
+    }
+
     private Gull makeGull()
     {
         var root = new THREE.Group();
-        var body = new THREE.Mesh(new THREE.SphereGeometry(0.16, 12, 8), white);
-        body.scale.set(0.85, 0.8, 1.9);
-        body.castShadow = true;
-        var head = new THREE.Mesh(new THREE.SphereGeometry(0.085, 10, 8), white);
-        head.castShadow = true; // like the body, so that they weld into one mesh below
-        head.position.set(0, 0.07, 0.34);
-        var beak = new THREE.Mesh(new THREE.ConeGeometry(0.03, 0.12, 6), beakMat);
-        beak.rotation.x = Math.PI / 2;
-        beak.position.set(0, 0.05, 0.46);
-        var eyeL = new THREE.Mesh(new THREE.SphereGeometry(0.012, 6, 4), dark);
-        eyeL.position.set(0.05, 0.09, 0.4);
-        var eyeR = (THREE.Mesh)eyeL.clone();
-        eyeR.position.x = -0.05;
-        var tail = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.02, 0.2), grey);
-        tail.position.set(0, 0.0, -0.36);
-        // the grey back that gulls have, and a rounded breast
-        var mantle = new THREE.Mesh(new THREE.SphereGeometry(1, 12, 8), grey);
-        mantle.scale.set(0.14, 0.06, 0.3);
-        mantle.position.set(0, 0.09, -0.06);
-        var breast = new THREE.Mesh(new THREE.SphereGeometry(0.12, 10, 8), white);
-        breast.castShadow = true;
-        breast.position.set(0, 0.0, 0.2);
-        // the gull's parts never move against each other: each set of them is a static group (Object3D.syncStatic), so the
-        // scene copy only follows the gull itself and its wings
-        var still = new THREE.Group { syncStatic = true };
-        still.add(body, head, beak, eyeL, eyeR, tail, mantle, breast);
-        root.add(still);
-        // orange legs, only visible while standing
-        var legs = new THREE.Group { syncStatic = true };
-        foreach (var x in new[] { -0.05, 0.05 })
+        var bones = new THREE.Bone[GULL_BONE_COUNT];
+        for (int i = 0; i < GULL_BONE_COUNT; i++)
         {
-            var leg = new THREE.Mesh(new THREE.CylinderGeometry(0.011, 0.009, 0.2, 6), beakMat);
-            leg.position.set(x, -0.18, 0.02);
-            var foot = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.008, 0.09), beakMat);
-            foot.position.set(x, -0.28, 0.05);
-            legs.add(leg, foot);
+            bones[i] = new THREE.Bone();
+            var (at, parent) = GULL_BONES[i];
+            var from = parent < 0 ? new THREE.Vector3() : GULL_BONES[parent].at;
+            bones[i].position.set(at.x - from.x, at.y - from.y, at.z - from.z);
+            if (parent >= 0) bones[parent].add(bones[i]);
         }
-        root.add(legs);
-
-        // standing, the wings lie folded along the flanks with dark tips crossing at the tail
-        var folded = new THREE.Group { syncStatic = true };
-        foreach (var sx in new[] { -1, 1 })
-        {
-            var w = new THREE.Mesh(new THREE.SphereGeometry(1, 10, 8), grey);
-            w.scale.set(0.05, 0.085, 0.3);
-            w.position.set(sx * 0.12, 0.04, -0.08);
-            w.rotation.set(0.06, sx * 0.05, sx * -0.1);
-            var tip = new THREE.Mesh(new THREE.ConeGeometry(0.03, 0.2, 6), dark);
-            tip.rotation.x = -Math.PI / 2;
-            tip.position.set(sx * 0.07, 0.04, -0.46);
-            folded.add(w, tip);
-        }
-        root.add(folded);
-
-        THREE.Group wing()
-        {
-            var w = new THREE.Group { syncStatic = true };
-            // the wings cast into the sun's shadow map too, so a gull's shadow has its wings (beating as they beat), not just its body
-            var m = new THREE.Mesh(wingGeo, grey) { castShadow = true };
-            var tip = new THREE.Mesh(tipGeo, dark) { castShadow = true };
-            w.add(m, tip);
-            return w;
-        }
-        var right = wing();
-        // the wings' roots sit well inside the body, so no sliver of light shows between the body's shadow and a wing's
-        right.position.set(0.04, 0.05, 0.02);
-        var left = wing();
-        left.position.set(-0.04, 0.05, 0.02);
-        left.scale.x = -1;
-        root.add(right, left);
-        // a gull's fixed parts are welded into one mesh per material (about 16 draws became 7), in the shadow map too
-        Merge.mergeStatic(still);
-        Merge.mergeStatic(legs);
-        Merge.mergeStatic(folded);
+        // the wings cast into the sun's shadow map too, so a gull's shadow has its wings (beating as they beat), not just its body
+        var skin = new THREE.SkinnedMesh(gullGeo, gullMat) { castShadow = true, frustumCulled = false };
+        for (int i = 0; i < GULL_BONE_COUNT; i++) if (GULL_BONES[i].parent < 0) root.add(bones[i]);
+        root.add(skin);
+        root.updateMatrixWorld(true);
+        skin.bind(new THREE.Skeleton(bones));
         root.scale.setScalar(size);
         group.add(root);
-        return new Gull { root = root, legs = legs, left = left, right = right, folded = folded };
+        return new Gull { root = root, bones = bones, lookT = rand(0, 3), shuffleT = rand(3, 15), flickT = rand(2, 8) };
     }
 
     private Gull blank(string mode)
@@ -355,6 +490,28 @@ public class Birds
             g.alert = rand(10, 15);
         }
         return $"{pick.Count} gulls standing {dist:0} m ahead";
+    }
+
+    /// <summary>For the -autoshot-gulls test: the gulls smokeStand stood still set off walking the way each faces.</summary>
+    internal string smokeWalk()
+    {
+        int n = 0;
+        foreach (var g in gulls.Where(o => o.mode == "ground" && o.timer > 1e8))
+        {
+            // across the view, so the legs show from the side
+            g.ry = Math.PI / 2;
+            g.vx = 0.45;
+            g.vz = 0;
+            n++;
+        }
+        return $"{n} gulls walking";
+    }
+
+    /// <summary>For the -autoshot-gulls test: how the gulls near (px, pz) are moving.</summary>
+    internal string smokeMotion(double px, double pz)
+    {
+        return string.Join("; ", gulls.Where(g => g.shown && JS.Hypot(g.x - px, g.z - pz) < 8)
+            .Select(g => $"{g.mode} walk {g.walk:0.00} look {g.look:0.00} peck {g.peck:0.00} legs {g.legsOut}"));
     }
 
     /// <summary>For the -autoshot-gullfeed test: what the gulls near (px, pz) are doing, and how near the nearest eating one is.</summary>
@@ -495,9 +652,10 @@ public class Birds
         {
             g.y = beach.heightAt(g.x, g.z) + feet;
             g.ry = Math.Atan2(foodX - g.x, foodZ - g.z);
-            // a peck, and another, with a look round between
+            // a peck, and another, with a look round between: the head goes down to the sand and the body leans after it
             double peck = Math.Max(0, Math.Sin(t * 5 + g.phase));
-            g.rx = 0.45 * peck * peck * peck;
+            g.peck = peck * peck;
+            g.rx = 0;
             setWings(g, -1.15);
             g.grounded = true;
             food -= dt * 0.12;
@@ -522,7 +680,7 @@ public class Birds
         if (g.timer > 0) { g.timer -= dt; setWings(g, -1.15); g.grounded = g.lift < 0.05; return; }
         double dx = g.fx - g.x, dz = g.fz - g.z, dist = Math.Sqrt(dx * dx + dz * dz);
         bool flying = dist > 3 || g.lift > 0.03;
-        double speed = flying ? Math.Min(4.5, 1 + dist) : 0.9;
+        double speed = flying ? Math.Min(4.5, 1 + dist) : 0.75;
         double step = Math.Min(dist, speed * dt);
         if (dist > 1e-4)
         {
@@ -534,7 +692,7 @@ public class Birds
         // up a little for a short hop, held high for one coming in from the sky, and down onto the sand as it arrives
         double rest = dist - step;
         g.lift = Math.Max(0, Math.Min(Math.Min(g.lift + 2 * dt, rest * 0.45), Math.Max(1.5, g.lift)));
-        g.y = beach.heightAt(g.x, g.z) + feet + g.lift + (!flying ? Math.Abs(Math.Sin(t * 8 + g.phase)) * 0.015 : 0);
+        g.y = beach.heightAt(g.x, g.z) + feet + g.lift;
         g.rx = 0;
         g.rz = 0;
         if (flying)
@@ -570,7 +728,7 @@ public class Birds
                 double dir = JS.Sign(g.omega);
                 double x = g.cx + Math.Cos(g.ang) * g.r;
                 double z = g.cz + Math.Sin(g.ang) * g.r;
-                double y = g.alt + Math.Sin(t * 0.5 + g.phase) * 1.4;
+                double y = g.alt + (g == held ? 0 : Math.Sin(t * 0.5 + g.phase) * 1.4);
                 g.yxz = true;
                 g.ry = Math.Atan2(-Math.Sin(g.ang) * dir, Math.Cos(g.ang) * dir);
                 g.rz = -dir * 0.3;
@@ -605,7 +763,8 @@ public class Birds
                 }
                 bool moving = g.vx != 0 || g.vz != 0;
                 g.x = nx;
-                g.y = beach.heightAt(nx, nz) + feet + (moving ? Math.Abs(Math.Sin(t * 8 + g.phase)) * 0.02 : 0);
+                // it walks (animate moves its legs); the gull itself stays on the sand
+                g.y = beach.heightAt(nx, nz) + feet;
                 g.z = nz;
                 if (moving)
                 {
@@ -717,6 +876,53 @@ public class Birds
 
         // gulls too far away to make out are not drawn
         foreach (var g in gulls) if (g.mode != "away") g.shown = JS.Hypot(g.x - px, g.z - pz) < 140;
-        foreach (var g in gulls) Pose(g);
+        foreach (var g in gulls)
+        {
+            animate(g, dt, px, pz);
+            Pose(g, g.shown && JS.Hypot(g.x - px, g.z - pz) < 45, t);
+        }
+    }
+
+    /// <summary>
+    /// Works out how a gull moves its body from what it did this frame: walking (from how far it went on the sand), looking
+    /// about or at the player, pecking, a wing shuffle and a tail flick now and then, and the hand trailing in flight.
+    /// </summary>
+    private void animate(Gull g, double dt, double px, double pz)
+    {
+        double moved = JS.Hypot(g.x - g.lastX, g.z - g.lastZ);
+        g.lastX = g.x;
+        g.lastZ = g.z;
+        // a jump in place (landing somewhere new) is not a walk
+        double speed = dt > 0 && moved < 0.5 ? moved / dt : 0;
+        g.legsOut = g.grounded || (g.mode == "feed" && g.lift < 0.6);
+        bool stepping = g.grounded && speed > 0.05;
+        g.walk += ((stepping ? 1 : 0) - g.walk) * Math.Min(1, dt * 8);
+        if (stepping) g.gait += dt * speed / STRIDE * Math.PI;
+        else if (g.walk < 0.05) g.gait = 0;
+        // the outer wing trails the inner one
+        g.hand += (g.wing - g.hand) * Math.Min(1, dt * 9);
+        if (!(g.mode == "feed" && g.eating)) g.peck *= Math.Max(0, 1 - dt * 6);
+        // the head: quick turns this way and that, as a gull's are, and on the player while they are close enough to worry it
+        g.lookT -= dt;
+        double d = JS.Hypot(px - g.x, pz - g.z);
+        bool watching = g.grounded && d < Math.Max(4, wary(g) * 1.7) && d > 0.3;
+        if (watching)
+        {
+            double at = Math.Atan2(px - g.x, pz - g.z) - g.ry;
+            g.lookTo = Math.Max(-1.2, Math.Min(1.2, Math.Atan2(Math.Sin(at), Math.Cos(at))));
+        }
+        else if (g.lookT <= 0)
+        {
+            g.lookT = rand(0.8, 3.5);
+            g.lookTo = g.walk > 0.5 ? rand(-0.2, 0.2) : (JS.Random() < 0.3 ? 0 : rand(-1.1, 1.1));
+        }
+        g.look += (g.lookTo - g.look) * Math.Min(1, dt * 9);
+        // now and then, while it stands: the folded wings lifted and settled, and a flick of the tail
+        if (g.shuffle > 0) g.shuffle = Math.Max(0, g.shuffle - dt);
+        if (g.flick > 0) g.flick = Math.Max(0, g.flick - dt);
+        g.shuffleT -= dt;
+        g.flickT -= dt;
+        if (g.shuffleT <= 0) { g.shuffleT = rand(7, 18); if (g.grounded && g.walk < 0.2 && !g.eating) g.shuffle = SHUFFLE; }
+        if (g.flickT <= 0) { g.flickT = rand(2.5, 8); if (g.grounded) g.flick = FLICK; }
     }
 }

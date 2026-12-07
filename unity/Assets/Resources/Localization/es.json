@@ -35,6 +35,8 @@
   "ach.CHEST_BURIED.name": "La X marca el lugar",
   "ach.CHEST_SEA.desc": "Saca un cofre del tesoro del agua.",
   "ach.CHEST_SEA.name": "Cofre en el mar",
+  "ach.CRAB_CATCHER.desc": "Desentierra tres veces un cangrejo escondido en la arena.",
+  "ach.CRAB_CATCHER.name": "Cazacangrejos",
   "ach.DARTS_150.desc": "Consigue 150 puntos o más en una ronda de cinco dardos.",
   "ach.DARTS_150.name": "As de los dardos",
   "ach.DARTS_BULL.desc": "Da en el centro de la diana en los dardos.",

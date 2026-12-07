@@ -35,6 +35,8 @@
   "ach.CHEST_BURIED.name": "La croix indique le trésor",
   "ach.CHEST_SEA.desc": "Remonter un coffre au trésor hors de l’eau.",
   "ach.CHEST_SEA.name": "Coffre en mer",
+  "ach.CRAB_CATCHER.desc": "Déterre trois fois un crabe caché dans le sable.",
+  "ach.CRAB_CATCHER.name": "Chasseur de crabes",
   "ach.DARTS_150.desc": "Marque 150 points ou plus en une volée de cinq fléchettes.",
   "ach.DARTS_150.name": "As des fléchettes",
   "ach.DARTS_BULL.desc": "Mets une fléchette dans le mille.",

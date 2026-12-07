@@ -1671,6 +1671,96 @@ public partial class Game
         return $"day {d.day}, trust {d.gullTrust}/{GULL_TRUST_MAX} (fed {d.gullFedToday} today), bag {d.gullScraps}; " + birds.smokeReport(player.x, player.z);
     }
 
+    private Crab smokeCrab;
+
+    /// <summary>
+    /// For the -autoshot-crabs test. "close" stands a crab 1.6 m in front of the player, calm, side on; "walk" sets it walking
+    /// slowly across the view; "chase" puts it 3 m ahead, no longer calm, and "chasestep" walks the player after it (call it
+    /// often); "dig" digs where it is with the trowel; "hide" sends it straight under again; "status" says what it is doing.
+    /// </summary>
+    /// <summary>
+    /// For the -autoshot-gulls test: three gulls close up (trusting, so they stay), standing, then walking; a handful
+    /// scattered among them to eat; and one in flight, hovering beside the player.
+    /// </summary>
+    private int smokeGullTrust = -1;
+    internal string smokeTestGulls(string step)
+    {
+        if (step == "stand")
+        {
+            // on the wet sand, where the gulls walk
+            smokeTestHour(0.38, 0, 29, Math.PI, -0.3);
+            // trusting fully, so they stay this close (the game sets the flock's trust from the save each frame)
+            if (smokeGullTrust < 0) smokeGullTrust = state.data.gullTrust;
+            state.data.gullTrust = GULL_TRUST_MAX;
+            birds.trust = 1;
+            selectSlot(4);
+            return birds.smokeStand(3, player.x, player.z, player.yaw, 3.2);
+        }
+        if (step == "walk") return birds.smokeWalk();
+        if (step == "eat") return $"{birds.scatter(player.x, player.z + 3)} coming";
+        if (step == "fly")
+        {
+            player.pitch = 0.05;
+            var at = birds.smokeHold(player.x + 0.6, player.z + 3.2, camera.position.y + 0.2);
+            return $"gull held at {at.x:0.0}, {at.y:0.0}, {at.z:0.0}";
+        }
+        if (step == "done")
+        {
+            if (smokeGullTrust >= 0) state.data.gullTrust = smokeGullTrust;
+            birds.trust = state.gullTrust;
+            smokeHour = null;
+            return "done";
+        }
+        return birds.smokeMotion(player.x, player.z);
+    }
+
+    internal string smokeTestCrabs(string step)
+    {
+        if (step == "close" || step == "chase")
+        {
+            smokeTestHour(0.4, 0, 8, Math.PI, step == "close" ? -0.78 : -0.3);
+            ecology.smokeCalm = step == "close";
+            smokeCrab = ecology.smokeCrab(0.2, step == "close" ? 9.5 : 11, step == "close" ? Math.PI / 2 + 0.5 : 0);
+            if (step == "chase") selectSlot(2);
+        }
+        var c = smokeCrab;
+        if (step == "walk")
+        {
+            c.vx = 0.35;
+            c.vz = 0;
+        }
+        if (step == "chasestep")
+        {
+            // keep 2 m behind it, looking at it
+            double dx = c.x - player.x, dz = c.z - player.z, d = JS.Hypot(dx, dz);
+            if (d > 2) { player.x += dx / d * (d - 2); player.z += dz / d * (d - 2); }
+            player.yaw = Math.Atan2(-dx, -dz);
+            player.pitch = -Math.Atan2(1.6, Math.Max(0.5, d));
+        }
+        if (step == "dig")
+        {
+            tryDig(new THREE.Vector3(c.x, beach.heightAt(c.x, c.z), c.z));
+            return $"dug: crab {c.mode}, dug out so far {state.data.crabsDug}, achievement {achievements.has("CRAB_CATCHER")}";
+        }
+        if (step == "hide")
+        {
+            c.mode = "hidden";
+            c.modeT = 0;
+            c.sink = 1;
+            c.calm = 0;
+            c.vx = c.vz = 0;
+            // stand 2 m off it
+            player.x = c.x + 2;
+            player.z = c.z;
+        }
+        if (step == "walkoff")
+        {
+            player.x = c.x + 12;
+            player.z = c.z;
+        }
+        return $"crab {c.mode} at {c.x:0.0}, {c.z:0.0} (size {c.size:0.00}), sunk {c.sink:0.00}, claws up {c.threat:0.00}; player {JS.Hypot(c.x - player.x, c.z - player.z):0.0} m off";
+    }
+
     /// <summary>For the -autoshot-hours tour: the hour the clock is held at (0..1), with no rain; null lets the day run.</summary>
     internal double? smokeHour;
 
