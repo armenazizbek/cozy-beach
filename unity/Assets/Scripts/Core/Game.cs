@@ -428,6 +428,7 @@ public partial class Game
         scenery.Place();
         ecology = new Ecology(beach);
         birds = new Birds(beach);
+        birds.onFed = gullsFed;
         spawner = new LootSpawner(beach, state);
         // finds on the sea floor rest on it, not on the beach far away
         spawner.ground = (x, z) => under.contains(x, z) ? under.floorAt(x, z) : beach.heightAt(x, z);

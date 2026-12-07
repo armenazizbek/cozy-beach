@@ -20,7 +20,7 @@ Tidefinder is a calm first-person PC game about a long beach, a metal detector a
 
 ## Where things stand
 
-- 78 achievements in the game. Steam's side (the real App ID, achievements, store page and art) waits for the Steamworks account; see `STEAM.md`, `steam/STORE_PAGE.md` and `steam/UPLOAD_CHECKLIST.md`.
+- 79 achievements in the game. Steam's side (the real App ID, achievements, store page and art) waits for the Steamworks account; see `STEAM.md`, `steam/STORE_PAGE.md` and `steam/UPLOAD_CHECKLIST.md`.
 - Tested on a real Steam Deck (2026-11-28): a steady 60 FPS everywhere. Graphics presets Low, Medium, High and Handheld (the Deck's), each with its own antialiasing and shadow detail; a light colour grade and a soft night glow on all but Low.
 - Also playable on keyboard and mouse or any controller, in 10 languages (the translations are AI-made and say so).
 

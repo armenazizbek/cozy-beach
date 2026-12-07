@@ -1595,6 +1595,82 @@ public partial class Game
         return $"bird at {bird.x:0.0}, {bird.y:0.0}, {bird.z:0.0}; its shadow should fall at {gx:0.0}, {gz:0.0}";
     }
 
+    /// <summary>
+    /// For the -autoshot-gullfeed test (feeding the gulls, Game.Gulls.cs). "setup" stands three gulls 17 m ahead on the beach
+    /// with nothing earned yet and three handfuls in the bag; "feed" scatters one as the prompt would; "status" says what the
+    /// gulls are doing; "step" walks the player a metre towards the scraps; "cap" checks that only two feedings count a day;
+    /// "trusted" brings the trust to one short of the top for the next feeding; "close" walks the player to about 3 m of them;
+    /// "hands" takes up empty hands (key 4); "save" checks the fields survive a save and that a save without them loads with none.
+    /// </summary>
+    internal string smokeTestGullFeed(string step)
+    {
+        var d = state.data;
+        if (step == "setup" || step == "trusted")
+        {
+            smokeTestHour(0.38, 0, 20, Math.PI, -0.12);
+            if (step == "setup")
+            {
+                d.gullScraps = 3;
+                d.gullTrust = 0;
+                d.gullFedDay = 0;
+                d.gullFedToday = 0;
+            }
+            else
+            {
+                d.gullTrust = GULL_TRUST_MAX - 1;
+                d.gullFedDay = d.day;
+                d.gullFedToday = 0;
+            }
+            birds.trust = state.gullTrust;
+            return birds.smokeStand(3, player.x, player.z, player.yaw, 17) + $"; prompt {(canFeedGulls ? Loc.F("prompt.feed_gulls", d.gullScraps) : "none")}";
+        }
+        if (step == "hands")
+        {
+            selectSlot(4);
+            return $"tool in hand {tool}";
+        }
+        if (step == "feed")
+        {
+            bool could = canFeedGulls;
+            feedGulls();
+            return $"could feed {could}; scraps left in the bag {d.gullScraps}";
+        }
+        if (step == "step")
+        {
+            player.z += 1;
+            return $"player at z {player.z:0.0}; " + birds.smokeReport(player.x, player.z);
+        }
+        if (step == "close")
+        {
+            player.z += 3.5;
+            player.pitch = -0.32;
+            return $"player at z {player.z:0.0}; " + birds.smokeReport(player.x, player.z);
+        }
+        if (step == "cap")
+        {
+            int t0 = d.gullTrust, day0 = d.day;
+            d.gullFedDay = 0;
+            d.gullFedToday = 0;
+            bool a1 = state.countGullFeeding(), a2 = state.countGullFeeding(), a3 = state.countGullFeeding();
+            int sameDay = d.gullTrust - t0;
+            d.day++;
+            state.countGullFeeding();
+            int nextDay = d.gullTrust - t0 - sameDay;
+            d.day = day0;
+            d.gullTrust = t0;
+            return $"three feedings on one day counted {sameDay} (top reached {a1}/{a2}/{a3}); the next day counted {nextDay}";
+        }
+        if (step == "save")
+        {
+            var back = d.DeepClone();
+            var old = Newtonsoft.Json.JsonConvert.DeserializeObject<GameData>("{\"coins\": 5}", SaveGame.Json);
+            return $"after a save: trust {back.gullTrust}, scraps {back.gullScraps}, fed day {back.gullFedDay} x{back.gullFedToday}; " +
+                $"an old save: trust {old.gullTrust}, scraps {old.gullScraps}; pages gull_first {d.pages.Contains("gull_first")}, gull_friends {d.pages.Contains("gull_friends")}; " +
+                $"achievement {achievements.has("GULL_FRIENDS")}";
+        }
+        return $"day {d.day}, trust {d.gullTrust}/{GULL_TRUST_MAX} (fed {d.gullFedToday} today), bag {d.gullScraps}; " + birds.smokeReport(player.x, player.z);
+    }
+
     /// <summary>For the -autoshot-hours tour: the hour the clock is held at (0..1), with no rain; null lets the day run.</summary>
     internal double? smokeHour;
 

@@ -239,6 +239,12 @@ public class AudioManager
         tone(110, 0.14, Wave.Sine, 0.14, 0.12, 70);
     }
 
+    /// <summary>A handful of scraps patters onto the sand.</summary>
+    public void scatter()
+    {
+        for (int i = 0; i < 5; i++) noise(0.035, 0.06, Filter.Bandpass, 2200 + i * 150, 1.4, i * 0.03);
+    }
+
     /// <summary>Three soft pats on a bucket of sand (packing it down), or one scrape of the spade.</summary>
     public void sandPat()
     {

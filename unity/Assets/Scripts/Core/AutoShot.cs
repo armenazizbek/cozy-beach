@@ -1230,6 +1230,10 @@ public class AutoShot : MonoBehaviour
                 yield return Wait(0.8f);
                 yield return Shot($"28-shop-upgrades-{i}.png");
             }
+            // the bottom of the list: the dog's bones and the gulls' fish scraps
+            game.smokeTestCampScroll(100000);
+            yield return Wait(0.8f);
+            yield return Shot("28-shop-upgrades-end.png");
             game.smokeTestClose("camp:upgrades");
             yield return Wait(0.5f);
             game.smokeTestRich();
@@ -1515,6 +1519,52 @@ public class AutoShot : MonoBehaviour
             game.smokeTestGull("up");
             yield return Wait(0.4f);
             yield return Shot("32-gull-up.png");
+        }
+
+        // -autoshot-gullfeed: fish scraps for the gulls. Three stand 17 m off; a handful lands 7 m ahead and they come to eat; a
+        // step or two closer sends them off; two feedings a day count; and once they trust the player fully they stay put close by
+        if (Array.IndexOf(Environment.GetCommandLineArgs(), "-autoshot-gullfeed") >= 0)
+        {
+            Debug.Log("[AutoShot] gullfeed setup: " + game.smokeTestGullFeed("setup"));
+            yield return Wait(1.5f);
+            yield return Shot("34-gullfeed-before.png");
+            Debug.Log("[AutoShot] gullfeed: " + game.smokeTestGullFeed("feed"));
+            // the detector dips, the hand comes up with the scraps, and they fly out in an arc
+            yield return Wait(0.3f);
+            yield return Shot("34-gullfeed-toss-hand.png");
+            yield return Wait(0.15f);
+            yield return Shot("34-gullfeed-toss-fly.png");
+            yield return Wait(0.2f);
+            yield return Shot("34-gullfeed-toss-fly-2.png");
+            yield return Wait(1.35f);
+            Debug.Log("[AutoShot] gullfeed coming: " + game.smokeTestGullFeed("status"));
+            yield return Shot("34-gullfeed-coming.png");
+            yield return Wait(6f);
+            Debug.Log("[AutoShot] gullfeed eating: " + game.smokeTestGullFeed("status"));
+            yield return Shot("34-gullfeed-eating.png");
+            for (int i = 0; i < 4; i++)
+            {
+                Debug.Log("[AutoShot] gullfeed closer: " + game.smokeTestGullFeed("step"));
+                yield return Wait(0.6f);
+            }
+            Debug.Log("[AutoShot] gullfeed after walking up: " + game.smokeTestGullFeed("status"));
+            Debug.Log("[AutoShot] gullfeed cap: " + game.smokeTestGullFeed("cap"));
+            Debug.Log("[AutoShot] gullfeed trusted: " + game.smokeTestGullFeed("trusted"));
+            // this time with empty hands (key 4): nothing in view, then only the hand that tosses
+            Debug.Log("[AutoShot] gullfeed: " + game.smokeTestGullFeed("hands"));
+            yield return Wait(1f);
+            yield return Shot("34-gullfeed-hands.png");
+            Debug.Log("[AutoShot] gullfeed: " + game.smokeTestGullFeed("feed"));
+            yield return Wait(0.3f);
+            yield return Shot("34-gullfeed-hands-toss.png");
+            yield return Wait(7.7f);
+            Debug.Log("[AutoShot] gullfeed last feeding: " + game.smokeTestGullFeed("status"));
+            Debug.Log("[AutoShot] gullfeed close: " + game.smokeTestGullFeed("close"));
+            yield return Wait(2f);
+            Debug.Log("[AutoShot] gullfeed close up: " + game.smokeTestGullFeed("status"));
+            yield return Shot("34-gullfeed-friends.png");
+            Debug.Log("[AutoShot] gullfeed save: " + game.smokeTestGullFeed("save"));
+            game.smokeHour = null;
         }
 
         // -autoshot-ships: each of the four horizon ships held still at night, near and far, broadside and from the bow, with the

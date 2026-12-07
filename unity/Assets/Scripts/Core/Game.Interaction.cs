@@ -232,6 +232,11 @@ public partial class Game
                 interaction2 = offer2(Loc.T("prompt.pet_dog"), (g, _) => g.petDog());
             }
         }
+        if (!driving && vehicle == null && 0.9 < best && canFeedGulls)
+        {
+            best = 0.9;
+            interaction = offer(Loc.F("prompt.feed_gulls", state.data.gullScraps), (g, _) => g.feedGulls());
+        }
         if (grate != null && JS.Hypot(player.x - grate.x, player.z - grate.z) < 2.6 && 0.5 < best)
         {
             best = 0.5;

@@ -1050,6 +1050,27 @@ public class CampModal
                 this.hooks.toast(Loc.F("shop.need_coins", BONE_COST));
             }
         }, "small", soldOut || this.state.data.coins < BONE_COST));
+        // fish scraps for the gulls: a bag of handfuls, sold without limit (scattered near gulls standing on the sand)
+        var scrapCell = new UiNode("div");
+        scrapCell.ClassName = "ucell";
+        var scrapName = new UiNode("b");
+        scrapName.Text = Loc.T("shop.gull_scraps.name");
+        scrapCell.Add(scrapName, this.p(Loc.Hint("shop.gull_scraps.desc", GULL_SCRAPS_PACK, useKey), "faint"),
+            this.p(Loc.F("shop.in_bag", this.state.data.gullScraps), "tag"));
+        scrapCell.Add(this.btn(Loc.F("shop.bait.buy", GULL_SCRAPS_PACK, GULL_SCRAPS_COST), () =>
+        {
+            if (this.state.buyGullScraps())
+            {
+                this.audio.discover();
+                this.hooks.toast(Loc.F("shop.gull_scraps.bought", GULL_SCRAPS_PACK));
+            }
+            else
+            {
+                this.audio.error();
+                this.hooks.toast(Loc.F("shop.need_coins", GULL_SCRAPS_COST));
+            }
+        }, "small", this.state.data.coins < GULL_SCRAPS_COST));
+        this.pictured(scrapCell, "gull_scraps");
         this.pictured(keyCell, "cart_key");
         this.pictured(boatCell, "boat_key");
         this.pictured(bowCell, "bow");
@@ -1059,7 +1080,7 @@ public class CampModal
         fun.Add(fh, keyCell, boatCell, bowCell, flagCell);
         fun.Add(kiteCell, discCell, ballCell, rodCell, shrimpCell, glowCell, reelCell, longRodCell, diveCell, netCell, tankCell);
         foreach (var dc in decorCells) fun.Add(dc);
-        fun.Add(boneCell);
+        fun.Add(boneCell, scrapCell);
         this.body.Add(fun);
     }
 

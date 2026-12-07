@@ -248,6 +248,22 @@ public static class Journal
         },
         new JournalPage
         {
+            id = "gull_first",
+            group = "Creatures",
+            icon = "🐟",
+            title = "A Handful for the Gulls",
+            text = "The scraps had barely landed before the first gull came stalking over, one eye on the food and the other on you. They keep their distance for now. A couple of handfuls a day, and they may come to think better of you.",
+        },
+        new JournalPage
+        {
+            id = "gull_friends",
+            group = "Creatures",
+            icon = "🕊️",
+            title = "Friends of the Flock",
+            text = "Somewhere along the way the gulls stopped minding you. They stroll about your boots on the wet sand, squabble over nothing and stay put when you walk by, as though you were part of the beach.",
+        },
+        new JournalPage
+        {
             id = "aquarium_first",
             group = "Camp",
             icon = "🐟",

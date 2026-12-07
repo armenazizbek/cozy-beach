@@ -30,7 +30,7 @@ Made by **Armen Azizbekyan**, solo developer and creator.
 | Hurry | Hold Shift |
 | Look around | Mouse (the pointer is hidden while playing) |
 | Use the tool in your hands | Left click |
-| Switch tool | Scroll wheel, or number keys 1 (detector), 2 (trowel), 3 (camera), 5 (binoculars), 7 (flags), 8 (bucket & spade) |
+| Switch tool | Scroll wheel, or number keys 1 (detector), 2 (trowel), 3 (camera), 4 (empty hands: nothing in them and nothing drawn, allowed everywhere), 5 (binoculars), 7 (flags), 8 (bucket & spade) |
 | Swap detector and trowel | Space |
 | Interact with what is next to you | F |
 | Second action (change radio song, pet the dog, step off the boat) | E |
@@ -55,7 +55,7 @@ Made by **Armen Azizbekyan**, solo developer and creator.
 | Map | Y |
 | Pause | Start |
 | Mute | Back |
-| Tools | LB / RB cycle; d-pad up detector, right trowel, down binoculars, left cycles flags / bucket |
+| Tools | LB / RB cycle; d-pad up detector, right trowel, down binoculars, left cycles camera / flags / bucket / empty hands |
 | Driving | RT throttle, LT reverse, left stick steers, B brakes |
 | Menus | d-pad or left stick moves a glowing focus ring; A selects; B goes back; left and right adjust sliders and dropdowns |
 | Journal | LB / RB turn pages, B closes |
@@ -176,7 +176,7 @@ The camp sits at the back of the beach, around a campfire.
 | Object | What it does |
 |---|---|
 | **Campfire** | Rest to refill Warmth. Two log stumps beside it are seats (see Sitting by the fire) |
-| **Camper (house on wheels)** | The shop: upgrades, keys, the bow, flags, bones, and a Sandcastles page for the bucket and its moulds. Has a striped awning, glowing windows and a rounded roof |
+| **Camper (house on wheels)** | The shop: upgrades, keys, the bow, flags, bones, fish scraps for the gulls, and a Sandcastles page for the bucket and its moulds. Has a striped awning, glowing windows and a rounded roof |
 | **Workbench** | Sell finds and assemble shards. Holds the radio, the journal and a shelf for antiques |
 | **Radio** | Plays music; louder the closer you stand. Turn on and off, and change station |
 | **Journal (book on the workbench)** | See section 12 |
@@ -207,6 +207,7 @@ Digging uses Warmth (6 per dig at the start, down to 2 with upgrades); wet sand 
 | Archery bow | 220g | For the archery range (not a tool: it is only used there) |
 | Marker flags | 15g for 5 | Buy as often as you like |
 | Dog bone | 8g | Only 16 in the shop for the whole game |
+| Fish scraps | 15g for 5 handfuls | For feeding the gulls (see Wildlife, section 10); buy as often as you like |
 | Kite | 120g | Flies over the camp on a line tied to a stake, from the moment it is bought |
 | Flying disc | 60g | Lies on the workbench; take it and throw it for the dog to fetch |
 
@@ -280,6 +281,9 @@ Motorboat with a helm, wake and bow spray; it bobs on the waves. Needs the key.
 ## 10. Wildlife
 
 - **Crabs** scuttle about the sand, **gulls** fly overhead and stand on the beach, **fish** swim near the shore and the odd **shark** cruises past further out. **Coconuts** hang in the palms. They are there to watch: nothing in the game hurts them.
+- **Gulls** are drawn about life size and a little over (they were half as big again until 2026-12-07). One standing on the sand takes off when you come within 10 to 15 m (each gull a little different).
+- **Feeding the gulls:** buy fish scraps at the camper (15g for a bag of 5 handfuls, no limit). Within 22 m of a gull standing on the sand, press F (A) to scatter a handful 7 m ahead of you: whatever tool is in hand dips out of view, the right hand comes up palm up with the scraps on it and flicks them out, and the bits fly in a low arc and land in a little patch on the sand. The four nearest standing gulls come for it, walking if close and in a short low hop if not, and up to two more drop in from the sky; they stand in a ring round the scraps and peck until the bits are gone. While eating they let you come closer than usual (40% of their usual distance), so step towards them and they fly off.
+- **Trust:** the first gull to start eating a handful makes it a feeding. Each feeding (at most 2 a day count) wins the whole flock's trust a step, out of 12, and the distance at which they take off shrinks with it, until at 12 they no longer fly off at all, standing or eating. That takes six days at the least. One toast says so when it happens, and it writes in the journal page "Friends of the Flock" and earns the achievement of that name. The first feeding writes in "A Handful for the Gulls". The save keeps the handfuls in the bag, the trust and the day's count; older saves start at none.
 - Underwater the net catches sea creatures for the aquarium.
 
 ---
@@ -308,7 +312,7 @@ A **golden retriever** lives at the camp.
 A book lies on the workbench next to the radio. Walk up and press F (A) to read it.
 
 - Opens as a two-page spread (one page on a narrow screen), parchment style, with Previous, Next and Close.
-- **78 short pages** in groups: Camp, Dog, Beach, Finds, Creatures, Journeys, Castles, Sky, Stars. Castles you choose to remember are written in after the "Remembered castles" page.
+- **80 short pages** in groups: Camp, Dog, Beach, Finds, Creatures, Journeys, Castles, Sky, Stars. Castles you choose to remember are written in after the "Remembered castles" page.
 - **8 pages are there from the start**: the camper, the fire, the radio, the workbench, the dog, the dog's bones, the beach, Lost and Found.
 - **The rest are written in automatically** the first time you do things: your first dig, finding trash, a coin, jewelry or a shard, delivering a lost item, driving the cart or boat, hauling a chest, opening the map, using binoculars, planting a flag, firing the bow, clearing the archery range, turning on the radio, changing the song, drinking coffee, giving the dog a bone, the dog finding something, a special find, petting the dog, the first rain, the first night.
 - **It doubles as a guide**: every page is shown, and pages you have not earned yet are tagged "To discover" until they are written in. No toast announces a new page.

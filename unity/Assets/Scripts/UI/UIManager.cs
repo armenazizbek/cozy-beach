@@ -98,7 +98,11 @@ public class UIManager
 
     /// <summary>Tool badge drawings that match the tools in hand: the metal detector, the trowel and the binoculars.</summary>
     /// <summary>Every tool drawing, for the editor's icon baker (IconAtlas).</summary>
-    public static string[] ToolIcons => new[] { DETECTOR_ICON, TROWEL_ICON, SCOOP_ICON, SHOVEL_ICON, BINOC_ICON, CAMERA_ICON };
+    public static string[] ToolIcons => new[] { DETECTOR_ICON, TROWEL_ICON, SCOOP_ICON, SHOVEL_ICON, BINOC_ICON, CAMERA_ICON, HANDS_ICON };
+
+    /// <summary>empty hands (key 4): an open hand, palm out</summary>
+    private const string HANDS_ICON =
+        "<svg viewBox=\"0 0 32 32\" width=\"1.1em\" height=\"1.1em\" style=\"vertical-align:-0.2em\"><path d=\"M9 17V8.5C9 7 11.5 7 11.5 8.5V15V5.5C11.5 4 14 4 14 5.5V14.5V4.5C14 3 16.5 3 16.5 4.5V14.5V6C16.5 4.5 19 4.5 19 6V17L21.2 13.6C22.2 12.2 24.4 13.2 23.6 14.9L19.8 22.5C18.4 25.6 16 27.5 13 27.5C10.4 27.5 9 25.5 9 22.5Z\" fill=\"#e0b08a\" stroke=\"#7a4e2e\" stroke-width=\"1.4\" stroke-linejoin=\"round\"/><path d=\"M11.5 15V17M14 14.5V17M16.5 14.5V17\" stroke=\"#7a4e2e\" stroke-width=\"1\" stroke-linecap=\"round\"/></svg>";
 
     private const string DETECTOR_ICON =
         "<svg viewBox=\"0 0 32 32\" width=\"1.1em\" height=\"1.1em\" style=\"vertical-align:-0.2em\"><ellipse cx=\"9.5\" cy=\"25.5\" rx=\"7.5\" ry=\"3.6\" fill=\"#1f2124\" stroke=\"#e6b422\" stroke-width=\"1.8\"/><circle cx=\"9.5\" cy=\"25.5\" r=\"2.1\" fill=\"#3a4048\"/><path d=\"M9.5 25L21 11.5L23.5 5.5L27.5 7\" fill=\"none\" stroke=\"#9aa3ad\" stroke-width=\"2.4\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><path d=\"M25.5 3.5C28.5 3.8 30 6.2 29.2 9\" fill=\"none\" stroke=\"#1f2124\" stroke-width=\"2.6\" stroke-linecap=\"round\"/><path d=\"M21.8 10.5L23.2 6.8\" stroke=\"#1f2124\" stroke-width=\"4\" stroke-linecap=\"round\"/><path d=\"M14.2 19.5L15.8 17.6\" stroke=\"#e6b422\" stroke-width=\"3.2\" stroke-linecap=\"round\"/><g transform=\"translate(18.8 13.8) rotate(-49)\"><rect x=\"-3.4\" y=\"-3.2\" width=\"6.8\" height=\"5.2\" rx=\"1.2\" fill=\"#3a4048\" stroke=\"#1f2124\" stroke-width=\"1\"/><rect x=\"-2\" y=\"-2\" width=\"4\" height=\"2.4\" rx=\"0.4\" fill=\"#39ff88\"/></g></svg>";
@@ -371,6 +375,7 @@ public class UIManager
             [1] = new[] { DETECTOR_ICON, Loc.T("tool.detector", "Detector") },
             [2] = this.digTool(),
             [3] = new[] { CAMERA_ICON, Loc.T("tool.camera", "Camera") },
+            [4] = new[] { HANDS_ICON, Loc.T("tool.hands", "Hands") },
             [5] = new[] { BINOC_ICON, Loc.T("tool.binoculars", "Binoculars") },
             [7] = new[] { "🚩", Loc.T("tool.flags", "Flags") },
             [8] = new[] { bucketIcon ?? "🪣", bucketName ?? Loc.T("tool.bucket", "Bucket") },
@@ -389,13 +394,14 @@ public class UIManager
         Page.Body.Toggle("scope-on", showScope);
     }
 
-    /// <summary>Tools that share the d-pad's left slot: the camera, flags (while any are left) and the bucket.</summary>
+    /// <summary>Tools that share the d-pad's left slot: the camera, flags (while any are left), the bucket, and empty hands.</summary>
     public List<int> padOtherTools()
     {
         var d = this.state.data;
         var list = new List<int> { 3 };
         if (d.flags > 0) list.Add(7);
         if (d.ownsBucket) list.Add(8);
+        list.Add(4);
         list.RemoveAll(t => !this.toolAllowed(t));
         return list;
     }
@@ -415,6 +421,7 @@ public class UIManager
             [2] = this.digTool(),
             [5] = new[] { BINOC_ICON, Loc.T("tool.binoculars", "Binoculars") },
             [3] = new[] { CAMERA_ICON, Loc.T("tool.camera", "Camera") },
+            [4] = new[] { HANDS_ICON, Loc.T("tool.hands", "Hands") },
             [7] = new[] { "🚩", Loc.T("tool.flags", "Flags") },
             [8] = new[] { bucketIcon ?? "🪣", bucketName ?? Loc.T("tool.bucket", "Bucket") },
         };

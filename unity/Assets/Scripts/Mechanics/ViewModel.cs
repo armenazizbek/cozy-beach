@@ -172,6 +172,72 @@ public class ViewModel
     private readonly THREE.Group petArm = new THREE.Group();
     private THREE.Mesh petHand;
 
+    /// <summary>
+    /// The right hand that tosses a handful of fish scraps to the gulls: palm up with the scraps on it, it comes up from below
+    /// the view, flicks them out and goes down again, while whatever tool is in hand dips out of the way (see toss).
+    /// </summary>
+    private readonly THREE.Group tossArm = new THREE.Group();
+    private readonly List<THREE.Mesh> tossBits = new List<THREE.Mesh>();
+    private double tossT;
+    /// <summary>how long a toss takes, and how far into it the scraps leave the hand</summary>
+    public const double TOSS_TIME = 0.8, TOSS_RELEASE = 0.42;
+    /// <summary>where the scraps leave the hand, in the view's own space (as the camera sees it), for the bits flying out</summary>
+    public static readonly THREE.Vector3 TOSS_FROM = new THREE.Vector3(0.11, -0.07, -0.72);
+
+    private void buildTossArm()
+    {
+        // the open hand of the head rub turned palm up: the thumb comes out to the right, the fingers curl up a little, and the
+        // forearm runs back and down out of the view
+        var hand = Hand.buildOpen(SKIN, 0.75);
+        var flip = new THREE.Group();
+        flip.rotation.z = Math.PI;
+        flip.add(hand);
+        var scrapMat = new THREE.MeshStandardMaterial { color = 0xc98f7a, roughness = 0.9 };
+        var geo = new THREE.BoxGeometry(0.016, 0.007, 0.012);
+        double[,] at = { { -0.006, -0.03, -0.04 }, { 0.008, -0.031, -0.05 }, { 0.0, -0.032, -0.03 }, { 0.012, -0.03, -0.036 }, { -0.01, -0.033, -0.054 } };
+        for (int i = 0; i < at.GetLength(0); i++)
+        {
+            var b = new THREE.Mesh(geo, scrapMat);
+            b.position.set(at[i, 0], at[i, 1], at[i, 2]);
+            b.rotation.set(0.2 * i, 0.9 * i, 0.1);
+            flip.add(b);
+            tossBits.Add(b);
+        }
+        tossArm.add(flip);
+        tossArm.visible = false;
+    }
+
+    /// <summary>Tosses a handful of scraps: the hand comes up, flicks them out after TOSS_RELEASE of TOSS_TIME, and goes down.</summary>
+    public void toss() => tossT = 1;
+
+    /// <summary>The toss as the update poses it; returns how far the tool in hand dips out of the way (0..1).</summary>
+    private double poseToss(double dt)
+    {
+        if (tossT <= 0)
+        {
+            tossArm.visible = false;
+            return 0;
+        }
+        tossT = Math.Max(0, tossT - dt / TOSS_TIME);
+        double k = 1 - tossT;
+        static double ease(double x) { x = Math.Max(0, Math.Min(1, x)); return x * x * (3 - 2 * x); }
+        // the wrist: up from below to hold the scraps out, a quick flick forward and up, and down out of view again
+        var rest = v(0.3, -0.7, -0.3);
+        var hold = v(0.17, -0.2, -0.52);
+        var flick = v(0.13, -0.11, -0.63);
+        THREE.Vector3 p;
+        double pitch;
+        if (k < 0.3) { double e = ease(k / 0.3); p = rest.clone().lerp(hold, e); pitch = -0.25 + 0.15 * e; }
+        else if (k < TOSS_RELEASE + 0.05) { double e = ease((k - 0.3) / (TOSS_RELEASE + 0.05 - 0.3)); p = hold.clone().lerp(flick, e); pitch = -0.1 + 0.85 * e; }
+        else { double e = ease((k - TOSS_RELEASE - 0.05) / (1 - TOSS_RELEASE - 0.05)); p = flick.clone().lerp(rest, e); pitch = 0.75 - 1.0 * e; }
+        tossArm.position.copy(p);
+        tossArm.rotation.set(pitch, 0.3, 0);
+        tossArm.visible = true;
+        foreach (var b in tossBits) b.visible = k < TOSS_RELEASE;
+        // the tool goes down as the hand comes up, and back once it has gone
+        return k < 0.2 ? ease(k / 0.2) : k > 0.8 ? 1 - ease((k - 0.8) / 0.2) : 1;
+    }
+
     public ViewModel()
     {
         buildDetector();
@@ -188,8 +254,9 @@ public class ViewModel
         buildPetArm();
         buildDartHand();
         buildDiscHand();
+        buildTossArm();
         root.add(detector, trowel, binoc, photoCam, bow, flag, bucket, rod, net, stone, paddleArms, dartTool, discTool);
-        group.add(root, petArm);
+        group.add(root, petArm, tossArm);
         group.traverse(o => { if (o is THREE.Mesh m) m.frustumCulled = false; });
         buildProxy();
         setTool(1);
@@ -1380,7 +1447,7 @@ public class ViewModel
     /// <summary>The bucket is turned over and lifted off (a piece tipped out, or the water poured).</summary>
     public void tipBucket() => bucketTipT = 1;
 
-    /// <summary>0 hides both tools.</summary>
+    /// <summary>0 hides everything; 4 is empty hands: nothing in them, so nothing is drawn (a toss still shows its hand).</summary>
     public void setTool(int n)
     {
         tool = n;
@@ -1537,6 +1604,8 @@ public class ViewModel
             dartSwing.position.set(0, up, back);
             dartHeld.visible = dartInHand && dartThrowT <= 0.001;
         }
+        // a handful of scraps tossed: the tool in hand dips out of the way while the other hand does it
+        root.position.y -= poseToss(dt) * 0.55;
         proxy.position.copy(feet);
         proxy.rotation.y = yaw;
         proxyHead.rotation.x = pitch;

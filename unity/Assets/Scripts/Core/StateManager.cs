@@ -115,6 +115,15 @@ public class GameData
     /// <summary>letters that have arrived at the camp post</summary>
     public List<string> letters = new List<string>();
     public List<string> unreadLetters = new List<string>();
+    /// <summary>handfuls of fish scraps in the bag, for the gulls</summary>
+    public int gullScraps = 0;
+    /// <summary>
+    /// feedings of the gulls that have counted towards their trust, up to StateManager.GULL_TRUST_MAX (at most
+    /// GULL_FEEDS_PER_DAY a day); at the top they no longer fly off. 0 in saves from before the gulls could be fed.
+    /// </summary>
+    public int gullTrust = 0;
+    /// <summary>the day the gulls last had a feeding that counted, and how many counted that day</summary>
+    public int gullFedDay = 0, gullFedToday = 0;
     /// <summary>bones bought so far this game; the shop only has BONE_STOCK to sell</summary>
     public int bonesBought = 0;
     /// <summary>which day of the adventure it is</summary>
@@ -286,6 +295,9 @@ public class StateManager
     /// <summary>fishing gear from the camper (unity/FISHING_PLAN.md E)</summary>
     public const double SHRIMP_PACK_COST = 20, GLOW_PACK_COST = 30, REEL_COST = 180, LONG_ROD_COST = 220;
     public const int BAIT_PACK_SIZE = 5;
+    /// <summary>fish scraps for the gulls: a bag of handfuls, and how many feedings (counted at most a few a day) win their trust</summary>
+    public const double GULL_SCRAPS_COST = 15;
+    public const int GULL_SCRAPS_PACK = 5, GULL_TRUST_MAX = 12, GULL_FEEDS_PER_DAY = 2;
 
     /// <summary>Things to make the camp feel like home. Each is bought once and appears at a fixed place in the camp.</summary>
     public static readonly DecorDef[] DECOR =
@@ -659,6 +671,45 @@ public class StateManager
         data.bonesBought += 1;
         emit();
         return true;
+    }
+
+    public bool buyGullScraps()
+    {
+        if (data.coins < GULL_SCRAPS_COST) return false;
+        data.coins -= GULL_SCRAPS_COST;
+        data.gullScraps += GULL_SCRAPS_PACK;
+        emit();
+        return true;
+    }
+
+    public bool useGullScraps()
+    {
+        if (data.gullScraps <= 0) return false;
+        data.gullScraps--;
+        emit();
+        return true;
+    }
+
+    /// <summary>the gulls' trust, 0..1</summary>
+    public double gullTrust => Math.Min(1, data.gullTrust / (double)GULL_TRUST_MAX);
+
+    /// <summary>
+    /// A handful the gulls came and ate. It counts towards their trust unless GULL_FEEDS_PER_DAY have counted today already
+    /// or they trust the player fully. Returns true when this one brings their trust to the top.
+    /// </summary>
+    public bool countGullFeeding()
+    {
+        if (data.gullTrust >= GULL_TRUST_MAX) return false;
+        if (data.gullFedDay != data.day)
+        {
+            data.gullFedDay = data.day;
+            data.gullFedToday = 0;
+        }
+        if (data.gullFedToday >= GULL_FEEDS_PER_DAY) return false;
+        data.gullFedToday++;
+        data.gullTrust++;
+        emit();
+        return data.gullTrust >= GULL_TRUST_MAX;
     }
 
     public bool useBone()

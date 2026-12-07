@@ -24,7 +24,7 @@ public class Birds
         /// <summary>the wings' angle, and whether it stands (legs and folded wings) or flies (open wings)</summary>
         public double wing;
         public bool grounded;
-        /// <summary>'fly' | 'ground' | 'flee' | 'away' | 'perch' (on top of a sandcastle's pennant)</summary>
+        /// <summary>'fly' | 'ground' | 'flee' | 'away' | 'perch' (on top of a sandcastle's pennant) | 'feed' (going to scattered scraps, then eating)</summary>
         public string mode;
         // circling flight
         public double cx, cz, r, ang, omega, alt, phase;
@@ -33,6 +33,9 @@ public class Birds
         /// <summary>how close a visitor can come before this gull takes off; each one is a little different</summary>
         public double alert;
         public THREE.Mesh hit;
+        /// <summary>feeding: the spot by the scraps it makes for, how high it is over the sand on the way, and whether it has got there</summary>
+        public double fx, fz, lift;
+        public bool eating;
     }
 
     public readonly THREE.Group group = new THREE.Group();
@@ -61,6 +64,11 @@ public class Birds
             g.leftT = live[g.left];
             g.rightT = live[g.right];
         }
+        for (int i = 0; i < SCRAP_BITS; i++)
+        {
+            scrapT[i] = live[scrapBits[i]];
+            scrapT[i].gameObject.SetActive(false);
+        }
     }
 
     /// <summary>Sets a gull's GameObjects from its numbers. A hidden gull is left where it was, as the scene copy left it.</summary>
@@ -87,6 +95,61 @@ public class Birds
     private readonly THREE.MeshStandardMaterial dark = new THREE.MeshStandardMaterial { color = 0x2a2c30, roughness = 0.8 };
     private readonly THREE.MeshStandardMaterial beakMat = new THREE.MeshStandardMaterial { color = 0xf2a526, roughness = 0.6 };
     private double cryTimer = 4;
+
+    /// <summary>
+    /// How far the flock trusts the player, 0..1, set by the game from the save (the feedings so far out of
+    /// StateManager.GULL_TRUST_MAX). It shrinks the distance at which a gull takes off, and at 1 they no longer take off at all.
+    /// </summary>
+    public double trust;
+
+    /// <summary>a gull's distance before it takes off, as trust has made it: its own `alert` while it stands, less while it eats</summary>
+    private double wary(Gull g, double share = 1) => g.alert * share * (1 - Math.Min(1, Math.Max(0, trust)));
+
+    /// <summary>the handful of scraps on the sand: where, how much is left (one per bit drawn), and how long it has lain there</summary>
+    private const int SCRAP_BITS = 7;
+    private readonly THREE.Mesh[] scrapBits = new THREE.Mesh[SCRAP_BITS];
+    private readonly UnityEngine.Transform[] scrapT = new UnityEngine.Transform[SCRAP_BITS];
+    private readonly double[,] scrapAt = new double[SCRAP_BITS, 3];
+    private double foodX, foodZ, food, foodAge;
+    /// <summary>the bits in flight from the hand: where each left it, how far through its flight it is (0..1, 1 landed), and its tumble</summary>
+    private readonly double[,] scrapFrom = new double[SCRAP_BITS, 3];
+    private readonly double[] scrapFlight = new double[SCRAP_BITS], scrapSpin = new double[SCRAP_BITS];
+    /// <summary>how long a bit is in the air, and how high its arc rises over the straight line from the hand</summary>
+    private const double SCRAP_FLIGHT = 0.7, SCRAP_ARC = 0.55;
+
+    /// <summary>Puts scrap bit i where its flight has got to: on the sand once landed, otherwise along its arc from the hand.</summary>
+    private void placeBit(int i)
+    {
+        if (scrapT[i] == null) return;
+        double k = Math.Max(0, scrapFlight[i]);
+        if (k >= 1)
+        {
+            scrapT[i].localPosition = GameSpace.V(scrapAt[i, 0], scrapAt[i, 1], scrapAt[i, 2]);
+            scrapT[i].localRotation = GameSpace.Euler(0, scrapSpin[i], 0);
+            scrapT[i].localScale = UnityEngine.Vector3.one;
+            return;
+        }
+        double x = scrapFrom[i, 0] + (scrapAt[i, 0] - scrapFrom[i, 0]) * k;
+        double z = scrapFrom[i, 2] + (scrapAt[i, 2] - scrapFrom[i, 2]) * k;
+        double y = scrapFrom[i, 1] + (scrapAt[i, 1] - scrapFrom[i, 1]) * k + 4 * SCRAP_ARC * k * (1 - k);
+        scrapT[i].localPosition = GameSpace.V(x, y, z);
+        scrapT[i].localRotation = GameSpace.Euler(k * scrapSpin[i], k * scrapSpin[i] * 0.7, 0);
+        // the bits on the sand are drawn a little big so they show from where the player stands; near the eye, just out of
+        // the hand, they start at the size they were in the palm and grow to that on the way
+        scrapT[i].localScale = UnityEngine.Vector3.one * (float)(0.35 + 0.65 * Math.Min(1, k * 2.5));
+    }
+    /// <summary>set when a handful is scattered and cleared when the first gull starts to eat it, which is what counts as a feeding</summary>
+    private bool waitingForPeck;
+
+    /// <summary>Called once for each handful, when the first gull starts to eat it.</summary>
+    public Action onFed;
+
+    /// <summary>
+    /// How big a gull is drawn (the model is built at 1; it was 1.5 until 2026-12-07, which made them about twice a real
+    /// gull). Its feet sit 0.28 of this under its middle, which is how high a standing gull's middle is held above the sand.
+    /// </summary>
+    private const double size = 1.0;
+    private double feet => 0.28 * size;
     private readonly Beach beach;
 
     public Birds(Beach beach)
@@ -113,6 +176,15 @@ public class Birds
         tipGeo = new THREE.ExtrudeGeometry(tipShape, new THREE.ExtrudeGeometryOptions { depth = 0.019, bevelEnabled = false });
         tipGeo.rotateX(-Math.PI / 2);
         tipGeo.translate(0, -0.002, 0);
+
+        // the scraps a handful leaves on the sand: little pinkish bits, hidden until a handful is scattered
+        var scrapMat = new THREE.MeshStandardMaterial { color = 0xc98f7a, roughness = 0.9 };
+        var scrapGeo = new THREE.BoxGeometry(0.05, 0.02, 0.038);
+        for (int i = 0; i < SCRAP_BITS; i++)
+        {
+            scrapBits[i] = new THREE.Mesh(scrapGeo, scrapMat);
+            group.add(scrapBits[i]);
+        }
 
         for (int i = 0; i < 14; i++) addFlying();
         for (int i = 0; i < 12; i++) addGround();
@@ -195,7 +267,7 @@ public class Birds
         Merge.mergeStatic(still);
         Merge.mergeStatic(legs);
         Merge.mergeStatic(folded);
-        root.scale.setScalar(1.5);
+        root.scale.setScalar(size);
         group.add(root);
         return new Gull { root = root, legs = legs, left = left, right = right, folded = folded };
     }
@@ -231,7 +303,7 @@ public class Birds
         double x = rand(-62, 62);
         double z = rand(WET_Z + 1, SHORE_Z - 3);
         g.x = x;
-        g.y = beach.heightAt(x, z) + 0.2;
+        g.y = beach.heightAt(x, z) + feet;
         g.z = z;
         g.mode = "ground";
         g.timer = rand(1, 4);
@@ -261,6 +333,41 @@ public class Birds
     }
 
     /// <summary>
+    /// For the -autoshot-gullfeed test: stands `n` gulls on the sand, still for now, `dist` metres ahead of (px, pz) along
+    /// `yaw` and a couple of metres apart, with their usual wariness; the scraps are cleared.
+    /// </summary>
+    internal string smokeStand(int n, double px, double pz, double yaw, double dist)
+    {
+        food = 0;
+        waitingForPeck = false;
+        double fx = -Math.Sin(yaw), fz = -Math.Cos(yaw);
+        var pick = gulls.Where(g => g.mode != "fly").Take(n).ToList();
+        for (int i = 0; i < pick.Count; i++)
+        {
+            var g = pick[i];
+            landSpot(g);
+            double side = (i - (pick.Count - 1) / 2.0) * 2.2, dd = dist + (i % 2) * 1.5;
+            g.x = px + fx * dd - fz * side;
+            g.z = pz + fz * dd + fx * side;
+            g.y = beach.heightAt(g.x, g.z) + feet;
+            g.timer = 1e9;
+            g.ry = yaw + 0.6 * (i - 1);
+            g.alert = rand(10, 15);
+        }
+        return $"{pick.Count} gulls standing {dist:0} m ahead";
+    }
+
+    /// <summary>For the -autoshot-gullfeed test: what the gulls near (px, pz) are doing, and how near the nearest eating one is.</summary>
+    internal string smokeReport(double px, double pz)
+    {
+        var near = gulls.Where(g => g.shown && JS.Hypot(g.x - px, g.z - pz) < 40).ToList();
+        var eating = gulls.Where(g => g.mode == "feed" && g.eating).ToList();
+        double closest = eating.Count > 0 ? eating.Min(g => JS.Hypot(g.x - px, g.z - pz)) : double.NaN;
+        return $"trust {trust:0.00}; within 40 m: {string.Join(", ", near.GroupBy(g => g.mode + (g.eating ? "(eating)" : "")).Select(k => k.Count() + " " + k.Key))}; " +
+            $"eating {eating.Count}, nearest eating {closest:0.0} m; scraps left {food:0.0}";
+    }
+
+    /// <summary>
     /// The top of the tallest sandcastle pennant near the player, set by the game (null when there is none): a gull that comes
     /// back to the beach may land on it instead of on the sand, and stays while it is there and nobody comes too close.
     /// </summary>
@@ -271,6 +378,185 @@ public class Birds
     {
         g.grounded = g.mode == "ground" || g.mode == "perch";
         g.wing = a;
+    }
+
+    private static void flee(Gull g, double px, double pz)
+    {
+        g.mode = "flee";
+        g.climb = 0;
+        g.eating = false;
+        double away = Math.Atan2(g.x - px, g.z - pz);
+        g.vx = Math.Sin(away) * 5.5;
+        g.vz = Math.Cos(away) * 5.5;
+        g.ry = away;
+    }
+
+    /// <summary>How far the nearest gull standing on the sand is from (px, pz), or infinity when none is.</summary>
+    public double nearestStanding(double px, double pz)
+    {
+        double best = double.PositiveInfinity;
+        foreach (var g in gulls) if (g.mode == "ground") best = Math.Min(best, JS.Hypot(g.x - px, g.z - pz));
+        return best;
+    }
+
+    /// <summary>
+    /// A handful of scraps scattered on the sand at (x, z). The nearest FEED_WALKERS gulls standing within FEED_REACH come
+    /// for it, in a short low flight if they are far, and up to FEED_FLIERS of the flock that are off out of sight come down
+    /// to join them. Returns how many are coming; onFed fires when the first of them starts to eat.
+    /// </summary>
+    public int scatter(double x, double z, THREE.Vector3 from = null)
+    {
+        foodX = x;
+        foodZ = z;
+        food = SCRAP_BITS;
+        foodAge = 0;
+        // each bit lands somewhere in a little patch; thrown from the hand, it gets there in an arc, the bits a little apart
+        for (int i = 0; i < SCRAP_BITS; i++)
+        {
+            double a = JS.Random() * Math.PI * 2, r = Math.Sqrt(JS.Random()) * 0.7;
+            double bx = x + Math.Cos(a) * r, bz = z + Math.Sin(a) * r;
+            scrapAt[i, 0] = bx;
+            scrapAt[i, 1] = beach.heightAt(bx, bz) + 0.012;
+            scrapAt[i, 2] = bz;
+            if (from != null)
+            {
+                scrapFrom[i, 0] = from.x + rand(-0.04, 0.04);
+                scrapFrom[i, 1] = from.y + rand(-0.03, 0.03);
+                scrapFrom[i, 2] = from.z + rand(-0.04, 0.04);
+            }
+            scrapSpin[i] = rand(4, 9) * (JS.Random() < 0.5 ? 1 : -1);
+            scrapFlight[i] = from != null ? -rand(0, 0.08) : 1;
+            placeBit(i);
+        }
+        // the nearest few standing gulls, and a couple more that drop in from the sky, each to its own place in a ring round
+        // the scraps (a crowd on one spot ran together into a single white heap)
+        var walkers = gulls.Where(g => (g.mode == "ground" || g.mode == "feed") && JS.Hypot(g.x - x, g.z - z) < FEED_REACH)
+            .OrderBy(g => JS.Hypot(g.x - x, g.z - z)).Take(FEED_WALKERS).ToList();
+        var fliers = gulls.Where(o => o.mode == "away").Take(FEED_FLIERS).ToList();
+        // any still at an earlier handful and not among them give up on it: back to strolling, or off again if still in the air
+        foreach (var g in gulls.Where(o => o.mode == "feed" && !walkers.Contains(o)).ToList())
+        {
+            if (g.lift > 0.05) flee(g, x, z);
+            else { g.mode = "ground"; g.eating = false; g.rx = 0; g.timer = rand(1, 3); }
+        }
+        int places = walkers.Count + fliers.Count, coming = 0;
+        double turn = JS.Random() * Math.PI * 2;
+        foreach (var g in walkers) headFor(g, x, z, turn + coming++ * Math.PI * 2 / places);
+        int extra = 0;
+        foreach (var g in fliers)
+        {
+            double a = rand(-1.2, 1.2) + (extra == 0 ? -0.5 : 0.5);
+            g.x = x + Math.Sin(a) * 26;
+            g.z = z - Math.Cos(a) * 26;
+            g.y = beach.heightAt(g.x, g.z) + 11;
+            g.shown = true;
+            g.yxz = true;
+            headFor(g, x, z, turn + coming * Math.PI * 2 / places);
+            g.lift = g.y - beach.heightAt(g.x, g.z) - feet;
+            g.timer = 0;
+            extra++;
+            coming++;
+        }
+        waitingForPeck = coming > 0;
+        return coming;
+    }
+
+    /// <summary>how far a standing gull will come for a handful of scraps, and how many come: the nearest few that stand, and a couple from the sky</summary>
+    public const double FEED_REACH = 26;
+    private const int FEED_WALKERS = 4, FEED_FLIERS = 2;
+
+    /// <summary>Sends a gull to its place in the ring round the scraps at (x, z), `around` radians round it.</summary>
+    private void headFor(Gull g, double x, double z, double around)
+    {
+        double a = around + rand(-0.25, 0.25), r = rand(0.85, 1.2);
+        g.fx = x + Math.Cos(a) * r;
+        g.fz = z + Math.Sin(a) * r;
+        if (g.mode != "feed") g.lift = 0;
+        g.mode = "feed";
+        g.eating = false;
+        g.vx = g.vz = 0;
+        g.rx = g.rz = 0;
+        g.timer = rand(0, 0.6);
+    }
+
+    /// <summary>A gull on its way to the scraps (walking if close, a low flight if not), then eating until they are gone.</summary>
+    private void updateFeeding(Gull g, double dt, double t, double px, double pz, Action<double> onCry)
+    {
+        double d = JS.Hypot(px - g.x, pz - g.z);
+        // eating makes it bolder, but not careless: 40% of its usual distance (4 to 6 m before any trust), so a handful thrown
+        // 7 m ahead is safe to eat while the player stays put, and a step or two closer sends them off
+        if (d < wary(g, 0.4))
+        {
+            flee(g, px, pz);
+            onCry(d);
+            return;
+        }
+        if (g.eating)
+        {
+            g.y = beach.heightAt(g.x, g.z) + feet;
+            g.ry = Math.Atan2(foodX - g.x, foodZ - g.z);
+            // a peck, and another, with a look round between
+            double peck = Math.Max(0, Math.Sin(t * 5 + g.phase));
+            g.rx = 0.45 * peck * peck * peck;
+            setWings(g, -1.15);
+            g.grounded = true;
+            food -= dt * 0.12;
+            if (food <= 0)
+            {
+                food = 0;
+                g.mode = "ground";
+                g.eating = false;
+                g.rx = 0;
+                g.timer = rand(1, 3);
+            }
+            return;
+        }
+        if (food <= 0)
+        {
+            // nothing left by the time it got there
+            if (g.lift > 0.05) { flee(g, px, pz); return; }
+            g.mode = "ground";
+            g.timer = rand(1, 3);
+            return;
+        }
+        if (g.timer > 0) { g.timer -= dt; setWings(g, -1.15); g.grounded = g.lift < 0.05; return; }
+        double dx = g.fx - g.x, dz = g.fz - g.z, dist = Math.Sqrt(dx * dx + dz * dz);
+        bool flying = dist > 3 || g.lift > 0.03;
+        double speed = flying ? Math.Min(4.5, 1 + dist) : 0.9;
+        double step = Math.Min(dist, speed * dt);
+        if (dist > 1e-4)
+        {
+            g.x += dx / dist * step;
+            g.z += dz / dist * step;
+            double target = Math.Atan2(dx, dz), d0 = Math.Atan2(Math.Sin(target - g.ry), Math.Cos(target - g.ry));
+            g.ry += d0 * Math.Min(1, dt * 6);
+        }
+        // up a little for a short hop, held high for one coming in from the sky, and down onto the sand as it arrives
+        double rest = dist - step;
+        g.lift = Math.Max(0, Math.Min(Math.Min(g.lift + 2 * dt, rest * 0.45), Math.Max(1.5, g.lift)));
+        g.y = beach.heightAt(g.x, g.z) + feet + g.lift + (!flying ? Math.Abs(Math.Sin(t * 8 + g.phase)) * 0.015 : 0);
+        g.rx = 0;
+        g.rz = 0;
+        if (flying)
+        {
+            setWings(g, 0.15 + Math.Sin(t * 13 + g.phase) * 0.6);
+            g.grounded = false;
+        }
+        else
+        {
+            setWings(g, -1.15);
+            g.grounded = true;
+        }
+        if (rest < 0.02 && g.lift < 0.03)
+        {
+            g.lift = 0;
+            g.eating = true;
+            if (waitingForPeck)
+            {
+                waitingForPeck = false;
+                onFed?.Invoke();
+            }
+        }
     }
 
     /// <summary>onCry(distance) is called when a gull squawks so the sound can be placed.</summary>
@@ -319,7 +605,7 @@ public class Birds
                 }
                 bool moving = g.vx != 0 || g.vz != 0;
                 g.x = nx;
-                g.y = beach.heightAt(nx, nz) + 0.42 + (moving ? Math.Abs(Math.Sin(t * 8 + g.phase)) * 0.02 : 0);
+                g.y = beach.heightAt(nx, nz) + feet + (moving ? Math.Abs(Math.Sin(t * 8 + g.phase)) * 0.02 : 0);
                 g.z = nz;
                 if (moving)
                 {
@@ -332,14 +618,9 @@ public class Birds
                 setWings(g, -1.15);
                 // startled by a visitor
                 double d = JS.Hypot(px - nx, pz - nz);
-                if (d < g.alert)
+                if (d < wary(g))
                 {
-                    g.mode = "flee";
-                    g.climb = 0;
-                    double away = Math.Atan2(nx - px, nz - pz);
-                    g.vx = Math.Sin(away) * 5.5;
-                    g.vz = Math.Cos(away) * 5.5;
-                    g.ry = away;
+                    flee(g, px, pz);
                     onCry(d);
                 }
             }
@@ -356,18 +637,14 @@ public class Birds
                 g.rx = 0;
                 setWings(g, -1.15);
                 double d = JS.Hypot(px - g.x, pz - g.z);
-                if (perch == null || JS.Hypot(perch.x - g.x, perch.z - g.z) > 0.2 || d < g.alert * 0.45)
+                if (perch == null || JS.Hypot(perch.x - g.x, perch.z - g.z) > 0.2 || d < wary(g, 0.45))
                 {
-                    g.mode = "flee";
-                    g.climb = 0;
-                    double away = Math.Atan2(g.x - px, g.z - pz);
-                    g.vx = Math.Sin(away) * 5.5;
-                    g.vz = Math.Cos(away) * 5.5;
-                    g.ry = away;
+                    flee(g, px, pz);
                     if (d < 40) onCry(d);
                 }
-                else g.y = perch.y + 0.4;
+                else g.y = perch.y + feet;
             }
+            else if (g.mode == "feed") updateFeeding(g, dt, t, px, pz, onCry);
             else if (g.mode == "flee")
             {
                 g.climb += dt * 4;
@@ -375,6 +652,7 @@ public class Birds
                 g.z += g.vz * dt;
                 g.y += Math.Min(6, g.climb) * dt;
                 g.rx = -0.35;
+                g.rz = 0;
                 setWings(g, Math.Sin(t * 16 + g.phase) * 0.8);
                 if (g.y > 16)
                 {
@@ -393,7 +671,7 @@ public class Birds
                     if (perch != null && !gulls.Any(o => o.mode == "perch") && JS.Hypot(px - perch.x, pz - perch.z) > 9)
                     {
                         g.x = perch.x;
-                        g.y = perch.y + 0.4;
+                        g.y = perch.y + feet;
                         g.z = perch.z;
                         g.mode = "perch";
                         g.timer = rand(2, 5);
@@ -418,6 +696,25 @@ public class Birds
                 onCry(JS.Hypot(g.x - px, g.z - pz));
             }
         }
+        // the scraps: eaten bit by bit, and if every gull has gone they are left to the sand flies after a minute
+        if (food > 0)
+        {
+            for (int i = 0; i < SCRAP_BITS; i++)
+            {
+                if (scrapFlight[i] >= 1) continue;
+                scrapFlight[i] = Math.Min(1, scrapFlight[i] + dt / SCRAP_FLIGHT);
+                placeBit(i);
+            }
+            foodAge += dt;
+            if (foodAge > 60 && !gulls.Any(g => g.mode == "feed")) food = 0;
+            for (int i = 0; i < SCRAP_BITS; i++)
+            {
+                bool on = i < Math.Ceiling(food);
+                if (scrapT[i] != null && scrapT[i].gameObject.activeSelf != on) scrapT[i].gameObject.SetActive(on);
+            }
+        }
+        else for (int i = 0; i < SCRAP_BITS; i++) if (scrapT[i] != null && scrapT[i].gameObject.activeSelf) scrapT[i].gameObject.SetActive(false);
+
         // gulls too far away to make out are not drawn
         foreach (var g in gulls) if (g.mode != "away") g.shown = JS.Hypot(g.x - px, g.z - pz) < 140;
         foreach (var g in gulls) Pose(g);

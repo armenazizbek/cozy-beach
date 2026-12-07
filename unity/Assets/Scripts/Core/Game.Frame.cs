@@ -181,6 +181,8 @@ public partial class Game
             using (NativeRender.FrameStats.Time("scenery")) scenery.update(t, sky.fog.color, sky.hills, dt, camera.position.x, camera.position.z);
             using (NativeRender.FrameStats.Time("grass")) grass.update(t);
             using (NativeRender.FrameStats.Time("coveNets")) coveNets.update(t);
+            birds.trust = state.gullTrust;
+            updateToss(dt);
             using (NativeRender.FrameStats.Time("birds")) birds.update(dt, t, player.x, player.z, gullCry);
             using (NativeRender.FrameStats.Time("tracks")) tracks.update(dt, sky.starAmount);
             using (NativeRender.FrameStats.Time("sea")) sea.update(dt, t, ocean.surfaceY, player.x, player.z, splashSound);

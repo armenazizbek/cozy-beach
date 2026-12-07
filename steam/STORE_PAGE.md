@@ -78,7 +78,7 @@ A stone room lit by torches, a captain's journal left open on a lectern and a gr
 [*] Full controller support, with on-screen prompts that follow whatever you are using
 [*] Runs at 60 fps on Steam Deck, with Steam's on-screen keyboard for naming saves
 [*] Ten languages: English, Russian, German, French, Spanish, Brazilian Portuguese, Simplified Chinese, Japanese, Korean and Armenian
-[*] 78 Steam achievements
+[*] 79 Steam achievements
 [*] Steam Cloud saves, plus an autosave and as many named saves as you like
 [*] Photos you take in the game also go to your Steam screenshots
 [*] Windowed, borderless or fullscreen, with adjustable resolution and graphics settings

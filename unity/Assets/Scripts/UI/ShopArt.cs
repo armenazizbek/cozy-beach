@@ -307,6 +307,15 @@ public static class ShopArt
             "<rect x='10' y='41' width='44' height='17' fill='#7a5433' stroke='#4a3020' stroke-width='1.4'/>" +
             "<path d='M32 41V58' stroke='#4a3020' stroke-width='1.4'/><g fill='#c9a25a'><circle cx='29' cy='49.5' r='1.3'/><circle cx='35' cy='49.5' r='1.3'/></g>",
         ["bone"] = bone("#f1e9d6", "#b5a684"),
+        ["gull_scraps"] =
+            // a brown paper bag with its top rolled down, a few pink scraps spilling out on the sand, and a gull's feather
+            "<ellipse cx='32' cy='54' rx='24' ry='4' fill='#d9c08a' opacity='0.7'/>" +
+            "<path d='M16 22L44 22L46 54L14 54Z' fill='#c89a62' stroke='#7d5a32' stroke-width='1.6' stroke-linejoin='round'/>" +
+            "<path d='M15.4 22L44.6 22L45 29L15 29Z' fill='#b0844f' stroke='#7d5a32' stroke-width='1.4' stroke-linejoin='round'/>" +
+            "<path d='M22 36Q30 40 38 36' stroke='#7d5a32' stroke-width='1.2' fill='none'/>" +
+            "<g fill='#e8a08c' stroke='#b0634e' stroke-width='1'><path d='M46 50L52 48L53 52L47 53Z'/><path d='M53 54L58 53L58 56L53 57Z'/><path d='M44 56L48 55L49 58L45 58Z'/></g>" +
+            "<path d='M50 18Q58 22 56 36Q50 28 50 18Z' fill='#f6f4ee' stroke='#9aa0a6' stroke-width='1.2'/>" +
+            "<path d='M50 18Q53 27 56 36' stroke='#9aa0a6' stroke-width='1' fill='none'/>",
 
         // ---------------------------------------------------------------- camp decor
         ["decor_rug"] =

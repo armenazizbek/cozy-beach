@@ -489,6 +489,7 @@ public partial class Game
         var order = new List<int> { 1, 2, 3, 5 };
         if (state.data.flags > 0) order.Add(7);
         if (state.data.ownsBucket) order.Add(8);
+        order.Add(4);
         order.RemoveAll(t => !toolAllowed(t));
         return order;
     }
@@ -499,7 +500,8 @@ public partial class Game
     /// </summary>
     private bool lookOnly => vehicle == "boat" || (started && vehicle == null && !alt && !CoveNets.inCove(player.x, player.z));
 
-    private bool toolAllowed(int n) => !lookOnly || n == 3 || n == 5;
+    /// <summary>Empty hands (4) go everywhere, like the camera and the binoculars.</summary>
+    private bool toolAllowed(int n) => !lookOnly || n == 3 || n == 4 || n == 5;
 
     private bool wasLookOnly = false;
 
@@ -961,13 +963,13 @@ public partial class Game
             ui.toast(Loc.T("toast.no_flags"));
             return;
         }
-        // the bow is only for the archery range, and the slots it and the old pistol had are empty
+        // the bow is only for the archery range, so its slot is empty (the old pistol's slot, 4, is empty hands now)
         if (n == 6)
         {
             ui.toast(Loc.T("toast.bow_range"));
             return;
         }
-        if (n == 4 || n > 8) return;
+        if (n > 8) return;
         if (!toolAllowed(n))
         {
             ui.toast(vehicle == "boat" ? Loc.T("toast.boat_only_look")

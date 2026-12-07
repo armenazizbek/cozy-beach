@@ -84,6 +84,7 @@ public class Achievements
         new AchievementDef { id = "DOG_PET", name = "Good Dog", desc = "Give Biscuit some love.", icon = "🐕", page = "dog_pet" },
         new AchievementDef { id = "DOG_FIND", name = "Fetch!", desc = "Let Biscuit sniff out a find.", icon = "🦴", page = "dog_found" },
         new AchievementDef { id = "DOG_LOST", name = "Super Sniffer", desc = "Let Biscuit sniff out something somebody lost.", icon = "🐾", page = "dog_lost" },
+        new AchievementDef { id = "GULL_FRIENDS", name = "Friends of the Flock", desc = "Feed the gulls until they no longer fly off.", icon = "🕊️", page = "gull_friends" },
         new AchievementDef { id = "BOAT", name = "Captain", desc = "Buy the boat key.", icon = "🚤" },
         new AchievementDef { id = "CART", name = "Beach Buggy", desc = "Take the golf cart for a drive.", icon = "🛺", page = "cart_drive" },
         new AchievementDef { id = "DOLPHINS", name = "Company at Sea", desc = "Have dolphins race alongside the boat.", icon = "🌊", page = "dolphins" },
