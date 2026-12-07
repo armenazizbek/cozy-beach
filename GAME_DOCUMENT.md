@@ -30,7 +30,7 @@ Made by **Armen Azizbekyan**, solo developer and creator.
 | Hurry | Hold Shift |
 | Look around | Mouse (the pointer is hidden while playing) |
 | Use the tool in your hands | Left click |
-| Switch tool | Scroll wheel, or number keys 1 (detector), 2 (trowel), 4 (gun), 5 (binoculars), 6 (bow), 7 (flags), 8 (bucket & spade) |
+| Switch tool | Scroll wheel, or number keys 1 (detector), 2 (trowel), 5 (binoculars), 7 (flags), 8 (bucket & spade) |
 | Swap detector and trowel | Space |
 | Interact with what is next to you | F |
 | Second action (change radio song, pet the dog, step off the boat) | E |
@@ -38,7 +38,7 @@ Made by **Armen Azizbekyan**, solo developer and creator.
 | Mute | N |
 | Pause | Esc |
 | Binoculars | Click to raise and change zoom, right-click to lower |
-| Bow | Hold click to draw, release to shoot, right-click to let the string down |
+| Bow (at the archery range only) | Hold click to draw, release to shoot, right-click to let the string down, E leaves the range |
 | Driving the cart or boat | W / S throttle and reverse, A / D steer, Space brakes, F gets out (boat: E steps off at the beach) |
 | Journal | Left and right arrows (or A / D) to turn pages, Esc to close |
 | Cleaning a find | Hold left mouse and scrub; Q / E or arrow keys rotate the item |
@@ -55,7 +55,7 @@ Made by **Armen Azizbekyan**, solo developer and creator.
 | Map | Y |
 | Pause | Start |
 | Mute | Back |
-| Tools | LB / RB cycle; d-pad up detector, right trowel, down binoculars, left cycles flags / bucket / bow / gun |
+| Tools | LB / RB cycle; d-pad up detector, right trowel, down binoculars, left cycles flags / bucket |
 | Driving | RT throttle, LT reverse, left stick steers, B brakes |
 | Menus | d-pad or left stick moves a glowing focus ring; A selects; B goes back; left and right adjust sliders and dropdowns |
 | Journal | LB / RB turn pages, B closes |
@@ -118,8 +118,6 @@ A large procedural beach (140 m wide) with dunes behind, wet sand and shoreline 
 | **Metal detector** | A sweeping ring on the ground shows the scan area. Beeps get faster as you near a buried find. Tier 2 lets the waveform and ring colour tell trash, coins and deep finds apart; tier 3 draws a glowing heat map on the sand |
 | **Trowel** | Digs a hole where you aim. Bigger and cheaper with upgrades |
 | **Binoculars** | First-person view; click to zoom, with a range readout. Right-click to lower |
-| **Toy pistol** (shop) | Visible tracer bullets. Hits crabs, gulls, sharks, fish and coconuts |
-| **Hunting bow** (shop) | Hold to draw, release to shoot. Unlimited arrows; arrows stick in trunks and sand |
 | **Marker flags** (shop) | Plant flags on dry sand; they appear on the minimap and island map. Press F beside a flag to pick it up |
 | **Bucket & spade** (shop) | Builds sandcastles piece by piece with moulds; E (X) changes the mould. See Sandcastles in section 7 |
 
@@ -205,8 +203,7 @@ Digging uses Warmth (6 per dig at the start, down to 2 with upgrades); wet sand 
 |---|---|---|
 | Golf cart key | 300g | Drive the cart |
 | Boat key | 350g | Drive the boat |
-| Toy pistol | 150g | For fun, small bounties |
-| Hunting bow | 220g | Unlimited arrows |
+| Archery bow | 220g | For the archery range (not a tool: it is only used there) |
 | Marker flags | 15g for 5 | Buy as often as you like |
 | Dog bone | 8g | Only 16 in the shop for the whole game |
 | Kite | 120g | Flies over the camp on a line tied to a stake, from the moment it is bought |
@@ -227,6 +224,9 @@ With the Surfboard Rack bought, press F at it to pick one of three boards (Sunny
 
 ### Beach volleyball
 A volleyball court stands on the open sand past the nets at the east end of the beach, in line with the gap in the side nets (the old house is at the other end): a net on two wooden posts across the middle, blue rope lines pegged out round it and under the net, and the ball waiting by the near post. Walk up to it and press F (A) to play the dog: a quick fade, and the dog is on the sea side of the net and the player on the land side with the ball. Walk about with the usual keys (a little brisker than usual) and hit with F or a click (A or RT) when the ball comes down within reach; it goes over the net the way you are looking, so turning toward the corner away from the dog before the hit wins points, and looking too far to the side sends it out. A soft ring on the sand shows where the dog's shot will land and turns gold while the ball is in reach. A ball hit from very low sometimes squirts off sideways; a high ball near the net is spiked down fast. The dog runs under the ball, now and then a step late or off, and noses it back (jumping for the high ones); it lets balls that are going out drop, and once in a while one comes off its head sideways. A point goes to whoever's opponent lets the ball land in their own half or hits it out; the winner of a point serves the next. First to 7 wins. The dog plays a little sharper while the player is ahead and a little softer while behind. A chalked scoreboard on two posts past the far corner of the dog's half, turned to face the player's half, shows the score (the one ahead in yellow) and under it why the last point went the way it did, whose serve it is, or who won; there is no counter over the view. A finished game stays on the board until the next one starts. E (X) stops playing (the dog trots home through the gap in the nets). Rain, or the dog being off after a find, means no game. Games played, games won and the longest rally are kept with the save.
+
+### Archery range
+Past the volleyball court, further east along the beach, is an archery range: a rope shooting line with a quiver barrel at one end, and three straw targets on stands with five-ring faces (gold 5, red 4, blue 3, black 2, white 1). The bow from the camper's shop (220g) is only used here; it is not on the tool bar. Press F (A) at the line: a quick fade and the player stands at the line with the bow drawn up, looking at the current target (without a bow a toast says the camper sells one). Hold click (RT) to draw and let go to loose; arrows drop over distance, so the far ones need a little height. Each level asks for 10 points with a set number of arrows: level 1 is the near target (10 m, 6 arrows), level 2 the far one (20 m, 6 arrows), level 3 a target that slides from side to side along a rail (15 m, 8 arrows). Reaching the points clears the level and the view turns to the next target; running out of arrows first starts the level again. After the third the range starts again from the near target and Straight and True is earned the first time. Arrows stay in the target until the level changes. A counter over the view shows the points, the level and the arrows left, and for a moment what the last arrow hit. E (X) leaves at any moment; the level reached is remembered for the next visit. The range is marked on the map.
 
 ### Sitting by the fire
 Walk up to either of the two log stumps beside the campfire (not the one with the drink on it) and press F (A), or click it, to sit down on it; the fire itself still opens the rest tab. The tools are put away and the view sinks onto the stump and settles on the flames, rising and falling with a slow breath. You can look about a little with the mouse or the right stick; left alone for a moment, the view drifts back to the fire. The crackle is closer and a little more frequent while you sit. The dog gets up from its spot, trots round the fire (never through it) and lies down on the sand right beside your stump, within arm's reach, looking at the fire with you (if it is off after a find, it comes there when it is back). Every so often your hand reaches over by itself and rubs the top of its head, ruffling back and forth for a few seconds before it comes back; the right hand when the dog lies on your right, the left when it is on your left. The view turns to the dog and leans over a little while you do (not when you are looking about yourself), the dog lifts its head into your hand and wags, and a few hearts float up. When you get up it trots back round the fire to its own spot. The tool keys, the wheel and the map do nothing here. E (X) gets up again, a step back from the stump. Hard rain means no sitting out, and if it starts pouring while you sit you get up. There is nothing to win or score: it is a quiet spot to stop for a while, nicest at night.
@@ -259,7 +259,6 @@ A glass tank on a wooden cabinet at the camp's east side, facing the fire. A new
 - Finds sell for about 55% of list prices (for example a penny 8g, a ruby band 66g). All sellable finds together are worth roughly 3,200g; with Lost & Found rewards, shard antiques and sea chests the whole game offers roughly 5,300g.
 - Buying every upgrade, key and weapon costs about the same, so affording everything means clearing most of the beach.
 - Designed so the first upgrade comes after roughly 20 to 30 minutes of digging and the top tiers after several hours. Prices and the value multiplier are easy constants to tune (`VALUE_SCALE` in `Core/Items.cs`, `TIER_COSTS` in `Core/StateManager.cs`).
-- **Small bounties** (hunting): crab 1g, gull 2g, fish 1g, coconut 0.5g, shark 5g (two hits).
 - **Sea treasure chests**: three chests out at sea, 175g each, hauled in with the boat.
 
 ---
@@ -277,15 +276,10 @@ Motorboat with a helm, wake and bow spray; it bobs on the waves. Needs the key.
 
 ---
 
-## 10. Wildlife and rewards
+## 10. Wildlife
 
-- **Crabs** scuttle away. Shooting one pays 1g, with a burst of sand.
-- **Gulls** fly overhead. Hitting one pays 2g and sends feathers.
-- **Fish** swim near the shore. 1g each.
-- **Sharks** need two hits. 5g.
-- **Coconuts** hang in the palms. Shooting one drops it to the sand (it fades and regrows after about two minutes). 0.5g each.
-
-Each of these also writes a story into the journal the first time.
+- **Crabs** scuttle about the sand, **gulls** fly overhead and stand on the beach, **fish** swim near the shore and the odd **shark** cruises past further out. **Coconuts** hang in the palms. They are there to watch: nothing in the game hurts them.
+- Underwater the net catches sea creatures for the aquarium.
 
 ---
 
@@ -302,6 +296,7 @@ A **golden retriever** lives at the camp.
 - **Rarely** (about 6% of trips) the dog's nose finds a wanted Lost & Found item instead, and the game says it has caught "a very special scent".
 - A trip in progress is saved with your game.
 - **Volleyball:** press F at the court past the nets at the east end and the dog plays you, first to 7 (see Beach volleyball in section 7).
+- **Archery:** with the bow from the camper's shop, press F at the shooting line past the volleyball court (see Archery range in section 7).
 - **Fetch:** take the Flying Disc from the workbench and the dog follows you; throw it and it chases it down, catches it in a leap or picks it up off the sand, and brings it back (see Flying disc in section 7).
 - **Gaits:** the dog walks and trots with its legs swinging in turn; once it runs fast (racing to a find, after the disc, bringing it back) it gallops instead, blending over as it speeds up: the hind legs reach in under its belly and push, the front legs reach far out ahead, it is off the sand between bounds, its back rocks with each one, its head stretches out low, its ears blow back and its tail streams out behind.
 
@@ -312,9 +307,9 @@ A **golden retriever** lives at the camp.
 A book lies on the workbench next to the radio. Walk up and press F (A) to read it. It glows softly while there are unread pages.
 
 - Opens as a two-page spread (one page on a narrow screen), parchment style, with Previous, Next and Close.
-- **83 short pages** in groups: Camp, Dog, Beach, Finds, Creatures, Journeys, Castles, Sky, Stars. Castles you choose to remember are written in after the "Remembered castles" page.
+- **75 short pages** in groups: Camp, Dog, Beach, Finds, Creatures, Journeys, Castles, Sky, Stars. Castles you choose to remember are written in after the "Remembered castles" page.
 - **8 pages are there from the start**: the camper, the fire, the radio, the workbench, the dog, the dog's bones, the beach, Lost and Found.
-- **The rest are written in automatically** the first time you do things: your first dig, finding trash, a coin, jewelry or a shard, delivering a lost item, shooting a crab, gull, shark, fish or coconut, driving the cart or boat, hauling a chest, opening the map, using binoculars, planting a flag, firing the gun or bow, turning on the radio, changing the song, drinking coffee, giving the dog a bone, the dog finding something, a special find, petting the dog, the first rain, the first night.
+- **The rest are written in automatically** the first time you do things: your first dig, finding trash, a coin, jewelry or a shard, delivering a lost item, driving the cart or boat, hauling a chest, opening the map, using binoculars, planting a flag, firing the bow, clearing the archery range, turning on the radio, changing the song, drinking coffee, giving the dog a bone, the dog finding something, a special find, petting the dog, the first rain, the first night.
 - **It doubles as a guide**: every page is shown, and pages you have not earned yet are tagged "To discover". New pages are tagged "New", and a toast announces each one.
 - `BOOK_SHOW_ALL` in `Core/Journal.cs` switches to showing only discovered pages.
 

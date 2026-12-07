@@ -63,7 +63,6 @@ public partial class Game
 
     // the callbacks the frame hands to the world each frame, made once (a lambda written in the call is a new object every frame)
     private ArrowHooks arrowHooks;
-    private BulletHooks bulletHooks;
     private Action<double> gullCry, splashSound;
     private Func<double, double, double> swellFn, groundFn;
     private Func<double, double, Resolved> boatResolve;
@@ -71,11 +70,15 @@ public partial class Game
 
     private void makeFrameHooks()
     {
-        arrowHooks = new ArrowHooks { onHit = (o, at) => onBulletHit(o, at, 0.2), onStick = () => audio.thud() };
-        bulletHooks = new BulletHooks
+        arrowHooks = new ArrowHooks
         {
-            onHit = (o, at) => onBulletHit(o, at, 0.14),
-            onGround = p => dig.particles.burst(p.setY(p.y + 0.05), 10, 1, 1.6, 0.5, new THREE.Color(0xe6ccb2)),
+            onFly = (from, to) => archery.arrowStep(from, to),
+            onStick = () =>
+            {
+                audio.thud();
+                archery.missed();
+            },
+            onLost = () => archery.missed(),
         };
         gullCry = d => audio.gull(d);
         splashSound = d => audio.splash(d);
@@ -261,7 +264,7 @@ public partial class Game
             return;
         }
 
-        audio.detectorEnabled = gameState == "EXPLORE" && tool == 1 && !driving && !alt && !fireside && !dartsOn && standPetAge < 0;
+        audio.detectorEnabled = gameState == "EXPLORE" && tool == 1 && !driving && !alt && !fireside && !dartsOn && !archeryOn && standPetAge < 0;
         if (opening != null) updateOpening(dt);
         else if (islands[2].lighthouse != null && islands[2].lighthouse.introActive) updateLighthouseIntro(dt);
         else if (gameState == "MENU") updateMenuCamera(dt);
@@ -276,9 +279,9 @@ public partial class Game
         {
             if (driving || alt)
             {
-                /* hands are on the wheel, or on the harpoon */
+                /* hands are on the wheel, or down there */
             }
-            else if (fireside || standPetAge >= 0 || dartsOn)
+            else if (fireside || standPetAge >= 0 || dartsOn || archeryOn)
             {
                 /* the tool is put down: sitting by the fire, a hand on the dog's head, or a dart in hand at the line */
             }
@@ -304,14 +307,7 @@ public partial class Game
         if (!detectorRumble) pad.setRumble(0, 0);
         using (NativeRender.FrameStats.Time("dig")) dig.update(dt);
         using (NativeRender.FrameStats.Time("hearts")) hearts.update(dt);
-        var targets = !alt && (arrows.busy || bullets.busy)
-            ? ecology.crabTargets().Concat(birds.targets()).Concat(sea.targets()).Concat(scenery.targets()).Concat(castles.targets()).ToList()
-            : NO_TARGETS;
-        if (!alt)
-        {
-            arrows.update(dt, targets, beach, scenery.trunks, arrowHooks);
-            bullets.update(dt, targets, beach, bulletHooks);
-        }
+        if (!alt) arrows.update(dt, beach, scenery.trunks, arrowHooks);
         using (NativeRender.FrameStats.Time("spawner")) spawner.update(dt, t, hoveredItem);
         if (!alt)
         {

@@ -642,6 +642,90 @@ public partial class Game
         return $"{darts.describe()}; best {state.data.dartsBest} ({string.Join("/", state.data.dartsBestAt ?? new int[0])}), rounds {state.data.dartsRounds}, bulls {state.data.dartsBulls}; counter '{ui.ScoreNow}'; hint '{ui.HintNow}'; prompt '{interaction?.label ?? "none"}'; DARTS_BULL={achievements.has("DARTS_BULL")} DARTS_T20={achievements.has("DARTS_T20")} DARTS_TON={achievements.has("DARTS_TON")} DARTS_150={achievements.has("DARTS_150")}";
     }
 
+    private double smokeArcheryPower = 1, smokeArcheryU, smokeArcheryV;
+
+    /// <summary>
+    /// For the -autoshot-archery test. "approach" stands just short of the line, looking down the range (for the prompt);
+    /// "look" stands back by the court where the whole range shows; "nobow" tries the line without a bow (and gives it back);
+    /// "start" steps up to the line, as F there does; "aim:u:v:power" looks at that spot (metres right of and above the
+    /// middle of the target's face), allowing for the drop and, on the sliding target, its travel; "shoot" looses at once
+    /// (aimed again first); "leave" steps away, as E does. Returns what is going on.
+    /// </summary>
+    internal string smokeTestArchery(string what = "")
+    {
+        var a = what.Split(':');
+        var ci = System.Globalization.CultureInfo.InvariantCulture;
+        double num(int i) => double.Parse(a[i], ci);
+        switch (a[0])
+        {
+            case "approach":
+                smokeTestStandAt(Archery.LINE_X - 1.4, Archery.LINE_Z + 0.4, -Math.PI / 2, -0.05);
+                break;
+            case "look":
+            {
+                double sx = Archery.LINE_X - 6, sz = Archery.LINE_Z - 7;
+                double tx = Archery.LINE_X + 12, tz = Archery.LINE_Z + 1;
+                smokeTestStandAt(sx, sz, Math.Atan2(-(tx - sx), -(tz - sz)), -0.12);
+                string room(double px, double pz) => camp.obstacles.Concat(coveNets.colliders.Concat(stones.colliders).Select(cc => new Camp.Solid { x = cc.x, z = cc.z, r = cc.r }))
+                    .Where(o => !Archery.solids().Any(s => JS.Hypot(s.x - o.x, s.z - o.z) < 0.05))
+                    .Select(o => JS.Hypot(o.x - px, o.z - pz) - o.r).DefaultIfEmpty(99).Min().ToString("0.0", ci);
+                double palm(double px, double pz) => scenery.trunks.Count > 0 ? scenery.trunks.Min(t => JS.Hypot(t.x - px, t.z - pz)) : 999;
+                var parts = new List<string> { $"line: room {room(Archery.LINE_X, Archery.LINE_Z)}, palm {palm(Archery.LINE_X, Archery.LINE_Z):0.0}, sand {beach.heightAt(Archery.LINE_X, Archery.LINE_Z):0.00}" };
+                for (int i = 0; i < Archery.LEVELS.Length; i++)
+                {
+                    var l = Archery.LEVELS[i];
+                    parts.Add($"target {i + 1}: room {room(l.x, l.z)}, palm {palm(l.x, l.z):0.0}, sand {beach.heightAt(l.x, l.z):0.00}");
+                }
+                return string.Join("; ", parts);
+            }
+            case "nobow":
+            {
+                bool had = state.data.ownsBow;
+                state.data.ownsBow = false;
+                startArchery();
+                state.data.ownsBow = had;
+                break;
+            }
+            case "start":
+                state.data.ownsBow = true;
+                smokeTestStandAt(Archery.LINE_X - 0.6, Archery.LINE_Z, -Math.PI / 2, 0);
+                startArchery();
+                break;
+            case "aim":
+                smokeArcheryU = num(1);
+                smokeArcheryV = num(2);
+                smokeArcheryPower = a.Length > 3 ? num(3) : 1;
+                smokeAimArchery();
+                break;
+            case "shoot":
+                if (!archery.canShoot) return "can't shoot now: " + archery.describe();
+                smokeAimArchery();
+                shootArrow(smokeArcheryPower);
+                break;
+            case "leave": leaveArchery(); break;
+        }
+        return $"{archery.describe()}; level saved {state.data.archeryLevel}, cleared {state.data.archeryCleared}, shots {state.data.archeryShots}, golds {state.data.archeryGolds}; counter '{ui.ScoreNow}'; hint '{ui.HintNow}'; prompt '{interaction?.label ?? "none"}'; ARCHERY={achievements.has("ARCHERY")}";
+    }
+
+    /// <summary>Points the view (and the camera, now) at the spot the test asked for, with the drop and the sliding target's travel allowed for.</summary>
+    private void smokeAimArchery()
+    {
+        if (!archeryOn) return;
+        double ex = archeryX, ez = archeryZ, ey = beach.heightAt(ex, ez) + ARCHERY_EYE;
+        double v = 14 + smokeArcheryPower * 38;
+        var t = archery.aimPoint();
+        double flight = JS.Hypot(t.x - ex, t.z - ez) / v;
+        t = archery.aimPointAhead(flight);
+        // right of the face, as the archer sees it, is +z (the targets face -x)
+        t.z += smokeArcheryU;
+        t.y += smokeArcheryV + 0.5 * 7 * flight * flight;
+        player.yaw = Math.Atan2(-(t.x - ex), -(t.z - ez));
+        player.pitch = Math.Atan2(t.y - ey, JS.Hypot(t.x - ex, t.z - ez));
+        camera.position.set(ex, ey, ez);
+        camera.rotation.set(player.pitch, player.yaw, 0);
+        camera.updateMatrixWorld(true);
+    }
+
     /// <summary>For the -autoshot-volley test: how clear the court is (the nearest palm, boulder or post of the cove's nets) and the sand under it.</summary>
     internal string smokeTestCourt()
     {
@@ -1336,31 +1420,14 @@ public partial class Game
         return $"cart over a {beach.depthAt(x, z):0.00} m hole sits {Beach.baseHeight(x, z) - 0.02 - cart.group.position.y:0.00} m lower than on flat sand";
     }
 
-    /// <summary>
-    /// For the -autoshot-birds test: fires a real bullet at a gull that is standing or flying, from a few metres off, and says
-    /// what the purse held before. The shot lands within a frame or two; the test then reads the purse again.
-    /// </summary>
-    internal string smokeTestShootBird(bool flying)
-    {
-        var hit = birds.targets().FirstOrDefault(t => birds.standing(t.owner) != flying);
-        if (hit == null) return $"no {(flying ? "flying" : "standing")} gull around";
-        var at = new THREE.Vector3();
-        hit.Where(at);
-        var from = at.clone().add(new THREE.Vector3(0.5, flying ? -2.5 : 1.5, -4));
-        bullets.spawn(from, at.clone().sub(from).normalize());
-        return $"shot at a {(flying ? "flying" : "standing")} gull; coins before: {state.data.coins}";
-    }
-
-    internal double smokeTestCoins => state.data.coins;
-
     private static readonly string[] NEW_ACHIEVEMENTS =
     {
-        "JEWEL", "RECYCLE", "BOTTLES", "TOP_TIER", "KITE", "PHOTO", "MONTH", "BOOK", "CASTLE_GRAND", "COCONUT", "GULL", "SHARK", "BOUNTY",
+        "JEWEL", "RECYCLE", "BOTTLES", "TOP_TIER", "KITE", "PHOTO", "MONTH", "BOOK", "CASTLE_GRAND",
         "DOG_LOST", "CART", "DOLPHINS", "LAGOON", "EMBER", "FISH_FIRST", "FISH_25", "GOLDFISH", "AQUARIUM_ALL", "GILDED", "AQUARIUM_DECOR",
     };
 
     /// <summary>
-    /// For the -autoshot-ach test. "status" says which of the newer achievements are earned and the bounty count; "pages" writes in
+    /// For the -autoshot-ach test. "status" says which of the newer achievements are earned; "pages" writes in
     /// the journal pages that earn them; "counts" brings every counter to its mark (in the test's own save) and checks them.
     /// </summary>
     internal string smokeTestAchievements(string step)
@@ -1368,7 +1435,7 @@ public partial class Game
         var d = state.data;
         if (step == "pages")
         {
-            foreach (var p in new[] { "find_jewel", "kite_up", "photo_first", "castle_grand", "coconut", "bird_shot", "shark_shot", "dog_lost", "cart_drive", "dolphins", "lagoon_first", "ember_first", "fish_first" })
+            foreach (var p in new[] { "find_jewel", "kite_up", "photo_first", "castle_grand", "dog_lost", "cart_drive", "dolphins", "lagoon_first", "ember_first", "fish_first" })
                 discover(p);
         }
         else if (step == "counts")
@@ -1377,7 +1444,6 @@ public partial class Game
             d.ecology = 50;
             d.bottlesRecycled = BeachBottles.TOTAL;
             foreach (var k in new[] { "detector", "digging", "cleaning", "gear" }) d.tiers[k] = 3;
-            d.bounties = Math.Max(d.bounties, 50);
             d.fishCaught = 25;
             d.ownsAquarium = true;
             d.ownsVolleyball = true;
@@ -1391,7 +1457,7 @@ public partial class Game
             checkAchievements();
         }
         var have = NEW_ACHIEVEMENTS.Where(achievements.has).ToList();
-        return $"bounties {d.bounties}; {have.Count}/{NEW_ACHIEVEMENTS.Length} earned: {string.Join(" ", have)}; missing: {string.Join(" ", NEW_ACHIEVEMENTS.Except(have))}";
+        return $"{have.Count}/{NEW_ACHIEVEMENTS.Length} earned: {string.Join(" ", have)}; missing: {string.Join(" ", NEW_ACHIEVEMENTS.Except(have))}";
     }
 
     /// <summary>
@@ -1974,11 +2040,10 @@ public partial class Game
         }
         else if (what == "tools")
         {
-            // several tools behind the d-pad's left slot, the bow in hand
+            // several tools behind the d-pad's left slot, the bucket in hand
             state.data.flags = Math.Max(3, state.data.flags);
-            state.data.ownsBow = true;
             state.data.ownsBucket = true;
-            selectSlot(6);
+            selectSlot(8);
         }
         else if (what == "watch")
         {

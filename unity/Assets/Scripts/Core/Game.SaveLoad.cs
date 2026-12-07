@@ -96,7 +96,6 @@ public partial class Game
         if (d.bottlesRecycled >= BeachBottles.TOTAL) a.unlock("BOTTLES");
         if (new[] { "detector", "digging", "cleaning", "gear" }.All(k => state.tier(k) >= 3)) a.unlock("TOP_TIER");
         if (d.hoardTaken && LUXURY.All(l => d.luxury != null && d.luxury.Contains(l.id))) a.unlock("GILDED");
-        if (d.bounties >= 50) a.unlock("BOUNTY");
         if (d.fishCaught >= 25) a.unlock("FISH_25");
         if (state.allRodFish) a.unlock("FISH_ALL");
         if (d.fishBig > 0) a.unlock("FISH_BIG");
@@ -263,7 +262,8 @@ public partial class Game
         player.yaw = s.player.yaw;
         player.pitch = s.player.pitch;
         started = true;
-        selectSlot(s.tool);
+        // a save from when the bow and the pistol were tools wakes up with the detector
+        selectSlot(s.tool == 4 || s.tool == 6 ? 1 : s.tool);
         audio.setTrack(s.radioTrack ?? 0);
         if (s.radio)
         {
@@ -271,5 +271,19 @@ public partial class Game
             camp.setRadio(true);
         }
         ui.toast(sameMap ? Loc.T("toast.loaded") : Loc.T("toast.loaded_fresh"));
+        refundPistol();
+    }
+
+    /// <summary>A save that bought the toy pistol before it left the game gets what it cost back, once.</summary>
+    private void refundPistol()
+    {
+        // the pages about shooting things are gone from the book; an old save that had them forgets them (so none waits unread)
+        var gone = new[] { "crab_shot", "bird_shot", "shark_shot", "fish_caught", "coconut", "gun_first", "castle_shot", "sea_creature", "harpoon_first" };
+        state.data.pages?.RemoveAll(p => Array.IndexOf(gone, p) >= 0);
+        state.data.unreadPages?.RemoveAll(p => Array.IndexOf(gone, p) >= 0);
+        if (!state.data.ownsGun) return;
+        state.data.ownsGun = false;
+        state.addCoins(GUN_COST);
+        ui.toast(Loc.F("toast.pistol_refund", JS.Str(GUN_COST)));
     }
 }

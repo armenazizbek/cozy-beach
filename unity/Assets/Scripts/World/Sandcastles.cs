@@ -34,9 +34,6 @@ public class Piece
     public THREE.Mesh crown, window;
     /// <summary>a classic castle's parts, by stage</summary>
     public List<THREE.Group>[] stages;
-    /// <summary>the invisible mark shots aim at, and its target</summary>
-    public THREE.Object3D mark;
-    public Target target;
     /// <summary>the pivot's height in the castle's frame, how high its top stands above the pivot, and how wide it is</summary>
     public double y, top, radius;
 
@@ -54,7 +51,7 @@ public class Castle
     /// <summary>the whole site; `group` is the castle in it (it slumps as it wears), `moatGroup` the moat (it does not)</summary>
     public THREE.Group root, group, moatGroup;
     public double x, z, baseY;
-    /// <summary>1 fresh, 0 gone: rain, the sea and shots wear it down</summary>
+    /// <summary>1 fresh, 0 gone: rain and the sea wear it down</summary>
     public double hp = 1;
     public double seed, wet;
     public List<Piece> pieces = new List<Piece>();
@@ -202,20 +199,6 @@ public class Sandcastles
     }
 
     public int count => castles.Count(c => !c.smashed);
-
-    /// <summary>What bullets and arrows can hit: every piece standing on the sand.</summary>
-    public List<Target> targets()
-    {
-        var list = new List<Target>();
-        foreach (var c in castles)
-        {
-            if (c.smashed) continue;
-            foreach (var p in c.pieces) if (p.target != null) list.Add(p.target);
-        }
-        return list;
-    }
-
-    public Castle castleOf(THREE.Object3D obj) => castles.FirstOrDefault(c => !c.smashed && c.pieces.Any(p => p.mark == obj));
 
     /// <summary>The world position of a point in a castle's frame.</summary>
     public THREE.Vector3 world(Castle c, double lx, double ly, double lz) => new THREE.Vector3(c.x + lx, c.baseY + ly, c.z + lz);
@@ -697,15 +680,6 @@ public class Sandcastles
         }
         pv.position.set(p.x, p.y, p.z);
         pv.rotation.y = p.rot;
-        if (p.ground)
-        {
-            p.mark = new THREE.Object3D();
-            p.mark.position.set(0, Math.Max(0.2, p.top * 0.5), 0);
-            p.mark.userData["hitRadius"] = p.kind == "classic" ? 1.0 : p.radius + 0.15;
-            pv.add(p.mark);
-            var mark = p.mark;
-            p.target = new Target(TargetKind.Castle, mark, mark.userData.Num("hitRadius", 0.4), v => mark.getWorldPosition(v));
-        }
         c.group.add(pv);
         c.pieces.Add(p);
         if (animate && p.kind != "classic")
@@ -1194,56 +1168,6 @@ public class Sandcastles
         c.dirty = 2;
     }
 
-    /// <summary>
-    /// A shot lands: the piece it is nearest is knocked off (the top of its stack first), and the castle wears down. Returns
-    /// true if the whole castle came down.
-    /// </summary>
-    public bool hit(Castle c, THREE.Vector3 at, double power)
-    {
-        if (c.smashed) return false;
-        c.hp -= power;
-        var from = at ?? world(c, 0, 0.5, 0);
-        int knocks = power >= 0.18 ? 2 : 1;
-        for (int n = 0; n < knocks; n++)
-        {
-            Piece best = null;
-            double bd = double.PositiveInfinity;
-            foreach (var p in c.pieces)
-            {
-                double d = world(c, p.x, p.y + p.top / 2, p.z).distanceTo(from);
-                if (d < bd)
-                {
-                    bd = d;
-                    best = p;
-                }
-            }
-            if (best == null) break;
-            if (best.kind == "classic" && knockClassicParts(c, best, from, power)) continue;
-            knock(c, best.kind == "wall" ? best : topOf(c, best));
-        }
-        return c.hp <= 0 || c.pieces.Count == 0;
-    }
-
-    /// <summary>A shot at a classic castle knocks its nearest towers and walls off, as before; false once only the mound is left.</summary>
-    private bool knockClassicParts(Castle c, Piece k, THREE.Vector3 from, double power)
-    {
-        var live = k.stages[1].Concat(k.stages[2]).Where(p => p.visible && !c.falling.Any(f => f.pivot == p)).ToList();
-        if (live.Count == 0) return false;
-        var tmp = new THREE.Vector3();
-        live = live.OrderBy(p => p.getWorldPosition(tmp).distanceTo(from)).ToList();
-        foreach (var p in live.Take(power >= 0.18 ? 3 : 2))
-        {
-            c.falling.Add(new Castle.Falling
-            {
-                pivot = p,
-                v = new THREE.Vector3((JS.Random() - 0.5) * 2.2, 1.6 + JS.Random() * 1.4, (JS.Random() - 0.5) * 2.2),
-                spin = new THREE.Vector3((JS.Random() - 0.5) * 6, (JS.Random() - 0.5) * 6, (JS.Random() - 0.5) * 6),
-            });
-        }
-        c.dirty = 2;
-        return true;
-    }
-
     // ------------------------------------------------------------------ the weather and the sea
 
     /// <summary>
@@ -1359,7 +1283,7 @@ public class Sandcastles
             }
             if (!f.smash)
             {
-                // a piece that was already tumbling from a shot when the cart came
+                // a piece that was already tumbling when the cart came
                 f.v.y -= 9 * dt;
                 p.position.addScaledVector(f.v, dt);
                 if (f.t > 0.8) { p.visible = false; c.falling.RemoveAt(i); }

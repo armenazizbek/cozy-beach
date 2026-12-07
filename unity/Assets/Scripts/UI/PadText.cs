@@ -26,7 +26,6 @@ public static class PadText
         (new Regex(@"Press 7 to take them out"), "Press d-pad left to take them out", false),
         (new Regex(@"[Ss]croll to pick it up"), "Use LB / RB to pick it up", false),
         (new Regex(@"[Pp]ick it with the scroll wheel"), "Pick it with LB / RB", true),
-        (new Regex(@"Click to fire the harpoon · F picks up a find · Q swims back up · WASD swim · Space up · C down"), "RT fires the harpoon · A picks up a find · X swims back up · left stick swims · RB up · LB down", false),
         (new Regex(@"Climb the stairs and the ladder, then press F at the top to go back out"), "Climb the stairs and the ladder, then press A at the top to go back out", false),
         (new Regex(@"Press F"), "Press A", true),
         (new Regex(@"any key"), "any button", true),

@@ -371,9 +371,7 @@ public class UIManager
             [1] = new[] { DETECTOR_ICON, Loc.T("tool.detector", "Detector") },
             [2] = this.digTool(),
             [3] = new[] { CAMERA_ICON, Loc.T("tool.camera", "Camera") },
-            [4] = new[] { "🔫", Loc.T("tool.gun", "Gun") },
             [5] = new[] { BINOC_ICON, Loc.T("tool.binoculars", "Binoculars") },
-            [6] = new[] { "🏹", Loc.T("tool.bow", "Bow") },
             [7] = new[] { "🚩", Loc.T("tool.flags", "Flags") },
             [8] = new[] { bucketIcon ?? "🪣", bucketName ?? Loc.T("tool.bucket", "Bucket") },
         };
@@ -391,15 +389,13 @@ public class UIManager
         Page.Body.Toggle("scope-on", showScope);
     }
 
-    /// <summary>Tools that share the d-pad's left slot: the camera, flags (while any are left), the bucket, the bow and the gun.</summary>
+    /// <summary>Tools that share the d-pad's left slot: the camera, flags (while any are left) and the bucket.</summary>
     public List<int> padOtherTools()
     {
         var d = this.state.data;
         var list = new List<int> { 3 };
         if (d.flags > 0) list.Add(7);
         if (d.ownsBucket) list.Add(8);
-        if (d.ownsBow) list.Add(6);
-        if (d.ownsGun) list.Add(4);
         list.RemoveAll(t => !this.toolAllowed(t));
         return list;
     }
@@ -419,8 +415,6 @@ public class UIManager
             [2] = this.digTool(),
             [5] = new[] { BINOC_ICON, Loc.T("tool.binoculars", "Binoculars") },
             [3] = new[] { CAMERA_ICON, Loc.T("tool.camera", "Camera") },
-            [6] = new[] { "🏹", Loc.T("tool.bow", "Bow") },
-            [4] = new[] { "🔫", Loc.T("tool.gun", "Gun") },
             [7] = new[] { "🚩", Loc.T("tool.flags", "Flags") },
             [8] = new[] { bucketIcon ?? "🪣", bucketName ?? Loc.T("tool.bucket", "Bucket") },
         };

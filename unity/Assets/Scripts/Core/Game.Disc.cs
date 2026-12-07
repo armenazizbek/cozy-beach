@@ -44,7 +44,7 @@ public partial class Game
     /// </summary>
     private void takeDisc()
     {
-        if (seated || fireside || driving || alt || vehicle != null || hammock != null || surfing || volleying || dartsOn || gameState != "EXPLORE" || transitioning) return;
+        if (seated || fireside || driving || alt || vehicle != null || hammock != null || surfing || volleying || dartsOn || archeryOn || gameState != "EXPLORE" || transitioning) return;
         if (discAt != "bench" && discAt != "world") return;
         bool fromBench = discAt == "bench";
         // the dog will not play in the rain: it is keeping dry in the old house
@@ -175,7 +175,7 @@ public partial class Game
     /// </summary>
     private void updateDisc(double dt)
     {
-        if (discHeld && (gameState != "EXPLORE" || driving || vehicle != null || alt || seated || hammock != null || fireside || surfing || volleying || dartsOn || opening != null))
+        if (discHeld && (gameState != "EXPLORE" || driving || vehicle != null || alt || seated || hammock != null || fireside || surfing || volleying || dartsOn || archeryOn || opening != null))
             leaveDisc(false);
         if (discHeld && dogRain && !transitioning)
         {

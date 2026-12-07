@@ -84,7 +84,7 @@ public partial class Game
             ui.setPrompt(null);
             return;
         }
-        if (dartsOn)
+        if (dartsOn || archeryOn)
         {
             ui.setPrompt(null);
             return;
@@ -353,6 +353,11 @@ public partial class Game
             best = 0.4;
             interaction = offer(Loc.T("prompt.volley"), (g, _) => g.startVolley());
         }
+        if (!stoneHeld && !discHeld && Archery.atLine(player.x, player.z) && 0.4 < best)
+        {
+            best = 0.4;
+            interaction = offer(Loc.T("prompt.archery"), (g, _) => g.startArchery());
+        }
         if (JS.Hypot(player.x - Pier.SEAT.x, player.z - Pier.SEAT.z) < 2.1 && 0.35 < best)
         {
             best = 0.35;
@@ -408,7 +413,7 @@ public partial class Game
 
     private void updateHover(double dt)
     {
-        bool off = !started || driving || volleying || dartsOn || fireside || gameState == "INSPECT" || islands[2].lighthouse?.introActive == true || (campModal.isOpen && isOverPanel()) || underground;
+        bool off = !started || driving || volleying || dartsOn || archeryOn || fireside || gameState == "INSPECT" || islands[2].lighthouse?.introActive == true || (campModal.isOpen && isOverPanel()) || underground;
         // what the pointer is over (finds, camp props) is looked up sixty times a second at most: above that the eye cannot
         // tell, and at high frame rates those raycasts were a good part of the frame. The spot on the sand the tool works
         // on is found every frame, though: looked up 60 times a second at 360 fps, the rings on the sand jumped every few

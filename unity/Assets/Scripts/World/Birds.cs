@@ -24,7 +24,6 @@ public class Birds
         /// <summary>the wings' angle, and whether it stands (legs and folded wings) or flies (open wings)</summary>
         public double wing;
         public bool grounded;
-        public Target target;
         /// <summary>'fly' | 'ground' | 'flee' | 'away' | 'perch' (on top of a sandcastle's pennant)</summary>
         public string mode;
         // circling flight
@@ -212,8 +211,6 @@ public class Birds
         g.phase = JS.Random() * 6;
         g.alert = rand(10, 15);
         hit.userData["gull"] = g;
-        // the hit sphere sits at the gull's middle: the target is where the gull is
-        g.target = new Target(TargetKind.Gull, g, 1.0, v => v.set(g.x, g.y, g.z));
         return g;
     }
 
@@ -263,35 +260,11 @@ public class Birds
         return new THREE.Vector3(held.x, held.y, held.z);
     }
 
-    /// <summary>Every gull that is currently around, to aim at.</summary>
-    public List<Target> targets() => gulls.Where(g => g.mode != "away" && g.shown).Select(g => g.target).ToList();
-
-    /// <summary>Whether the gull a target stands for is on the sand (and not in the air).</summary>
-    public bool standing(object gull) => (gull as Gull)?.mode is "ground" or "perch";
-
     /// <summary>
     /// The top of the tallest sandcastle pennant near the player, set by the game (null when there is none): a gull that comes
     /// back to the beach may land on it instead of on the sand, and stays while it is there and nobody comes too close.
     /// </summary>
     public THREE.Vector3 perch;
-
-    /// <summary>whether the gull that was last shot was in the air, which is the harder shot</summary>
-    public bool lastShotAirborne = false;
-
-    /// <summary>A gull is startled right out of sight for a good while. Returns where it was.</summary>
-    public THREE.Vector3 shoot(object gull)
-    {
-        var g = gull as Gull;
-        if (g == null || g.mode == "away") return null;
-        var at = new THREE.Vector3(g.x, g.y, g.z);
-        lastShotAirborne = g.mode == "fly" || g.mode == "flee";
-        g.mode = "away";
-        g.timer = rand(40, 70);
-        g.shown = false;
-        g.rx = 0;
-        Pose(g);
-        return at;
-    }
 
     /// <summary>Wing angle in radians; positive lifts the tips.</summary>
     private void setWings(Gull g, double a)

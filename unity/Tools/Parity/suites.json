@@ -60,7 +60,7 @@
       "skim": ["-autoshot-skim"],
       "kite": ["-autoshot-kite"],
       "surf": ["-autoshot-surf"],
-      "ach": ["-autoshot-ach"]
+      "ach": ["-autoshot-ach"], "archery": ["-autoshot-archery"]
     }
   }
 }

@@ -85,7 +85,7 @@ public class ViewModel
     public readonly THREE.Group proxy = new THREE.Group();
 
     private readonly THREE.Group root = new THREE.Group();
-    private readonly THREE.Group detector = new THREE.Group(), trowel = new THREE.Group(), gun = new THREE.Group(), binoc = new THREE.Group(), bow = new THREE.Group(), photoCam = new THREE.Group();
+    private readonly THREE.Group detector = new THREE.Group(), trowel = new THREE.Group(), binoc = new THREE.Group(), bow = new THREE.Group(), photoCam = new THREE.Group();
     private readonly List<THREE.Mesh> bowString = new List<THREE.Mesh>();
     private THREE.Group bowArrow = new THREE.Group();
     private THREE.Mesh bowHand = new THREE.Mesh();
@@ -93,11 +93,8 @@ public class ViewModel
     private THREE.Vector3 bowWrist = new THREE.Vector3();
     private THREE.Mesh bowForearm = new THREE.Mesh(), bowSleeve = new THREE.Mesh();
     private bool raised = false;
-    private THREE.Mesh flash = new THREE.Mesh();
-    /// <summary>sits at the very tip of the barrel; bullets start here</summary>
-    public readonly THREE.Object3D muzzle = new THREE.Object3D();
-    private double flashT = 0, kickT = 0;
-    private readonly THREE.Group proxyGun = new THREE.Group(), proxyDetector = new THREE.Group(), proxyTrowel = new THREE.Group(), proxyHead = new THREE.Group();
+    private double kickT = 0;
+    private readonly THREE.Group proxyDetector = new THREE.Group(), proxyTrowel = new THREE.Group(), proxyHead = new THREE.Group();
     /// <summary>the shadow body's legs, each hung from its hip so a stride swings the foot and not the whole leg</summary>
     private readonly List<THREE.Group> legs = new List<THREE.Group>();
     private double bob = 0, moving = 0, swing = 0;
@@ -111,7 +108,6 @@ public class ViewModel
     private readonly THREE.Group trowelHand = new THREE.Group();
     private bool trowelGilded = false;
     private int digTier = 0;
-    private readonly THREE.Group harpoon = new THREE.Group();
     /// <summary>swimming: the hands drift and sway slowly instead of bobbing with footsteps</summary>
     private bool swim = false;
 
@@ -180,13 +176,11 @@ public class ViewModel
     {
         buildDetector();
         buildTrowel();
-        buildGun();
         buildBinoculars();
         buildCamera();
         buildBow();
         buildFlag();
         buildBucket();
-        buildHarpoon();
         buildRod();
         buildNet();
         buildStone();
@@ -194,7 +188,7 @@ public class ViewModel
         buildPetArm();
         buildDartHand();
         buildDiscHand();
-        root.add(detector, trowel, gun, binoc, photoCam, bow, flag, bucket, harpoon, rod, net, stone, paddleArms, dartTool, discTool);
+        root.add(detector, trowel, binoc, photoCam, bow, flag, bucket, rod, net, stone, paddleArms, dartTool, discTool);
         group.add(root, petArm);
         group.traverse(o => { if (o is THREE.Mesh m) m.frustumCulled = false; });
         buildProxy();
@@ -241,99 +235,6 @@ public class ViewModel
         double at(double u) => WRIST_R + (ELBOW_R - WRIST_R) * u;
         parent.add(limb(wrist, elbow, WRIST_R * k, style.fore, ELBOW_R * k));
         parent.add(limb(wrist.clone().lerp(elbow, style.from), wrist.clone().lerp(elbow, style.to), (at(style.from) + 0.007) * k, style.band, (at(style.to) + 0.007) * k));
-    }
-
-    /// <summary>A diver's spear gun: a slim dark barrel, a moulded grip and trigger, two rubber bands stretched back to a steel spear, and a line reel.</summary>
-    private void buildHarpoon()
-    {
-        var g = harpoon;
-        const double X = 0.26;
-        var steel = new THREE.MeshStandardMaterial { color = 0xcfd6dc, metalness = 0.7, roughness = 0.32 };
-        var black = new THREE.MeshStandardMaterial { color = 0x23272b, roughness = 0.55, metalness = 0.2 };
-        var barrelMat = new THREE.MeshStandardMaterial { color = 0x2d3a48, roughness = 0.4, metalness = 0.4 };
-        var yellow = new THREE.MeshStandardMaterial { color = 0xf2c14e, roughness = 0.5 };
-        var rubber = new THREE.MeshStandardMaterial { color = 0xb5482f, roughness = 0.65 };
-        THREE.Mesh along(double r, double r2, double z0, double z1, double y, THREE.Material mat, int seg = 16)
-        {
-            var m = new THREE.Mesh(new THREE.CylinderGeometry(r, r2, Math.Abs(z1 - z0), seg), mat);
-            m.rotation.x = -Math.PI / 2; // the +y end of the cylinder points forward
-            m.position.set(X, y, (z0 + z1) / 2);
-            return m;
-        }
-        // the barrel and the blunt muzzle block the bands loop through
-        g.add(along(0.026, 0.026, -0.8, -1.32, -0.275, barrelMat));
-        g.add(along(0.04, 0.036, -1.32, -1.37, -0.268, black));
-        g.add(along(0.042, 0.042, -1.335, -1.35, -0.268, yellow));
-        // the receiver: a rounded block the barrel and the grip grow out of
-        g.add(sideCut(o =>
-        {
-            o.moveTo(0.53, -0.25);
-            o.lineTo(0.82, -0.25);
-            o.quadraticCurveTo(0.845, -0.25, 0.845, -0.275);
-            o.quadraticCurveTo(0.845, -0.3, 0.82, -0.3);
-            o.lineTo(0.535, -0.3);
-            o.quadraticCurveTo(0.51, -0.3, 0.51, -0.275);
-            o.quadraticCurveTo(0.51, -0.25, 0.53, -0.25);
-        }, X, 0.06, black));
-        // The grip, raked back like a pistol's. It is slim and rounded so that it fits inside the closed hand: the fingers close
-        // on a rod GRIP_R thick, so no part of the grip may lie further than that from the line the hand closes on (a wider
-        // slab, as it used to be, has the fingers passing through it and their tips showing on the far side).
-        const double GRIP_R = 0.028, RAKE = 0.3, GRIP_Y = -0.37, GRIP_Z = -0.6026;
-        // how far forward the middle of the grip is at a given height, following the rake
-        double mid(double y) => -GRIP_Z + (y - GRIP_Y) * Math.Tan(RAKE);
-        g.add(sideCut(o =>
-        {
-            const double half = 0.015; // the soft edge adds 0.01 all round
-            o.moveTo(mid(-0.29) + half, -0.29);
-            o.lineTo(mid(-0.455) + half, -0.455);
-            o.quadraticCurveTo(mid(-0.468) + half * 0.75, -0.468, mid(-0.468), -0.468);
-            o.quadraticCurveTo(mid(-0.468) - half * 1.25, -0.468, mid(-0.455) - half, -0.455);
-            o.lineTo(mid(-0.29) - half, -0.29);
-        }, X, 0.04, black, 0.01));
-        // the trigger and its guard, just in front of the grip where the first finger reaches them
-        var guard = new THREE.Mesh(new THREE.TorusGeometry(0.052, 0.007, 8, 18, Math.PI * 1.05), black);
-        guard.rotation.set(0, Math.PI / 2, Math.PI);
-        guard.position.set(X, -0.3, -0.705);
-        var trigger = new THREE.Mesh(new THREE.BoxGeometry(0.012, 0.045, 0.012), yellow);
-        trigger.position.set(X, -0.325, -0.695);
-        trigger.rotation.x = -0.25;
-        g.add(guard, trigger);
-        // the spear lies along the top, with a barbed point and a flopper
-        g.add(along(0.0065, 0.0065, -0.5, -1.56, -0.232, steel, 8));
-        var point = along(0.0135, 0.0065, -1.61, -1.56, -0.232, steel, 10);
-        point.rotation.x = Math.PI / 2;
-        g.add(point);
-        var tip = new THREE.Mesh(new THREE.ConeGeometry(0.0135, 0.075, 10), steel);
-        tip.rotation.x = -Math.PI / 2;
-        tip.position.set(X, -0.232, -1.645);
-        g.add(tip);
-        foreach (var side in new[] { -1, 1 })
-        {
-            var barb = new THREE.Mesh(new THREE.BoxGeometry(0.004, 0.006, 0.08), steel);
-            barb.position.set(X + side * 0.013, -0.232, -1.6);
-            barb.rotation.y = -side * 0.3;
-            g.add(barb);
-            // a rubber band stretched from the muzzle back to a notch in the spear
-            var band = new THREE.Mesh(
-                new THREE.TubeGeometry(new THREE.CatmullRomCurve3(new[] { v(X + side * 0.036, -0.262, -1.35), v(X + side * 0.024, -0.25, -1.1), v(X + side * 0.008, -0.235, -0.86) }), 16, 0.0065, 8),
-                rubber);
-            g.add(band);
-        }
-        // the line reel under the barrel
-        var reel = new THREE.Mesh(new THREE.CylinderGeometry(0.038, 0.038, 0.03, 18), yellow);
-        reel.rotation.z = Math.PI / 2;
-        reel.position.set(X, -0.33, -1.0);
-        var reelHub = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.014, 0.04, 10), black);
-        reelHub.rotation.z = Math.PI / 2;
-        reelHub.position.copy(reel.position);
-        var reelArm = limb(v(X, -0.3, -1.0), v(X, -0.33, -1.0), 0.008, black);
-        g.add(reel, reelHub, reelArm);
-        // the hand closes high on the grip, right under the receiver
-        armOn(g, v(X, GRIP_Y, GRIP_Z), v(0, Math.Cos(RAKE), -Math.Sin(RAKE)), v(0.56, -0.95, 0.35), 1, GRIP_R, 1, DIVER);
-        // turned in toward the aim, so the barrel and spear run across the view
-        g.position.set(0.13, 0.04, 0);
-        g.rotation.y = 0.17;
-        g.visible = false;
     }
 
     /// <summary>A red pail with a yellow spade sticking out of it.</summary>
@@ -1196,7 +1097,7 @@ public class ViewModel
         }
         g.add(hoop);
         armOn(g, grip, dir, v(0.5, -0.8, 0.32), 1, 0.016, 1, DIVER, HANDSHAKE);
-        // turned in toward the middle of the view, like the harpoon
+        // turned in toward the middle of the view
         g.position.set(0.1, -0.1, 0);
         g.rotation.y = 0.06;
         g.visible = false;
@@ -1391,88 +1292,6 @@ public class ViewModel
         group.visible = tool != 0 && !r;
     }
 
-    /// <summary>A chunky plastic toy pistol: a rounded red body, a blue grip, a yellow barrel tip so nobody mistakes it, and a little hammer.</summary>
-    private void buildGun()
-    {
-        var g = gun;
-        const double X = 0.26;
-        var red = new THREE.MeshStandardMaterial { color = 0xdf4a35, roughness = 0.38 };
-        var blue = new THREE.MeshStandardMaterial { color = 0x2f79c9, roughness = 0.45 };
-        var yellow = new THREE.MeshStandardMaterial { color = 0xf7c948, roughness = 0.42 };
-        var dark = new THREE.MeshStandardMaterial { color = 0x2b2f35, roughness = 0.5 };
-        var body = sideCut(o =>
-        {
-            o.moveTo(0.44, -0.232);
-            o.lineTo(0.85, -0.232);
-            o.quadraticCurveTo(0.885, -0.232, 0.885, -0.262);
-            o.lineTo(0.885, -0.282);
-            o.quadraticCurveTo(0.885, -0.31, 0.855, -0.31);
-            o.lineTo(0.47, -0.31);
-            o.quadraticCurveTo(0.41, -0.31, 0.41, -0.268);
-            o.quadraticCurveTo(0.41, -0.232, 0.44, -0.232);
-        }, X, 0.082, red, 0.018);
-        // the grip rakes back toward the shooter's hand
-        var handle = sideCut(o =>
-        {
-            o.moveTo(0.585, -0.3);
-            o.lineTo(0.525, -0.465);
-            o.quadraticCurveTo(0.512, -0.495, 0.485, -0.495);
-            o.lineTo(0.44, -0.495);
-            o.quadraticCurveTo(0.41, -0.495, 0.42, -0.465);
-            o.lineTo(0.465, -0.3);
-            o.closePath();
-        }, X, 0.066, blue, 0.016);
-        var barrel = new THREE.Mesh(new THREE.CylinderGeometry(0.031, 0.031, 0.075, 18), red);
-        barrel.rotation.x = Math.PI / 2;
-        barrel.position.set(X, -0.27, -0.91);
-        var tip = new THREE.Mesh(new THREE.CylinderGeometry(0.037, 0.037, 0.03, 18), yellow);
-        tip.rotation.x = Math.PI / 2;
-        tip.position.set(X, -0.27, -0.95);
-        var bore = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, 0.005, 14), dark);
-        bore.rotation.x = Math.PI / 2;
-        bore.position.set(X, -0.27, -0.967);
-        var stripe = sideCut(o =>
-        {
-            o.moveTo(0.46, -0.262);
-            o.lineTo(0.84, -0.262);
-            o.lineTo(0.84, -0.274);
-            o.lineTo(0.46, -0.274);
-            o.closePath();
-        }, X, 0.086, yellow, 0.001);
-        var guard = new THREE.Mesh(new THREE.TorusGeometry(0.052, 0.009, 8, 18, Math.PI * 1.05), red);
-        guard.rotation.set(0, Math.PI / 2, Math.PI);
-        guard.position.set(X, -0.305, -0.645);
-        var trigger = new THREE.Mesh(new THREE.BoxGeometry(0.014, 0.05, 0.016), yellow);
-        trigger.position.set(X, -0.332, -0.635);
-        trigger.rotation.x = -0.25;
-        var hammer = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.042, 0.03), dark);
-        hammer.position.set(X, -0.225, -0.43);
-        hammer.rotation.x = 0.4;
-        var sight = new THREE.Mesh(new THREE.BoxGeometry(0.012, 0.022, 0.03), yellow);
-        sight.position.set(X, -0.222, -0.84);
-        g.add(body, handle, barrel, tip, bore, stripe, guard, trigger, hammer, sight);
-        armOn(g, v(X, -0.39, -0.48), v(0, Math.Cos(0.3), -Math.Sin(0.3)), v(0.62, -1.05, 0.3), 1, 0.03, 0.72);
-        flash = new THREE.Mesh(new THREE.ConeGeometry(0.06, 0.2, 8),
-            new THREE.MeshBasicMaterial { color = 0xffd27a, transparent = true, opacity = 0.9, blending = THREE.Blending.AdditiveBlending, depthWrite = false });
-        flash.rotation.x = -Math.PI / 2;
-        flash.position.set(0.26, -0.27, -1.0);
-        flash.visible = false;
-        g.add(flash);
-        muzzle.position.set(0.26, -0.27, -0.96);
-        g.add(muzzle);
-        g.scale.setScalar(0.72);
-        // held out to the right and turned in toward the aim, so its side shows rather than just its back
-        g.position.set(0.16, -0.03, -0.12);
-        g.rotation.y = 0.28;
-    }
-
-    /// <summary>Recoil and muzzle flash.</summary>
-    public void fire()
-    {
-        kickT = 1;
-        flashT = 0.06;
-    }
-
     /// <summary>
     /// The body nobody sees, which is there only to cast the player's shadow: a torso with shoulders, a head on a neck, arms
     /// bent at the elbow down to the hands on the tool, and legs that swing from the hip. Every joint is rounded, so the shadow
@@ -1539,10 +1358,7 @@ public class ViewModel
         scoop.rotation.x = -0.5;
         scoop.castShadow = true;
         proxyTrowel.add(stick2, scoop);
-        var pistol = limb(hand, v(0.1, 1.1, -0.85), 0.04, mat);
-        pistol.castShadow = true;
-        proxyGun.add(pistol);
-        proxy.add(proxyDetector, proxyTrowel, proxyGun);
+        proxy.add(proxyDetector, proxyTrowel);
     }
 
     private THREE.Mesh bucketSand, bucketSea;
@@ -1570,13 +1386,11 @@ public class ViewModel
         tool = n;
         detector.visible = proxyDetector.visible = n == 1;
         trowel.visible = proxyTrowel.visible = n == 2;
-        gun.visible = proxyGun.visible = n == 4;
         binoc.visible = n == 5;
         photoCam.visible = n == 3;
         bow.visible = n == 6;
         flag.visible = n == 7;
         bucket.visible = n == 8;
-        harpoon.visible = n == 9;
         rod.visible = n == 10;
         net.visible = n == 11;
         stone.visible = n == 12;
@@ -1621,8 +1435,6 @@ public class ViewModel
             bucket.rotation.set(-0.25 * tip, 0, -0.6 * tip + shake);
             bucket.position.set(-0.08 + 0.05 * tip, -0.06 - 0.07 * tip - Math.Abs(shake) * 0.4, 0);
         }
-        flashT = Math.Max(0, flashT - dt);
-        flash.visible = flashT > 0;
         double s = Math.Sin(swing * Math.PI);
         // underwater the hands always drift a little, and sway wider and slower when kicking
         double sw = swim ? 0.5 + moving : moving;
@@ -1631,8 +1443,7 @@ public class ViewModel
         bool dig = tool == 2;
         root.position.set(Math.Cos(bob * 0.5) * 0.012 * sw * amp, 0.2 + Math.Sin(bob) * 0.014 * sw * amp - s * (dig ? 0.03 : 0.06), 0.1 + s * (dig ? -0.08 : 0.1));
         // the net sweeps forward and down through the water
-        root.rotation.x = dig ? -s * 0.12 : tool == 11 ? -s * 0.45 : tool == 4 || tool == 9 ? kickT * 0.22 : Math.Sin(bob * 0.5) * 0.01 * sw * amp;
-        if (tool == 4 || tool == 9) root.position.z += kickT * 0.08;
+        root.rotation.x = dig ? -s * 0.12 : tool == 11 ? -s * 0.45 : Math.Sin(bob * 0.5) * 0.01 * sw * amp;
         root.rotation.z = Math.Cos(bob * 0.5) * 0.01 * sw * amp;
 
         if (tool == 13 || tool == 14)

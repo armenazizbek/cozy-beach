@@ -13,7 +13,6 @@ public class Crab
     /// <summary>where it is, which way it faces, how its body rocks, its size, and whether it is drawn (unity/UI_PLAN.md B1)</summary>
     public double x, y, z, ry, rock, size;
     public bool shown = true;
-    public Target target;
     public double vx, vz, timer, phase;
     public bool alive;
     public double respawn;
@@ -217,25 +216,8 @@ public class Ecology
         var crab = new Crab { mesh = g, vx = 0, vz = 0, timer = 0, phase = JS.Random() * 6, alive = true, respawn = 0, hit = hit, body = body,
             x = g.position.x, y = g.position.y, z = g.position.z, size = size };
         hit.userData["crab"] = crab;
-        // the hit sphere sits 0.12 up the crab's middle, scaled with it
-        crab.target = new Target(TargetKind.Crab, crab, 0.42, v => v.set(crab.x, crab.y + 0.12 * crab.size, crab.z));
         crabs.Add(crab);
         if (root != null) PlaceCrab(crab);
-    }
-
-    /// <summary>Invisible hit spheres of the crabs that are still alive.</summary>
-    public List<Target> crabTargets() => crabs.Where(c => c.alive && c.shown).Select(c => c.target).ToList();
-
-    /// <summary>Removes a crab for a while; returns where it was.</summary>
-    public THREE.Vector3 shoot(object who)
-    {
-        var crab = who as Crab;
-        if (crab == null || !crab.alive) return null;
-        crab.alive = false;
-        crab.respawn = 25;
-        crab.shown = false;
-        Pose(crab);
-        return new THREE.Vector3(crab.x, crab.y, crab.z);
     }
 
     /// <summary>

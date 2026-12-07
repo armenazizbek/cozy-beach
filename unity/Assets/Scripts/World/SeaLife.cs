@@ -26,18 +26,7 @@ public class Shark : Wanderer
     public THREE.Vector2 breachFrom;
     /// <summary>how far its nose is tipped up and how far it is rolled, eased so a leap never jumps from one pose to the next</summary>
     public double pitchNow, rollNow;
-    /// <summary>hits it can still take; two are needed to bring a shark down</summary>
-    public int hp;
-    /// <summary>seconds left of darting away after being hit</summary>
-    public double flinch;
     public double baseSpeed;
-}
-
-public class SeaHit
-{
-    public string kind;
-    public bool killed;
-    public THREE.Vector3 at;
 }
 
 /// <summary>Sharks cutting through the water and schools of fish, some of which leap out of the sea.</summary>
@@ -374,7 +363,7 @@ public class SeaLife
         var s = new Shark
         {
             root = root, body = body, rest = rest, caudal = caudal, hit = hit, alive = true, respawn = 0, wake = 0, breach = 0,
-            breachFrom = new THREE.Vector2(), hp = 2, flinch = 0, baseSpeed = 3,
+            breachFrom = new THREE.Vector2(), baseSpeed = 3,
             heading = JS.Random() * 6.28, speed = rand(2.4, 3.6), phase = JS.Random() * 6,
         };
         (s.x, s.z) = openWater(Z_MIN + 10, Z_MAX);
@@ -492,60 +481,6 @@ public class SeaLife
         avoidIslands(w, dt);
         w.x += -Math.Sin(w.heading) * w.speed * dt;
         w.z += -Math.Cos(w.heading) * w.speed * dt;
-    }
-
-    /// <summary>Hit spheres of the sharks and fish that are currently in the water.</summary>
-    public List<Target> targets()
-    {
-        var o = sharks.Where(s => s.alive).Select(s => Target.Of(TargetKind.SeaLife, s.hit)).ToList();
-        foreach (var sc in schools)
-        {
-            if (!sc.root.visible) continue;
-            foreach (var f in sc.fish) if (f.alive) o.Add(Target.Of(TargetKind.SeaLife, f.hit));
-        }
-        return o;
-    }
-
-    /// <summary>
-    /// Registers a hit on a shark or a fish. A fish is caught at once. A shark takes two hits:
-    /// the first makes it bolt, the second sends it diving away for good measure.
-    /// </summary>
-    public SeaHit hit(THREE.Object3D obj)
-    {
-        var s = obj.userData.Get<Shark>("shark");
-        if (s != null)
-        {
-            if (!s.alive) return null;
-            var at = new THREE.Vector3(s.x, s.root.position.y, s.z);
-            s.hp--;
-            if (s.hp > 0)
-            {
-                s.flinch = 3;
-                s.speed = s.baseSpeed * 2.4;
-                splash(at, 26);
-                return new SeaHit { kind = "shark", killed = false, at = at };
-            }
-            s.alive = false;
-            s.breach = 0;
-            s.respawn = rand(30, 50);
-            s.hp = 2;
-            s.flinch = 0;
-            s.speed = s.baseSpeed;
-            s.root.visible = false;
-            splash(at, 50);
-            return new SeaHit { kind = "shark", killed = true, at = at };
-        }
-        var f = obj.userData.Get<School.Fish>("fish");
-        if (f != null && f.alive)
-        {
-            f.alive = false;
-            f.respawn = rand(18, 30);
-            schools.First(sc => sc.fish.Contains(f)).show(f, false);
-            var at = f.hit.getWorldPosition(new THREE.Vector3());
-            splash(at, 12);
-            return new SeaHit { kind = "fish", killed = true, at = at };
-        }
-        return null;
     }
 
     public void splash(THREE.Vector3 at, int count = 22)
@@ -735,11 +670,6 @@ public class SeaLife
                     (s.x, s.z) = openWater(Z_MIN + 10, Z_MAX);
                 }
                 continue;
-            }
-            if (s.flinch > 0)
-            {
-                s.flinch -= dt;
-                if (s.flinch <= 0) s.speed = s.baseSpeed;
             }
             bool leaping = s.breach > 0;
             double height = 0;

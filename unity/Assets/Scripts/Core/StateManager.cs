@@ -61,7 +61,9 @@ public class GameData
     public Dictionary<string, int> tiers = new Dictionary<string, int> { { "detector", 1 }, { "digging", 1 }, { "cleaning", 1 }, { "gear", 1 } };
     public double ecology = 0;
     public List<string> questsDone = new List<string>();
-    public bool ownsGun, ownsCartKey, ownsBoatKey, ownsBow;
+    public bool ownsCartKey, ownsBoatKey, ownsBow;
+    /// <summary>bought the toy pistol before it left the game: the game pays it back once (Game.refundPistol) and clears this</summary>
+    public bool ownsGun;
     /// <summary>bought marker flags at least once, so the flag tool is in the hands</summary>
     public bool ownsFlags;
     /// <summary>bought the bucket and spade, so the sandcastle tool is in the hands</summary>
@@ -88,7 +90,7 @@ public class GameData
     public bool hasTreasureMap;
     /// <summary>found the message in a bottle, which holds a second map</summary>
     public bool hasBottleMap;
-    /// <summary>bought the mask, snorkel, fins and harpoon, so the player can dive</summary>
+    /// <summary>bought the mask, snorkel and fins, so the player can dive</summary>
     public bool ownsDiveGear;
     /// <summary>the great door has been opened</summary>
     public bool doorOpen;
@@ -193,8 +195,11 @@ public class GameData
     /// <summary>the best round from each of the three throwing lines (Darts.LINES), and the line picked last</summary>
     public int[] dartsBestAt = new int[3];
     public int dartsLine = 1;
-    /// <summary>bounties paid for a shot with the pistol or the bow: crabs, gulls, sharks and fish in the shallows</summary>
-    public int bounties = 0;
+    /// <summary>
+    /// the archery range: the furthest level reached (1 near, 2 far, 3 moving), times all three were cleared, arrows loosed
+    /// and golds hit
+    /// </summary>
+    public int archeryLevel = 1, archeryCleared = 0, archeryShots = 0, archeryGolds = 0;
     /// <summary>
     /// the palms that have come up on the beach since the game began, and the clock they grow by: in-game days, running
     /// whether or not the time of day is held still at the lantern (faster in the hammock), and when the next one comes up
@@ -263,6 +268,7 @@ public class StateManager
     };
 
     public static readonly double[] TIER_COSTS = { 0, 250, 800 };
+    /// <summary>what the toy pistol cost, paid back to a save that bought it</summary>
     public const double GUN_COST = 150;
     public const double CART_KEY_COST = 300;
     public const double BOAT_KEY_COST = 350;
@@ -568,7 +574,7 @@ public class StateManager
         return true;
     }
 
-    /// <summary>The bow shoots unlimited arrows.</summary>
+    /// <summary>The bow is for the archery range by the volleyball court.</summary>
     public bool buyBow()
     {
         if (data.ownsBow || data.coins < BOW_COST) return false;
@@ -793,16 +799,6 @@ public class StateManager
         if (data.ownsBoatKey || data.coins < BOAT_KEY_COST) return false;
         data.coins -= BOAT_KEY_COST;
         data.ownsBoatKey = true;
-        emit();
-        return true;
-    }
-
-    /// <summary>The toy pistol is a purely-for-fun purchase.</summary>
-    public bool buyGun()
-    {
-        if (data.ownsGun || data.coins < GUN_COST) return false;
-        data.coins -= GUN_COST;
-        data.ownsGun = true;
         emit();
         return true;
     }

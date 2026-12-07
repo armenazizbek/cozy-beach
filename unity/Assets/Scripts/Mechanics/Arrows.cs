@@ -5,11 +5,18 @@ using System.Collections.Generic;
 
 public class ArrowHooks
 {
-    public Action<Target, THREE.Vector3> onHit;
+    /// <summary>
+    /// Each step of an arrow's flight, from where it was to where it is: true when it went into something that keeps it (a
+    /// target at the archery range), and the flying arrow is then taken away.
+    /// </summary>
+    public Func<THREE.Vector3, THREE.Vector3, bool> onFly;
+    /// <summary>it stuck in the ground or a palm</summary>
     public Action onStick;
+    /// <summary>it flew off out of the world without landing anywhere</summary>
+    public Action onLost;
 }
 
-/// <summary>Arrows that fly in an arc, strike creatures, and stay stuck in the ground or a palm for a while.</summary>
+/// <summary>Arrows that fly in an arc, go into a target, and stay stuck in the ground or a palm for a while.</summary>
 public class Arrows
 {
     private class Arrow
@@ -57,10 +64,18 @@ public class Arrows
 
     public readonly THREE.Group group = new THREE.Group();
     private readonly List<Arrow> arrows = new List<Arrow>();
-    private readonly THREE.Vector3 a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3(), tmp = new THREE.Vector3();
+    private readonly THREE.Vector3 a = new THREE.Vector3(), tmp = new THREE.Vector3();
 
-    /// <summary>true while anything is flying or stuck in flight, so targets are only gathered when they can be hit</summary>
-    public bool busy => arrows.Count > 0;
+    /// <summary>how many are still in the air</summary>
+    public int flying
+    {
+        get
+        {
+            int n = 0;
+            foreach (var ar in arrows) if (!ar.stuck) n++;
+            return n;
+        }
+    }
 
     public void spawn(THREE.Vector3 origin, THREE.Vector3 dir, double speed)
     {
@@ -78,15 +93,7 @@ public class Arrows
         arrows.RemoveAt(i);
     }
 
-    private double segDist(THREE.Vector3 pa, THREE.Vector3 pb, THREE.Vector3 p)
-    {
-        c.copy(pb).sub(pa);
-        double len2 = JS.Or(c.lengthSq(), 1e-6);
-        double t = Math.Max(0, Math.Min(1, b.copy(p).sub(pa).dot(c) / len2));
-        return b.copy(pa).addScaledVector(c, t).distanceTo(p);
-    }
-
-    public void update(double dt, List<Target> targets, Beach beach, List<Scenery.Trunk> trunks, ArrowHooks hooks)
+    public void update(double dt, Beach beach, List<Scenery.Trunk> trunks, ArrowHooks hooks)
     {
         for (int i = arrows.Count - 1; i >= 0; i--)
         {
@@ -105,20 +112,11 @@ public class Arrows
             ar.mesh.position.addScaledVector(ar.vel, dt);
             ar.mesh.lookAt(tmp.copy(ar.mesh.position).add(ar.vel));
 
-            bool done = false;
-            var world = new THREE.Vector3();
-            foreach (var t in targets)
+            if (hooks.onFly != null && hooks.onFly(prev, ar.mesh.position))
             {
-                t.Where(world);
-                if (segDist(prev, ar.mesh.position, world) < t.radius)
-                {
-                    hooks.onHit(t, ar.mesh.position.clone());
-                    remove(i);
-                    done = true;
-                    break;
-                }
+                remove(i);
+                continue;
             }
-            if (done) continue;
 
             var p = ar.mesh.position;
             foreach (var t in trunks)
@@ -138,7 +136,11 @@ public class Arrows
                 p.y = beach.heightAt(p.x, p.z) + 0.04;
                 hooks.onStick();
             }
-            else if (!ar.stuck && (Math.Abs(p.x) > 240 || Math.Abs(p.z) > 240 || ar.life > 8)) remove(i);
+            else if (!ar.stuck && (Math.Abs(p.x) > 240 || Math.Abs(p.z) > 240 || ar.life > 8))
+            {
+                remove(i);
+                hooks.onLost?.Invoke();
+            }
         }
     }
 }

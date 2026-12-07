@@ -778,31 +778,6 @@ public class CampModal
         fun.ClassName = "section";
         var fh = new UiNode("h3");
         fh.Text = Loc.T("shop.extras");
-        var cell = new UiNode("div");
-        cell.ClassName = $"ucell {(this.state.data.ownsGun ? "owned" : "")}";
-        var gunName = new UiNode("b");
-        gunName.Text = Loc.T("shop.gun.name");
-        cell.Add(gunName, this.p(Loc.Hint("shop.gun.desc"), "faint"));
-        if (this.state.data.ownsGun)
-        {
-            cell.Add(this.p(Loc.T("shop.owned"), "tag"));
-        }
-        else
-        {
-            cell.Add(this.btn(Loc.F("shop.buy", GUN_COST), () =>
-            {
-                if (this.state.buyGun())
-                {
-                    this.audio.discover();
-                    this.hooks.toast(Loc.Hint("shop.gun.bought"));
-                }
-                else
-                {
-                    this.audio.error();
-                    this.hooks.toast(Loc.F("shop.need_coins", GUN_COST));
-                }
-            }, "small", this.state.data.coins < GUN_COST));
-        }
         var keyCell = new UiNode("div");
         keyCell.ClassName = $"ucell {(this.state.data.ownsCartKey ? "owned" : "")}";
         var keyName = new UiNode("b");
@@ -857,7 +832,7 @@ public class CampModal
         bowCell.ClassName = $"ucell {(this.state.data.ownsBow ? "owned" : "")}";
         var bowName = new UiNode("b");
         bowName.Text = Loc.T("shop.bow.name");
-        bowCell.Add(bowName, this.p(Loc.Hint("shop.bow.desc"), "faint"));
+        bowCell.Add(bowName, this.p(Loc.Hint("shop.bow.desc", useKey), "faint"));
         if (this.state.data.ownsBow)
         {
             bowCell.Add(this.p(Loc.T("shop.owned"), "tag"));
@@ -1081,11 +1056,10 @@ public class CampModal
         this.pictured(flagCell, "flags");
         this.pictured(diveCell, "dive");
         this.pictured(boneCell, "bone");
-        this.pictured(cell, "gun");
         fun.Add(fh, keyCell, boatCell, bowCell, flagCell);
         fun.Add(kiteCell, discCell, ballCell, rodCell, shrimpCell, glowCell, reelCell, longRodCell, diveCell, netCell, tankCell);
         foreach (var dc in decorCells) fun.Add(dc);
-        fun.Add(boneCell, cell);
+        fun.Add(boneCell);
         this.body.Add(fun);
     }
 

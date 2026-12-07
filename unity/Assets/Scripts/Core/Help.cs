@@ -57,7 +57,7 @@ public static class Help
                         new string[] { "E", "A second action: change the radio song, pet Biscuit, step off the boat." },
                         new string[] { "1 and 2", "Detector and trowel. Space swaps between them." },
                         new string[] { "3", "Camera. Click to raise it, click again to take a photo." },
-                        new string[] { "5 6 7 8 4", "Binoculars, bow, flags, bucket, toy pistol (once you own them). Scroll also changes tool." },
+                        new string[] { "5 7 8", "Binoculars, flags, bucket (once you own them). Scroll also changes tool." },
                         new string[] { "M", "Open the map. T switches between the maps you have." },
                         new string[] { "N", "Mute the sound." },
                         new string[] { "Esc", "Pause: save, load, settings and this help." },
@@ -86,7 +86,7 @@ public static class Help
                     {
                         new string[] { "W A S D", "Swim the way you are looking." },
                         new string[] { "Space / C", "Rise / sink (on a controller: RB / LB)." },
-                        new string[] { "Click", "Fire the harpoon. It is the only tool down there." },
+                        new string[] { "Click", "Pick up the find you are looking at. 2 takes out the hand net (once bought), 3 the camera." },
                         new string[] { "F", "Pick up a find you are close to." },
                         new string[] { "Q", "Swim back up to the beach." },
                     },
@@ -131,7 +131,7 @@ public static class Help
                 new HelpBlock
                 {
                     h = "What is at camp",
-                    list = new string[] { "The campfire and the coffee: rest, warm up, and let the day pass if you like.", "The workbench: sell coins and jewellery, and assemble antiques.", "The Lost & Found board: see what people are missing.", "The recycling bin: turn trash into coins.", "The camper: the shop. Buy upgrades for your detector, digging, cleaning and gear, plus a golf cart key, a boat key, a bow, a toy pistol, marker flags, a bucket and spade, diving gear, bones for Biscuit and decorations.", "The post: letters that arrive after you return lost things.", "The radio: once it is on, the music follows you everywhere, and the tune changes with the place (the beach by day, the camp at night, under the water, under the dunes). Use E to pick a fixed song instead.", "The hammock: sleep until morning.", "The lantern: switch it on or off.", "The journal: everything you have discovered." },
+                    list = new string[] { "The campfire and the coffee: rest, warm up, and let the day pass if you like.", "The workbench: sell coins and jewellery, and assemble antiques.", "The Lost & Found board: see what people are missing.", "The recycling bin: turn trash into coins.", "The camper: the shop. Buy upgrades for your detector, digging, cleaning and gear, plus a golf cart key, a boat key, a bow, marker flags, a bucket and spade, diving gear, bones for Biscuit and decorations.", "The post: letters that arrive after you return lost things.", "The radio: once it is on, the music follows you everywhere, and the tune changes with the place (the beach by day, the camp at night, under the water, under the dunes). Use E to pick a fixed song instead.", "The hammock: sleep until morning.", "The lantern: switch it on or off.", "The journal: everything you have discovered." },
                 },
                 new HelpBlock
                 {
@@ -170,12 +170,12 @@ public static class Help
                 new HelpBlock
                 {
                     h = "Diving",
-                    list = new string[] { "Buy the diving gear at the camper. Stand at the water’s edge and press F to dive in. Press Q to come back up.", "Down there you can find starfish, plates, bells and gold. Press F near a find to clean it.", "The harpoon spears fish for a coin each. Turtles are friendly and cannot be hit.", "It gets deeper the further out you swim, and the water changes with the time of day." },
+                    list = new string[] { "Buy the diving gear at the camper. Stand at the water’s edge and press F to dive in. Press Q to come back up.", "Down there you can find starfish, plates, bells and gold. Press F near a find to clean it.", "Fish, octopuses, seahorses and turtles live down there. Watch them, take photos, or catch them alive with the hand net for the aquarium.", "It gets deeper the further out you swim, and the water changes with the time of day." },
                 },
                 new HelpBlock
                 {
                     h = "Other tools",
-                    list = new string[] { "Fishing: buy a rod at the camper, walk out to the bench at the end of the pier and press F to sit. Click to cast, wait for the float to go under, click, then hold to reel it in. Some fish only bite by day, at night or in the rain.", "Hand net: buy it at the camper and press 2 while diving. Click to sweep it at a fish or animal close in front of you. It catches them alive.", "There is one Golden Fish in the whole sea. It is very fast and bolts in bursts when you come near. Chase it, wait for its glide, and corner it against the edge of the water.", "Aquarium: a small one of every kind of sea creature you catch alive lives in the tank at camp. Press F at the tank to see what is still missing.", "Camera (3): click to raise it, click again to take a photo. It also works underwater and in the room under the dunes. Your photos are on the board by the fire, where you can look at them, pin them, save them to your Pictures folder or throw them away.", "Binoculars (5): click to zoom. They show the distance to what you are looking at.", "Bucket and spade (8): build sandcastles piece by piece. Hold and let go in the green to pack firm; E changes the mould. The sea and the rain wear them away, unless a moat full of water keeps the sea off.", "Bow (6): hold click to draw, release to shoot. Toy pistol (4): click to shoot. Crabs, gulls, sharks and coconuts pay a few coins when hit." },
+                    list = new string[] { "Fishing: buy a rod at the camper, walk out to the bench at the end of the pier and press F to sit. Click to cast, wait for the float to go under, click, then hold to reel it in. Some fish only bite by day, at night or in the rain.", "Hand net: buy it at the camper and press 2 while diving. Click to sweep it at a fish or animal close in front of you. It catches them alive.", "There is one Golden Fish in the whole sea. It is very fast and bolts in bursts when you come near. Chase it, wait for its glide, and corner it against the edge of the water.", "Aquarium: a small one of every kind of sea creature you catch alive lives in the tank at camp. Press F at the tank to see what is still missing.", "Camera (3): click to raise it, click again to take a photo. It also works underwater and in the room under the dunes. Your photos are on the board by the fire, where you can look at them, pin them, save them to your Pictures folder or throw them away.", "Binoculars (5): click to zoom. They show the distance to what you are looking at.", "Bucket and spade (8): build sandcastles piece by piece. Hold and let go in the green to pack firm; E changes the mould. The sea and the rain wear them away, unless a moat full of water keeps the sea off.", "Archery range (past the volleyball court): buy the bow at the camper, stand at the line and press F. Hold click to draw, release to shoot. Three levels: a near target, a far one and one that slides from side to side. Reach the points before the arrows run out. E leaves whenever you like." },
                 },
                 new HelpBlock
                 {

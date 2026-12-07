@@ -36,7 +36,7 @@ public partial class Game
     private void startDarts(int line)
     {
         if (gameState == "CAMP") closeCamp();
-        if (transitioning || dartsOn || surfing || volleying || driving || vehicle != null || alt || seated || fireside || hammock != null) return;
+        if (transitioning || dartsOn || archeryOn || surfing || volleying || driving || vehicle != null || alt || seated || fireside || hammock != null) return;
         transitioning = true;
         ui.fade(() =>
         {

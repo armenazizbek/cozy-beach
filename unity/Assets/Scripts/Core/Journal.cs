@@ -152,46 +152,6 @@ public static class Journal
         },
         new JournalPage
         {
-            id = "crab_shot",
-            group = "Creatures",
-            icon = "🦀",
-            title = "Small Crab, Big Attitude",
-            text = "A crack, a puff of sand, and the crab is gone. The beach goes quiet for a moment, then the gulls start up again. You feel faintly bad about it, but your pockets are a little heavier.",
-        },
-        new JournalPage
-        {
-            id = "bird_shot",
-            group = "Creatures",
-            icon = "🕊️",
-            title = "A Flurry of Feathers",
-            text = "White feathers drift down over the sand, and every other gull on the beach has something rude to say about it. They will remember this.",
-        },
-        new JournalPage
-        {
-            id = "shark_shot",
-            group = "Creatures",
-            icon = "🦈",
-            title = "The Grey Fin",
-            text = "It looked much bigger from the boat. Everyone knows the sea has teeth, and now you have the story to prove it.",
-        },
-        new JournalPage
-        {
-            id = "fish_caught",
-            group = "Creatures",
-            icon = "🐟",
-            title = "Silver in the Water",
-            text = "A flash of silver, a splash, and the smell of the sea on your hands. Not a bad catch for someone who came here to dig.",
-        },
-        new JournalPage
-        {
-            id = "coconut",
-            group = "Creatures",
-            icon = "🥥",
-            title = "Coconut Season",
-            text = "The palms hold their nuts high and drop them whenever they like. A good shot brings one down, and the sand takes the thump.",
-        },
-        new JournalPage
-        {
             id = "cart_drive",
             group = "Journeys",
             icon = "🛺",
@@ -308,15 +268,15 @@ public static class Journal
             group = "Journeys",
             icon = "🏹",
             title = "String and Arrow",
-            text = "A quiet sort of weapon. You hold your breath at the top of the draw, and let go.",
+            text = "A quiet sort of sport. You hold your breath at the top of the draw, and let go.",
         },
         new JournalPage
         {
-            id = "gun_first",
+            id = "archery_done",
             group = "Journeys",
-            icon = "🔫",
-            title = "A Toy Pistol",
-            text = "More noise than danger, and more fun than either. The crabs disagree.",
+            icon = "🎯",
+            title = "Straight and True",
+            text = "Near, far, and the one that would not keep still. Every arrow went where it was told in the end, and the straw targets past the volleyball court have the holes to prove it.",
         },
         new JournalPage
         {
@@ -397,14 +357,6 @@ public static class Journal
             icon = "🚩",
             title = "A Proper Castle",
             text = "Towers, walls with a gate, roofs and flags: a castle with a Grand ribbon. It will not last, but nobody ever built a sandcastle to keep.",
-        },
-        new JournalPage
-        {
-            id = "castle_shot",
-            group = "Castles",
-            icon = "💥",
-            title = "Target Practice",
-            text = "A sandcastle takes a hit like a sandcastle: a puff, a tumbling tower, and then the long quiet slump. It is the most forgiving target on the beach, and it never holds a grudge.",
         },
         new JournalPage
         {
@@ -568,14 +520,6 @@ public static class Journal
         },
         new JournalPage
         {
-            id = "sea_creature",
-            group = "Creatures",
-            icon = "🐙",
-            title = "Strange Neighbours",
-            text = "Octopuses sulking among the rocks, seahorses hanging on to nothing, sea snakes drawing S shapes in the blue, crabs marching sideways. Turtles drift through it all, and nobody wants to spear a turtle.",
-        },
-        new JournalPage
-        {
             id = "bottle_map",
             group = "Journeys",
             icon = "🍾",
@@ -645,14 +589,6 @@ public static class Journal
             icon = "⚓",
             title = "The Sunken Ship",
             text = "Her ribs stick up out of the sand like a sleeping whale. Weeds have taken the deck, a crab has taken the cabin, and something in the hold is still shining.",
-        },
-        new JournalPage
-        {
-            id = "harpoon_first",
-            group = "Creatures",
-            icon = "🔱",
-            title = "A Silver Flash",
-            text = "A quick shot, a streak of bubbles, and a startled fish is yours. The rest of the school scatters like thrown coins.",
         },
         new JournalPage
         {

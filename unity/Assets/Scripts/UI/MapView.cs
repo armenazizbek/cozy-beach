@@ -338,6 +338,7 @@ public class MapView
         this.drawCamp(ctx, 0, CAMP_Z, 1.8 * MARK);
         this.drawHouse(ctx, OldHouse.X, OldHouse.Z, 1.5 * MARK);
         this.drawCourt(ctx, Volleyball.CX, Volleyball.CZ, 1.5 * MARK);
+        this.drawRange(ctx, Archery.MAP_X, Archery.MAP_Z, 1.5 * MARK);
         var pulse = 1 + Math.Sin(time * 4) * 0.12;
         if (cart != null) this.drawCart(ctx, cart.x, cart.z, 1.9 * MARK);
         if (boat != null) this.drawBoat(ctx, boat.x, boat.z, 2.0 * MARK);
@@ -397,6 +398,7 @@ public class MapView
         ctx.fillText(Loc.T("map.camp", "Camp"), ((0 - cx + half) / (2 * half)) * size, ((CAMP_Z - cz + half) / (2 * half)) * size + 30);
         ctx.fillText(Loc.T("map.old_house", "Old house"), ((OldHouse.X - cx + half) / (2 * half)) * size, ((OldHouse.Z - cz + half) / (2 * half)) * size - 16);
         ctx.fillText(Loc.T("map.volleyball", "Volleyball"), ((Volleyball.CX - cx + half) / (2 * half)) * size, ((Volleyball.CZ - cz + half) / (2 * half)) * size - 16);
+        ctx.fillText(Loc.T("map.archery", "Archery"), ((Archery.MAP_X - cx + half) / (2 * half)) * size, ((Archery.MAP_Z - cz + half) / (2 * half)) * size + 26);
         this.nameIslands(ctx, size);
         if (bottle)
         {
@@ -612,6 +614,26 @@ public class MapView
     }
 
     /// <summary>The volleyball court past the nets at the east end: a badge like the old house's, with a ball on it.</summary>
+    /// <summary>The archery range: a target's face, gold in the middle.</summary>
+    private void drawRange(CanvasRenderingContext2D ctx, double x, double z, double scale)
+    {
+        ctx.save();
+        ctx.translate(x, z);
+        ctx.scale(scale, scale);
+        ctx.strokeStyle = "#2a1c14";
+        ctx.lineWidth = 0.4;
+        var rings = new[] { "#f4f1e8", "#2b2b2e", "#3f8fd8", "#e0483c", "#f2c53d" };
+        for (int i = 0; i < rings.Length; i++)
+        {
+            ctx.fillStyle = rings[i];
+            ctx.beginPath();
+            ctx.arc(0, 0, 2.6 * (rings.Length - i) / rings.Length, 0, Math.PI * 2);
+            ctx.fill();
+            if (i == 0) ctx.stroke();
+        }
+        ctx.restore();
+    }
+
     private void drawCourt(CanvasRenderingContext2D ctx, double x, double z, double scale)
     {
         ctx.save();
@@ -710,6 +732,7 @@ public class MapView
         this.drawCamp(ctx, 0, CAMP_Z, 1.15, Math.PI / 2 + Math.Atan2(fz, fx));
         this.drawHouse(ctx, OldHouse.X, OldHouse.Z, 1.0, Math.PI / 2 + Math.Atan2(fz, fx));
         this.drawCourt(ctx, Volleyball.CX, Volleyball.CZ, 1.0);
+        this.drawRange(ctx, Archery.MAP_X, Archery.MAP_Z, 1.0);
         if (cart != null) this.drawCart(ctx, cart.x, cart.z, 1.2);
         if (boat != null) this.drawBoat(ctx, boat.x, boat.z, 1.3);
         this.drawGrownPalms(ctx);
@@ -792,6 +815,7 @@ public class MapView
         this.drawCamp(ctx, 0, CAMP_Z, 1.8 * MARK);
         this.drawHouse(ctx, OldHouse.X, OldHouse.Z, 1.5 * MARK);
         this.drawCourt(ctx, Volleyball.CX, Volleyball.CZ, 1.5 * MARK);
+        this.drawRange(ctx, Archery.MAP_X, Archery.MAP_Z, 1.5 * MARK);
         if (cart != null) this.drawCart(ctx, cart.x, cart.z, 1.9 * MARK);
         if (boat != null) this.drawBoat(ctx, boat.x, boat.z, 2.0 * MARK);
         this.drawGrownPalms(ctx);
@@ -817,6 +841,7 @@ public class MapView
         ctx.fillText(Loc.T("map.camp", "Camp"), ((0 - cx + half) / (2 * half)) * size, ((CAMP_Z - cz + half) / (2 * half)) * size + 30);
         ctx.fillText(Loc.T("map.old_house", "Old house"), ((OldHouse.X - cx + half) / (2 * half)) * size, ((OldHouse.Z - cz + half) / (2 * half)) * size - 16);
         ctx.fillText(Loc.T("map.volleyball", "Volleyball"), ((Volleyball.CX - cx + half) / (2 * half)) * size, ((Volleyball.CZ - cz + half) / (2 * half)) * size - 16);
+        ctx.fillText(Loc.T("map.archery", "Archery"), ((Archery.MAP_X - cx + half) / (2 * half)) * size, ((Archery.MAP_Z - cz + half) / (2 * half)) * size + 26);
         ctx.fillStyle = "#ffffff";
         ctx.fillText(Loc.T("map.sea", "Sea"), size / 2, size - 14);
         ctx.fillStyle = "#6b3a1c";

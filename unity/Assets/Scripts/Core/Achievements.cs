@@ -67,10 +67,6 @@ public class Achievements
         new AchievementDef { id = "CASTLE_LEGEND", name = "Grand Design", desc = "Build a castle that earns a Legendary ribbon.", icon = "🏰" },
         new AchievementDef { id = "CASTLE_WISHES", name = "Castles in the Air", desc = "Build every castle someone wrote to ask for.", icon = "📬" },
         new AchievementDef { id = "CASTLE_SUNDAY", name = "Blue Ribbon", desc = "Win a ribbon on Sandcastle Sunday.", icon = "🎀", page = "castle_sunday" },
-        new AchievementDef { id = "COCONUT", name = "Coconut Drop", desc = "Shoot a coconut down from a palm.", icon = "🥥", page = "coconut" },
-        new AchievementDef { id = "GULL", name = "Feathers Fly", desc = "Hit a gull.", icon = "🕊️", page = "bird_shot" },
-        new AchievementDef { id = "SHARK", name = "The Grey Fin", desc = "Bring down a shark.", icon = "🦈", page = "shark_shot" },
-        new AchievementDef { id = "BOUNTY", name = "Bounty Hunter", desc = "Collect 50 bounties with the pistol or the bow.", icon = "🔫" },
         new AchievementDef { id = "SKIM", name = "Plink", desc = "Skip a stone across the water.", icon = "🌊", page = "skim_first" },
         new AchievementDef { id = "SKIM_5", name = "Five Hops", desc = "Skip one stone five times.", icon = "⭐" },
         new AchievementDef { id = "SKIM_10", name = "Stone Whisperer", desc = "Skip one stone ten times.", icon = "✨" },
@@ -83,6 +79,7 @@ public class Achievements
         new AchievementDef { id = "DARTS_T20", name = "Treble Twenty", desc = "Hit the treble twenty in darts.", icon = "🔴" },
         new AchievementDef { id = "DARTS_TON", name = "Ton Up", desc = "Score 100 or more in one round of five darts.", icon = "💯" },
         new AchievementDef { id = "DARTS_150", name = "Arrows Ace", desc = "Score 150 or more in one round of five darts.", icon = "🏹" },
+        new AchievementDef { id = "ARCHERY", name = "Straight and True", desc = "Clear all three targets at the archery range.", icon = "🎯", page = "archery_done" },
         new AchievementDef { id = "DOG_PET", name = "Good Dog", desc = "Give Biscuit some love.", icon = "🐕", page = "dog_pet" },
         new AchievementDef { id = "DOG_FIND", name = "Fetch!", desc = "Let Biscuit sniff out a find.", icon = "🦴", page = "dog_found" },
         new AchievementDef { id = "DOG_LOST", name = "Super Sniffer", desc = "Let Biscuit sniff out something somebody lost.", icon = "🐾", page = "dog_lost" },
@@ -105,15 +102,6 @@ public class Achievements
         new AchievementDef { id = "STARGAZER", name = "Stargazer", desc = "Find every constellation through the telescope on Lagoon Cay.", icon = "🔭" },
         new AchievementDef { id = "DIVE", name = "Into the Blue", desc = "Dive for the first time.", icon = "🤿", page = "dive_first" },
         new AchievementDef { id = "WRECK", name = "The Sunken Ship", desc = "Find the shipwreck.", icon = "⚓", page = "wreck_found" },
-        new AchievementDef { id = "HARPOON", name = "First Catch", desc = "Spear your first fish.", icon = "🐟", page = "harpoon_first" },
-        new AchievementDef
-        {
-            id = "CREATURE",
-            name = "Strange Neighbours",
-            desc = "Spear an octopus, seahorse, sea snake or crab.",
-            icon = "🐙",
-            page = "sea_creature",
-        },
         new AchievementDef { id = "FISH_FIRST", name = "Bite!", desc = "Catch a fish from the pier.", icon = "🎣", page = "fish_first" },
         new AchievementDef { id = "FISH_25", name = "Regular at the Pier", desc = "Land 25 fish with the rod.", icon = "🐠" },
         new AchievementDef { id = "FISH_ALL", name = "Every Fish in the Book", desc = "Land every kind of fish that bites at the pier.", icon = "📏", page = "fish_log" },
@@ -174,7 +162,8 @@ public class Achievements
         try
         {
             var raw = Storage.getItem(KEY);
-            if (raw != null) foreach (var id in JsonConvert.DeserializeObject<string[]>(raw)) done.Add(id);
+            // only ones still in the game: those for shooting animals and coconuts have gone
+            if (raw != null) foreach (var id in JsonConvert.DeserializeObject<string[]>(raw)) if (ACHIEVEMENTS.Any(a => a.id == id)) done.Add(id);
         }
         catch
         {

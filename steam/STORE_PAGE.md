@@ -50,7 +50,7 @@ Tidefinder is a calm first-person game about a long, sunny beach. Sweep the sand
 [*] Fish from the bench at the end of the pier.
 [*] Skip stones, fly a kite, throw darts from three lines and build sandcastles before the rain wears them down.
 [*] Drive the golf cart along the beach.
-[*] A toy pistol and a bow for coconuts, crabs, gulls and the odd shark, if you feel like it. Or just watch them go about their day.
+[*] An archery range past the volleyball court: a near target, a far one and one that slides along a rail, with a handful of arrows for each.
 [/list]
 
 [h2]Out to sea[/h2]
@@ -121,7 +121,7 @@ In Steamworks, tick Interface and Subtitles for all ten and leave Full Audio unt
 
 ## Content survey
 
-- Violence: cartoon-style only. You can shoot coconuts, crabs, gulls and sharks with a toy pistol or a bow, and they vanish in a puff of feathers or foam, with no blood. Underwater, a harpoon catches fish and other sea creatures for a few coins: they simply disappear and come back later. The cave at the end holds the old bones of a very large sea creature. Say this plainly in the survey so it is not a surprise.
+- Violence: none. The only weapon is a bow, used at an archery range on straw targets; no animal can be hurt. The cave at the end holds the old bones of a very large sea creature. Say this plainly in the survey so it is not a surprise.
 - Nudity, sex, gambling, in-app purchases, online play, user-generated content: none.
 - Expected age rating: everyone.
 

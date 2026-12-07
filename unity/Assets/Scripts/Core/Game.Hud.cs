@@ -39,6 +39,11 @@ public partial class Game
             ui.setScore(dartsScore(out string dsub), dsub);
             return;
         }
+        if (archeryOn && gameState == "EXPLORE")
+        {
+            ui.setScore(archeryScore(out string asub), asub);
+            return;
+        }
         if (surfing && gameState == "EXPLORE")
         {
             ui.setScore(surfScore(out string sub), sub);
@@ -157,6 +162,15 @@ public partial class Game
             ui.setCrosshair(darts.ready);
             return;
         }
+        if (archeryOn)
+        {
+            ui.setBinoculars(false, "", "");
+            ui.setHint(gameState != "EXPLORE" || archery.phase == "clear" || archery.phase == "again" ? null
+                : drawing ? Loc.Hint("hint.bow_release")
+                : Loc.Hint("hint.archery", kUse2));
+            ui.setCrosshair(archery.canShoot);
+            return;
+        }
         if (volleying)
         {
             ui.setBinoculars(false, "", "");
@@ -213,7 +227,6 @@ public partial class Game
             }
             if (altCamera) ui.setBadgeText("📷", Loc.T("tool.camera"));
             else if (altTool == 11) ui.setBadgeText("🐠", Loc.T("tool.net"));
-            else ui.setBadgeText("🔱", Loc.T("tool.harpoon"));
             string kSurf = Controls.KeyName(Act.Surface), kUp = Controls.KeyName(Act.Ascend), kDown = Controls.KeyName(Act.Descend);
             string kWalk = kFwd == "W" && kLeft == "A" && kBack == "S" && kRight == "D" ? "WASD" : $"{kFwd} / {kLeft} / {kBack} / {kRight}";
             ui.setHint(
@@ -221,9 +234,8 @@ public partial class Game
                     : altTool == 11 ? Loc.Hint("hint.dive_net", kSurf)
                     : altCamera ? Loc.Hint("hint.dive_cam", kSurf)
                     : hoveredItem != null ? Loc.Hint("hint.dive_pickup")
-                    : under.reloading ? Loc.T("hint.reloading")
-                    : state.data.ownsNet ? Loc.Hint("hint.dive_harpoon_net", kUse, kSurf, kWalk, kUp, kDown)
-                    : Loc.Hint("hint.dive_harpoon", kUse, kSurf, kWalk, kUp, kDown));
+                    : state.data.ownsNet ? Loc.Hint("hint.dive_with_net", kUse, kSurf, kWalk, kUp, kDown)
+                    : Loc.Hint("hint.dive", kUse, kSurf, kWalk, kUp, kDown));
             ui.setCrosshair(gameState == "EXPLORE");
             return;
         }
@@ -261,10 +273,6 @@ public partial class Game
         {
             hint = Loc.Hint("hint.flag", state.data.flags, kUse);
         }
-        else if (gameState == "EXPLORE" && tool == 6)
-        {
-            hint = drawing ? Loc.Hint("hint.bow_release") : Loc.Hint("hint.bow_draw");
-        }
         else if (gameState == "EXPLORE" && tool == 5)
         {
             hint = Loc.Hint("hint.binoc");
@@ -272,10 +280,6 @@ public partial class Game
         else if (gameState == "EXPLORE" && tool == 3)
         {
             hint = Loc.Hint("hint.camera");
-        }
-        else if (gameState == "EXPLORE" && tool == 4)
-        {
-            hint = Loc.Hint("hint.gun");
         }
         else if (gameState == "EXPLORE" && toolHit != null && tool == 2)
         {

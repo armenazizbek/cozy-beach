@@ -35,7 +35,7 @@ public partial class Game
     /// <summary>F at the court: a moment's fade, and the dog is on its side of the net and the player in theirs with the ball.</summary>
     private void startVolley()
     {
-        if (transitioning || volleying || surfing || dartsOn || driving || vehicle != null || alt || seated || fireside || hammock != null) return;
+        if (transitioning || volleying || surfing || dartsOn || archeryOn || driving || vehicle != null || alt || seated || fireside || hammock != null) return;
         // no ball yet: the camper sells one
         if (!state.ownsVolleyball)
         {

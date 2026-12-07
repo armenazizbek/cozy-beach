@@ -5,16 +5,12 @@ using static Underwater;
 
 // Port of src/world/SeaCreatures.ts
 
-/// <summary>A swimmer or crawler the harpoon can hit.</summary>
+/// <summary>A swimmer or crawler the net can scoop up.</summary>
 public class Animal
 {
     /// <summary>'octopus' | 'seahorse' | 'snake' | 'crab' | 'turtle'</summary>
     public string kind;
-    public string label;
-    public double reward;
-    /// <summary>how close the spear has to pass to one of the points</summary>
-    public double r;
-    /// <summary>the places on the body that count as hit, in world space</summary>
+    /// <summary>the places on the body the net aims for, in world space</summary>
     public List<THREE.Vector3> pts;
     public bool alive;
     public double respawn;
@@ -120,7 +116,7 @@ public class SeaCreatures
         return a;
     }
 
-    /// <summary>Called when the harpoon hits one.</summary>
+    /// <summary>Called when the net takes one: it is gone for a while.</summary>
     public void catchAnimal(Animal a)
     {
         a.alive = false;
@@ -274,7 +270,7 @@ public class SeaCreatures
         Animal a = null;
         a = new Animal
         {
-            kind = "octopus", label = "octopus", reward = 5, r = 0.5, gone = 90, alive = true, respawn = 0, root = root,
+            kind = "octopus", gone = 90, alive = true, respawn = 0, root = root,
             pts = new List<THREE.Vector3> { new THREE.Vector3(), new THREE.Vector3() }, x = 0, y = 0, z = 0, heading = 0,
             place = () => spot(a, new double[] { 0.15, 0.4 }),
             tick = (dt, t, cam) =>
@@ -372,7 +368,7 @@ public class SeaCreatures
         Animal a = null;
         a = new Animal
         {
-            kind = "seahorse", label = "seahorse", reward = 2, r = 0.3, gone = 50, alive = true, respawn = 0, root = root,
+            kind = "seahorse", gone = 50, alive = true, respawn = 0, root = root,
             pts = new List<THREE.Vector3> { new THREE.Vector3() }, x = 0, y = 0, z = 0, heading = 0,
             place = () => spot(a, new double[] { 0.8, 3.2 }),
             tick = (dt, t, cam) =>
@@ -424,7 +420,7 @@ public class SeaCreatures
         Animal a = null;
         a = new Animal
         {
-            kind = "snake", label = "sea snake", reward = 3, r = 0.35, gone = 60, alive = true, respawn = 0, root = root,
+            kind = "snake", gone = 60, alive = true, respawn = 0, root = root,
             pts = new List<THREE.Vector3> { new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3() }, x = 0, y = 0, z = 0, heading = 0,
             place = () => spot(a, new double[] { 0.5, 3.5 }),
             tick = (dt, t, cam) =>
@@ -459,7 +455,7 @@ public class SeaCreatures
 
     // ---------------------------------------------------------------- sea turtle
 
-    /// <summary>Gentle and slow, and not something to spear: the harpoon passes by.</summary>
+    /// <summary>Gentle and slow.</summary>
     private Animal turtle()
     {
         var root = new THREE.Group();
@@ -538,7 +534,7 @@ public class SeaCreatures
         Animal a = null;
         a = new Animal
         {
-            kind = "turtle", label = "turtle", reward = 0, r = 0, gone = 1, alive = true, respawn = 0, root = root,
+            kind = "turtle", gone = 1, alive = true, respawn = 0, root = root,
             pts = new List<THREE.Vector3>(), x = 0, y = 0, z = 0, heading = 0,
             place = () => spot(a, new double[] { 2.2, 6 }),
             tick = (dt, t, _cam) =>
@@ -617,7 +613,7 @@ public class SeaCreatures
         Animal a = null;
         a = new Animal
         {
-            kind = "crab", label = "crab", reward = 1, r = 0.35, gone = 35, alive = true, respawn = 0, root = root,
+            kind = "crab", gone = 35, alive = true, respawn = 0, root = root,
             pts = new List<THREE.Vector3> { new THREE.Vector3() }, x = 0, y = 0, z = 0, heading = 0,
             place = () =>
             {

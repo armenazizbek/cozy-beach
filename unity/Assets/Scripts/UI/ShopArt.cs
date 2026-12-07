@@ -137,15 +137,6 @@ public static class ShopArt
             "<rect x='24' y='7' width='16' height='6' rx='2' fill='#3a2a1c' stroke='#1f160e' stroke-width='1.2'/>",
 
         // ---------------------------------------------------------------- shop extras
-        ["gun"] =
-            // the red, blue and yellow toy pistol
-            "<path d='M8 20H50C53 20 55 22 55 25V28C55 31 53 33 50 33H8C6 33 5 31.5 5 29.5V23.5C5 21.5 6 20 8 20Z' fill='#df4a35' stroke='#8f2c1f' stroke-width='1.6'/>" +
-            "<rect x='53' y='22' width='6' height='9' rx='1.6' fill='#f7c948' stroke='#a07d1f' stroke-width='1.2'/>" +
-            "<path d='M10 26H44' stroke='#f08a76' stroke-width='1.6' stroke-linecap='round'/>" +
-            "<path d='M13 33H29L24 54C23.6 55.6 22.5 56 21 56H14C12 56 11 55 11.4 53.4Z' fill='#2f79c9' stroke='#1d4f86' stroke-width='1.6' stroke-linejoin='round'/>" +
-            "<path d='M15 40H24M14 45H23M13 50H22' stroke='#5b9be0' stroke-width='1.4' stroke-linecap='round'/>" +
-            "<path d='M30 33C30 40 33 42 37 42' fill='none' stroke='#2b2f35' stroke-width='2.4' stroke-linecap='round'/><path d='M32 33L33 38' stroke='#f7c948' stroke-width='2.6' stroke-linecap='round'/>" +
-            "<rect x='9' y='16' width='6' height='5' rx='1' fill='#f7c948'/>",
         ["cart_key"] =
             "<circle cx='18' cy='20' r='9' fill='none' stroke='#9aa3ad' stroke-width='2.6'/>" +
             "<circle cx='17' cy='38' r='9' fill='#f4f1e8' stroke='#b9b2a2' stroke-width='1.4'/>" +

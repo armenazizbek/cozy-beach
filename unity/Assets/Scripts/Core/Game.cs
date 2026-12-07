@@ -32,20 +32,11 @@ using static Underwater;
 public partial class Game
 {
     private const double DETECT_REACH = 4;
-    /// <summary>coins for hitting a crab or a seagull with the gun or the bow</summary>
-    private const double CRAB_REWARD = 1;
-    /// <summary>a gull on the sand pays this; one shot in the air pays more</summary>
-    private const double BIRD_REWARD = 2;
-    private const double BIRD_AIR_REWARD = 5;
-    private const double COCONUT_REWARD = 0.5;
     /// <summary>Above this the extra sharpness is barely visible, and the cost keeps climbing.</summary>
     private const double MAX_PIXEL_RATIO = 1.5;
-    private static readonly List<Target> NO_TARGETS = new List<Target>();
 
     /// <summary>the chance that a bone sends the dog after a Lost & Found item instead of a coin or trash</summary>
     private const double DOG_LOST_CHANCE = 0.06;
-    private const double SHARK_REWARD = 5;
-    private const double FISH_REWARD = 1;
     private static readonly string[] LIGHT_ORDER = { "cycle", "golden", "day", "rain", "sunset", "night" };
     /// <summary>how long a full day lasts, in seconds (5 minutes)</summary>
     /// <summary>a whole day and night, in real seconds (25 minutes; it was 5 until 2026-12-06)</summary>
@@ -169,7 +160,6 @@ public partial class Game
     public LootSpawner spawner;
     public readonly DetectorTool detector = new DetectorTool();
     public readonly DigTool dig = new DigTool();
-    public readonly Bullets bullets = new Bullets();
     public readonly Arrows arrows = new Arrows();
     private bool drawing = false;
     private double charge = 0;
@@ -244,7 +234,7 @@ public partial class Game
     /// it is in the hands there; <see cref="tool"/> keeps the beach tool for the way back.
     /// </summary>
     private bool altCamera => altTool == 3;
-    /// <summary>what is in the hands down there: 0 the usual (the harpoon underwater, nothing under the dunes), 3 the camera, 11 the net</summary>
+    /// <summary>what is in the hands down there: 0 empty hands, 3 the camera, 11 the net</summary>
     private int altTool = 0;
     private bool holdingCamera => alt ? altCamera : tool == 3;
     private double netCooldown = 0;
@@ -265,6 +255,11 @@ public partial class Game
     /// <summary>darts at the camp (see Mechanics/Darts.cs): five to a round, thrown from the line in front of the board by the aquarium</summary>
     private readonly Darts darts = new Darts();
     private bool dartsOn => darts.active;
+    /// <summary>the archery range past the volleyball court (see Mechanics/Archery.cs), shot with the bow from its line</summary>
+    private readonly Archery archery = new Archery();
+    private bool archeryOn => archery.active;
+    /// <summary>where the player stands at the range's line, eased along to it, and the way the view is turned toward the target</summary>
+    private double archeryX, archeryZ, archeryAimYaw;
     /// <summary>the dart in hand is being wound back (held down), for how long, and how hard it would go now</summary>
     private bool dartWinding = false;
     private double dartWindT = 0, dartCharge = 0;
@@ -351,8 +346,6 @@ public partial class Game
     private string rangeText = "—";
     private int rangeTick = 0;
     private THREE.Raycaster rayCaster = new THREE.Raycaster();
-    private double shotCooldown = 0;
-    private int crabsShot = 0;
 
     private bool started = false;
     private bool paused = false;
@@ -438,7 +431,6 @@ public partial class Game
         spawner = new LootSpawner(beach, state);
         // finds on the sea floor rest on it, not on the beach far away
         spawner.ground = (x, z) => under.contains(x, z) ? under.floorAt(x, z) : beach.heightAt(x, z);
-        under.onCatch = (_at, reward, label) => onFishSpeared(reward, label);
         aquarium = new Aquarium(under);
         camp.addProp(aquarium.group, "aquarium", Aquarium.AT.x, Aquarium.AT.z, 1.1, 1.15);
         // the tank's fish and creatures move and show inside the camp: the camp keeps their GameObjects in line
@@ -497,16 +489,14 @@ public partial class Game
         castles.Place();
         ghost.Place();
         // native since unity/NATIVE_PLAN.md S22: the detector's overlays, the dig rings, the arrows and the shadow proxy hang
-        // under World.Land (the dive hides them, as it hid them in the scene); bullets and the dig particles stay with the
-        // bridge until particles are native (S24)
+        // under World.Land (the dive hides them, as it hid them in the scene)
         foreach (var ov in detector.overlays) Tracked.PlaceAll(ov, World.Land);
         Tracked.PlaceAll(dig.ring, World.Land);
         Tracked.PlaceAll(dig.ringDark, World.Land);
         Tracked.PlaceAll(arrows.group, World.Land);
         Tracked.PlaceAll(view.proxy, World.Land);
-        // particle pools and bullets, native since S24
+        // particle pools, native since S24
         Tracked.PlaceAll(dig.particles.points, World.Land);
-        Tracked.PlaceAll(bullets.group, World.Land);
         Tracked.PlaceAll(hearts.points, World.Land);
         scene.add(camera);
         cellar.Place();
@@ -673,6 +663,12 @@ public partial class Game
         // the posts stand in everyone's way
         foreach (var (px, pz) in Volleyball.posts()) camp.obstacles.Add(new Camp.Solid { x = px, z = pz, r = 0.3 });
         foreach (var (px, pz) in Volleyball.boardPosts()) camp.obstacles.Add(new Camp.Solid { x = px, z = pz, r = 0.3 });
+        archery.groundAt = (x, z) => beach.heightAt(x, z);
+        archery.sound = n => onArcherySound(n);
+        archery.onHit = (p, r) => onArcheryHit(p, r);
+        archery.onEvent = e => onArcheryEvent(e);
+        Tracked.Place(archery.group, World.Land, archery.Moving);
+        foreach (var (px, pz) in Archery.solids()) camp.obstacles.Add(new Camp.Solid { x = px, z = pz, r = 0.3 });
         kite = new Kite(beach);
         Tracked.Place(kite.group, World.Land, kite.Moving);
         void showKite()
@@ -978,7 +974,11 @@ public partial class Game
         clear.Add(OldHouse.footprint);
         // nothing lands on the nets, and they are as solid as the boulders
         clear.AddRange(coveNets.colliders);
-        stones.scatter(clear);
+        // and no boulder on the archery range, where it would stand in a lane (the grass may grow there)
+        var rocks = new List<Spot>(clear);
+        for (double x = Archery.LINE_X - 1; x <= Archery.LINE_X + 23; x += 4)
+            rocks.Add(new Spot { x = x, z = Archery.LINE_Z + 1.5, r = 6.5 });
+        stones.scatter(rocks);
         stones.colliders.AddRange(coveNets.colliders);
         grass.scatter(clear);
     }

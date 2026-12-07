@@ -4,7 +4,7 @@ What the game already does for Steam, and what is left to do on Steam's side.
 
 ## What is built in
 
-- **Achievements.** 83 achievements, listed at the bottom. The game keeps its own list (the Achievements button on the main and pause menus). The Unity build uses Steamworks.NET (`Core/SteamService.cs`): when Steam is running, every achievement already earned is unlocked on Steam at start and new ones as they happen. It also pauses the game when the Steam overlay opens, opens Steam's on-screen keyboard for the save name on a controller, and adds saved photos to the Steam screenshot library. Outside Steam it works the same, without any Steam features.
+- **Achievements.** 78 achievements, listed at the bottom. The game keeps its own list (the Achievements button on the main and pause menus). The Unity build uses Steamworks.NET (`Core/SteamService.cs`): when Steam is running, every achievement already earned is unlocked on Steam at start and new ones as they happen. It also pauses the game when the Steam overlay opens, opens Steam's on-screen keyboard for the save name on a controller, and adds saved photos to the Steam screenshot library. Outside Steam it works the same, without any Steam features.
 - **Cloud saves.** Every save, the autosave and the achievement list are plain `.json` files in a `saves` folder inside the game's user-data folder, which Steam can copy to the cloud (see step 4).
 
 ## Steps on Steam's side
@@ -59,8 +59,6 @@ What the game already does for Steam, and what is left to do on Steam's side.
 | `LIGHTHOUSE` | The Keeper’s View | Climb to the top of the lighthouse on the black rock. |
 | `DIVE` | Into the Blue | Dive for the first time. |
 | `WRECK` | The Sunken Ship | Find the shipwreck. |
-| `HARPOON` | First Catch | Spear your first fish. |
-| `CREATURE` | Strange Neighbours | Spear an octopus, seahorse, sea snake or crab. |
 | `BOTTLE` | Message from the Deep | Find the bottle with the map inside. |
 | `HATCH` | A Door Under the Sand | Dig up the hidden hatch. |
 | `UNDERGROUND` | Under the Dunes | Climb down into the stone room. |
@@ -92,10 +90,6 @@ What the game already does for Steam, and what is left to do on Steam's side.
 | `CASTLE_LEGEND` | Grand Design | Build a castle that earns a Legendary ribbon. |
 | `CASTLE_WISHES` | Castles in the Air | Build every castle someone wrote to ask for. |
 | `CASTLE_SUNDAY` | Blue Ribbon | Win a ribbon on Sandcastle Sunday. |
-| `COCONUT` | Coconut Drop | Shoot a coconut down from a palm. |
-| `GULL` | Feathers Fly | Hit a gull. |
-| `SHARK` | The Grey Fin | Bring down a shark. |
-| `BOUNTY` | Bounty Hunter | Collect 50 bounties with the pistol or the bow. |
 | `DOG_LOST` | Super Sniffer | Let the dog sniff out something somebody lost. |
 | `CART` | Beach Buggy | Take the golf cart for a drive. |
 | `DOLPHINS` | Company at Sea | Have dolphins race alongside the boat. |
@@ -114,4 +108,5 @@ What the game already does for Steam, and what is left to do on Steam's side.
 | `DARTS_T20` | Treble Twenty | Hit the treble twenty in darts. |
 | `DARTS_TON` | Ton Up | Score 100 or more in one round of five darts. |
 | `DARTS_150` | Arrows Ace | Score 150 or more in one round of five darts. |
+| `ARCHERY` | Straight and True | Clear all three targets at the archery range. |
 | `GILDED` | All That Glitters | Buy everything made from the captain’s gold. (secret) |

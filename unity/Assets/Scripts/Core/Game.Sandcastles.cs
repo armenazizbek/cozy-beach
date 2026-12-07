@@ -51,7 +51,7 @@ public partial class Game
     private string mould => state.data.castleMould ?? "round";
 
     private bool bucketOn => started && !paused && !driving && !alt && !transitioning && gameState == "EXPLORE" && tool == 8
-        && !fireside && !dartsOn && !volleying && !surfing && !diving && !underground && !stoneHeld && !discHeld && !seated;
+        && !fireside && !dartsOn && !archeryOn && !volleying && !surfing && !diving && !underground && !stoneHeld && !discHeld && !seated;
 
     /// <summary>A short warning from the bucket, never repeated while the player keeps clicking.</summary>
     private void castleNote(string msg)

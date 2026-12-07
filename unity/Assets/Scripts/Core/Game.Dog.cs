@@ -140,7 +140,7 @@ public partial class Game
             standPetAge = -1;
             petReach = petRub = 0;
             // the tool comes back into the hand (unless something else has taken over the view since)
-            if (!fireside && !seated && !surfing && !volleying && !dartsOn && !stoneHeld && !discHeld && !driving && !alt && hammock == null)
+            if (!fireside && !seated && !surfing && !volleying && !dartsOn && !archeryOn && !stoneHeld && !discHeld && !driving && !alt && hammock == null)
             {
                 view.setTool(tool);
                 detector.setActive(tool == 1);

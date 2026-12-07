@@ -83,12 +83,11 @@ public partial class Game
         }
         if (diving)
         {
-            // underwater a click either picks up what you are looking at or looses the harpoon
+            // underwater a click picks up what you are looking at
             if (button == 0 && gameState == "EXPLORE")
             {
                 if (!locked && !usingPad) requestLock(true);
                 if (hoveredItem != null) useFind(hoveredItem);
-                else fireHarpoon();
             }
             return;
         }
@@ -99,6 +98,12 @@ public partial class Game
         }
         if (volleying)
         {
+            if (button == 0 && gameState == "EXPLORE" && !locked && !usingPad) requestLock(true);
+            return;
+        }
+        if (archeryOn)
+        {
+            // at the range the bow is drawn on press and let go on release (onPointerDown / onPointerUp)
             if (button == 0 && gameState == "EXPLORE" && !locked && !usingPad) requestLock(true);
             return;
         }
@@ -149,7 +154,6 @@ public partial class Game
             cameraClick(0);
             return;
         }
-        if (gameState == "EXPLORE" && tool == 6) return; // the bow works on press and release
         if (hoveredItem != null && gameState == "EXPLORE")
         {
             useFind(hoveredItem);
@@ -172,7 +176,6 @@ public partial class Game
             return;
         }
         if (gameState == "EXPLORE" && tool == 2 && toolHit != null) tryDig(toolHit);
-        if (gameState == "EXPLORE" && tool == 4) shoot();
         if (gameState == "EXPLORE" && tool == 7) plantFlag();
     }
 
@@ -208,8 +211,9 @@ public partial class Game
         ui.toast(Loc.F("toast.flag_planted", state.data.flags));
     }
 
+    /// <summary>The bow is drawn only at the archery range's line, with arrows left for the level.</summary>
     private bool canUseBow() =>
-        started && !paused && !driving && !alt && !transitioning && gameState == "EXPLORE" && tool == 6;
+        started && !paused && !transitioning && gameState == "EXPLORE" && archeryOn && archery.canShoot;
 
     private void onPointerDown(int button)
     {
@@ -268,7 +272,7 @@ public partial class Game
             if (fishing.phase == "bite" || fishing.phase == "wait") fishClick();
             return;
         }
-        if (tool == 8 && gameState == "EXPLORE")
+        if (tool == 8 && gameState == "EXPLORE" && !archeryOn)
         {
             // the bucket: hold to pack and let go to tip it out; the spade is held and swept; right-click knocks off
             if (button == 0) castleDown();
@@ -334,8 +338,7 @@ public partial class Game
     private void shootArrow(double power)
     {
         var ray = input.ray(camera, true);
-        var beachHit = beach.raycast(ray.ray.origin, ray.ray.direction);
-        double aimDist = Math.Min(beachHit != null ? beachHit.distanceTo(ray.ray.origin) : 70, 70);
+        double aimDist = arrowAimDistance(ray.ray);
         var aim = ray.ray.origin.clone().addScaledVector(ray.ray.direction, aimDist);
         camera.updateMatrixWorld(true);
         var origin = camera.localToWorld(new THREE.Vector3(0.05, -0.1, -0.7));
@@ -344,6 +347,8 @@ public partial class Game
         dir.y += 0.012 * (1 - power);
         dir.normalize();
         arrows.spawn(origin, dir, 14 + power * 38);
+        archery.loose();
+        state.data.archeryShots++;
         view.releaseBow();
         audio.bowRelease(power);
         rumble("bow", 0.04, 0.06 + 0.16 * power, 0.08);
@@ -453,7 +458,7 @@ public partial class Game
 
     private double lastWheel = 0;
 
-    /// <summary>The d-pad's left slot: flags, bow and gun share it, and each press moves to the next one the player has.</summary>
+    /// <summary>The d-pad's left slot: the camera, flags and the bucket share it, and each press moves to the next one the player has.</summary>
     private void padOtherTool()
     {
         if (fireside) return;
@@ -484,8 +489,6 @@ public partial class Game
         var order = new List<int> { 1, 2, 3, 5 };
         if (state.data.flags > 0) order.Add(7);
         if (state.data.ownsBucket) order.Add(8);
-        if (state.data.ownsBow) order.Add(6);
-        if (state.data.ownsGun) order.Add(4);
         order.RemoveAll(t => !toolAllowed(t));
         return order;
     }
@@ -504,7 +507,7 @@ public partial class Game
     private void keepToolAllowed()
     {
         // sitting with the rod (on the pier) the rod is in hand; the swap waits until the player stands up
-        if (tool == 0 || seated || fireside || stoneHeld || discHeld || surfing || volleying || dartsOn) return;
+        if (tool == 0 || seated || fireside || stoneHeld || discHeld || surfing || volleying || dartsOn || archeryOn) return;
         // walking in or out through the nets changes which d-pad slots are lit, even with the same tool in hand
         bool look = lookOnly;
         if (look != wasLookOnly)
@@ -526,7 +529,7 @@ public partial class Game
     private void onWheel(double d)
     {
         double now = JS.Now();
-        if (!started || paused || driving || seated || fireside || surfing || volleying || dartsOn || gameState != "EXPLORE" || now - lastWheel < 180) return;
+        if (!started || paused || driving || seated || fireside || surfing || volleying || dartsOn || archeryOn || gameState != "EXPLORE" || now - lastWheel < 180) return;
         lastWheel = now;
         if (discHeld)
         {
@@ -535,7 +538,7 @@ public partial class Game
         }
         if (alt)
         {
-            // down there the wheel goes round what there is: the harpoon, the net and the camera
+            // down there the wheel goes round what there is: empty hands, the net and the camera
             cycleAltTool(d > 0 ? 1 : -1);
             return;
         }
@@ -671,7 +674,7 @@ public partial class Game
         {
             if (mapOpen) setMap(false);
             // not mid-game on the court: the rally would go on behind the map
-            else if (!paused && !alt && !volleying && !fireside && !dartsOn && gameState == "EXPLORE" && !transitioning) setMap(true);
+            else if (!paused && !alt && !volleying && !fireside && !dartsOn && !archeryOn && gameState == "EXPLORE" && !transitioning) setMap(true);
             return;
         }
         if (p.Is(Act.Pause))
@@ -745,6 +748,13 @@ public partial class Game
             // at the line: E steps away from the board
             if (gameState != "EXPLORE" || transitioning) return;
             if (p.Is(Act.Use2)) leaveDarts();
+            return;
+        }
+        if (archeryOn)
+        {
+            // at the range's line: E puts the bow away
+            if (gameState != "EXPLORE" || transitioning) return;
+            if (p.Is(Act.Use2)) leaveArchery();
             return;
         }
         if (volleying)
@@ -841,11 +851,11 @@ public partial class Game
         }
     }
 
-    /// <summary>Underwater or under the dunes: takes the camera out, or puts it away again (the harpoon comes back underwater).</summary>
+    /// <summary>Underwater or under the dunes: takes the camera out, or puts it away again.</summary>
     private void setAltCamera(bool on) => setAltTool(on ? 3 : 0);
 
     /// <summary>
-    /// Underwater or under the dunes: what is in the hands. 0 is the usual (the harpoon underwater, empty hands under the dunes),
+    /// Underwater or under the dunes: what is in the hands. 0 is empty hands,
     /// 3 the camera, 11 the hand net (underwater only, once bought).
     /// </summary>
     private void setAltTool(int n)
@@ -881,7 +891,7 @@ public partial class Game
         audio.ui();
     }
 
-    /// <summary>The next thing to hold down there: the harpoon, the net (once bought) and the camera in turn underwater; the camera or nothing under the dunes.</summary>
+    /// <summary>The next thing to hold down there: empty hands, the net (once bought) and the camera in turn underwater; the camera or nothing under the dunes.</summary>
     private void cycleAltTool(int dir)
     {
         var order = new List<int> { 0 };
@@ -931,7 +941,7 @@ public partial class Game
     private void selectSlot(int n)
     {
         if (!started && n != 1) return;
-        if (seated || fireside || surfing || volleying || dartsOn) return;
+        if (seated || fireside || surfing || volleying || dartsOn || archeryOn) return;
         stopStandPet();
         if (alt)
         {
@@ -951,16 +961,13 @@ public partial class Game
             ui.toast(Loc.T("toast.no_flags"));
             return;
         }
-        if (n == 6 && !state.data.ownsBow)
+        // the bow is only for the archery range, and the slots it and the old pistol had are empty
+        if (n == 6)
         {
-            ui.toast(Loc.T("toast.no_bow"));
+            ui.toast(Loc.T("toast.bow_range"));
             return;
         }
-        if (n == 4 && !state.data.ownsGun)
-        {
-            ui.toast(Loc.T("toast.no_gun"));
-            return;
-        }
+        if (n == 4 || n > 8) return;
         if (!toolAllowed(n))
         {
             ui.toast(vehicle == "boat" ? Loc.T("toast.boat_only_look")

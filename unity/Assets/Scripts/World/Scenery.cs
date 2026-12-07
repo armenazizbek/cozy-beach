@@ -9,25 +9,18 @@ public class Scenery
 {
     private class Nut
     {
-        /// <summary>the coconut as built (a description), realised once; from then on its GameObject is moved directly</summary>
+        /// <summary>the coconut as built (a description), realised once; from then on its GameObject is posed directly</summary>
         public THREE.Mesh mesh;
-        public UnityEngine.Transform t, onTreeParent;
-        /// <summary>where it is while off the tree (in the scenery's space, which is the world's), how big, whether drawn</summary>
-        public THREE.Vector3 pos = new THREE.Vector3();
+        public UnityEngine.Transform t;
+        /// <summary>how big it is (it swells out on a palm that has just grown up), and whether it is drawn</summary>
         public double size = 1;
         public bool shown = true;
-        public Target target;
         public THREE.Group crown;
+        /// <summary>where it hangs in its palm's coconut group</summary>
         public THREE.Vector3 home;
-        /// <summary>on the tree and shootable</summary>
-        public bool onTree;
-        /// <summary>seconds until it hangs on the tree again</summary>
+        /// <summary>seconds until it comes out on the tree (on a palm still growing, until it is grown)</summary>
         public double regrow;
-        public THREE.Vector3 vel;
-        public bool falling;
-        /// <summary>seconds it lies on the sand before vanishing</summary>
-        public double lie;
-        /// <summary>0..1 how far it has grown back on the tree</summary>
+        /// <summary>0..1 how far it has swollen out on the tree</summary>
         public double growT;
     }
 
@@ -68,7 +61,6 @@ public class Scenery
     public readonly List<Trunk> trunks = new List<Trunk>();
     private readonly List<Palm> palms = new List<Palm>();
     private readonly List<Nut> nuts = new List<Nut>();
-    private readonly List<THREE.Object3D> nutTargets = new List<THREE.Object3D>();
     /// <summary>
     /// A mountain of the range round the beach. It is drawn far off in the colour of the haze, and lit as rock when the player
     /// comes close to it; it is also where the land ends, so `rGround` is how wide it is where it meets the ground.
@@ -133,9 +125,8 @@ public class Scenery
 
     /// <summary>
     /// Realised once under World.Land. What changes is moved on the GameObjects directly (unity/UI_PLAN.md B1): the coconuts
-    /// (which fall, roll, shrink away and grow back on their palm), each palm's coconut group and far-off half of its fronds;
-    /// the mountains' haze colours and the fronds' sway clock are pushed as they change. A coconut's Target reads where its
-    /// GameObject is, so the aim needs no description.
+    /// (which swell out on a palm that has just grown up), each palm's coconut group and far-off half of its fronds; the
+    /// mountains' haze colours and the fronds' sway clock are pushed as they change.
     /// </summary>
     private UnityEngine.Transform root;
     private bool placed;
@@ -151,13 +142,6 @@ public class Scenery
         foreach (var n in nuts)
         {
             n.t = live[n.mesh];
-            n.onTreeParent = n.t.parent;
-            var nut = n;
-            n.target = new Target(TargetKind.Coconut, nut, 0.5, v =>
-            {
-                var w = GameSpace.WorldPos(nut.t);
-                v.set(w.x, w.y, w.z);
-            });
         }
         foreach (var p in palms)
         {
@@ -176,14 +160,13 @@ public class Scenery
         placed = true;
     }
 
-    /// <summary>Sets a coconut's GameObject from its numbers: on its palm at home, or loose in the world. Hidden, it is left as it was.</summary>
+    /// <summary>Sets a coconut's GameObject from its numbers, on its palm. Hidden, it is left as it was.</summary>
     private static void PoseNut(Nut n)
     {
         if (n.t == null) return;
         if (n.t.gameObject.activeSelf != n.shown) n.t.gameObject.SetActive(n.shown);
         if (!n.shown) return;
-        var at = n.onTree ? n.home : n.pos;
-        n.t.localPosition = GameSpace.V(at.x, at.y, at.z);
+        n.t.localPosition = GameSpace.V(n.home.x, n.home.y, n.home.z);
         n.t.localScale = UnityEngine.Vector3.one * (float)n.size;
     }
 
@@ -235,9 +218,7 @@ public class Scenery
         foreach (var n in palm.own)
         {
             if (growth >= 1) break;
-            n.onTree = false;
             n.shown = false;
-            n.falling = false;
             n.regrow = double.PositiveInfinity;
             n.size = 0.01;
         }
@@ -247,7 +228,7 @@ public class Scenery
         setGrowth(id, growth);
     }
 
-    /// <summary>Puts a palm added after the scenery was placed into the world, with its coconuts' targets.</summary>
+    /// <summary>Puts a palm added after the scenery was placed into the world, with its coconuts.</summary>
     private void realizeGrown(GrownPalm gp)
     {
         var live = Realizer.Realize(gp.palm.group, grownRootT, World.Layer);
@@ -255,13 +236,6 @@ public class Scenery
         foreach (var n in gp.palm.own)
         {
             n.t = live[n.mesh];
-            n.onTreeParent = n.t.parent;
-            var nut = n;
-            n.target = new Target(TargetKind.Coconut, nut, 0.5, v =>
-            {
-                var w = GameSpace.WorldPos(nut.t);
-                v.set(w.x, w.y, w.z);
-            });
             PoseNut(n);
         }
         gp.palm.nutsT = live[gp.palm.nuts];
@@ -285,18 +259,18 @@ public class Scenery
         }
         if (!gp.mature && growth >= 1)
         {
-            // grown: the coconuts swell out on it, as they do when they grow back after being shot down
+            // grown: the coconuts swell out on it
             gp.mature = true;
             foreach (var n in gp.palm.own) n.regrow = 0;
         }
     }
 
-    /// <summary>For the tests: how many grown palms there are, how many are mature, and how many coconuts can be shot on them.</summary>
+    /// <summary>For the tests: how many grown palms there are, how many are mature, and how many coconuts hang on them.</summary>
     public string describeGrown()
     {
         int mature = grown.Values.Count(g => g.mature);
-        int shootable = grown.Values.Sum(g => g.palm.own.Count(n => n.onTree));
-        return $"{grown.Count} grown palm(s), {mature} mature, {shootable} coconut(s) on them";
+        int hanging = grown.Values.Sum(g => g.palm.own.Count(n => n.shown));
+        return $"{grown.Count} grown palm(s), {mature} mature, {hanging} coconut(s) on them";
     }
 
     /// <summary>Where grown palm `id` stands and how far it has grown, or null.</summary>
@@ -400,6 +374,8 @@ public class Scenery
         // the volleyball court past the nets at the east end stays open sand: a palm that would stand on it (or right beside
         // it) moves to just outside, so every other palm, and the shape of each, stays as it was
         for (int i = 0; i < more.Count; i++) more[i] = Volleyball.clearOfCourt(more[i].x, more[i].z);
+        // and so does the archery range beyond it
+        for (int i = 0; i < more.Count; i++) more[i] = Archery.clearOfRange(more[i].x, more[i].z);
         int innerCount = spots.Count;
         outerTrunks.Clear();
         spots.AddRange(more);
@@ -508,13 +484,10 @@ public class Scenery
             double a = (double)i / nutCount * Math.PI * 2 + rand();
             nut.position.set(Math.Cos(a) * 0.22, -0.28 - rand() * 0.1, Math.Sin(a) * 0.22);
             nut.castShadow = true;
-            nut.userData["hitRadius"] = 0.5;
-            nut.userData["coconut"] = true;
             nutGroup.add(nut);
-            var made = new Nut { mesh = nut, crown = crown, home = nut.position.clone(), onTree = true, regrow = 0, vel = new THREE.Vector3(), falling = false, lie = 0, growT = 1 };
+            var made = new Nut { mesh = nut, crown = crown, home = nut.position.clone(), regrow = 0, growT = 1 };
             nuts.Add(made);
             own.Add(made);
-            nutTargets.Add(nut);
         }
         g.add(crown);
         g.position.set(x, baseHeight(x, z) - 0.1, z);
@@ -657,39 +630,13 @@ public class Scenery
         trunks.Add(new Trunk { x = x, z = z });
     }
 
-    /// <summary>Coconuts still hanging on the trees.</summary>
-    public List<Target> targets()
-    {
-        // coconuts on palms that are drawn without them (far away) cannot be hit either
-        return nuts.Where(n => n.onTree && n.target != null && (n.onTreeParent == null || n.onTreeParent.gameObject.activeSelf)).Select(n => n.target).ToList();
-    }
-
-    /// <summary>A coconut was shot: it drops from the crown. Returns where it was, or null if it is not one of ours.</summary>
-    public THREE.Vector3 shootNut(object who)
-    {
-        var n = who as Nut;
-        if (n == null || !n.onTree || !nuts.Contains(n)) return null;
-        var w = GameSpace.WorldPos(n.t);
-        var at = new THREE.Vector3(w.x, w.y, w.z);
-        // it leaves its palm for the scenery's own group (the world's space), where it falls
-        n.t.SetParent(root, false);
-        n.pos.copy(at);
-        n.onTree = false;
-        n.falling = true;
-        n.lie = 7;
-        n.regrow = 120;
-        n.vel.set((JS.Random() - 0.5) * 1.2, 1.2, (JS.Random() - 0.5) * 1.2);
-        PoseNut(n);
-        return at;
-    }
-
+    /// <summary>Coconuts on a palm that has just grown up come out on the tree and swell out gently.</summary>
     private void updateNuts(double dt)
     {
         foreach (var n in nuts)
         {
-            if (n.onTree)
+            if (n.shown)
             {
-                // a coconut that has just grown back swells out gently
                 if (n.growT < 1)
                 {
                     n.growT = Math.Min(1, n.growT + dt / 2);
@@ -699,45 +646,11 @@ public class Scenery
                 }
                 continue;
             }
-            if (n.falling)
-            {
-                n.vel.y -= 9.8 * dt;
-                n.pos.addScaledVector(n.vel, dt);
-                double ground = baseHeight(n.pos.x, n.pos.z) + 0.17;
-                if (n.pos.y <= ground)
-                {
-                    n.pos.y = ground;
-                    if (n.vel.y < -2)
-                    {
-                        n.vel.y *= -0.3;
-                        n.vel.x *= 0.5;
-                        n.vel.z *= 0.5;
-                    }
-                    else n.falling = false;
-                }
-            }
-            else if (n.shown)
-            {
-                // after a while on the sand it shrinks away rather than vanishing
-                n.lie -= dt;
-                if (n.lie <= 0)
-                {
-                    double k = Math.Max(0, 1 + n.lie / 1.0);
-                    n.size = Math.Max(0.001, k);
-                    if (k <= 0) n.shown = false;
-                }
-            }
             n.regrow -= dt;
-            if (n.regrow <= 0)
-            {
-                n.shown = true;
-                n.growT = 0;
-                n.size = 0.01;
-                // back into the palm's coconut group, which the distance detail switches on and off
-                n.t.SetParent(n.onTreeParent, false);
-                n.onTree = true;
-                n.falling = false;
-            }
+            if (n.regrow > 0) continue;
+            n.shown = true;
+            n.growT = 0;
+            n.size = 0.01;
             PoseNut(n);
         }
     }

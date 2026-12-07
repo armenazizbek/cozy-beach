@@ -434,20 +434,6 @@ public class AudioManager
         noise(0.25, 0.12 + power * 0.1, Filter.Bandpass, 1800, 1.2, 0.02, 700);
     }
 
-    /// <summary>Pop of the toy pistol.</summary>
-    public void shot()
-    {
-        noise(0.14, 0.5, Filter.Bandpass, 1600, 1.1);
-        noise(0.06, 0.35, Filter.Highpass, 3500, 1);
-        tone(150, 0.16, Wave.Sine, 0.45, 0, 45);
-    }
-
-    public void splat()
-    {
-        noise(0.18, 0.35, Filter.Lowpass, 700, 1);
-        tone(300, 0.12, Wave.Triangle, 0.15, 0, 90);
-    }
-
     public void crunch()
     {
         noise(0.22, 0.5, Filter.Bandpass, 700, 0.9);

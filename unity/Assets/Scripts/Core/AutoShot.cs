@@ -918,6 +918,81 @@ public class AutoShot : MonoBehaviour
             yield break;
         }
 
+        // -autoshot-archery: the range past the volleyball court. The prompt short of the line, a look over the range, the line
+        // refused without a bow; then at the line: the near target (golds and a blue), the far one, the sliding one (all eight
+        // arrows over the top first: the level starts again), and all three cleared: Straight and True. Then the map. Quit
+        if (Array.IndexOf(args, "-autoshot-archery") >= 0)
+        {
+            var ci = System.Globalization.CultureInfo.InvariantCulture;
+            Debug.Log("[AutoShot] archery, short of the line: " + game.smokeTestArchery("approach"));
+            yield return Wait(1.2f);
+            Debug.Log("[AutoShot] archery prompt: " + game.smokeTestArchery());
+            yield return Shot("46-archery-approach.png");
+            Debug.Log("[AutoShot] archery range room: " + game.smokeTestArchery("look"));
+            yield return Wait(1.4f);
+            yield return Shot("46-archery-range.png");
+            Debug.Log("[AutoShot] archery without a bow: " + game.smokeTestArchery("nobow"));
+            yield return Wait(0.6f);
+            yield return Shot("46-archery-nobow.png");
+            yield return Wait(2.5f);
+            game.smokeTestArchery("start");
+            yield return Wait(1.8f);
+            Debug.Log("[AutoShot] archery at the line: " + game.smokeTestArchery());
+            yield return Shot("46-archery-line.png");
+            IEnumerator Loose(double u, double v, string shot = null, double power = 1)
+            {
+                game.smokeTestArchery($"aim:{u.ToString(ci)}:{v.ToString(ci)}:{power.ToString(ci)}");
+                yield return Wait(0.35f);
+                if (shot != null) yield return Shot(shot);
+                Debug.Log($"[AutoShot] archery loose at {u.ToString(ci)},{v.ToString(ci)}: " + game.smokeTestArchery("shoot"));
+                yield return Wait(0.9f);
+                Debug.Log("[AutoShot] archery landed: " + game.smokeTestArchery());
+            }
+            // the near target: a gold, a blue (0.3 m out), a gold: 13 of 10
+            yield return Loose(0, 0, "46-archery-aim-near.png");
+            yield return Loose(0.3, 0);
+            yield return Shot("46-archery-near-hits.png");
+            yield return Loose(0, 0);
+            yield return Wait(0.3f);
+            yield return Shot("46-archery-near-cleared.png");
+            yield return Wait(3.2f);
+            Debug.Log("[AutoShot] archery, the far target: " + game.smokeTestArchery());
+            yield return Shot("46-archery-far.png");
+            yield return Loose(0, 0);
+            yield return Loose(0, 0.15);
+            yield return Loose(0, 0);
+            yield return Wait(3.2f);
+            Debug.Log("[AutoShot] archery, the sliding target: " + game.smokeTestArchery());
+            yield return Shot("46-archery-moving.png");
+            // every arrow over the top
+            for (int i = 0; i < 8; i++) yield return Loose(0, 3);
+            yield return Wait(0.2f);
+            Debug.Log("[AutoShot] archery, out of arrows: " + game.smokeTestArchery());
+            yield return Shot("46-archery-again.png");
+            yield return Wait(2.6f);
+            Debug.Log("[AutoShot] archery, the sliding target again: " + game.smokeTestArchery());
+            yield return Loose(0, 0, "46-archery-aim-moving.png");
+            yield return Loose(0, 0);
+            yield return Shot("46-archery-moving-hits.png");
+            yield return Loose(0, 0);
+            yield return Loose(0, 0);
+            yield return Wait(0.4f);
+            Debug.Log("[AutoShot] archery, all three: " + game.smokeTestArchery());
+            yield return Shot("46-archery-all.png");
+            yield return Wait(3);
+            Debug.Log("[AutoShot] archery, round again: " + game.smokeTestArchery());
+            game.smokeTestArchery("leave");
+            yield return Wait(0.8f);
+            Debug.Log("[AutoShot] archery, stepped away: " + game.smokeTestArchery());
+            yield return Shot("46-archery-left.png");
+            game.smokeTestOpen("map");
+            yield return Wait(1.2f);
+            yield return Shot("46-archery-map.png");
+            game.smokeTestClose("map");
+            Quit(0);
+            yield break;
+        }
+
         // -autoshot-campfire: walk up to a stump by the camp fire (F sits; the fire itself still offers the rest tab), F on the
         // keyboard sits down, the view settles on the flames, the dog comes over (round the fire) and lies beside the stump,
         // and the player's hand reaches over and rubs its head (the view turns to it); a look away drifts back; the same at
@@ -1171,16 +1246,9 @@ public class AutoShot : MonoBehaviour
             }
         }
 
-        // -autoshot-birds: a bullet at a standing gull and one at a flying gull must both pay; then the long line of keys
-        // shown while swimming, which must stay clear of the tool in the corner
+        // -autoshot-birds: the long line of keys shown while swimming, which must stay clear of the tool in the corner
         if (Array.IndexOf(Environment.GetCommandLineArgs(), "-autoshot-birds") >= 0)
         {
-            foreach (var flying in new[] { false, true })
-            {
-                Debug.Log("[AutoShot] " + game.smokeTestShootBird(flying));
-                yield return Wait(1);
-                Debug.Log($"[AutoShot] coins after: {game.smokeTestCoins}");
-            }
             game.smokeTestGo("dive");
             yield return Wait(3.5f);
             yield return Shot("10-dive-hint.png");
@@ -2448,14 +2516,10 @@ public class AutoShot : MonoBehaviour
             yield return Wait(0.5f);
         }
 
-        // -autoshot-ach: the newer achievements: a real shot at a gull pays a bounty and earns its one, then the journal pages
-        // and the counters earn the rest, and the list is shown
+        // -autoshot-ach: the newer achievements: the journal pages and the counters earn them, and the list is shown
         if (Array.IndexOf(Environment.GetCommandLineArgs(), "-autoshot-ach") >= 0)
         {
             Debug.Log("[AutoShot] achievements before: " + game.smokeTestAchievements("status"));
-            Debug.Log("[AutoShot] " + game.smokeTestShootBird(false));
-            yield return Wait(1);
-            Debug.Log("[AutoShot] after the shot: " + game.smokeTestAchievements("status"));
             Debug.Log("[AutoShot] after the pages: " + game.smokeTestAchievements("pages"));
             yield return Wait(0.5f);
             Debug.Log("[AutoShot] after the counts: " + game.smokeTestAchievements("counts"));

@@ -110,9 +110,8 @@ public partial class Game
     private void applyDiveHands()
     {
         view.setSwim(true);
-        view.setTool(9);
+        view.setTool(0);
         ui.setTool(0);
-        ui.setBadgeText("🔱", Loc.T("tool.harpoon"));
         detector.setActive(false);
         dig.setActive(false);
     }
@@ -239,27 +238,4 @@ public partial class Game
         if (JS.Hypot(p.x - under.wreck.x, p.z - under.wreck.z) < 9) discover("wreck_found");
     }
 
-    /// <summary>Looses a spear along the crosshair.</summary>
-    private void fireHarpoon()
-    {
-        camera.updateMatrixWorld(true);
-        var ray = input.ray(camera, true);
-        var aim = ray.ray.origin.clone().addScaledVector(ray.ray.direction, 12);
-        var origin = camera.localToWorld(new THREE.Vector3(0.14, -0.12, -0.9));
-        if (!under.fire(origin, aim.sub(origin))) return;
-        view.fire();
-        audio.splash(2);
-        rumble("harpoon", 0.08, 0.16, 0.08);
-    }
-
-    private void onFishSpeared(double reward, string label)
-    {
-        state.addCoins(reward);
-        discover("harpoon_first");
-        if (label != "fish") discover("sea_creature");
-        audio.coin();
-        rumble("speared", 0.08, 0.14, 0.1);
-        string key = "toast.speared." + (label ?? "fish").Replace(' ', '_');
-        ui.toast(Loc.F(key, JS.Str(reward)));
-    }
 }

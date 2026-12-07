@@ -50,6 +50,7 @@ public partial class Game
         double wantFov = binocView && gameState == "EXPLORE"
             ? (zoomIdx == 0 ? 16 : 7)
             : dartsOn ? baseFov * 0.64
+            : archeryOn ? baseFov * 0.62 - (drawing ? charge * 5 : 0)
             : baseFov - (drawing ? charge * 7 : 0) + (surfing ? surf.fovAdd : 0);
         if (Math.Abs(camera.fov - wantFov) > 0.05)
         {
@@ -110,6 +111,11 @@ public partial class Game
         if (dartsOn)
         {
             updateDarts(dt);
+            return;
+        }
+        if (archeryOn)
+        {
+            updateArchery(dt);
             return;
         }
         if (volleying) updateVolley(dt);

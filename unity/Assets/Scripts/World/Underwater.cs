@@ -4,7 +4,7 @@ using System.Linq;
 
 // Port of src/world/Underwater.ts
 
-/// <summary>The sea floor: sand, rocks, coral, kelp, a wreck, fish, bubbles and the harpoon's spears.</summary>
+/// <summary>The sea floor: sand, rocks, coral, kelp, a wreck, fish, and bubbles.</summary>
 public class Underwater
 {
     /// <summary>The sea floor is a small separate world, far from the beach. Nothing on land is drawn while someone is down here.</summary>
@@ -50,16 +50,6 @@ public class Underwater
         public double dash;
     }
 
-    private class Spear
-    {
-        public THREE.Group mesh;
-        public bool active;
-        public THREE.Vector3 pos;
-        public THREE.Vector3 dir;
-        public double dist;
-        public double stuck;
-    }
-
     public class FindSpot
     {
         public string id;
@@ -73,17 +63,13 @@ public class Underwater
     private readonly THREE.Mesh surface;
     private readonly List<(THREE.Object3D o, double ph, double amp)> kelp = new List<(THREE.Object3D, double, double)>();
     private readonly List<Fish> fish = new List<Fish>();
-    private readonly List<Spear> spears = new List<Spear>();
     private readonly List<FindSpot> spots = new List<FindSpot>();
     private readonly ParticleSystem bubbles = new ParticleSystem(260, 0.07, -1.1, false);
     private readonly ParticleSystem motes = new ParticleSystem(150, 0.045, 0, false);
     private readonly THREE.Color bubbleColor = new THREE.Color(0xd8f3ff);
     private readonly THREE.Color moteColor = new THREE.Color(0xcfe9e0);
     private double breath = 2;
-    private double cooldown = 0;
     private readonly Func<double> fishRand = seeded(77);
-    /// <summary>called with the spot where a fish was speared</summary>
-    public Action<THREE.Vector3, double, string> onCatch = (_at, _reward, _label) => { };
     public readonly SeaCreatures creatures;
     /// <summary>the light, the rock formations, the shoals and the jellyfish</summary>
     private readonly UnderwaterDecor decor;
@@ -148,7 +134,6 @@ public class Underwater
         buildKelp(rand);
         buildWreck();
         buildFish();
-        buildSpears();
         creatures = new SeaCreatures((x, z) => floorAt(x, z));
         group.add(creatures.group);
         layOutFinds(rand, coralSpots);
@@ -177,14 +162,6 @@ public class Underwater
     {
         group.visible = on;
         group.matrixWorldAutoUpdate = on;
-        if (!on)
-        {
-            foreach (var s in spears)
-            {
-                s.active = false;
-                s.mesh.visible = false;
-            }
-        }
     }
 
     public List<FindSpot> findSpots() => spots;
@@ -434,7 +411,7 @@ public class Underwater
         }
     }
 
-    // ---------------------------------------------------------------- fish and spears
+    // ---------------------------------------------------------------- fish
 
     /// <summary>One species of fish: a smooth body with a pale belly and markings, fins, eyes, and a forked tail that is its own piece so it can wag.</summary>
     internal static (THREE.BufferGeometry body, THREE.BufferGeometry tail) fishModel(int top, int belly, int accent, int pattern)
@@ -652,25 +629,6 @@ public class Underwater
         f.root.visible = true;
     }
 
-    private void buildSpears()
-    {
-        var shaft = new THREE.MeshStandardMaterial { color = 0xcfd6dc, metalness = 0.8, roughness = 0.3 };
-        var tip = new THREE.MeshStandardMaterial { color = 0xf2f4f6, metalness = 0.9, roughness = 0.2 };
-        for (int i = 0; i < 6; i++)
-        {
-            var m = new THREE.Group();
-            var s = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.015, 1.1, 6), shaft);
-            s.rotation.x = Math.PI / 2;
-            var t = new THREE.Mesh(new THREE.ConeGeometry(0.04, 0.2, 6), tip);
-            t.rotation.x = Math.PI / 2;
-            t.position.z = 0.65;
-            m.add(s, t);
-            m.visible = false;
-            group.add(m);
-            spears.Add(new Spear { mesh = m, active = false, pos = new THREE.Vector3(), dir = new THREE.Vector3(), dist = 0, stuck = 0 });
-        }
-    }
-
     private readonly THREE.MeshStandardMaterial fishMat = new THREE.MeshStandardMaterial { vertexColors = true, roughness = 0.4, metalness = 0.12, side = THREE.Side.DoubleSide };
 
     /// <summary>A fish of one species to show somewhere else (the aquarium, the end of a fishing line): its body, and the tail that wags.</summary>
@@ -687,7 +645,7 @@ public class Underwater
 
     /// <summary>
     /// The net: takes the nearest fish or animal within reach in front of the diver, alive. Returns what it was, or null when the
-    /// net came up empty. The creature is gone from the sea for a while, as when speared.
+    /// net came up empty. The creature is gone from the sea for a while.
     /// </summary>
     public SeaSpecies scoop(THREE.Vector3 origin, THREE.Vector3 dir, double reach = 2.6)
     {
@@ -759,31 +717,10 @@ public class Underwater
             return bestFish.gold ? Catches.GOLD : Catches.REEF[bestFish.species];
         }
         creatures.catchAnimal(bestAnimal);
-        // a turtle is back at once after a spear glances off it; after the net it stays away a while like the rest
+        // after the net a turtle stays away a while like the rest
         if (bestAnimal.kind == "turtle") bestAnimal.respawn = 40 + JS.Random() * 20;
         return Catches.animal(bestAnimal.kind);
     }
-
-    /// <summary>Looses a spear from `origin` along `dir`. Returns false while the gun is still being reloaded.</summary>
-    public bool fire(THREE.Vector3 origin, THREE.Vector3 dir)
-    {
-        if (cooldown > 0) return false;
-        var s = spears.FirstOrDefault(p => !p.active);
-        if (s == null) return false;
-        cooldown = 0.7;
-        s.active = true;
-        s.stuck = 0;
-        s.dist = 0;
-        s.pos.copy(origin);
-        s.dir.copy(dir).normalize();
-        s.mesh.visible = true;
-        s.mesh.position.copy(s.pos);
-        s.mesh.lookAt(s.pos.clone().add(s.dir));
-        for (int i = 0; i < 5; i++) bubbles.emit(s.pos, new THREE.Vector3((JS.Random() - 0.5) * 0.4, 0.2 + JS.Random() * 0.4, (JS.Random() - 0.5) * 0.4), 1.4, bubbleColor);
-        return true;
-    }
-
-    public bool reloading => cooldown > 0;
 
     private readonly THREE.Color surfaceBase = new THREE.Color(0x9fe6f7);
 
@@ -828,7 +765,7 @@ public class Underwater
     /// <summary>
     /// Realised at the first draw and again only when the tree's shape changed, as the whole-tree copy did; otherwise only
     /// what moves is brought in line, by name (unity/UI_PLAN.md B1): the surface, the kelp, the fish and their tails, the
-    /// spears, the decoration's moving parts and every creature's own parts; and the materials are pushed.
+    /// the decoration's moving parts and every creature's own parts; and the materials are pushed.
     /// </summary>
     private void Realise()
     {
@@ -849,7 +786,6 @@ public class Underwater
             parts.Add(f.root);
             parts.Add(f.tail);
         }
-        foreach (var sp in spears) parts.Add(sp.mesh);
         parts.AddRange(decor.Moving());
         parts.AddRange(creatures.Moving());
         var seen = new HashSet<THREE.Object3D>();
@@ -899,7 +835,6 @@ public class Underwater
 
     public void update(double dt, double t, THREE.Vector3 cam)
     {
-        cooldown = Math.Max(0, cooldown - dt);
         surface.position.set(cam.x, UW_SURFACE, cam.z);
         foreach (var k in kelp)
         {
@@ -972,83 +907,6 @@ public class Underwater
             f.root.position.set(f.x, f.y, f.z);
             f.root.rotation.y = f.heading;
             f.tail.rotation.y = Math.Sin(t * (7 + speed * 3) + f.phase) * 0.5;
-        }
-
-        // spears fly straight, and stop in the first fish or the sand
-        foreach (var s in spears)
-        {
-            if (!s.active) continue;
-            if (s.stuck > 0)
-            {
-                s.stuck -= dt;
-                if (s.stuck <= 0)
-                {
-                    s.active = false;
-                    s.mesh.visible = false;
-                }
-                continue;
-            }
-            double step = 26 * dt;
-            var from = s.pos.clone();
-            s.pos.addScaledVector(s.dir, step);
-            s.dist += step;
-            s.mesh.position.copy(s.pos);
-            if (JS.Random() < 0.7) bubbles.emit(s.pos, new THREE.Vector3(0, 0.3, 0), 0.9, bubbleColor);
-            var seg = new THREE.Line3(from, s.pos.clone());
-            var tmp = new THREE.Vector3();
-            bool caught = false;
-            foreach (var f in fish)
-            {
-                // the golden fish is far too quick for a spear
-                if (!f.alive || f.gold) continue;
-                seg.closestPointToPoint(new THREE.Vector3(f.x, f.y, f.z), true, tmp);
-                if (tmp.distanceTo(new THREE.Vector3(f.x, f.y, f.z)) < f.hit)
-                {
-                    f.alive = false;
-                    f.root.visible = false;
-                    f.respawn = 25 + JS.Random() * 15;
-                    var at = new THREE.Vector3(f.x, f.y, f.z);
-                    for (int i = 0; i < 14; i++) bubbles.emit(at, new THREE.Vector3((JS.Random() - 0.5) * 1.2, JS.Random() * 0.8, (JS.Random() - 0.5) * 1.2), 1.6, bubbleColor);
-                    onCatch(at, 1, "fish");
-                    caught = true;
-                    break;
-                }
-            }
-            if (!caught)
-            {
-                foreach (var an in creatures.animals)
-                {
-                    if (!an.alive || an.r <= 0) continue;
-                    foreach (var p in an.pts)
-                    {
-                        seg.closestPointToPoint(p, true, tmp);
-                        if (tmp.distanceTo(p) < an.r)
-                        {
-                            creatures.catchAnimal(an);
-                            for (int i = 0; i < 14; i++) bubbles.emit(p, new THREE.Vector3((JS.Random() - 0.5) * 1.2, JS.Random() * 0.8, (JS.Random() - 0.5) * 1.2), 1.6, bubbleColor);
-                            onCatch(p.clone(), an.reward, an.label);
-                            caught = true;
-                            break;
-                        }
-                    }
-                    if (caught) break;
-                }
-            }
-            if (caught)
-            {
-                s.active = false;
-                s.mesh.visible = false;
-            }
-            else if (s.pos.y < floorAt(s.pos.x, s.pos.z) + 0.05)
-            {
-                s.stuck = 1.2;
-                for (int i = 0; i < 6; i++) bubbles.emit(s.pos, new THREE.Vector3((JS.Random() - 0.5) * 0.8, JS.Random() * 0.4, (JS.Random() - 0.5) * 0.8), 1, moteColor);
-            }
-            else if (s.dist > 18 || s.pos.y > UW_SURFACE - 0.1)
-            {
-                s.active = false;
-                s.mesh.visible = false;
-            }
         }
 
         // the diver's own bubbles, and specks drifting in the light
