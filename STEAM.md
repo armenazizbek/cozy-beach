@@ -81,7 +81,7 @@ What the game already does for Steam, and what is left to do on Steam's side.
 | `TOP_TIER` | Top of the Line | Upgrade every tool to its best. |
 | `KITE` | Go Fly a Kite | Fly a kite over the camp. |
 | `PHOTO` | Say Cheese | Take a photo. |
-| `MONTH` | A Month by the Sea | Reach day 30. |
+| `MONTH` | Two Weeks by the Sea | Reach day 14. |
 | `BOOK` | Every Page | Fill in every page of the camp journal. |
 | `CASTLE_GRAND` | King of the Castle | Build a castle that earns a Grand ribbon, or the castle bucket's castle with its flag. |
 | `CASTLE_FIRM` | Firm Hands | Pack 25 pieces of castle firm. |

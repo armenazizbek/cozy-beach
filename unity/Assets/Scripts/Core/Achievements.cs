@@ -55,7 +55,8 @@ public class Achievements
         new AchievementDef { id = "KITE", name = "Go Fly a Kite", desc = "Fly a kite over the camp.", icon = "🏕️", page = "kite_up" },
         new AchievementDef { id = "PHOTO", name = "Say Cheese", desc = "Take a photo.", icon = "📷", page = "photo_first" },
         new AchievementDef { id = "WEEK", name = "A Week by the Sea", desc = "Reach day 7.", icon = "📅" },
-        new AchievementDef { id = "MONTH", name = "A Month by the Sea", desc = "Reach day 30.", icon = "🌇" },
+        // day 14 since the day grew to 25 minutes (it was day 30, "A Month by the Sea"); the id stays MONTH so it is kept
+        new AchievementDef { id = "MONTH", name = "Two Weeks by the Sea", desc = "Reach day 14.", icon = "🌇" },
         new AchievementDef { id = "BOOK", name = "Every Page", desc = "Fill in every page of the camp journal.", icon = "📖" },
         new AchievementDef { id = "NIGHT", name = "Night Owl", desc = "Be out on the beach after dark.", icon = "🌙", page = "night_first" },
         new AchievementDef { id = "RAIN", name = "Rainy Day", desc = "Be caught out in the rain.", icon = "🌧️", page = "rain_first" },

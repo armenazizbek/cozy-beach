@@ -91,7 +91,7 @@ public partial class Game
         if (d.ownsBoatKey) a.unlock("BOAT");
         if ((d.decor?.Count ?? 0) >= DECOR.Length) a.unlock("DECOR");
         if (d.day >= 7) a.unlock("WEEK");
-        if (d.day >= 30) a.unlock("MONTH");
+        if (d.day >= 14) a.unlock("MONTH");
         if (d.ecology >= 50) a.unlock("RECYCLE");
         if (d.bottlesRecycled >= BeachBottles.TOTAL) a.unlock("BOTTLES");
         if (new[] { "detector", "digging", "cleaning", "gear" }.All(k => state.tier(k) >= 3)) a.unlock("TOP_TIER");

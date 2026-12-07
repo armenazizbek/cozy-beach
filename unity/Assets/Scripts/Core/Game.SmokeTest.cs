@@ -1447,7 +1447,7 @@ public partial class Game
         }
         else if (step == "counts")
         {
-            d.day = 30;
+            d.day = 14;
             d.ecology = 50;
             d.bottlesRecycled = BeachBottles.TOTAL;
             foreach (var k in new[] { "detector", "digging", "cleaning", "gear" }) d.tiers[k] = 3;
