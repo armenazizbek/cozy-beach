@@ -108,5 +108,5 @@ What the game already does for Steam, and what is left to do on Steam's side.
 | `DARTS_T20` | Treble Twenty | Hit the treble twenty in darts. |
 | `DARTS_TON` | Ton Up | Score 100 or more in one round of five darts. |
 | `DARTS_150` | Arrows Ace | Score 150 or more in one round of five darts. |
-| `ARCHERY` | Straight and True | Clear all three targets at the archery range. |
+| `ARCHERY` | Straight and True | Clear all ten levels at the archery range. |
 | `GILDED` | All That Glitters | Buy everything made from the captain’s gold. (secret) |

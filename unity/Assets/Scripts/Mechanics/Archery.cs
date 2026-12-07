@@ -18,23 +18,45 @@ public class Archery
     /// <summary>the shooting line's middle: east of the court, shooting east (+x), away from the court and the camp</summary>
     public const double LINE_X = Volleyball.CX + Volleyball.HW + 10, LINE_Z = Volleyball.CZ - 1;
     /// <summary>where the map marks the range: halfway down it</summary>
-    public const double MAP_X = LINE_X + 15, MAP_Z = LINE_Z + 0.5;
+    public const double MAP_X = LINE_X + 18, MAP_Z = LINE_Z + 0.5;
     /// <summary>how far the line's rope runs either side of its middle</summary>
     public const double LINE_HALF = 5.2;
 
-    /// <summary>One level: where its target stands (its face's middle, world x and z), how far it slides each way, the arrows and the score to reach.</summary>
+    /// <summary>
+    /// One level: how far down the range its target stands (its face's middle, world x; it is set straight ahead of the line's
+    /// middle), how far it slides each way and how many seconds it takes to go across and back, the arrows and the score to reach.
+    /// </summary>
     public sealed class Level
     {
-        public double x, z, swing;
+        public double x, swing, period = 7.5;
         public int arrows, goal;
     }
 
+    /// <summary>From an easy near target to far, quick ones: each a little further, quicker or greedier than the one before.</summary>
     public static readonly Level[] LEVELS =
     {
-        new Level { x = LINE_X + 15, z = LINE_Z - 3.5, swing = 0, arrows = 6, goal = 10 },
-        new Level { x = LINE_X + 30, z = LINE_Z, swing = 0, arrows = 6, goal = 10 },
-        new Level { x = LINE_X + 22, z = LINE_Z + 4.5, swing = 3, arrows = 8, goal = 10 },
+        new Level { x = LINE_X + 15, arrows = 6, goal = 10 },
+        new Level { x = LINE_X + 20, arrows = 6, goal = 14 },
+        new Level { x = LINE_X + 25, arrows = 6, goal = 16 },
+        new Level { x = LINE_X + 30, arrows = 6, goal = 18 },
+        new Level { x = LINE_X + 20, swing = 2.5, period = 8, arrows = 8, goal = 14 },
+        new Level { x = LINE_X + 25, swing = 3, period = 7, arrows = 8, goal = 16 },
+        new Level { x = LINE_X + 35, arrows = 6, goal = 18 },
+        new Level { x = LINE_X + 25, swing = 3.5, period = 5, arrows = 8, goal = 18 },
+        new Level { x = LINE_X + 30, swing = 3.5, period = 6, arrows = 8, goal = 20 },
+        new Level { x = LINE_X + 35, swing = 3.5, period = 5.5, arrows = 10, goal = 25 },
     };
+
+    /// <summary>
+    /// The three targets' own places, where they stand side by side while nobody shoots: a stand near, a stand far, and the
+    /// sliding one on its rail. While a level is on, its target is the one moved out in front of the line.
+    /// </summary>
+    private static readonly (double x, double z)[] HOMES = { (LINE_X + 15, LINE_Z - 3.5), (LINE_X + 30, LINE_Z), (LINE_X + 22, LINE_Z + 4.5) };
+    /// <summary>which of them slides, and how far its rail lets it go each way</summary>
+    private const int SLED = 2;
+    private const double RAIL_SWING = 3.5;
+    /// <summary>which target a level uses: the sliding one if it moves, otherwise the near or the far stand</summary>
+    private static int buttOf(Level l) => l.swing > 0 ? SLED : l.x - LINE_X <= 22 ? 0 : 1;
 
     /// <summary>the face's radius, and the five rings from the middle out: gold, red, blue, black, white</summary>
     public const double FACE_R = 0.61;
@@ -42,8 +64,6 @@ public class Archery
     private static readonly int[] RING_COLORS = { 0xf2c53d, 0xe0483c, 0x3f8fd8, 0x2b2b2e, 0xf4f1e8 };
     /// <summary>the straw boss behind the face: half its width and height, and its depth; and how high the face's middle is off the ground</summary>
     private const double BOSS_HALF = 0.66, BOSS_D = 0.3, FACE_Y = 1.25;
-    /// <summary>seconds the moving target takes to go across and back</summary>
-    private const double SWING_PERIOD = 7.5;
     /// <summary>arrows that can stay stuck in one target</summary>
     private const int STUCK_MAX = 12;
 
@@ -59,15 +79,17 @@ public class Archery
         public double x, y, z;
     }
 
-    private readonly Butt[] butts = new Butt[LEVELS.Length];
+    private readonly Butt[] butts = new Butt[HOMES.Length];
+    /// <summary>the target the current level uses</summary>
+    private Butt cur => butts[buttOf(Current)];
 
     /// <summary>the height of the ground at a point</summary>
     public Func<double, double, double> groundAt = (x, z) => baseHeight(x, z);
-    /// <summary>'thunk' (into a face), 'straw' (into the boss outside the face), 'point' (a level cleared), 'win' (all three), 'lost' (out of arrows)</summary>
+    /// <summary>'thunk' (into a face), 'straw' (into the boss outside the face), 'point' (a level cleared), 'win' (the last level), 'lost' (out of arrows)</summary>
     public Action<string> sound = _ => { };
     /// <summary>an arrow has gone into the current target: its points (0 for the straw) and which ring (0 gold .. 4 white, -1 straw)</summary>
     public Action<int, int> onHit = (_p, _r) => { };
-    /// <summary>'level:n' (level n is cleared, 1-based), 'all' (the third is cleared), 'again' (out of arrows, the level starts over)</summary>
+    /// <summary>'level:n' (level n is cleared, 1-based), 'all' (the last level is cleared), 'again' (out of arrows, the level starts over)</summary>
     public Action<string> onEvent = _ => { };
 
     public bool active { get; private set; }
@@ -105,33 +127,33 @@ public class Archery
     /// <summary>The stands' legs and the line's pegs (world x, z), solid to walk into.</summary>
     public static IEnumerable<(double x, double z)> solids()
     {
-        for (int i = 0; i < LEVELS.Length; i++)
+        for (int i = 0; i < HOMES.Length; i++)
         {
-            var l = LEVELS[i];
-            if (l.swing > 0)
+            var (hx, hz) = HOMES[i];
+            if (i == SLED)
             {
                 // the rail's end posts
-                yield return (l.x + 0.25, l.z - l.swing - BOSS_HALF - 0.3);
-                yield return (l.x + 0.25, l.z + l.swing + BOSS_HALF + 0.3);
+                yield return (hx + 0.25, hz - RAIL_SWING - BOSS_HALF - 0.3);
+                yield return (hx + 0.25, hz + RAIL_SWING + BOSS_HALF + 0.3);
                 continue;
             }
-            yield return (l.x, l.z - BOSS_HALF + 0.1);
-            yield return (l.x, l.z + BOSS_HALF - 0.1);
-            yield return (l.x + 0.75, l.z);
+            yield return (hx, hz - BOSS_HALF + 0.1);
+            yield return (hx, hz + BOSS_HALF - 0.1);
+            yield return (hx + 0.75, hz);
         }
         yield return (LINE_X + 0.6, LINE_Z - LINE_HALF - 0.9);
     }
 
     /// <summary>True on the range: from a little behind the line to past the far target, and across all three lanes.</summary>
     public static bool onRange(double x, double z, double margin = 0) =>
-        x > LINE_X - 3 - margin && x < LINE_X + 33 + margin && z > LINE_Z - 7 - margin && z < LINE_Z + 9.5 + margin;
+        x > LINE_X - 3 - margin && x < LINE_X + 38 + margin && z > LINE_Z - 7 - margin && z < LINE_Z + 9.5 + margin;
 
     /// <summary>A palm that would stand on the range (or right beside it) moves just outside, as off the volleyball court.</summary>
     public static (double x, double z) clearOfRange(double x, double z)
     {
         const double M = 2.5;
         if (!onRange(x, z, M)) return (x, z);
-        double x0 = LINE_X - 3 - M, x1 = LINE_X + 33 + M, z0 = LINE_Z - 7 - M, z1 = LINE_Z + 9.5 + M;
+        double x0 = LINE_X - 3 - M, x1 = LINE_X + 38 + M, z0 = LINE_Z - 7 - M, z1 = LINE_Z + 9.5 + M;
         // out through the nearest side
         double dl = x - x0, dr = x1 - x, db = z - z0, df = z1 - z;
         double m = Math.Min(Math.Min(dl, dr), Math.Min(db, df));
@@ -186,25 +208,25 @@ public class Archery
                 group.add(a);
             }
         }
-        for (int i = 0; i < LEVELS.Length; i++)
+        for (int i = 0; i < HOMES.Length; i++)
         {
-            var l = LEVELS[i];
+            var (hx, hz) = HOMES[i];
             var b = new Butt { root = new THREE.Group() };
             butts[i] = b;
-            buildButt(b, l.swing > 0);
+            buildButt(b, i == SLED);
             group.add(b.root);
-            if (l.swing > 0)
+            if (i == SLED)
             {
                 var railParts = new List<THREE.BufferGeometry>();
-                // the rail it slides along: a low wooden beam on short posts, the length of its swing and a little more
-                double len = 2 * (l.swing + BOSS_HALF + 0.3);
-                double rx = l.x + 0.25, gy = ground(rx, l.z);
+                // the rail it slides along: a low wooden beam on short posts, the length of its widest swing and a little more
+                double len = 2 * (RAIL_SWING + BOSS_HALF + 0.3);
+                double rx = hx + 0.25, gy = ground(rx, hz);
                 var beam = new THREE.BoxGeometry(0.14, 0.1, len);
-                beam.translate(rx, gy + 0.12, l.z);
+                beam.translate(rx, gy + 0.12, hz);
                 railParts.Add(Ecology.paint(beam, 0x7d654a));
                 foreach (var s in new[] { -1, 1 })
                 {
-                    double pz = l.z + s * len / 2;
+                    double pz = hz + s * len / 2;
                     var post = new THREE.BoxGeometry(0.16, 0.5, 0.16);
                     post.translate(rx, ground(rx, pz) + 0.15, pz);
                     railParts.Add(Ecology.paint(post, 0x9c8264));
@@ -324,29 +346,32 @@ public class Archery
     }
 
     /// <summary>Where the sliding target is along its rail at a time: across and back, easing at each end.</summary>
-    private static double slide(Level l, double t) => l.swing * Math.Sin(t * Math.PI * 2 / SWING_PERIOD);
+    private static double slide(Level l, double t) => l.swing * Math.Sin(t * Math.PI * 2 / l.period);
 
     private void pose()
     {
+        int using_ = active ? buttOf(Current) : -1;
         for (int i = 0; i < butts.Length; i++)
         {
-            var l = LEVELS[i];
             var b = butts[i];
-            // while a level is shot only its target stands on the range; the rest are back when the player leaves
-            bool shown = !active || level == i;
+            var (hx, hz) = HOMES[i];
+            // while a level is shot only its target stands on the range; the rest are back in their places when the player leaves
+            bool here = i == using_;
+            bool shown = !active || here;
             b.root.visible = shown;
-            // and it is set straight in front of the line's middle, where the player stands, so the view never has to turn
-            double lane = laneZ(i);
-            if (l.swing > 0 && rail != null)
+            // and it is set at the level's distance straight in front of the line's middle, where the player stands, so the
+            // view never has to turn
+            double x = here ? Current.x : hx, lane = here ? LINE_Z : hz;
+            if (i == SLED && rail != null)
             {
                 rail.visible = shown;
-                rail.position.set(0, ground(l.x + 0.25, lane) - ground(l.x + 0.25, l.z), lane - l.z);
+                rail.position.set(x - hx, ground(x + 0.25, lane) - ground(hx + 0.25, hz), lane - hz);
             }
             // the sliding target rests in the middle of its rail when it is not being shot at
-            double z = lane + (l.swing > 0 && active && level == i ? slide(l, clock) : 0);
-            double gx = l.swing > 0 ? ground(l.x + 0.25, lane) : ground(l.x, z);
-            b.root.position.set(l.x, gx, z);
-            b.x = l.x;
+            double z = lane + (here && i == SLED ? slide(Current, clock) : 0);
+            double gx = i == SLED ? ground(x + 0.25, lane) : ground(x, z);
+            b.root.position.set(x, gx, z);
+            b.x = x;
             b.y = gx + FACE_Y;
             b.z = z;
         }
@@ -355,24 +380,17 @@ public class Archery
     /// <summary>The middle of the current target's face, now (for the camera to turn toward, and the tests).</summary>
     public THREE.Vector3 aimPoint(int i = -1)
     {
-        var b = butts[i < 0 ? level : i];
+        var b = i < 0 ? cur : butts[i];
         return new THREE.Vector3(b.x, b.y, b.z);
     }
 
-    /// <summary>The middle of a level's target where it stands (the sliding one at the middle of its rail).</summary>
+    /// <summary>The middle of a level's target where it is shot at, straight ahead of the line (the sliding one at the middle of its rail).</summary>
     public THREE.Vector3 restPoint(int i)
     {
         var l = LEVELS[i];
-        double z = laneZ(i);
-        double gx = l.swing > 0 ? ground(l.x + 0.25, z) : ground(l.x, z);
-        return new THREE.Vector3(l.x, gx + FACE_Y, z);
+        double gx = l.swing > 0 ? ground(l.x + 0.25, LINE_Z) : ground(l.x, LINE_Z);
+        return new THREE.Vector3(l.x, gx + FACE_Y, LINE_Z);
     }
-
-    /// <summary>
-    /// Where a level's target stands across the range: its own lane while nobody shoots (so all three show side by side), and
-    /// the middle lane, dead ahead of the player at the line, while a level is on.
-    /// </summary>
-    private double laneZ(int i) => active ? LINE_Z : LEVELS[i].z;
 
     // ---------------------------------------------------------------- shooting
 
@@ -442,7 +460,7 @@ public class Archery
         {
             var t = butts[i];
             // the targets put away while a level is shot are not there to hit
-            if (active && i != level) continue;
+            if (active && i != buttOf(Current)) continue;
             // the face's plane; the arrow has to come at it from the line's side
             double fx = t.x - 0.004;
             if (!(a.x < fx && b.x >= fx)) continue;
@@ -454,7 +472,7 @@ public class Archery
             int ring = r <= FACE_R ? Math.Min(4, (int)Math.Floor(r / (FACE_R / 5))) : -1;
             stick(t, dy, dz, b.clone().sub(a).normalize());
             sound(ring >= 0 ? "thunk" : "straw");
-            if (active && i == level && inFlight > 0)
+            if (active && inFlight > 0)
             {
                 inFlight--;
                 int pts = ring >= 0 ? RING_POINTS[ring] : 0;
@@ -463,15 +481,6 @@ public class Archery
                 lastRing = ring;
                 sinceLanded = 0;
                 onHit(pts, ring);
-                settle();
-            }
-            else if (active && inFlight > 0)
-            {
-                // into another lane's target: it counts for nothing
-                inFlight--;
-                lastPoints = 0;
-                lastRing = -2;
-                sinceLanded = 0;
                 settle();
             }
             return true;
@@ -528,14 +537,14 @@ public class Archery
             phaseT += dt;
             if (phase == "clear" && phaseT > 2.2)
             {
-                clearArrows(butts[level]);
+                clearArrows(cur);
                 level = (level + 1) % LEVELS.Length;
-                clearArrows(butts[level]);
+                clearArrows(cur);
                 beginLevel();
             }
             else if (phase == "again" && phaseT > 2.2)
             {
-                clearArrows(butts[level]);
+                clearArrows(cur);
                 beginLevel();
             }
         }
@@ -547,11 +556,11 @@ public class Archery
     {
         var p = aimPoint();
         var l = Current;
-        if (l.swing > 0 && active) p.z = laneZ(level) + slide(l, clock + ahead);
+        if (l.swing > 0 && active) p.z = LINE_Z + slide(l, clock + ahead);
         return p;
     }
 
     /// <summary>For the tests: what the range is doing.</summary>
     internal string describe() =>
-        $"archery {(active ? "on" : "off")}, level {level + 1}, phase {phase}, score {score}/{Current.goal}, arrows {loosed}/{Current.arrows} (in the air {inFlight}), last {lastPoints} (ring {lastRing}), target at {butts[level].x:0.0}, {butts[level].y:0.00}, {butts[level].z:0.00}";
+        $"archery {(active ? "on" : "off")}, level {level + 1}, phase {phase}, score {score}/{Current.goal}, arrows {loosed}/{Current.arrows} (in the air {inFlight}), last {lastPoints} (ring {lastRing}), target {buttOf(Current)} at {cur.x:0.0}, {cur.y:0.00}, {cur.z:0.00}";
 }

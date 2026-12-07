@@ -675,7 +675,7 @@ public partial class Game
                 for (int i = 0; i < Archery.LEVELS.Length; i++)
                 {
                     var l = Archery.LEVELS[i];
-                    parts.Add($"target {i + 1}: room {room(l.x, l.z)}, palm {palm(l.x, l.z):0.0}, sand {beach.heightAt(l.x, l.z):0.00}");
+                    parts.Add($"level {i + 1}: room {room(l.x, Archery.LINE_Z)}, palm {palm(l.x, Archery.LINE_Z):0.0}, sand {beach.heightAt(l.x, Archery.LINE_Z):0.00}");
                 }
                 return string.Join("; ", parts);
             }
@@ -707,6 +707,12 @@ public partial class Game
         }
         return $"{archery.describe()}; level saved {state.data.archeryLevel}, cleared {state.data.archeryCleared}, shots {state.data.archeryShots}, golds {state.data.archeryGolds}; counter '{ui.ScoreNow}'; hint '{ui.HintNow}'; prompt '{interaction?.label ?? "none"}'; ARCHERY={achievements.has("ARCHERY")}";
     }
+
+    /// <summary>For the -autoshot-archery test: the level on (0-based), its phase, whether its target slides, and how often the range has been cleared.</summary>
+    internal int smokeArcheryLevel => archery.level;
+    internal string smokeArcheryPhase => archery.phase;
+    internal bool smokeArcherySliding => archery.Current.swing > 0;
+    internal int smokeArcheryCleared => state.data.archeryCleared;
 
     /// <summary>Points the view (and the camera, now) at the spot the test asked for, with the drop and the sliding target's travel allowed for.</summary>
     private void smokeAimArchery()

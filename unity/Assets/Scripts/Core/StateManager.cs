@@ -196,7 +196,7 @@ public class GameData
     public int[] dartsBestAt = new int[3];
     public int dartsLine = 1;
     /// <summary>
-    /// the archery range: the furthest level reached (1 near, 2 far, 3 moving), times all three were cleared, arrows loosed
+    /// the archery range: the level to start at (1 to 10), times every level was cleared, arrows loosed
     /// and golds hit
     /// </summary>
     public int archeryLevel = 1, archeryCleared = 0, archeryShots = 0, archeryGolds = 0;

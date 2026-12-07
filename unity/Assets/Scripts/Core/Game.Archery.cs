@@ -159,7 +159,7 @@ public partial class Game
         }
     }
 
-    /// <summary>A level cleared (the next is the one to start at from now on), all three cleared, or the arrows gone.</summary>
+    /// <summary>A level cleared (the next is the one to start at from now on), the last one cleared, or the arrows gone.</summary>
     private void onArcheryEvent(string e)
     {
         var d = state.data;

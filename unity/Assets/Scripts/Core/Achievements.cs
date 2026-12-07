@@ -79,7 +79,7 @@ public class Achievements
         new AchievementDef { id = "DARTS_T20", name = "Treble Twenty", desc = "Hit the treble twenty in darts.", icon = "🔴" },
         new AchievementDef { id = "DARTS_TON", name = "Ton Up", desc = "Score 100 or more in one round of five darts.", icon = "💯" },
         new AchievementDef { id = "DARTS_150", name = "Arrows Ace", desc = "Score 150 or more in one round of five darts.", icon = "🏹" },
-        new AchievementDef { id = "ARCHERY", name = "Straight and True", desc = "Clear all three targets at the archery range.", icon = "🎯", page = "archery_done" },
+        new AchievementDef { id = "ARCHERY", name = "Straight and True", desc = "Clear all ten levels at the archery range.", icon = "🎯", page = "archery_done" },
         new AchievementDef { id = "DOG_PET", name = "Good Dog", desc = "Give Biscuit some love.", icon = "🐕", page = "dog_pet" },
         new AchievementDef { id = "DOG_FIND", name = "Fetch!", desc = "Let Biscuit sniff out a find.", icon = "🦴", page = "dog_found" },
         new AchievementDef { id = "DOG_LOST", name = "Super Sniffer", desc = "Let Biscuit sniff out something somebody lost.", icon = "🐾", page = "dog_lost" },

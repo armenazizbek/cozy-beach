@@ -948,36 +948,45 @@ public class AutoShot : MonoBehaviour
                 yield return Wait(0.9f);
                 Debug.Log("[AutoShot] archery landed: " + game.smokeTestArchery());
             }
-            // the near target: a gold, a blue (0.3 m out), a gold: 13 of 10
-            yield return Loose(0, 0, "46-archery-aim-near.png");
-            yield return Loose(0.3, 0);
-            yield return Shot("46-archery-near-hits.png");
-            yield return Loose(0, 0);
-            yield return Wait(0.3f);
-            yield return Shot("46-archery-near-cleared.png");
-            yield return Wait(4.2f);
-            Debug.Log("[AutoShot] archery, the far target: " + game.smokeTestArchery());
-            yield return Shot("46-archery-far.png");
-            yield return Loose(0, 0);
-            yield return Loose(0, 0.15);
-            yield return Loose(0, 0);
-            yield return Wait(4.2f);
-            Debug.Log("[AutoShot] archery, the sliding target: " + game.smokeTestArchery());
-            yield return Shot("46-archery-moving.png");
-            // every arrow over the top
-            for (int i = 0; i < 8; i++) yield return Loose(0, 3);
-            yield return Wait(0.2f);
-            Debug.Log("[AutoShot] archery, out of arrows: " + game.smokeTestArchery());
-            yield return Shot("46-archery-again.png");
-            yield return Wait(2.6f);
-            Debug.Log("[AutoShot] archery, the sliding target again: " + game.smokeTestArchery());
-            yield return Loose(0, 0, "46-archery-aim-moving.png");
-            yield return Loose(0, 0);
-            yield return Shot("46-archery-moving-hits.png");
-            yield return Loose(0, 0);
-            yield return Loose(0, 0);
+            // every level in turn: arrows at the middle until it is cleared (a blue on the first, to see more than one ring), and
+            // on the first sliding target every arrow over the top first, so the level starts again
+            int seen = -1, guard = 0;
+            bool overTop = false;
+            while (game.smokeArcheryCleared == 0 && guard++ < 300)
+            {
+                if (game.smokeArcheryPhase != "shoot")
+                {
+                    yield return Wait(0.3f);
+                    continue;
+                }
+                int lv = game.smokeArcheryLevel;
+                if (lv != seen)
+                {
+                    seen = lv;
+                    yield return Wait(0.6f);
+                    Debug.Log($"[AutoShot] archery, level {lv + 1}: " + game.smokeTestArchery());
+                    yield return Shot($"46-archery-level-{lv + 1}.png");
+                    if (lv == 0)
+                    {
+                        yield return Loose(0, 0, "46-archery-aim-near.png");
+                        yield return Loose(0.3, 0);
+                        yield return Shot("46-archery-near-hits.png");
+                        continue;
+                    }
+                }
+                if (!overTop && game.smokeArcherySliding)
+                {
+                    overTop = true;
+                    while (game.smokeArcheryPhase == "shoot") yield return Loose(0, 3);
+                    yield return Wait(0.4f);
+                    Debug.Log("[AutoShot] archery, out of arrows: " + game.smokeTestArchery());
+                    yield return Shot("46-archery-again.png");
+                    continue;
+                }
+                yield return Loose(0, 0);
+            }
             yield return Wait(0.4f);
-            Debug.Log("[AutoShot] archery, all three: " + game.smokeTestArchery());
+            Debug.Log("[AutoShot] archery, all the levels: " + game.smokeTestArchery());
             yield return Shot("46-archery-all.png");
             yield return Wait(3);
             Debug.Log("[AutoShot] archery, round again: " + game.smokeTestArchery());
