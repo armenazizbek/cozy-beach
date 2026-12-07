@@ -82,7 +82,7 @@ public class Scenery
     /// <summary>the haze colour of each row of the range, eased toward the sky's</summary>
     private readonly THREE.Color[] rowHaze = { new THREE.Color(0x6f8fa6), new THREE.Color(0x6f8fa6) };
     private static readonly double[] ROW_HAZE = { 0.55, 0.35 };
-    private static readonly THREE.Color ROCK = new THREE.Color(0x8a8172);
+    private static readonly THREE.Color WHITE = new THREE.Color(0xffffff);
     private readonly THREE.Color mixed = new THREE.Color();
 
     /// <summary>No one walks further than this from the middle of the beach, between the mountains or past them.</summary>
@@ -500,30 +500,55 @@ public class Scenery
 
     // ------------------------------------------------------------ mountains
 
+    /// <summary>colours up a mountain: forest low down, rock above it, paler stone at the top</summary>
+    private static readonly THREE.Color FOREST = new THREE.Color(0x66705f), ROCKY = new THREE.Color(0x8a867e), STONE = new THREE.Color(0xa8a59e);
+
+    /// <summary>
+    /// A mountain: a cone worked over into something rougher, still faceted. Its top stands off to one side, ridges run down
+    /// its flanks and a shoulder swells out on one side, all from a few waves of its own, so no two are alike. Every point
+    /// moves by where it is (not by which corner of the cone it is), so the cone's seam, where two corners share a place,
+    /// never opens. Coloured by height: forest on the lower slopes, rock above, paler stone on the top.
+    /// </summary>
     private THREE.Mesh peak(double radius, double height, Func<double> rand, THREE.Material mat)
     {
-        var geo = new THREE.ConeGeometry(radius, height, 9, 4);
+        var geo = new THREE.ConeGeometry(radius, height, 14, 7);
         var p = geo.attributes.position;
-        // the cone repeats its seam vertices, so each position gets one shared roughness value;
-        // otherwise the two edges of the seam drift apart and leave a crack in the mountain
-        var rough = new Dictionary<string, double[]>();
+        // this mountain's own waves
+        double p1 = rand() * 6.3, p2 = rand() * 6.3, p3 = rand() * 6.3, p4 = rand() * 6.3;
+        double k1 = 2 + rand() * 2, k2 = 3 + rand() * 3;
+        double topA = rand() * Math.PI * 2, topOff = 0.1 + rand() * 0.25;
+        double shA = rand() * Math.PI * 2, shoulder = 0.15 + rand() * 0.25;
+        var col = new float[p.count * 3];
+        var c = new THREE.Color();
         for (int i = 0; i < p.count; i++)
         {
             double x = p.getX(i), y = p.getY(i), z = p.getZ(i);
-            if (y < height / 2 - 0.01 && y > -height / 2 + 0.01)
+            // 0 at the top .. 1 at the foot
+            double t = (height / 2 - y) / height;
+            double nx = x / radius, nz = z / radius;
+            if (t > 0.001)
             {
-                // rounded to whole millimetres so tiny float differences (and -0 vs 0) still match
-                string key = $"{JS.Round(x * 1000) + 0},{JS.Round(y * 1000) + 0},{JS.Round(z * 1000) + 0}";
-                if (!rough.TryGetValue(key, out var r))
-                {
-                    r = new[] { 0.8 + rand() * 0.4, 0.8 + rand() * 0.4, (rand() - 0.5) * height * 0.08 };
-                    rough[key] = r;
-                }
-                p.setX(i, x * r[0]);
-                p.setZ(i, z * r[1]);
-                p.setY(i, y + r[2]);
+                double ang = Math.Atan2(nz, nx);
+                // ridges and gullies down the flanks, and a broad shoulder on one side
+                double ridge = 0.12 * Math.Sin(ang * 5 + p1 + t * 2.5) + 0.07 * Math.Sin(ang * 9 + p2);
+                double sh = shoulder * Math.Max(0, Math.Cos(ang - shA)) * Math.Sin(Math.PI * Math.Min(1, t * 1.4));
+                double wide = 1 + (ridge + sh) * Math.Min(1, t * 2.2);
+                x *= wide;
+                z *= wide;
+                // bumps up and down, not on the very foot (it stays under the ground)
+                if (t < 0.99) y += height * 0.05 * Math.Sin(nx * k1 + p3) * Math.Cos(nz * k2 + p4) * Math.Sin(Math.PI * t);
             }
+            // the top off to one side, the slopes leaning after it
+            double lean = Math.Pow(1 - t, 1.6) * topOff * radius;
+            x += Math.Cos(topA) * lean;
+            z += Math.Sin(topA) * lean;
+            p.setX(i, x); p.setY(i, y); p.setZ(i, z);
+            double up = 1 - t;
+            if (up < 0.4) c.copy(FOREST).lerp(ROCKY, smooth(0.25, 0.42, up));
+            else c.copy(ROCKY).lerp(STONE, smooth(0.62, 0.9, up));
+            col[i * 3] = (float)c.r; col[i * 3 + 1] = (float)c.g; col[i * 3 + 2] = (float)c.b;
         }
+        geo.setAttribute("color", new THREE.BufferAttribute(col, 3));
         geo.computeVertexNormals();
         return new THREE.Mesh(geo, mat);
     }
@@ -545,14 +570,14 @@ public class Scenery
                 double radius = (45 + rand() * 45) * row.size;
                 double height = (45 + rand() * 70) * row.size * (Math.Abs(a) > 70 ? 0.6 : 1);
                 // each mountain has its own material: far off it is the haze's colour, and up close it is lit rock
-                var mat = new THREE.MeshStandardMaterial { color = 0x000000, emissive = 0x6f8fa6, roughness = 1, metalness = 0, flatShading = true, fog = false };
+                var mat = new THREE.MeshStandardMaterial { color = 0x000000, emissive = 0x6f8fa6, roughness = 1, metalness = 0, flatShading = true, fog = false, vertexColors = true };
                 var m = peak(radius, height, rand, mat);
                 m.position.set(x, height / 2 - 6, z);
                 m.rotation.y = rand() * 6;
                 group.add(m);
-                // how wide it is where it meets the ground (the cone's rough sides reach out a fifth further at most)
+                // how wide it is where it meets the ground (its ridges reach out a fifth further at most)
                 double g = baseHeight(x, z);
-                double rg = Math.Max(0, radius * (1 - (g + 6) / height) * 1.15);
+                double rg = Math.Max(0, radius * (1 - (g + 6) / height) * 1.22);
                 mountains.Add(new Mountain { x = x, z = z, rGround = rg, radius = radius, height = height, footY = -6, row = ri, mat = mat });
             }
         }
@@ -677,8 +702,11 @@ public class Scenery
             if (Math.Abs(near - m.lastNear) < 0.003 && Math.Abs(haze.r - m.lastHaze.r) + Math.Abs(haze.g - m.lastHaze.g) + Math.Abs(haze.b - m.lastHaze.b) < 0.003) continue;
             m.lastNear = near;
             m.lastHaze.copy(haze);
-            m.mat.color.copy(ROCK).multiplyScalar(near);
-            m.mat.emissive.copy(haze).multiplyScalar(1 - near);
+            // far off it is mostly haze, but the sun still lights its faces a little, so it reads as a shape and not a
+            // cut-out; close up it is lit by its own colours (forest, rock, stone)
+            double own = 0.35 + 0.65 * near;
+            m.mat.color.copy(haze).lerp(WHITE, 0.5).multiplyScalar(0.8).lerp(WHITE, own);
+            m.mat.emissive.copy(haze).multiplyScalar(0.55 * (1 - own));
             if (placed) MaterialKit.Push(m.mat);
         }
         // every crown sways in its shader by this clock (Cozy/PalmSway)
