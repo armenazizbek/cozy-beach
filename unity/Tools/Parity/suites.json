@@ -18,6 +18,7 @@
       "gullfeed": ["-autoshot-gullfeed"],
       "crabs": ["-autoshot-crabs"],
       "gulls": ["-autoshot-gulls"],
+      "sky": ["-autoshot-sky"],
       "dolphins": ["-autoshot-dolphins"],
       "ships": ["-autoshot-ships"],
       "lighthouse": ["-autoshot-lighthouse"],

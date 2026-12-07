@@ -1491,6 +1491,15 @@ public partial class Game
 
     internal void smokeTestRainStop() => state.data.lighting = "cycle";
 
+    /// <summary>For the -autoshot-rain test: stands at the water's edge, looking out to sea over the wet sand, to see the drops splash on both.</summary>
+    internal void smokeTestRainShore()
+    {
+        player.x = RAIN_TEST_X;
+        player.z = 27;
+        player.yaw = Math.PI;
+        player.pitch = -0.3;
+    }
+
     /// <summary>For the -autoshot-crust test: takes a find of this kind to the workbench, still in its sand, or back out (null).</summary>
     internal void smokeTestCrust(string defId)
     {
@@ -1759,6 +1768,25 @@ public partial class Game
             player.z = c.z;
         }
         return $"crab {c.mode} at {c.x:0.0}, {c.z:0.0} (size {c.size:0.00}), sunk {c.sink:0.00}, claws up {c.threat:0.00}; player {JS.Hypot(c.x - player.x, c.z - player.z):0.0} m off";
+    }
+
+    /// <summary>
+    /// For the -autoshot-sky test: holds the clock at `hour`, stands on the beach and looks at the sun ("sun"), the moon
+    /// ("moon"), or `yaw`/`pitch` ("view", for the clouds).
+    /// </summary>
+    internal string smokeTestSky(double hour, string at, double yaw = 0, double pitch = 0)
+    {
+        smokeTestHour(hour, 0, at == "view" ? 30 : 12, yaw, pitch);
+        selectSlot(4);
+        if (at != "view")
+        {
+            // set the hour first, so the sky's bodies are where that hour puts them
+            sky.setTime(hour);
+            var d = sky.smokeBodyDir(at == "moon");
+            player.yaw = Math.Atan2(-d.x, -d.z);
+            player.pitch = Math.Min(1.35, Math.Asin(d.y));
+        }
+        return $"hour {hour:0.00} looking {at}: yaw {player.yaw:0.00}, pitch {player.pitch:0.00}";
     }
 
     /// <summary>For the -autoshot-hours tour: the hour the clock is held at (0..1), with no rain; null lets the day run.</summary>

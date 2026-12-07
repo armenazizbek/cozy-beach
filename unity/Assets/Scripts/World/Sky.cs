@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 
 // Port of src/world/Sky.ts
 
@@ -43,40 +44,110 @@ public class Sky
         return t * t * (3 - 2 * t);
     }
 
-    private static THREE.CanvasTexture moonTexture()
+    /// <summary>A texture painted pixel by pixel: `f(x, y)` gives each pixel's colour and alpha, 0..1.</summary>
+    private static THREE.CanvasTexture pixels(int w, int h, Func<double, double, (double r, double g, double b, double a)> f)
     {
-        var c = new TexturePainter(128, 128);
+        var c = new TexturePainter(w, h);
         var g = c.getContext("2d");
-        var grad = g.createRadialGradient(64, 64, 0, 64, 64, 62);
-        grad.addColorStop(0, "#f6f8ff");
-        grad.addColorStop(0.85, "#dfe6f6");
-        grad.addColorStop(0.95, "rgba(223,230,246,0.6)");
-        grad.addColorStop(1, "rgba(223,230,246,0)");
-        g.fillStyle = grad;
-        g.fillRect(0, 0, 128, 128);
-        // a few soft craters
-        foreach (var (x, y, r) in new[] { (48.0, 48.0, 12.0), (78, 70, 16), (60, 88, 8), (86, 42, 7), (38, 78, 6) })
-        {
-            var cg = g.createRadialGradient(x, y, 0, x, y, r);
-            cg.addColorStop(0, "rgba(150,160,185,0.55)");
-            cg.addColorStop(1, "rgba(150,160,185,0)");
-            g.fillStyle = cg;
-            g.fillRect(x - r, y - r, r * 2, r * 2);
-        }
+        var img = g.createImageData(w, h);
+        byte B(double v) => (byte)Math.Round(255 * Math.Min(1, Math.Max(0, v)));
+        for (int y = 0; y < h; y++)
+            for (int x = 0; x < w; x++)
+            {
+                var (r, gg, b, a) = f(x + 0.5, y + 0.5);
+                int i = (y * w + x) * 4;
+                img.data[i] = B(r);
+                img.data[i + 1] = B(gg);
+                img.data[i + 2] = B(b);
+                img.data[i + 3] = B(a);
+            }
+        g.putImageData(img, 0, 0);
         return new THREE.CanvasTexture(c);
     }
 
+    private static double smooth01(double a, double b, double x) => smoothstep(a, b, x);
+
+    /// <summary>
+    /// The full moon: pale and a little cool, with the dark seas (maria) across its upper left and lower middle, craters
+    /// with a lit rim and a shadowed floor, a bright young crater low down, and the edge a shade darker than the middle.
+    /// </summary>
+    private static THREE.CanvasTexture moonTexture()
+    {
+        const int N = 256;
+        double R = N * 0.47;
+        var seas = new[] { (0.36, 0.34, 0.2), (0.52, 0.3, 0.15), (0.62, 0.48, 0.13), (0.44, 0.55, 0.11), (0.3, 0.5, 0.1), (0.6, 0.66, 0.09), (0.7, 0.36, 0.08) };
+        var craters = new[] { (0.7, 0.58, 0.05), (0.32, 0.72, 0.035), (0.76, 0.28, 0.03), (0.55, 0.82, 0.04), (0.24, 0.36, 0.028), (0.5, 0.18, 0.025), (0.82, 0.48, 0.022), (0.4, 0.86, 0.02), (0.65, 0.76, 0.018), (0.2, 0.6, 0.02) };
+        (double, double, double) young = (0.47, 0.8, 0.02);
+        return pixels(N, N, (x, y) =>
+        {
+            double dx = x - N / 2.0, dy = y - N / 2.0, d = Math.Sqrt(dx * dx + dy * dy) / R;
+            if (d > 1.02) return (0, 0, 0, 0);
+            double u = x / N, v = y / N;
+            double shade = 0.95;
+            // the seas, soft-edged and overlapping
+            double sea = 0;
+            foreach (var (sx, sy, sr) in seas)
+            {
+                double k = Math.Sqrt((u - sx) * (u - sx) + (v - sy) * (v - sy)) / sr;
+                sea = Math.Max(sea, 1 - smooth01(0.55, 1.05, k));
+            }
+            shade -= 0.28 * sea;
+            // craters: a darker floor, a rim lit on the upper left and shadowed on the lower right
+            foreach (var (cx, cy, cr) in craters)
+            {
+                double ox = (u - cx) / cr, oy = (v - cy) / cr, k = Math.Sqrt(ox * ox + oy * oy);
+                if (k > 1.35) continue;
+                double floor = 1 - smooth01(0.7, 0.95, k);
+                double rim = smooth01(0.75, 0.95, k) * (1 - smooth01(1.05, 1.35, k));
+                double side = k > 0 ? (-ox - oy) / (k * 1.41) : 0;
+                shade += -0.09 * floor + 0.08 * rim * side;
+            }
+            {
+                var (cx, cy, cr) = young;
+                double k = Math.Sqrt((u - cx) * (u - cx) + (v - cy) * (v - cy)) / cr;
+                shade += 0.08 * (1 - smooth01(0.4, 1.6, k));
+            }
+            // a faint grain, and the edge a little darker
+            double gv = Math.Sin(x * 12.9898 + y * 78.233) * 43758.5453, grain = gv - Math.Floor(gv);
+            shade += (grain - 0.5) * 0.025;
+            shade *= 1 - 0.12 * d * d * d;
+            double a = 1 - smooth01(0.985, 1.02, d);
+            return (shade * 0.98, shade * 0.99, shade * 1.02, a);
+        });
+    }
+
+    /// <summary>
+    /// A glow that fades out smoothly to nothing at its edge: a bright close halo and a wide faint one. (The old one fell off
+    /// in a straight line and showed its rim as a ring round the sun.)
+    /// </summary>
     private static THREE.CanvasTexture glowTexture()
     {
-        var c = new TexturePainter(128, 128);
-        var g = c.getContext("2d");
-        var grad = g.createRadialGradient(64, 64, 0, 64, 64, 64);
-        grad.addColorStop(0, "rgba(255,255,255,1)");
-        grad.addColorStop(0.2, "rgba(255,255,255,0.7)");
-        grad.addColorStop(1, "rgba(255,255,255,0)");
-        g.fillStyle = grad;
-        g.fillRect(0, 0, 128, 128);
-        return new THREE.CanvasTexture(c);
+        const int N = 256;
+        return pixels(N, N, (x, y) =>
+        {
+            double dx = x - N / 2.0, dy = y - N / 2.0, d = Math.Sqrt(dx * dx + dy * dy) / (N / 2.0);
+            if (d >= 1) return (1, 1, 1, 0);
+            double a = 0.75 * Math.Exp(-d * d * 28) + 0.38 * Math.Exp(-d * 5.5);
+            double edge = 1 - d * d;
+            return (1, 1, 1, a * edge * edge);
+        });
+    }
+
+    /// <summary>Soft rays round the sun, long and short in turn, faint toward their ends.</summary>
+    private static THREE.CanvasTexture raysTexture()
+    {
+        const int N = 256;
+        return pixels(N, N, (x, y) =>
+        {
+            double dx = x - N / 2.0, dy = y - N / 2.0, d = Math.Sqrt(dx * dx + dy * dy) / (N / 2.0);
+            if (d >= 1 || d < 0.18) return (1, 1, 1, 0);
+            double ang = Math.Atan2(dy, dx);
+            double ray = Math.Pow(Math.Abs(Math.Cos(ang * 6)), 18);
+            double ray2 = Math.Pow(Math.Abs(Math.Cos(ang * 6 + Math.PI / 2)), 30);
+            double len = ray * (1 - smooth01(0.15, 0.95, d)) + ray2 * 0.7 * (1 - smooth01(0.12, 0.6, d));
+            // they start just outside the disc (a fifth of the way out), so they never cross it
+            return (1, 1, 1, len * smooth01(0.2, 0.3, d) * 0.7);
+        });
     }
 
     private static THREE.CanvasTexture puffTexture(long seed)
@@ -101,16 +172,15 @@ public class Sky
 
     private static THREE.CanvasTexture discTexture()
     {
-        var c = new TexturePainter(128, 128);
-        var g = c.getContext("2d");
-        var grad = g.createRadialGradient(64, 64, 0, 64, 64, 64);
-        grad.addColorStop(0, "rgba(255,255,255,1)");
-        grad.addColorStop(0.62, "rgba(255,255,255,1)");
-        grad.addColorStop(0.72, "rgba(255,255,255,0.35)");
-        grad.addColorStop(1, "rgba(255,255,255,0)");
-        g.fillStyle = grad;
-        g.fillRect(0, 0, 128, 128);
-        return new THREE.CanvasTexture(c);
+        const int N = 128;
+        return pixels(N, N, (x, y) =>
+        {
+            double dx = x - N / 2.0, dy = y - N / 2.0, d = Math.Sqrt(dx * dx + dy * dy) / (N * 0.45);
+            if (d > 1.05) return (1, 1, 1, 0);
+            // a bright middle, the limb a touch softer and warmer, and a clean edge
+            double limb = 1 - 0.12 * d * d;
+            return (1, limb, limb * 0.94, 1 - smooth01(0.96, 1.04, d));
+        });
     }
 
     private class Cloud
@@ -133,7 +203,7 @@ public class Sky
     private readonly NativeRender.GameRenderer renderer;
     private readonly THREE.Mesh dome;
     private readonly THREE.Points stars;
-    private readonly THREE.Sprite glow, core;
+    private readonly THREE.Sprite glow, core, rays;
     private readonly List<Cloud> clouds = new List<Cloud>();
     private readonly List<THREE.SpriteMaterial> cloudMats = new List<THREE.SpriteMaterial>();
     private readonly THREE.Color cloudTint = new THREE.Color();
@@ -189,14 +259,18 @@ public class Sky
         heavens.add(stars);
 
         glow = new THREE.Sprite(new THREE.SpriteMaterial { map = glowTexture(), color = 0xffd9a0, blending = THREE.Blending.AdditiveBlending, depthWrite = false, fog = false, transparent = true, toneMapped = false });
-        glow.scale.setScalar(165);
+        glow.scale.setScalar(230);
         heavens.add(glow);
+        rays = new THREE.Sprite(new THREE.SpriteMaterial { map = raysTexture(), color = 0xffe2b0, blending = THREE.Blending.AdditiveBlending, depthWrite = false, fog = false, transparent = true, toneMapped = false });
+        rays.scale.setScalar(150);
+        heavens.add(rays);
         core = new THREE.Sprite(new THREE.SpriteMaterial { map = discTexture(), color = 0xfff2c4, depthWrite = false, fog = false, transparent = true, toneMapped = false });
         core.scale.setScalar(33);
         heavens.add(core);
         moonGlow = new THREE.Sprite(new THREE.SpriteMaterial { map = glowTexture(), color = 0x9db4ff, blending = THREE.Blending.AdditiveBlending, depthWrite = false, fog = false, transparent = true });
-        moonGlow.scale.setScalar(105);
-        moonCore = new THREE.Sprite(new THREE.SpriteMaterial { map = moonTexture(), color = 0xffffff, depthWrite = false, fog = false, transparent = true, toneMapped = false });
+        moonGlow.scale.setScalar(125);
+        // a shade under white, so the night's glow does not wash the seas and craters out of it
+        moonCore = new THREE.Sprite(new THREE.SpriteMaterial { map = moonTexture(), color = 0xb4bac6, depthWrite = false, fog = false, transparent = true, toneMapped = false });
         moonCore.scale.setScalar(30);
         heavens.add(moonGlow, moonCore);
         buildClouds();
@@ -230,7 +304,7 @@ public class Sky
     {
         // realised once (unity/UI_PLAN.md B1); at draw time only what moves or switches is posed and the colours pushed
         live = Realizer.Realize(group, World.Root, World.Layer);
-        var parts = new List<THREE.Object3D> { group, heavens, dome, stars, glow, core, moonGlow, moonCore };
+        var parts = new List<THREE.Object3D> { group, heavens, dome, stars, glow, rays, core, moonGlow, moonCore };
         foreach (var c in clouds) parts.Add(c.group);
         foreach (var o in parts)
         {
@@ -323,6 +397,9 @@ public class Sky
         }
     }
 
+    /// <summary>For the -autoshot-sky test: which way the sun's disc (or the moon's) is from the viewer.</summary>
+    internal THREE.Vector3 smokeBodyDir(bool moon) => (moon ? moonCore : core).position.clone().normalize();
+
     /// <summary>0..1 how overcast and rainy it is; the next setTime applies it</summary>
     public double rain = 0;
 
@@ -342,7 +419,7 @@ public class Sky
     public void setUnderwater(bool on)
     {
         underwater = on;
-        foreach (var o in new THREE.Object3D[] { dome, stars, glow, core, moonGlow, moonCore }) o.visible = !on;
+        foreach (var o in new THREE.Object3D[] { dome, stars, glow, rays, core, moonGlow, moonCore }) o.visible = !on;
         foreach (var c in clouds) c.group.visible = !on;
     }
 
@@ -417,10 +494,15 @@ public class Sky
         double sunVis = Math.Min(1, Math.Max(0, sunPos.y / 14)) * (1 - w);
         glow.position.copy(sunPos).normalize().multiplyScalar(SKY_BODY_DIST);
         core.position.copy(glow.position);
+        rays.position.copy(glow.position);
         core.material.color.copy(sun.color).lerp(tmp.set(0xffffff), 0.55);
         core.material.opacity = sunVis;
+        // low in the sky the sun looks bigger, as it does
+        core.scale.setScalar(33 * (1 + 0.25 * (1 - Math.Min(1, Math.Max(0, (sunPos.y - 4) / 40)))));
         glow.material.color.copy(sun.color);
         glow.material.opacity = Math.Min(1, sun.intensity / 2.2) * sunVis;
+        rays.material.color.copy(sun.color).lerp(tmp.set(0xffffff), 0.3);
+        rays.material.opacity = 0.2 * Math.Min(1, sun.intensity / 2.2) * sunVis;
 
         double moonVis = Math.Min(1, Math.Max(0, moonPos.y / 14)) * smoothstep(0.6, 0.7, t) * (1 - smoothstep(0.93, 1, t));
         moonCore.position.copy(moonPos).normalize().multiplyScalar(SKY_BODY_DIST);
@@ -453,6 +535,7 @@ public class Sky
             double clear = 1 - r;
             core.material.opacity *= clear;
             glow.material.opacity *= clear;
+            rays.material.opacity *= clear * clear;
             foreach (var m in cloudMats)
             {
                 m.color.multiplyScalar(1 - r * 0.45);

@@ -86,7 +86,7 @@ A large procedural beach (140 m wide) with dunes behind, wet sand and shoreline 
 ### Scenery
 - Palm trees (about 100) lining the beach and scattered inland, with swaying crowns and coconuts.
 - **New palms grow.** As the in-game days go by, new palms come up on the open beach: four every three days, up to 40 in all. Each starts as a knee-high sapling and grows to a full palm over five in-game days; only a grown palm bears coconuts. A new palm never comes up on or near a find (buried or dug up), a hole, a sandcastle, a flag, a boulder, another tree, the camp and its props, the pier and the walk to it, the cove's nets and their gaps, the court, the old house, the cart, the boat, the grate, the skimming stones, the player or the dog, and no find is buried under one afterwards. The trees keep their own clock, so they grow while the time of day is held at the lantern too, and quickly through a night in the hammock. Once waist high a palm blocks walking like the others. They are kept with the save and show on both maps. The palms that were there from the start are already grown. (Cutting trees down is planned for later.)
-- Distant mountains, clouds and a visible sun and moon.
+- Distant mountains, clouds and a visible sun and moon. The sun is a bright disc with a soft glow and faint rays, larger and warmer near the horizon; the moon shows its dark seas and craters.
 - A few big boulders placed at random spots across the beach each game. Items never spawn near them, so a boulder can never hide a find. Larger boulders block walking and driving.
 - A very small amount of swaying beach grass in a few clumps, mostly near the dunes, also kept clear of finds.
 
@@ -102,7 +102,7 @@ A large procedural beach (140 m wide) with dunes behind, wet sand and shoreline 
 
 ### Weather
 - **Rain** falls on about one day in three (never on day 1; the first comes on day 5), for about a third of the day.
-- Rain greys the sky, thickens fog, dims the sun, draws rain streaks around you and plays a soft rain sound. The clock shows a rain icon.
+- Rain greys the sky, thickens fog, dims the sun, draws rain streaks around you and plays a soft rain sound. The clock shows a rain icon. Now and then a drop splashes where it lands near you: a small ring and a few droplets on the sand, a wider ring on the sea (none under the old house's roof).
 
 ### Wildlife (all roaming on their own)
 - **Crabs** scuttle on the sand.

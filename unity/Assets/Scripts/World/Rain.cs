@@ -8,7 +8,7 @@ public class RainWindow
     public double start, end;
 }
 
-/// <summary>Rain streaks that stay around the camera, plus the smoothed 0..1 amount of rain.</summary>
+/// <summary>Rain streaks that stay around the camera, splashes where the drops land, plus the smoothed 0..1 amount of rain.</summary>
 public class Rain
 {
     private const int DROPS = 1600;
@@ -47,6 +47,32 @@ public class Rain
     private double shelterX, shelterZ;
     private readonly THREE.LineBasicMaterial mat = new THREE.LineBasicMaterial { color = 0xcfe0ee, transparent = true, opacity = 0, depthWrite = false, fog = false };
 
+    // ---------------------------------------------------------------- splashes where the drops land
+
+    /// <summary>
+    /// Where a drop would land: the height of the ground or the sea there, and whether it is water; NaN where nothing should
+    /// splash (under a roof). Set by the game. Without it there are no splashes.
+    /// </summary>
+    public Func<double, double, (double y, bool water)> groundAt;
+
+    /// <summary>how many splashes there are at most (in a downpour), how far round the viewer they land, how many lines each
+    /// ring has and how many droplets each jumps up</summary>
+    private const int SPLASHES = 80, RING = 8, CROWN = 3;
+    private const double SPLASH_REACH = 10;
+    private const int SPLASH_VERTS = (RING + CROWN) * 2;
+    /// <summary>
+    /// The splashes, in the world's own frame (not leaning with the streaks): each a ring that spreads and fades where a drop
+    /// hit, and a few droplets that jump up from it and fall back. One line mesh for them all, rewritten while it rains.
+    /// </summary>
+    public readonly THREE.Group splashGroup = new THREE.Group { name = "rain splashes" };
+    private readonly THREE.LineSegments splashLines;
+    private readonly float[] splashPos = new float[SPLASHES * SPLASH_VERTS * 3], splashCol = new float[SPLASHES * SPLASH_VERTS * 4];
+    private readonly THREE.LineBasicMaterial splashMat = new THREE.LineBasicMaterial { color = 0xdbe8f2, vertexColors = true, transparent = true, opacity = 0, depthWrite = false, fog = false };
+    private readonly double[] sx = new double[SPLASHES], sy = new double[SPLASHES], sz = new double[SPLASHES], sAge = new double[SPLASHES], sLife = new double[SPLASHES];
+    private readonly bool[] sWater = new bool[SPLASHES], sOn = new bool[SPLASHES];
+    private UnityEngine.Transform splashT, splashLinesT;
+    private UnityEngine.Mesh splashMesh;
+
     // The drops are built once and never rewritten: a fixed pattern of streaks, twice, one above the other (each one
     // HEIGHT tall), hung under a group that follows the camera, leans with the wind and slides along its own long axis.
     // Sliding it by less than HEIGHT and wrapping makes the pattern fall for ever. This used to move 1,600 drops by hand
@@ -71,6 +97,14 @@ public class Rain
         geo.setAttribute("position", new THREE.BufferAttribute(pos, 3));
         lines = new THREE.LineSegments(geo, mat) { frustumCulled = false, visible = false };
         group.add(lines);
+
+        var sgeo = new THREE.BufferGeometry();
+        sgeo.setAttribute("position", new THREE.BufferAttribute(splashPos, 3));
+        sgeo.setAttribute("color", new THREE.BufferAttribute(splashCol, 4));
+        splashLines = new THREE.LineSegments(sgeo, splashMat) { frustumCulled = false, visible = false };
+        splashGroup.add(splashLines);
+        // each starts part-way through its life, so the first ones do not all land at once
+        for (int i = 0; i < SPLASHES; i++) { sLife[i] = 0.3 + JS.Random() * 0.15; sAge[i] = JS.Random() * sLife[i]; }
     }
 
     /// <summary>
@@ -124,6 +158,10 @@ public class Rain
             shelterT = sl.root;
             shelterLinesT = sl[shelterLines];
         }
+        var sp = Realizer.Realize(splashGroup, World.Land, World.Layer);
+        splashT = sp.root;
+        splashLinesT = sp[splashLines];
+        splashMesh = splashLinesT?.GetComponent<UnityEngine.MeshFilter>()?.sharedMesh;
     }
 
     public void update(double dt, double target, THREE.Vector3 cam, string where = "open")
@@ -133,6 +171,94 @@ public class Rain
         Pose(rainT, linesT, group, lines);
         if (shelterT != null) Pose(shelterT, shelterLinesT, shelterGroup, shelterLines);
         MaterialKit.Push(mat, MaterialKit.On.Line);
+        Splash(dt, cam, where);
+        if (splashLinesT != null)
+        {
+            if (splashLinesT.gameObject.activeSelf != splashLines.visible) splashLinesT.gameObject.SetActive(splashLines.visible);
+            if (splashLines.visible)
+            {
+                if (splashMesh != null) MeshKit.RefillLines(splashMesh, splashLines.geometry, true);
+                MaterialKit.Push(splashMat, MaterialKit.On.Line);
+            }
+        }
+    }
+
+    /// <summary>
+    /// Moves the splashes on: each lives a third of a second or so, then lands again somewhere else round the viewer, nearer
+    /// ones more often. The heavier the rain, the more of them land. On the sea a drop leaves a wider ring and hardly jumps;
+    /// on the sand a small ring, and droplets that jump higher.
+    /// </summary>
+    private void Splash(double dt, THREE.Vector3 cam, string where)
+    {
+        bool on = amount > 0.01 && where == "open" && groundAt != null;
+        splashLines.visible = on;
+        if (!on) return;
+        splashMat.opacity = Math.Min(1, amount * (0.75 + gale * 0.2));
+        int live = (int)Math.Round(SPLASHES * Math.Min(1, amount * (1 + gale * 0.4)));
+        // the way the wind blows the droplets
+        double lean = 0.04 + gale * 0.25;
+        for (int i = 0; i < SPLASHES; i++)
+        {
+            sAge[i] += dt;
+            if (sAge[i] >= sLife[i])
+            {
+                sAge[i] -= sLife[i];
+                if (sAge[i] > sLife[i]) sAge[i] = 0;
+                sOn[i] = false;
+                // now and then one rests a turn, so they land here and there and not in a steady patter
+                if (i < live && JS.Random() < 0.6)
+                {
+                    double a = JS.Random() * Math.PI * 2, d = 0.8 + SPLASH_REACH * Math.Pow(JS.Random(), 0.75);
+                    double x = cam.x + Math.Cos(a) * d, z = cam.z + Math.Sin(a) * d;
+                    var (y, water) = groundAt(x, z);
+                    // not on high ground far below or above the eye (a cliff, a roof)
+                    if (!double.IsNaN(y) && Math.Abs(y - cam.y) < 6)
+                    {
+                        sx[i] = x; sy[i] = y; sz[i] = z; sWater[i] = water; sOn[i] = true;
+                    }
+                }
+            }
+            int v = i * SPLASH_VERTS;
+            if (!sOn[i])
+            {
+                for (int k = 0; k < SPLASH_VERTS; k++) splashCol[(v + k) * 4 + 3] = 0;
+                continue;
+            }
+            double p = sAge[i] / sLife[i];
+            // the ring: quick to spread at first, then slower, fading as it goes
+            double ringR = (sWater[i] ? 0.34 : 0.2) * (1 - (1 - p) * (1 - p)) + 0.03;
+            double ringA = (1 - p) * (1 - p) * (sWater[i] ? 0.85 : 0.7);
+            // on the sand the ring is a darker dimple where the drop hit; on the sea a pale one
+            double shade = sWater[i] ? 1 : 0.55;
+            double ry = sy[i] + (sWater[i] ? 0.03 : 0.02);
+            for (int k = 0; k < RING; k++)
+            {
+                double a0 = (k + i * 0.37) * Math.PI * 2 / RING, a1 = a0 + Math.PI * 2 / RING;
+                Put(v + k * 2, sx[i] + Math.Cos(a0) * ringR, ry, sz[i] + Math.Sin(a0) * ringR, ringA, shade);
+                Put(v + k * 2 + 1, sx[i] + Math.Cos(a1) * ringR, ry, sz[i] + Math.Sin(a1) * ringR, ringA, shade);
+            }
+            // the droplets: thrown up and out, they rise and fall back within the first two thirds of the splash
+            double q = Math.Min(1, p * 1.5);
+            double up = (sWater[i] ? 0.1 : 0.18) * 4 * q * (1 - q), out1 = 0.04 + q * (sWater[i] ? 0.12 : 0.18);
+            double dropA = q < 1 ? (1 - q) * 0.9 : 0;
+            for (int k = 0; k < CROWN; k++)
+            {
+                double a = (k + 0.5 + i * 0.61) * Math.PI * 2 / CROWN;
+                double dx = Math.Cos(a) * out1 + lean * q, dz = Math.Sin(a) * out1;
+                // a short line along the way it is moving
+                double vy = (1 - 2 * q) * 0.06;
+                int o = v + RING * 2 + k * 2;
+                Put(o, sx[i] + dx, sy[i] + 0.01 + up, sz[i] + dz, dropA);
+                Put(o + 1, sx[i] + dx * 0.85, sy[i] + 0.01 + Math.Max(0, up - vy), sz[i] + dz * 0.85, dropA);
+            }
+        }
+        splashLines.geometry.attributes.position.needsUpdate = true;
+    }
+
+    private void Put(int vert, double x, double y, double z, double alpha, double shade = 1)
+    {
+        splashPos[vert * 3] = (float)x; splashPos[vert * 3 + 1] = (float)y; splashPos[vert * 3 + 2] = (float)z;
+        splashCol[vert * 4] = (float)(shade * 0.95); splashCol[vert * 4 + 1] = (float)(shade * 0.9); splashCol[vert * 4 + 2] = (float)(shade * 0.86); splashCol[vert * 4 + 3] = (float)alpha;
     }
 
     /// <summary>Sets a rain group and its streaks where Fall put them: shown or not, the group's place and lean, the streaks' slide.</summary>

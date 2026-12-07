@@ -550,6 +550,37 @@ public class AutoShot : MonoBehaviour
             yield break;
         }
 
+        // -autoshot-sky: the sun, the moon and the clouds close up at the hours they look different: the sun low in the
+        // morning, high at noon and setting; the moon rising and high; the clouds by day, at sunset and at night. HUD hidden
+        if (Array.IndexOf(args, "-autoshot-sky") >= 0)
+        {
+            var ui = UiRoot.Root;
+            if (ui != null) ui.style.display = UnityEngine.UIElements.DisplayStyle.None;
+            var looks = new (string name, double hour, string at, double yaw, double pitch)[]
+            {
+                ("sun-morning", 0.08, "sun", 0, 0),
+                ("sun-noon", 0.28, "sun", 0, 0),
+                ("sun-afternoon", 0.45, "sun", 0, 0),
+                ("sun-setting", 0.56, "sun", 0, 0),
+                ("moon-rising", 0.7, "moon", 0, 0),
+                ("moon-high", 0.8, "moon", 0, 0),
+                ("clouds-day", 0.3, "view", Math.PI * 0.75, 0.45),
+                ("clouds-horizon", 0.3, "view", Math.PI * 0.5, 0.12),
+                ("clouds-horizon-2", 0.3, "view", -Math.PI * 0.4, 0.12),
+                ("clouds-up", 0.3, "view", 0.3, 0.9),
+                ("clouds-sunset", 0.56, "view", Math.PI, 0.3),
+                ("clouds-night", 0.8, "view", Math.PI * 0.75, 0.45),
+            };
+            foreach (var l in looks)
+            {
+                Debug.Log("[AutoShot] sky: " + game.smokeTestSky(l.hour, l.at, l.yaw, l.pitch));
+                yield return Wait(1f);
+                yield return Shot($"51-sky-{l.name}.png");
+            }
+            if (ui != null) ui.style.display = UnityEngine.UIElements.DisplayStyle.Flex;
+            game.smokeHour = null;
+        }
+
         // -autoshot-glow: the colour grade and the glow off and on, at noon and at night, on the Deck's preset and on high: a
         // picture of each and three seconds timed, so the log says what they cost. HUD hidden. Then quit
         if (Array.IndexOf(args, "-autoshot-glow") >= 0)
@@ -1934,6 +1965,9 @@ public class AutoShot : MonoBehaviour
                 Debug.Log($"[AutoShot] after {at} s of rain: " + game.smokeTestRainStatus());
                 yield return Shot($"12-rain-{at}s.png");
             }
+            game.smokeTestRainShore();
+            yield return Wait(1.5f);
+            yield return Shot("12-rain-shore.png");
             game.smokeTestRainStop();
         }
 

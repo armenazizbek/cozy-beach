@@ -484,6 +484,13 @@ public partial class Game
         treasure.Place(scene);
         coveNets.Place();
         rain.buildShelter(OldHouse.X, OldHouse.Z, (x, z) => oldHouse.covers(x, z, 1.1));
+        // the drops splash on the sand or the sea, wherever is higher, but not under the old house's roof
+        rain.groundAt = (x, z) =>
+        {
+            if (oldHouse.covers(x, z, 1.1)) return (double.NaN, false);
+            double b = beach.heightAt(x, z), w = ocean != null ? ocean.heightAt(x, z) : double.NegativeInfinity;
+            return w > b ? (w, true) : (b, false);
+        };
         rain.Place();
         ecology.Place();
         birds.Place();
