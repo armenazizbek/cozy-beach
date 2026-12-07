@@ -14,9 +14,9 @@ Made by **Armen Azizbekyan**, solo developer and creator.
 | **Pace** | Slow, calm, no fail state, no timer pressure |
 | **Goal** | Dig, return lost belongings and build up the camp; the story ends when the two antiques open the great door under the dunes and the gold is found in the sea cave. Play carries on after it |
 | **Length (target)** | Several hours; the economy is tuned so upgrades come over hours, not minutes (see section 8) |
-| **Platforms** | Windows (Steam), with Steam Deck as the next target |
+| **Platforms** | Windows (Steam) and Steam Deck (a steady 60 fps on a real Deck) |
 | **Input** | Keyboard and mouse, or a game controller |
-| **Art and sound** | 100% procedural: every model, texture and sound is generated in code. No external asset files |
+| **Art and sound** | Procedural: every model, texture and sound effect is generated in code. The radio music, the opening narration and the two paintings in the old house are files |
 | **Tech** | Unity 6.3 LTS (URP), C# |
 
 ---
@@ -30,7 +30,7 @@ Made by **Armen Azizbekyan**, solo developer and creator.
 | Hurry | Hold Shift |
 | Look around | Mouse (the pointer is hidden while playing) |
 | Use the tool in your hands | Left click |
-| Switch tool | Scroll wheel, or number keys 1 (detector), 2 (trowel), 5 (binoculars), 7 (flags), 8 (bucket & spade) |
+| Switch tool | Scroll wheel, or number keys 1 (detector), 2 (trowel), 3 (camera), 5 (binoculars), 7 (flags), 8 (bucket & spade) |
 | Swap detector and trowel | Space |
 | Interact with what is next to you | F |
 | Second action (change radio song, pet the dog, step off the boat) | E |
@@ -72,7 +72,7 @@ The game switches to controller wording the moment you touch the pad: prompts sh
 2. **Dig** with the trowel where the signal is strongest. Digging costs Warmth. A find within the trowel's reach (its width, plus about a third of a metre) comes up in the middle of the hole once the hole is as deep as the find lies, so a hole dug a little to one side still finds it, and it always lies where you can see it.
 3. **Pick up** the find and take it to the workbench view to **clean** it by scrubbing.
 4. **Keep, sell or deliver.** Coins and jewelry sell; trash is recycled; shards combine into antiques; Lost & Found items go back to their owners for a reward.
-5. **Spend** coins at the camper shop on upgrades, vehicles, weapons and more.
+5. **Spend** coins at the camper shop on upgrades, vehicles, gear and more.
 6. **Rest** at the fire or drink coffee to refill Warmth, and carry on.
 7. **Follow the story** to its end: the two antiques open the great door under the dunes, and the gold lies in the sea cave beyond it.
 
@@ -85,13 +85,13 @@ A large procedural beach (140 m wide) with dunes behind, wet sand and shoreline 
 
 ### Scenery
 - Palm trees (about 100) lining the beach and scattered inland, with swaying crowns and coconuts.
-- **New palms grow.** As the in-game days go by, new palms come up on the open beach: four every three days, up to 40 in all. Each starts as a knee-high sapling and grows to a full palm over five in-game days; only a grown palm bears coconuts (and only then can they be shot down). A new palm never comes up on or near a find (buried or dug up), a hole, a sandcastle, a flag, a boulder, another tree, the camp and its props, the pier and the walk to it, the cove's nets and their gaps, the court, the old house, the cart, the boat, the grate, the skimming stones, the player or the dog, and no find is buried under one afterwards. The trees keep their own clock, so they grow while the time of day is held at the lantern too, and quickly through a night in the hammock. Once waist high a palm blocks walking like the others. They are kept with the save and show on both maps. The palms that were there from the start are already grown. (Cutting trees down is planned for later.)
+- **New palms grow.** As the in-game days go by, new palms come up on the open beach: four every three days, up to 40 in all. Each starts as a knee-high sapling and grows to a full palm over five in-game days; only a grown palm bears coconuts. A new palm never comes up on or near a find (buried or dug up), a hole, a sandcastle, a flag, a boulder, another tree, the camp and its props, the pier and the walk to it, the cove's nets and their gaps, the court, the old house, the cart, the boat, the grate, the skimming stones, the player or the dog, and no find is buried under one afterwards. The trees keep their own clock, so they grow while the time of day is held at the lantern too, and quickly through a night in the hammock. Once waist high a palm blocks walking like the others. They are kept with the save and show on both maps. The palms that were there from the start are already grown. (Cutting trees down is planned for later.)
 - Distant mountains, clouds and a visible sun and moon.
 - A few big boulders placed at random spots across the beach each game. Items never spawn near them, so a boulder can never hide a find. Larger boulders block walking and driving.
 - A very small amount of swaying beach grass in a few clumps, mostly near the dunes, also kept clear of finds.
 
 ### Day and night
-- A full day lasts **5 minutes**. A day counter and a time icon sit at the top right.
+- A full day lasts **25 minutes** (a night in the hammock passes in a few seconds). A day counter and a time icon sit at the top right.
 - Smooth cycle: dawn, golden morning, midday, sunset, night with stars and moon.
 - Mornings are misty: a soft blue sky over a cream haze, with a warm apricot glow low over the sea and the far mountains fading into the haze. The glow comes up before dawn and is gone by noon.
 - The far mountains take the colours of the sky at every hour: soft blue in the morning, mauve at sunset, dark blue at night.
@@ -101,7 +101,7 @@ A large procedural beach (140 m wide) with dunes behind, wet sand and shoreline 
 - The lantern (top gear tier) can freeze the sky at any time of day or let the cycle run.
 
 ### Weather
-- **Rain** is rare: about one day in seven, never on day 1, lasting about a quarter of the day.
+- **Rain** falls on about one day in three (never on day 1; the first comes on day 5), for about a third of the day.
 - Rain greys the sky, thickens fog, dims the sun, draws rain streaks around you and plays a soft rain sound. The clock shows a rain icon.
 
 ### Wildlife (all roaming on their own)
@@ -118,6 +118,7 @@ A large procedural beach (140 m wide) with dunes behind, wet sand and shoreline 
 | **Metal detector** | A sweeping ring on the ground shows the scan area. Beeps get faster as you near a buried find. Tier 2 lets the waveform and ring colour tell trash, coins and deep finds apart; tier 3 draws a glowing heat map on the sand |
 | **Trowel** | Digs a hole where you aim. Bigger and cheaper with upgrades |
 | **Binoculars** | First-person view; click to zoom, with a range readout. Right-click to lower |
+| **Camera** | Click to raise it, click again to take a photo. It also works underwater and in the room under the dunes; photos go on the board by the fire |
 | **Marker flags** (shop) | Plant flags on dry sand; they appear on the minimap and island map. Press F beside a flag to pick it up |
 | **Bucket & spade** (shop) | Builds sandcastles piece by piece with moulds; E (X) changes the mould. See Sandcastles in section 7 |
 
@@ -175,7 +176,7 @@ The camp sits at the back of the beach, around a campfire.
 | Object | What it does |
 |---|---|
 | **Campfire** | Rest to refill Warmth. Two log stumps beside it are seats (see Sitting by the fire) |
-| **Camper (house on wheels)** | The shop: upgrades, keys, weapons, flags, bones, and a Sandcastles page for the bucket and its moulds. Has a striped awning, glowing windows and a rounded roof |
+| **Camper (house on wheels)** | The shop: upgrades, keys, the bow, flags, bones, and a Sandcastles page for the bucket and its moulds. Has a striped awning, glowing windows and a rounded roof |
 | **Workbench** | Sell finds and assemble shards. Holds the radio, the journal and a shelf for antiques |
 | **Radio** | Plays music; louder the closer you stand. Turn on and off, and change station |
 | **Journal (book on the workbench)** | See section 12 |
@@ -257,7 +258,7 @@ A glass tank on a wooden cabinet at the camp's east side, facing the fire. A new
 
 - You start with **250 coins**.
 - Finds sell for about 55% of list prices (for example a penny 8g, a ruby band 66g). All sellable finds together are worth roughly 3,200g; with Lost & Found rewards, shard antiques and sea chests the whole game offers roughly 5,300g.
-- Buying every upgrade, key and weapon costs about the same, so affording everything means clearing most of the beach.
+- Buying every upgrade and both keys costs about the same (4,850g), so affording them means clearing most of the beach. The camp decorations, the aquarium and its pieces, diving and fishing gear and the rest of the shop add about 8,300g more, paid for by fishing (the one income that never runs out), castle wishes, the telescope and, at the end, the gold.
 - Designed so the first upgrade comes after roughly 20 to 30 minutes of digging and the top tiers after several hours. Prices and the value multiplier are easy constants to tune (`VALUE_SCALE` in `Core/Items.cs`, `TIER_COSTS` in `Core/StateManager.cs`).
 - **Sea treasure chests**: three chests out at sea, 175g each, hauled in with the boat.
 
@@ -270,7 +271,7 @@ Teal cart with a roof flag and headlights that switch on at night. Needs the key
 
 ### Boat
 Motorboat with a helm, wake and bow spray; it bobs on the waves. Needs the key.
-- Leave the wheel with F to stand on deck and use the binoculars or the camera. On the boat, on the islands and anywhere outside the treasure cove's nets those two are the only tools; the detector, digging tools, flags, bucket and weapons work only inside the cove.
+- Leave the wheel with F to stand on deck and use the binoculars or the camera. On the boat, on the islands and anywhere outside the treasure cove's nets those two are the only tools; the detector, digging tools, flags and bucket work only inside the cove.
 - You can only step off (E) when parked close to the beach, so you can always climb back aboard.
 - The sea is the way to the three treasure chests.
 
@@ -304,14 +305,14 @@ A **golden retriever** lives at the camp.
 
 ## 12. The camp journal
 
-A book lies on the workbench next to the radio. Walk up and press F (A) to read it. It glows softly while there are unread pages.
+A book lies on the workbench next to the radio. Walk up and press F (A) to read it.
 
 - Opens as a two-page spread (one page on a narrow screen), parchment style, with Previous, Next and Close.
-- **75 short pages** in groups: Camp, Dog, Beach, Finds, Creatures, Journeys, Castles, Sky, Stars. Castles you choose to remember are written in after the "Remembered castles" page.
+- **78 short pages** in groups: Camp, Dog, Beach, Finds, Creatures, Journeys, Castles, Sky, Stars. Castles you choose to remember are written in after the "Remembered castles" page.
 - **8 pages are there from the start**: the camper, the fire, the radio, the workbench, the dog, the dog's bones, the beach, Lost and Found.
 - **The rest are written in automatically** the first time you do things: your first dig, finding trash, a coin, jewelry or a shard, delivering a lost item, driving the cart or boat, hauling a chest, opening the map, using binoculars, planting a flag, firing the bow, clearing the archery range, turning on the radio, changing the song, drinking coffee, giving the dog a bone, the dog finding something, a special find, petting the dog, the first rain, the first night.
-- **It doubles as a guide**: every page is shown, and pages you have not earned yet are tagged "To discover". New pages are tagged "New", and a toast announces each one.
-- `BOOK_SHOW_ALL` in `Core/Journal.cs` switches to showing only discovered pages.
+- **It doubles as a guide**: every page is shown, and pages you have not earned yet are tagged "To discover" until they are written in. No toast announces a new page.
+- Setting `BOOK_SHOW_ALL` in `Core/Journal.cs` to false shows only the pages written in so far, each announced by a toast and tagged "New" until read.
 
 ---
 
@@ -345,10 +346,10 @@ A retro radio on the workbench with **six stations**, each a generated loop with
 ## 15. Menus, saves and settings
 
 ### Main menu
-A live 3D background (a slow camera drifting between the camp, a crab and a shark with gulls overhead) with four buttons: **New Game**, **Load Game**, **Settings**, **Exit Game**. New Game shows a short controls card, then you begin.
+A live 3D background (a slow camera drifting between the camp, a crab and a shark with gulls overhead) with **Continue** (once there is a save), **New Game**, **Load Game**, **Settings**, **Help**, **Achievements**, **Credits** and **Exit Game**. New Game shows a short controls card, then you begin.
 
 ### Pause (Esc)
-Resume, Save, Load, Settings, New game, Main menu. A card lists the controls. The mouse pointer returns on all menus.
+Resume, Save, Load, Settings, Help, Achievements, New game, Main menu. A card lists the controls. The mouse pointer returns on all menus.
 
 ### Saves
 Unlimited named save slots stored on the player's machine (in the desktop app they live in the app's data folder and persist between runs). A save keeps your coins, upgrades, inventory, holes, finds, flags, vehicles' positions, the dog's current trip, the radio station, journal pages, bones bought, time of day and the day count.
@@ -382,7 +383,7 @@ Unlimited named save slots stored on the player's machine (in the desktop app th
 ### Project layout (unity/Assets/Scripts/)
 - `Core/`: Game (the hub), state, save, settings, audio, input, gamepad, journal text, item and quest data, Steam
 - `World/`: beach, sky, ocean, camp, scenery, stones, grass, wildlife, vehicles, dog, rain, tracks, flags, loot spawner
-- `Mechanics/`: detector, trowel, bullets, arrows, first-person view model, cleaning station
+- `Mechanics/`: detector, trowel, arrows and the archery range, darts, fishing, surfing, skimming, the flying disc, volleyball, first-person view model, cleaning station
 - `UI/`: HUD, menus, camp modal, maps, controller wording helper
 - `Three/`: the C# copy of Three.js the game's models are described with
 - `Native/`: draws them with Unity (realiser, tracked parts, URP settings, the renderer)

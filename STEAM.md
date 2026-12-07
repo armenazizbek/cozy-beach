@@ -50,8 +50,8 @@ What the game already does for Steam, and what is left to do on Steam's side.
 | `NIGHT` | Night Owl | Be out on the beach after dark. |
 | `RAIN` | Rainy Day | Be caught out in the rain. |
 | `CASTLE` | Sandy Builder | Build a sandcastle. |
-| `DOG_PET` | Good Dog | Give the dog some love. |
-| `DOG_FIND` | Fetch! | Let the dog sniff out a find. |
+| `DOG_PET` | Good Dog | Give Biscuit some love. |
+| `DOG_FIND` | Fetch! | Let Biscuit sniff out a find. |
 | `BOAT` | Captain | Buy the boat key. |
 | `ISLAND` | Landfall | Set foot on the island. |
 | `RUINS` | Old Stones | Find the ruins on the island. |
@@ -90,7 +90,7 @@ What the game already does for Steam, and what is left to do on Steam's side.
 | `CASTLE_LEGEND` | Grand Design | Build a castle that earns a Legendary ribbon. |
 | `CASTLE_WISHES` | Castles in the Air | Build every castle someone wrote to ask for. |
 | `CASTLE_SUNDAY` | Blue Ribbon | Win a ribbon on Sandcastle Sunday. |
-| `DOG_LOST` | Super Sniffer | Let the dog sniff out something somebody lost. |
+| `DOG_LOST` | Super Sniffer | Let Biscuit sniff out something somebody lost. |
 | `CART` | Beach Buggy | Take the golf cart for a drive. |
 | `DOLPHINS` | Company at Sea | Have dolphins race alongside the boat. |
 | `LAGOON` | The Ring of Sand | Set foot on Lagoon Cay. |

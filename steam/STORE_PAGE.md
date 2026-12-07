@@ -40,7 +40,7 @@ Tidefinder is a calm first-person game about a long, sunny beach. Sweep the sand
 [list]
 [*] A campfire with stumps to sit on, a workbench with a six-station radio, a hammock to sleep in until morning and an old camper that doubles as the shop.
 [*] Make it yours with a woven rug, string lights, tiki torches, a beach umbrella, potted palms, a cooler and a painted camp sign.
-[*] Fill the aquarium at camp: seventeen kinds of sea creature to catch alive, including one very fast golden fish.
+[*] Fill the aquarium at camp: nineteen kinds of fish and sea creature to catch alive, including one very fast golden fish.
 [*] Take photos and pin them to the camp's photo board. A journal on the workbench fills in as you discover things.
 [/list]
 
@@ -50,7 +50,7 @@ Tidefinder is a calm first-person game about a long, sunny beach. Sweep the sand
 [*] Fish from the bench at the end of the pier.
 [*] Skip stones, fly a kite, throw darts from three lines and build sandcastles before the rain wears them down.
 [*] Drive the golf cart along the beach.
-[*] An archery range past the volleyball court: a near target, a far one and one that slides along a rail, with a handful of arrows for each.
+[*] An archery range past the volleyball court: ten levels, from a still target at 15 m to a quick sliding one at 35 m, with a handful of arrows for each.
 [/list]
 
 [h2]Out to sea[/h2]
@@ -58,7 +58,7 @@ Tidefinder is a calm first-person game about a long, sunny beach. Sweep the sand
 [*] Buy the boat key and head out past the nets. Dolphins sometimes race alongside, and three treasure chests bob far out at sea, waiting to be hauled in.
 [*] Three islands to explore: a green island with old ruins and an altar holding a map, Lagoon Cay with a castaway's camp on a ring of sand, and Ember Rock, a black volcanic island with a lighthouse to climb.
 [*] Find all eighteen constellations through an old brass telescope on Lagoon Cay.
-[*] Buy diving gear and swim down to a reef and a sunken ship. Net fish, turtles, octopuses and seahorses alive for your aquarium, or spear fish for coins.
+[*] Buy diving gear and swim down to a reef and a sunken ship. Net fish, turtles, octopuses and seahorses alive for your aquarium.
 [*] Somewhere on the sea floor, a message in a bottle holds a map to a hatch hidden under the sand.
 [/list]
 
@@ -78,7 +78,7 @@ A stone room lit by torches, a captain's journal left open on a lectern and a gr
 [*] Full controller support, with on-screen prompts that follow whatever you are using
 [*] Runs at 60 fps on Steam Deck, with Steam's on-screen keyboard for naming saves
 [*] Ten languages: English, Russian, German, French, Spanish, Brazilian Portuguese, Simplified Chinese, Japanese, Korean and Armenian
-[*] 67 Steam achievements
+[*] 78 Steam achievements
 [*] Steam Cloud saves, plus an autosave and as many named saves as you like
 [*] Photos you take in the game also go to your Steam screenshots
 [*] Windowed, borderless or fullscreen, with adjustable resolution and graphics settings
