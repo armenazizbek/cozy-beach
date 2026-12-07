@@ -7,9 +7,9 @@ using static Beach;
 /// land's east end, a straw boss with a painted face on each (gold, red, blue, black and white rings). The player stands at the
 /// line with the bow and shoots a level at a time: the near target, the far one, and one that slides from side to side along a
 /// rail. Each level has so many arrows and a score to reach; reach it and the next level's target is the one to shoot at, run
-/// out of arrows first and the level starts again. After the third the range starts again from the first. Each target has a
-/// lane of its own (the player walks along the line to stand in front of it), and while a level is shot only its target is
-/// out on the range; all three stand there when nobody is shooting.
+/// out of arrows first and the level starts again. After the third the range starts again from the first. While nobody
+/// shoots, the three stand side by side, each in a lane of its own; while a level is shot only its target is out, set in the
+/// middle lane straight ahead of the player, who stays put at the line.
 /// This class owns the range, its targets, the arrows stuck in them and the score; the game moves the player and looses the
 /// arrows (Arrows), and hands each step of a flying arrow here to see whether it went into a target.
 /// </summary>
@@ -335,10 +335,16 @@ public class Archery
             // while a level is shot only its target stands on the range; the rest are back when the player leaves
             bool shown = !active || level == i;
             b.root.visible = shown;
-            if (l.swing > 0 && rail != null) rail.visible = shown;
+            // and it is set straight in front of the line's middle, where the player stands, so the view never has to turn
+            double lane = laneZ(i);
+            if (l.swing > 0 && rail != null)
+            {
+                rail.visible = shown;
+                rail.position.set(0, ground(l.x + 0.25, lane) - ground(l.x + 0.25, l.z), lane - l.z);
+            }
             // the sliding target rests in the middle of its rail when it is not being shot at
-            double z = l.z + (l.swing > 0 && active && level == i ? slide(l, clock) : 0);
-            double gx = l.swing > 0 ? ground(l.x + 0.25, l.z) : ground(l.x, z);
+            double z = lane + (l.swing > 0 && active && level == i ? slide(l, clock) : 0);
+            double gx = l.swing > 0 ? ground(l.x + 0.25, lane) : ground(l.x, z);
             b.root.position.set(l.x, gx, z);
             b.x = l.x;
             b.y = gx + FACE_Y;
@@ -357,9 +363,16 @@ public class Archery
     public THREE.Vector3 restPoint(int i)
     {
         var l = LEVELS[i];
-        double gx = l.swing > 0 ? ground(l.x + 0.25, l.z) : ground(l.x, l.z);
-        return new THREE.Vector3(l.x, gx + FACE_Y, l.z);
+        double z = laneZ(i);
+        double gx = l.swing > 0 ? ground(l.x + 0.25, z) : ground(l.x, z);
+        return new THREE.Vector3(l.x, gx + FACE_Y, z);
     }
+
+    /// <summary>
+    /// Where a level's target stands across the range: its own lane while nobody shoots (so all three show side by side), and
+    /// the middle lane, dead ahead of the player at the line, while a level is on.
+    /// </summary>
+    private double laneZ(int i) => active ? LINE_Z : LEVELS[i].z;
 
     // ---------------------------------------------------------------- shooting
 
@@ -534,7 +547,7 @@ public class Archery
     {
         var p = aimPoint();
         var l = Current;
-        if (l.swing > 0 && active) p.z = l.z + slide(l, clock + ahead);
+        if (l.swing > 0 && active) p.z = laneZ(level) + slide(l, clock + ahead);
         return p;
     }
 

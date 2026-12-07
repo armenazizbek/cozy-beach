@@ -33,8 +33,8 @@ public partial class Game
             walkTo = null;
             archery.start(Math.Max(0, state.data.archeryLevel - 1));
             archeryX = Archery.LINE_X;
-            // straight in front of the target's lane, so it is dead ahead
-            archeryZ = archery.Current.z;
+            // the middle of the line: each level's target is set straight ahead of it
+            archeryZ = Archery.LINE_Z;
             player.x = archeryX;
             player.z = archeryZ;
             var c = archery.restPoint(archery.level);
@@ -84,9 +84,6 @@ public partial class Game
         moving = false;
         var p = player;
         var c = archery.restPoint(archery.level);
-        // the player walks along the line to stand in front of the next level's lane
-        double gz = c.z - archeryZ;
-        if (Math.Abs(gz) > 1e-4) archeryZ += Math.Sign(gz) * Math.Min(Math.Abs(gz), dt * 3.5);
         p.x = archeryX;
         p.z = archeryZ;
         double toTarget = Math.Atan2(-(c.x - archeryX), -(c.z - archeryZ));
