@@ -1413,6 +1413,36 @@ public partial class Game
         return "?";
     }
 
+    /// <summary>
+    /// For the -autoshot-cart test: the cart parked on flat sand near camp at `hour`, gilded or not, seen from `dist` away and
+    /// `around` the cart's heading (0 from straight ahead); with dist 0 the player sits in it instead, looking out over the dash.
+    /// </summary>
+    internal string smokeTestCartView(double hour, double dist, double around, double pitch, bool gilded)
+    {
+        smokeHour = hour;
+        if (gilded) cart.setGilded();
+        if (dist <= 0)
+        {
+            if (vehicle != "cart") enterVehicle("cart");
+            player.pitch = pitch;
+            return "in the cart";
+        }
+        if (vehicle != null) exitVehicle();
+        cart.x = 6;
+        cart.z = CAMP_Z + 12;
+        cart.heading = 2.2;
+        cart.speed = 0;
+        cart.update(0, null, (px, pz) => new Resolved(px, pz, false));
+        double a = cart.heading + around;
+        // the cart's forward is (-sin, -cos); stand out along it, turned by `around`, and look back at the cart
+        player.x = cart.x - Math.Sin(a) * dist;
+        player.z = cart.z - Math.Cos(a) * dist;
+        player.yaw = Math.Atan2(player.x - cart.x, player.z - cart.z);
+        player.pitch = pitch;
+        eyeY = 0;
+        return $"cart at {cart.x:0.0}, {cart.z:0.0}";
+    }
+
     internal string smokeTestCartOnHole(double x, double z)
     {
         cart.x = x;

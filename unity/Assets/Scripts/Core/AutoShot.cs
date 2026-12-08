@@ -2200,6 +2200,28 @@ public class AutoShot : MonoBehaviour
             }
         }
 
+        // -autoshot-cart: the golf cart from around it and from the driver's seat, then the same gilded (`60-cart-<paint>-<view>.png`)
+        if (Array.IndexOf(Environment.GetCommandLineArgs(), "-autoshot-cart") >= 0)
+        {
+            var ui = UiRoot.Root;
+            if (ui != null) ui.style.display = UnityEngine.UIElements.DisplayStyle.None;
+            var views = new (string name, double dist, double around, double pitch)[]
+            {
+                ("front34", 4.6, 0.6, -0.2), ("side", 4.8, Math.PI / 2, -0.15), ("rear34", 4.6, Math.PI - 0.7, -0.2),
+                ("high", 4.2, -0.9, -0.5), ("wheel", 2.2, 1.3, -0.45), ("seat", 0, 0, -0.1),
+            };
+            foreach (bool gold in new[] { false, true })
+                foreach (var v in views)
+                {
+                    Debug.Log("[AutoShot] " + game.smokeTestCartView(0.3, v.dist, v.around, v.pitch, gold));
+                    yield return Wait(1.5f);
+                    yield return Shot($"60-cart-{(gold ? "gold" : "teal")}-{v.name}.png");
+                }
+            if (ui != null) ui.style.display = UnityEngine.UIElements.DisplayStyle.Flex;
+            Quit(0);
+            yield break;
+        }
+
         // -autoshot-holes: deep holes up the beach, on the wet sand and at the water's edge (none may show water), then the
         // cart parked across one
         if (Array.IndexOf(Environment.GetCommandLineArgs(), "-autoshot-holes") >= 0)
