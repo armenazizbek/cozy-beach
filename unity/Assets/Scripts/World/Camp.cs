@@ -122,13 +122,13 @@ public class Camp
         foreach (var f in tikiFlames) posed.Add((f, Got(f)));
         foreach (var o in new THREE.Object3D[] { mailFlag, hammockCloth, radioAntenna, fireLight }) posed.Add((o, Got(o)));
         // what switches on and off
-        foreach (var o in new THREE.Object3D[] { rugGroup, lightsGroup, signGroup, fireLight, lanternLight, camperLight, benchDisc })
+        foreach (var o in new THREE.Object3D[] { rugGroup, lightsGroup, signGroup, fireLight, lanternLight, camperLight, hatchLight, benchDisc })
             switched.Add((o, Got(o)));
         foreach (var kv in extras) switched.Add((kv.Value.group, Got(kv.Value.group)));
         foreach (var o in props.Keys) switched.Add((o, Got(o)));
         foreach (var g in gearModels) switched.Add((g, Got(g)));
         foreach (var (slot, _) in photoSlots) switched.Add((slot, Got(slot)));
-        foreach (var l in new[] { fireLight, lanternLight, camperLight })
+        foreach (var l in new[] { fireLight, lanternLight, camperLight, hatchLight })
         {
             var u = Got(l)?.GetComponent<UnityEngine.Light>();
             if (u != null) lit.Add((l, u));
@@ -198,6 +198,8 @@ public class Camp
     public readonly List<Solid> obstacles = new List<Solid>();
     private readonly List<THREE.MeshStandardMaterial> windows = new List<THREE.MeshStandardMaterial>();
     private readonly THREE.PointLight camperLight = new THREE.PointLight(0xffc070, 0, 9, 2);
+    /// <summary>the light of the lamp in the camper's serving hatch, on Rosa and her counter</summary>
+    private readonly THREE.PointLight hatchLight = new THREE.PointLight(0xffc070, 0, 3.5, 2);
     public readonly THREE.Vector3 firePos = new THREE.Vector3(0, CAMP_Y + 0.5, CAMP_Z);
     private readonly List<THREE.Mesh> flames = new List<THREE.Mesh>();
     private readonly THREE.Group radio = new THREE.Group();
@@ -880,7 +882,7 @@ public class Camp
         signMat.needsUpdate = true;
     }
 
-    private THREE.MeshStandardMaterial boardTitleMat, photoTitleMat;
+    private THREE.MeshStandardMaterial boardTitleMat, photoTitleMat, shopSignMat;
 
     private static THREE.CanvasTexture paintBoardPlate(string text)
     {
@@ -920,6 +922,12 @@ public class Camp
             photoTitleMat.map = paintBoardPlate(Loc.T("world.photos", "PHOTOS"));
             photoTitleMat.needsUpdate = true;
         }
+        if (shopSignMat != null)
+        {
+            shopSignMat.map?.dispose();
+            shopSignMat.map = paintBoardPlate(Loc.T("world.shop", "ROSA'S SHOP"));
+            shopSignMat.needsUpdate = true;
+        }
     }
 
     private THREE.Group skull;
@@ -947,7 +955,7 @@ public class Camp
     /// <summary>Past their reach the camp's lights only cost time, so they switch off once the player is well away.</summary>
     public void setLightsNear(bool near)
     {
-        fireLight.visible = lanternLight.visible = camperLight.visible = near;
+        fireLight.visible = lanternLight.visible = camperLight.visible = hatchLight.visible = near;
     }
 
     // ---------------------------------------------------------------- the drink on the stump (Thermos & Gear)
@@ -1628,17 +1636,55 @@ public class Camp
         for (int i = 0; i < photoSlots.Count; i++) shownPhotos.Add(i < pics.Count ? pics[i] : null);
     }
 
-    /// <summary>A little house on wheels parked beside the fire.</summary>
+    /// <summary>the camper, where the shop is kept (built in buildCamper); the shopkeeper stands in its hatch</summary>
+    private THREE.Group camperGroup;
+
+    /// <summary>the top of the counter in the camper's serving hatch, in the camper's own space</summary>
+    private const double COUNTER_TOP = 1.37;
+    /// <summary>where the shopkeeper stands in the hatch, behind the counter, in the camper's own space</summary>
+    private const double KEEPER_X = 1.3, KEEPER_Z = 0.36;
+
+    /// <summary>
+    /// Stands the shopkeeper in the camper's hatch, behind the counter: she is part of the camper, so walking up to her or
+    /// clicking her opens the shop like the camper itself.
+    /// </summary>
+    public void standInHatch(THREE.Object3D keeper)
+    {
+        keeper.position.set(KEEPER_X, COUNTER_TOP - Shopkeeper.COUNTER, KEEPER_Z);
+        camperGroup.add(keeper);
+        mark(keeper, "camper", 0.42, 0.45);
+    }
+
+    /// <summary>
+    /// A little house on wheels parked beside the fire, and the camp's shop: under a sign with the shop's name a serving hatch
+    /// opens into a nook with shelves of goods, a lamp, and a counter with a bell and a dish of coins, where the shopkeeper
+    /// stands.
+    /// </summary>
     private void buildCamper()
     {
         var g = new THREE.Group();
+        camperGroup = g;
         var body = new THREE.MeshStandardMaterial { color = 0x9fd3c7, roughness = 0.6, metalness = 0.1 };
         var trim = new THREE.MeshStandardMaterial { color = 0xd9704a, roughness = 0.6 };
         var cream = new THREE.MeshStandardMaterial { color = 0xf3ead2, roughness = 0.7 };
         var black = new THREE.MeshStandardMaterial { color = 0x24262a, roughness = 0.8 };
         g.add(box(4.6, 0.18, 2.0, black, 0, 0.6, 0));
-        g.add(box(4.4, 1.55, 2.0, body, 0, 1.45, 0));
-        g.add(box(4.42, 0.22, 2.02, trim, 0, 1.2, 0));
+        // the body, built round the nook behind the hatch (open at the front from x 0.55 to 2.05, y 1.31..2.09; inside it
+        // reaches further, left to x 0.1 behind the front wall and back to z -0.7, its floor sunk to 0.9 so the shopkeeper
+        // stands in it to the waist)
+        g.add(box(2.3, 1.55, 2.0, body, -1.05, 1.45, 0));
+        g.add(box(0.15, 1.55, 2.0, body, 2.125, 1.45, 0));
+        g.add(box(0.45, 1.55, 0.15, body, 0.325, 1.45, 0.925));
+        g.add(box(1.95, 1.55, 0.3, body, 1.075, 1.45, -0.85));
+        g.add(box(1.95, 0.225, 1.7, body, 1.075, 0.7875, 0.15));
+        g.add(box(1.5, 0.41, 0.1, body, 1.3, 1.105, 0.95));
+        g.add(box(1.95, 0.135, 1.7, body, 1.075, 2.1575, 0.15));
+        // the coloured band round the body, under the counter at the front
+        g.add(box(4.42, 0.22, 0.02, trim, 0, 1.2, 1.0));
+        g.add(box(4.42, 0.22, 0.02, trim, 0, 1.2, -1.0));
+        g.add(box(0.02, 0.22, 2.02, trim, -2.2, 1.2, 0));
+        g.add(box(0.02, 0.22, 2.02, trim, 2.2, 1.2, 0));
+        buildHatch(g, trim);
         // a gently arched roof: the top half of a flattened barrel lying along the camper, a touch longer than the body so it overhangs
         var roof = new THREE.Mesh(new THREE.CylinderGeometry(1.0, 1.0, 4.5, 24, 1, false, 0, Math.PI), cream);
         roof.rotation.set(0, 0, Math.PI / 2);
@@ -1648,10 +1694,10 @@ public class Camp
         g.add(roof);
         // chimney
         g.add(box(0.25, 0.5, 0.25, black, -1.4, 2.7, -0.4));
-        // windows on both long sides, glowing warmly
+        // windows on both long sides, glowing warmly (the hatch takes the place of one on the fire side)
         foreach (var side in new[] { 1, -1 })
         {
-            foreach (var x in new[] { -1.3, 0.2 })
+            foreach (var x in side > 0 ? new[] { -1.45 } : new[] { -1.3, 0.2 })
             {
                 var mat = new THREE.MeshStandardMaterial { color = 0xffe3a8, emissive = 0xffb84d, emissiveIntensity = 0.35, roughness = 0.3 };
                 windows.Add(mat);
@@ -1659,25 +1705,19 @@ public class Camp
                 g.add(box(1.05, 0.75, 0.03, trim, x, 1.7, side * 1.0));
             }
         }
-        // door on the fire side
-        g.add(box(0.8, 1.35, 0.05, new THREE.MeshStandardMaterial { color = 0x7a5538, roughness = 0.8 }, 1.65, 1.35, 1.03));
-        g.add(box(0.06, 0.06, 0.07, cream, 1.4, 1.3, 1.08));
-        // striped awning with poles, flush with the end of the camper
-        THREE.Mesh stripe(int i) => box(0.3, 0.05, 1.3, i % 2 != 0 ? cream : trim, 0.55 + i * 0.3, 2.15 - i * 0.0, 1.65);
-        for (int i = 0; i < 6; i++)
-        {
-            var s = stripe(i);
-            s.rotation.x = 0.22;
-            g.add(s);
-        }
-        foreach (var x in new[] { 0.45, 2.15 }) g.add(box(0.06, 1.7, 0.06, wood(0x4a3523), x, 1.1, 2.25));
-        // string lights along the awning edge
-        for (int i = 0; i < 7; i++)
-        {
-            var bulb = new THREE.Mesh(new THREE.SphereGeometry(0.06, 8, 6), new THREE.MeshStandardMaterial { color = 0xfff0b0, emissive = 0xffc860, emissiveIntensity = 1.2 });
-            bulb.position.set(0.45 + i * 0.28, 1.9 - Math.Sin(i / 6.0 * Math.PI) * -0.0, 2.3);
-            g.add(bulb);
-        }
+        // door on the fire side, between the window and the wheel (clear of the wheel and its mudguard, so it could open),
+        // with a wooden step up to it from the sand
+        g.add(box(0.72, 1.35, 0.05, new THREE.MeshStandardMaterial { color = 0x7a5538, roughness = 0.8 }, -0.53, 1.35, 1.03));
+        g.add(box(0.06, 0.06, 0.07, cream, -0.24, 1.3, 1.08));
+        g.add(box(0.62, 0.05, 0.3, wood(0x6b4a2e), -0.53, 0.36, 1.2));
+        foreach (var dx in new[] { -0.27, 0.27 }) g.add(box(0.05, 0.34, 0.26, wood(0x5e4128), -0.53 + dx, 0.17, 1.2));
+        // the shop's sign, a board along the roof's edge over the hatch, its name painted like the camp's other signs (and
+        // painted again in the player's language, refreshLocale)
+        g.add(box(1.78, 0.36, 0.05, wood(0x5e4128), 1.3, 2.27, 1.06));
+        shopSignMat = new THREE.MeshStandardMaterial { map = paintBoardPlate(Loc.T("world.shop", "ROSA'S SHOP")), roughness = 1 };
+        var sign = new THREE.Mesh(new THREE.PlaneGeometry(1.66, 0.242), shopSignMat);
+        sign.position.set(1.3, 2.27, 1.091);
+        g.add(sign);
         // wheels (both sides) and a hitch with a jockey wheel
         foreach (var side in new[] { 1, -1 })
         {
@@ -1704,6 +1744,144 @@ public class Camp
         group.add(g);
         foreach (var s in new[] { -1.4, 0, 1.4 })
             obstacles.Add(new Solid { x = g.position.x + s * Math.Cos(0.5), z = CAMP_Z + g.position.z - s * Math.Sin(0.5), r = 1.35 });
+    }
+
+    /// <summary>Paints a whole geometry one colour, for the goods that share one vertex-coloured material (one draw for them all).</summary>
+    private static THREE.BufferGeometry tint(THREE.BufferGeometry geo, int hex)
+    {
+        var c = new THREE.Color(hex);
+        int n = geo.getAttribute("position").count;
+        var col = new double[n * 3];
+        for (int i = 0; i < n; i++)
+        {
+            col[i * 3] = c.r;
+            col[i * 3 + 1] = c.g;
+            col[i * 3 + 2] = c.b;
+        }
+        geo.setAttribute("color", new THREE.Float32BufferAttribute(col, 3));
+        return geo;
+    }
+
+    /// <summary>
+    /// The serving hatch in the camper's side under the shop's sign: a frame round the opening, the counter with a bell, a dish of
+    /// coins and the shop's book on it, and the nook behind lined with wood, with two shelves of what the shop sells (jars,
+    /// rope, marker flags, bones, a tin of fish scraps, a bucket, a thermos, towels, a bottle and a plant), a rod in the
+    /// corner, a kite on the wall, a door at the side into the rest of the camper, and a lamp that glows with the windows.
+    /// </summary>
+    private void buildHatch(THREE.Group g, THREE.Material trim)
+    {
+        // the frame round the opening
+        g.add(box(0.06, 0.84, 0.05, trim, 0.52, 1.7, 1.005));
+        g.add(box(0.06, 0.84, 0.05, trim, 2.08, 1.7, 1.005));
+        g.add(box(1.68, 0.06, 0.05, trim, 1.3, 2.12, 1.005));
+        // the counter, on two brackets
+        var top = wood(0x9a6a40);
+        g.add(box(1.72, 0.06, 0.66, top, 1.3, COUNTER_TOP - 0.03, 0.91));
+        foreach (var bx in new[] { 0.7, 1.9 }) g.add(box(0.05, 0.16, 0.2, top, bx, COUNTER_TOP - 0.14, 1.11));
+        // the nook's wooden lining and floor
+        var lining = wood(0xa77a4f);
+        g.add(box(1.93, 1.19, 0.02, lining, 1.075, 1.495, -0.69));
+        g.add(box(0.02, 1.19, 1.54, lining, 0.11, 1.495, 0.08));
+        g.add(box(0.44, 1.19, 0.02, lining, 0.33, 1.495, 0.84));
+        g.add(box(0.02, 1.19, 1.68, lining, 2.04, 1.495, 0.15));
+        g.add(box(1.49, 0.02, 1.695, lining, 1.295, 2.08, 0.1475));
+        g.add(box(0.45, 0.02, 1.53, lining, 0.335, 2.08, 0.075));
+        g.add(box(1.93, 0.02, 1.6, wood(0x6b4a2f), 1.075, 0.91, 0.1));
+        // two shelves on the back wall
+        const double LOW = 1.47, HIGH = 1.8, SZ = -0.6;
+        foreach (var sy in new[] { LOW, HIGH }) g.add(box(1.4, 0.025, 0.16, wood(0x7a5536), 1.3, sy, SZ));
+        double low = LOW + 0.0125, high = HIGH + 0.0125;
+
+        // everything on the shelves and the counter is painted into one material
+        var goods = new THREE.MeshStandardMaterial { color = 0xffffff, vertexColors = true, roughness = 0.6 };
+        THREE.Mesh put(THREE.BufferGeometry geo, int hex, double x, double y, double z, double rx = 0, double ry = 0, double rz = 0)
+        {
+            var m = new THREE.Mesh(tint(geo, hex), goods);
+            m.position.set(x, y, z);
+            m.rotation.set(rx, ry, rz);
+            m.castShadow = true;
+            m.receiveShadow = true;
+            g.add(m);
+            return m;
+        }
+        THREE.BufferGeometry can(double rt, double rb, double h, int seg = 12) => new THREE.CylinderGeometry(rt, rb, h, seg);
+        // the low shelf: three jars, a coil of rope, a bundle of marker flags, two bones and a tin of fish scraps
+        double jx = 0.7;
+        foreach (var c in new[] { 0xd9952e, 0xb8443a, 0x77b37a })
+        {
+            put(can(0.042, 0.042, 0.1), c, jx, low + 0.05, SZ);
+            put(can(0.045, 0.045, 0.024), 0xe9dcc0, jx, low + 0.112, SZ);
+            jx += 0.11;
+        }
+        put(new THREE.TorusGeometry(0.055, 0.017, 6, 16), 0xd8c49a, 1.12, low + 0.017, SZ, Math.PI / 2);
+        put(new THREE.BoxGeometry(0.075, 0.05, 0.06), 0xc8453a, 1.3, low + 0.025, SZ);
+        var flags = new[] { 0xd8453a, 0xf0c64a, 0x3f78b0 };
+        for (int i = 0; i < 3; i++)
+        {
+            double fx = 1.275 + i * 0.025, fz = SZ + 0.01 * (i - 1);
+            put(can(0.005, 0.005, 0.2, 5), 0x8a6240, fx, low + 0.1, fz);
+            put(new THREE.BoxGeometry(0.05, 0.034, 0.004), flags[i], fx + 0.027, low + 0.18 - i * 0.012, fz);
+        }
+        for (int i = 0; i < 2; i++)
+        {
+            double by = low + 0.016 + i * 0.03, ry = i == 0 ? 0.3 : -0.4;
+            double bxc = 1.52, cs = Math.Cos(ry), sn = Math.Sin(ry);
+            put(can(0.012, 0.012, 0.09, 8), 0xf1ead8, bxc, by, SZ, 0, ry, Math.PI / 2);
+            foreach (var ex in new[] { -0.045, 0.045 })
+                foreach (var ez in new[] { -0.011, 0.011 })
+                    put(new THREE.SphereGeometry(0.016, 8, 6), 0xf1ead8, bxc + ex * cs + ez * sn, by, SZ - ex * sn + ez * cs);
+        }
+        put(can(0.045, 0.045, 0.075), 0x3f78b0, 1.76, low + 0.0375, SZ);
+        put(can(0.046, 0.046, 0.012), 0xc9ced3, 1.76, low + 0.081, SZ);
+        // the high shelf: a bucket, a thermos, folded towels, a bottle and a little plant
+        put(can(0.065, 0.05, 0.1), 0xe0503c, 0.74, high + 0.05, SZ);
+        put(can(0.035, 0.035, 0.17), 0x3e8f88, 0.95, high + 0.085, SZ);
+        put(can(0.037, 0.037, 0.03), 0x2a2c30, 0.95, high + 0.185, SZ);
+        var towels = new[] { 0xe07a5f, 0xf3ead2, 0x5fa8a0 };
+        for (int i = 0; i < 3; i++) put(new THREE.BoxGeometry(0.17, 0.034, 0.12), towels[i], 1.17, high + 0.017 + i * 0.034, SZ);
+        put(can(0.03, 0.03, 0.12), 0x6aa38a, 1.42, high + 0.06, SZ);
+        put(can(0.012, 0.022, 0.05), 0x6aa38a, 1.42, high + 0.145, SZ);
+        put(can(0.01, 0.01, 0.02), 0x8a6240, 1.42, high + 0.18, SZ);
+        put(can(0.045, 0.035, 0.06), 0xb8643f, 1.72, high + 0.03, SZ);
+        for (int i = 0; i < 3; i++) put(new THREE.ConeGeometry(0.018, 0.12, 6), 0x5b9a4a, 1.72 + (i - 1) * 0.018, high + 0.11, SZ + (i == 1 ? 0.01 : -0.005), 0, 0, (1 - i) * 0.35);
+        // a fishing rod leaning in the corner, and a red kite on the side wall
+        put(can(0.008, 0.012, 1.05, 6), 0x3a3a3a, 0.66, 1.43, -0.58, 0.1, 0, -0.08);
+        put(can(0.025, 0.025, 0.02, 10), 0xc9ced3, 0.69, 1.12, -0.61, 0, 0, Math.PI / 2);
+        var kite = put(new THREE.OctahedronGeometry(0.1), 0xe0503c, 2.02, 1.72, -0.3, 0, -Math.PI / 2);
+        kite.scale.set(1, 1.35, 0.06);
+        // a door in the nook's left wall into the rest of the camper, where Rosa lives: a panel in a frame, a brass knob, and
+        // a little round window that glows with the camper's windows, as if a lamp were lit in the room beyond
+        put(new THREE.BoxGeometry(0.03, 1.08, 0.6), 0x8a5a3a, 0.135, 1.46, -0.27);
+        foreach (var fz in new[] { -0.585, 0.045 }) put(new THREE.BoxGeometry(0.045, 1.13, 0.05), 0x5e4128, 0.14, 1.485, fz);
+        put(new THREE.BoxGeometry(0.045, 0.05, 0.68), 0x5e4128, 0.14, 2.025, -0.27);
+        put(new THREE.SphereGeometry(0.022, 10, 8), 0xd9ac45, 0.17, 1.42, -0.04);
+        put(new THREE.TorusGeometry(0.075, 0.014, 6, 18), 0xd9ac45, 0.15, 1.74, -0.27, 0, Math.PI / 2);
+        var glow = new THREE.MeshStandardMaterial { color = 0xffe3a8, emissive = 0xffb84d, emissiveIntensity = 0.35, roughness = 0.3 };
+        windows.Add(glow);
+        var pane = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, 0.01, 18), glow);
+        pane.rotation.z = Math.PI / 2;
+        pane.position.set(0.152, 1.74, -0.27);
+        g.add(pane);
+        // on the counter: a bell to ring, a dish of coins and the shop's book
+        put(can(0.042, 0.045, 0.014, 14), 0x4a3523, 0.76, COUNTER_TOP + 0.007, 0.98);
+        put(new THREE.SphereGeometry(0.034, 14, 8, 0, Math.PI * 2, 0, Math.PI / 2), 0xd9ac45, 0.76, COUNTER_TOP + 0.014, 0.98);
+        put(new THREE.SphereGeometry(0.008, 8, 6), 0xd9ac45, 0.76, COUNTER_TOP + 0.052, 0.98);
+        put(can(0.07, 0.05, 0.022, 14), 0xb8643f, 1.86, COUNTER_TOP + 0.011, 0.95);
+        for (int i = 0; i < 3; i++) put(can(0.019, 0.019, 0.005, 10), 0xe8c14a, 1.86 + (i - 1) * 0.022, COUNTER_TOP + 0.025 + (i == 1 ? 0.005 : 0), 0.95 + (i == 1 ? 0.01 : -0.008));
+        put(new THREE.BoxGeometry(0.16, 0.024, 0.12), 0x7b2d26, 1.62, COUNTER_TOP + 0.012, 0.74, 0, 0.25);
+        put(new THREE.BoxGeometry(0.15, 0.018, 0.112), 0xf3ead2, 1.626, COUNTER_TOP + 0.013, 0.742, 0, 0.25);
+        // a lamp hanging from the nook's ceiling beside her, over the back of the counter
+        put(can(0.004, 0.004, 0.08, 4), 0x2a2c30, 1.75, 2.03, 0.6);
+        put(can(0.02, 0.07, 0.06, 14), 0x2f5d50, 1.75, 1.965, 0.6);
+        var bulb = new THREE.MeshStandardMaterial { color = 0xffe3a8, emissive = 0xffb84d, emissiveIntensity = 0.35, roughness = 0.3 };
+        windows.Add(bulb);
+        var b = new THREE.Mesh(new THREE.SphereGeometry(0.028, 10, 8), bulb);
+        b.position.set(1.75, 1.93, 0.6);
+        g.add(b);
+        // the nook's own light, coming from that lamp: it falls on Rosa, her shelves and the counter from beside her, and
+        // reaches only a little way, so your hands at the counter don't burn white
+        hatchLight.position.set(1.73, 1.88, 0.62);
+        g.add(hatchLight);
     }
 
     private void buildLantern()
@@ -1796,6 +1974,7 @@ public class Camp
         hammockCloth.rotation.x = Math.Sin(t * 0.9) * (hammockOccupied ? 0.05 : 0.018);
         radioAntenna.rotation.z = -0.35 + (radioOn ? Math.Sin(t * 5) * 0.03 : 0);
         camperLight.intensity = lanternOn ? 6 : 0.8;
+        hatchLight.intensity = lanternOn ? 1.5 : 0.25;
         foreach (var w in windows) w.emissiveIntensity = lanternOn ? 1.6 : 0.35;
 
         emberTimer -= dt;

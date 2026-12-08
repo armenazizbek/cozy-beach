@@ -25,6 +25,10 @@ public class CampHooks
     public Action onRememberCastle;
     /// <summary>what the weather will do (for the rain fish), worded for the player</summary>
     public Func<string> forecast;
+    /// <summary>what Rosa, who keeps the shop, says at the top of its pages</summary>
+    public Func<string> shopTalk;
+    /// <summary>something has been bought on these pages, by its name in the shop ("flags", "cart_key", "digging_2", "mould_star", ...)</summary>
+    public Action<string> bought;
 }
 
 public class CampModal
@@ -99,6 +103,13 @@ public class CampModal
     {
         Ux.RefreshLocale(this.panel.ve);
         if (this._open) this.render();
+    }
+
+    /// <summary>Something has been bought (by its name in the shop): the chime, and word to the game (Rosa hands small things over).</summary>
+    private void sold(string what)
+    {
+        this.audio.discover();
+        this.hooks.bought?.Invoke(what);
     }
 
     private UiNode btn(string label, Action fn, string cls = "", bool disabled = false)
@@ -202,6 +213,9 @@ public class CampModal
         coins.ClassName = "coins-line";
         coins.Text = $"🪙 {d.coins}g";
         this.body.Add(coins);
+        // the shop's pages are Rosa's: a word from her at the top
+        if ((this.tab == "upgrades" || this.tab == "castles" || this.tab == "luxury") && this.hooks.shopTalk != null)
+            this.body.Add(this.p(this.hooks.shopTalk(), "shop-talk"));
         switch (this.tab)
         {
             case "rest": this.renderRest(); break;
@@ -408,7 +422,7 @@ public class CampModal
                 {
                     if (this.state.buyTankDecor(id))
                     {
-                        this.audio.discover();
+                        this.sold("tank_" + id);
                         this.hooks.toast(Loc.F("camp.aq.decor_bought", Loc.TankDecorName(id)));
                     }
                     else
@@ -754,7 +768,7 @@ public class CampModal
                     {
                         if (this.state.buyUpgrade(key))
                         {
-                            this.audio.discover();
+                            this.sold($"{key}_{tierIdx}");
                             this.hooks.toast(Loc.F("shop.upgraded", Loc.TierName(key, tierIdx - 1, info.names[tierIdx - 1])));
                         }
                         else
@@ -793,7 +807,7 @@ public class CampModal
             {
                 if (this.state.buyCartKey())
                 {
-                    this.audio.discover();
+                    this.sold("cart_key");
                     this.hooks.toast(Loc.Hint("shop.cart_key.bought", useKey));
                 }
                 else
@@ -818,7 +832,7 @@ public class CampModal
             {
                 if (this.state.buyBoatKey())
                 {
-                    this.audio.discover();
+                    this.sold("boat_key");
                     this.hooks.toast(Loc.T("shop.boat_key.bought"));
                 }
                 else
@@ -843,7 +857,7 @@ public class CampModal
             {
                 if (this.state.buyBow())
                 {
-                    this.audio.discover();
+                    this.sold("bow");
                     this.hooks.toast(Loc.Hint("shop.bow.bought"));
                 }
                 else
@@ -866,7 +880,7 @@ public class CampModal
         {
             if (this.state.buyFlags())
             {
-                this.audio.discover();
+                this.sold("flags");
                 this.hooks.toast(Loc.Hint("shop.flags.bought", FLAG_PACK_SIZE));
             }
             else
@@ -893,7 +907,7 @@ public class CampModal
             {
                 if (this.state.buyDiveGear())
                 {
-                    this.audio.discover();
+                    this.sold("dive");
                     this.hooks.toast(Loc.Hint("shop.dive.bought", useKey));
                 }
                 else
@@ -921,7 +935,7 @@ public class CampModal
                 {
                     if (this.state.buyDecor(dId))
                     {
-                        this.audio.discover();
+                        this.sold("decor_" + dId);
                         this.hooks.toast(Loc.F("shop.decor.bought", dName));
                     }
                     else
@@ -948,7 +962,7 @@ public class CampModal
                 {
                     if (buy())
                     {
-                        this.audio.discover();
+                        this.sold(art);
                         this.hooks.toast(bought);
                     }
                     else
@@ -979,7 +993,7 @@ public class CampModal
                 {
                     if (this.state.buyBait(kind))
                     {
-                        this.audio.discover();
+                        this.sold("bait_" + kind);
                         this.hooks.toast(Loc.F("shop.bait." + kind + ".bought", BAIT_PACK_SIZE));
                     }
                     else
@@ -1004,7 +1018,7 @@ public class CampModal
                 {
                     if (buy())
                     {
-                        this.audio.discover();
+                        this.sold(id);
                         this.hooks.toast(Loc.T("shop." + id + ".bought"));
                     }
                     else
@@ -1041,7 +1055,7 @@ public class CampModal
         {
             if (this.state.buyBone())
             {
-                this.audio.discover();
+                this.sold("bone");
                 this.hooks.toast(Loc.T("shop.bone.bought"));
             }
             else
@@ -1061,7 +1075,7 @@ public class CampModal
         {
             if (this.state.buyGullScraps())
             {
-                this.audio.discover();
+                this.sold("gull_scraps");
                 this.hooks.toast(Loc.F("shop.gull_scraps.bought", GULL_SCRAPS_PACK));
             }
             else
@@ -1111,7 +1125,7 @@ public class CampModal
             {
                 if (this.state.buyBucket())
                 {
-                    this.audio.discover();
+                    this.sold("bucket");
                     this.hooks.toast(Loc.Hint("shop.bucket.bought"));
                 }
                 else
@@ -1139,7 +1153,7 @@ public class CampModal
                 {
                     if (this.state.buyMould(id))
                     {
-                        this.audio.discover();
+                        this.sold("mould_" + id);
                         this.hooks.toast(Loc.Hint("shop.mould.bought", Loc.T("castle.mould." + id), Controls.KeyName(Act.Use2)));
                     }
                     else
@@ -1197,7 +1211,7 @@ public class CampModal
                 {
                     if (this.state.buyLuxury(lId))
                     {
-                        this.audio.discover();
+                        this.sold(lId);
                         this.hooks.onLuxury();
                         this.hooks.toast(Loc.F("camp.luxury.bought", lName));
                     }

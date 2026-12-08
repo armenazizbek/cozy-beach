@@ -243,6 +243,14 @@ public partial class Game
     public readonly Pier pier = new Pier();
     private readonly Fishing fishing = new Fishing();
     private Aquarium aquarium;
+    /// <summary>Rosa, who keeps the shop in the camper's hatch</summary>
+    private Shopkeeper shopkeeper;
+    /// <summary>the camp's pages were opened at the camper, Rosa's shop: she nods at what is bought and waves when they shut</summary>
+    private bool atShop;
+    /// <summary>something was bought on this visit to Rosa's shop, so her line at the top of the page is a thank-you</summary>
+    private bool shopThanks;
+    /// <summary>the coins as last seen, so a purchase at Rosa's shop can be told</summary>
+    private double shopCoins;
     /// <summary>sitting on the bench at the end of the pier, rod in hand</summary>
     private bool seated => fishing.active;
     /// <summary>the reel button is held down</summary>
@@ -436,6 +444,10 @@ public partial class Game
         camp.addProp(aquarium.group, "aquarium", Aquarium.AT.x, Aquarium.AT.z, 1.1, 1.15);
         // the tank's fish and creatures move and show inside the camp: the camp keeps their GameObjects in line
         camp.follow(aquarium.Moving);
+        // Rosa stands in the camper's hatch, and the camp keeps her moving too
+        shopkeeper = new Shopkeeper();
+        camp.standInHatch(shopkeeper.group);
+        camp.follow(shopkeeper.Moving);
         fishing.makeFish = s => under.makeFish(s);
         fishing.waterAt = (x, z) => ocean.heightAt(x, z);
         fishing.pick = sign => pickCatch(sign);
@@ -600,6 +612,8 @@ public partial class Game
             onDarts = i => startDarts(i),
             castleCard = () => castleCard(),
             onRememberCastle = () => rememberCastle(),
+            shopTalk = () => shopkeeperLine(),
+            bought = what => shopBought(what),
         });
 
         yield return null;

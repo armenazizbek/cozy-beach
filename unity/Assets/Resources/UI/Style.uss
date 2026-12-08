@@ -1647,6 +1647,18 @@
   font-size: 22px;
 }
 
+/* what Rosa says at the top of her shop's pages, in a speech bubble */
+.camp-body .shop-talk {
+  align-self: flex-start;
+  margin: 0 0 14px 0;
+  padding: 8px 16px 8px 14px;
+  background-color: #fff6e2;
+  border-radius: 14px;
+  border-width: 2px;
+  border-color: rgba(42, 28, 20, 0.16);
+  color: #4a3424;
+}
+
 .section {
   margin-top: 18px;
   padding-top: 12px;

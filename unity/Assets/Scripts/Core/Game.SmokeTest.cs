@@ -1811,6 +1811,87 @@ public partial class Game
     /// For the -autoshot-dog tour: holds the clock at `hour` and stands the player `dist` from the dog, `around` radians round
     /// from its nose (0 in front of it, π/2 at its side), looking at it with `pitch`. Returns where the dog is and what it does.
     /// </summary>
+    /// <summary>
+    /// For the -autoshot-shopkeeper test: the time held at `hour`, and the player `dist` from Rosa in the camper's hatch, `around`
+    /// radians off to the side of straight in front of her, looking at her.
+    /// </summary>
+    internal string smokeTestShopView(double hour, double dist, double around, double pitch)
+    {
+        smokeHour = hour;
+        var (kx, ky, kz, face) = shopkeeper.placeInWorld();
+        double a = face + around;
+        player.x = kx + Math.Sin(a) * dist;
+        player.z = kz + Math.Cos(a) * dist;
+        player.yaw = Math.Atan2(-(kx - player.x), -(kz - player.z));
+        player.pitch = pitch;
+        eyeY = 0;
+        return $"Rosa at {kx:0.00}, {ky:0.00}, {kz:0.00} facing {face:0.00}; player at {player.x:0.0}, {player.z:0.0}; prompt '{interaction?.label ?? "none"}', hovered {hoveredCamp ?? "nothing"}";
+    }
+
+    /// <summary>
+    /// For the -autoshot-shopkeeper test: switches the language for this run only (the saved settings keep theirs) and paints
+    /// again what shows it, as the settings page does; returns the words on the shop's sign in that language.
+    /// </summary>
+    internal string smokeTestLanguage(string code)
+    {
+        Loc.SetLanguage(code);
+        applyLanguage();
+        return Loc.T("world.shop", "ROSA'S SHOP");
+    }
+
+    /// <summary>
+    /// For the -autoshot-shopkeeper test: "open" the shop at the camper, "buy" a pack of flags there (as the shop's page
+    /// does, so Rosa hands them over), "close" it again.
+    /// </summary>
+    internal string smokeTestShop(string what)
+    {
+        switch (what)
+        {
+            case "open":
+                // coins first, so the purchase after is the only change she sees
+                if (state.data.coins < 50) state.addCoins(50);
+                useCampObject("camper");
+                break;
+            case "buy":
+                if (state.buyFlags()) shopBought("flags");
+                break;
+            case "close":
+                closeCamp();
+                break;
+        }
+        return $"shop {what}: open {campModal.isOpen}, at the shop {atShop}, coins {state.data.coins}, Rosa says '{shopkeeperLine()}'";
+    }
+
+    /// <summary>For the -autoshot-shopkeeper test: Rosa hands `what` over as if it had just been bought at her hatch
+    /// (nothing is bought); says whether it is something she hands over.</summary>
+    internal string smokeTestGive(string what) => $"Rosa hands over {what}: {shopkeeper.give(what)}";
+
+    /// <summary>
+    /// For the -autoshot-rosa test: the player stands `dist` from Rosa (`around` from straight in front of her) at `hour`
+    /// and looks at a point on her, given in her own space (her hips at the origin, facing +z); says where.
+    /// </summary>
+    internal string smokeTestRosaLook(double hour, double dist, double around, double x, double y, double z)
+    {
+        smokeHour = hour;
+        var (kx, ky, kz, face) = shopkeeper.placeInWorld();
+        double a = face + around;
+        player.x = kx + Math.Sin(a) * dist;
+        player.z = kz + Math.Cos(a) * dist;
+        double c = Math.Cos(face), s = Math.Sin(face);
+        double wx = kx + x * c + z * s, wy = ky + y, wz = kz - x * s + z * c;
+        player.yaw = Math.Atan2(-(wx - player.x), -(wz - player.z));
+        player.pitch = Math.Atan2(wy - camera.position.y, JS.Hypot(wx - player.x, wz - player.z));
+        eyeY = 0;
+        return $"looking at Rosa from {dist:0.0} m, {around:0.00} round, at her {x:0.00}, {y:0.00}, {z:0.00}; eye at {camera.position.y - ky:0.00} above her hips";
+    }
+
+    /// <summary>For the -autoshot-rosa test: Rosa waves (the one she gives when the shop is opened).</summary>
+    internal string smokeTestRosaWave()
+    {
+        shopkeeper.greet();
+        return "Rosa waves";
+    }
+
     internal string smokeTestDogView(double hour, double dist, double around, double pitch)
     {
         smokeHour = hour;

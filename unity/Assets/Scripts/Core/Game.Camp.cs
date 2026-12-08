@@ -90,6 +90,14 @@ public partial class Game
         }
         if (tabs.TryGetValue(kind, out var tab) && tab != null)
         {
+            if (kind == "camper" && !campModal.isOpen)
+            {
+                // the shop is Rosa's: she says hello, and from now on nods at what is bought
+                atShop = true;
+                shopThanks = false;
+                shopCoins = state.data.coins;
+                shopkeeper.greet();
+            }
             openCamp(tab, false);
             return;
         }
@@ -121,8 +129,29 @@ public partial class Game
         campModal.open(tab);
     }
 
+    /// <summary>What Rosa says at the top of her shop's pages: hello for the time of day, and thank you once something is
+    /// bought on this visit (the page repaints as the coins go, before the frame has noted the new total).</summary>
+    private string shopkeeperLine()
+    {
+        if (atShop && state.data.coins < shopCoins) shopThanks = true;
+        string part = atShop && shopThanks ? "thanks"
+            : dayTime < 0.17 ? "morning" : dayTime < 0.5 ? "day" : dayTime < 0.64 ? "evening" : "night";
+        return Loc.F("shop.keeper.says", "<b>" + Loc.T("shop.keeper.name") + "</b>", Loc.T("shop.keeper." + part));
+    }
+
+    /// <summary>Something has been bought on the camp's pages: at Rosa's hatch she hands it over, if it is small enough to.</summary>
+    private void shopBought(string what)
+    {
+        if (atShop && campModal.isOpen) shopkeeper.give(what);
+    }
+
     private void closeCamp()
     {
+        if (atShop && campModal.isOpen)
+        {
+            atShop = false;
+            shopkeeper.bye();
+        }
         campModal.close();
         if (gameState != "CAMP") return;
         autoSave();

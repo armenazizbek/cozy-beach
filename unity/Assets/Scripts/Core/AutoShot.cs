@@ -644,6 +644,149 @@ public class AutoShot : MonoBehaviour
             yield break;
         }
 
+        // -autoshot-shopkeeper: Rosa in the camper's hatch from afar, from near, at the counter and from the side, in the
+        // morning, at noon and at night, with the HUD hidden (`53-shop-h<hour>-<view>.png`); a wave as the player walks up;
+        // then the shop opened at the camper (her word at the top of the page), a pack of flags bought and handed over
+        // (`53-shop-give-a.png` she reaches under the counter, `-b` brings them up, `-c` holds them out, `-d` they fly to the
+        // player) and the shop shut again (she waves); then everything small she hands over, each caught held out
+        // (`53-shop-gift-<what>.png`), and a detector, which she does not; last, the shop's sign in German, Armenian,
+        // Japanese and Russian (`53-shop-sign-<language>.png`). Then quit
+        if (Array.IndexOf(args, "-autoshot-shopkeeper") >= 0)
+        {
+            var ui = UiRoot.Root;
+            if (ui != null) ui.style.display = UnityEngine.UIElements.DisplayStyle.None;
+            var views = new (string name, double dist, double around, double pitch, float wait)[]
+            {
+                ("far", 9, -0.45, -0.03, 2.5f),
+                ("near", 4.2, 0.2, 0.02, 2f),
+                ("counter", 1.75, 0, 0.08, 2f),
+                ("side", 3.4, -0.85, 0.02, 1.5f),
+            };
+            foreach (double hour in new[] { 0.06, 0.28, 0.78 })
+            {
+                // well away first, so she settles
+                game.smokeTestShopView(hour, 18, 0, 0);
+                yield return Wait(3f);
+                foreach (var v in views)
+                {
+                    Debug.Log("[AutoShot] " + game.smokeTestShopView(hour, v.dist, v.around, v.pitch));
+                    yield return Wait(v.wait);
+                    yield return Shot($"53-shop-h{hour:0.00}-{v.name}.png");
+                }
+            }
+            // walking up after a while away earns a wave: caught on its way up and in full swing
+            game.smokeTestShopView(0.28, 18, 0, 0);
+            yield return Wait(10f);
+            Debug.Log("[AutoShot] " + game.smokeTestShopView(0.28, 4.2, 0.2, 0.02));
+            yield return Wait(0.25f);
+            yield return Shot("53-shop-wave-a.png");
+            yield return Wait(0.45f);
+            yield return Shot("53-shop-wave-b.png");
+            yield return Wait(3f);
+            if (ui != null) ui.style.display = UnityEngine.UIElements.DisplayStyle.Flex;
+            Debug.Log("[AutoShot] " + game.smokeTestShopView(0.28, 1.75, 0, 0.08));
+            yield return Wait(1.5f);
+            yield return Shot("53-shop-prompt.png");
+            Debug.Log("[AutoShot] " + game.smokeTestShop("open"));
+            yield return Wait(0.5f);
+            yield return Shot("53-shop-open.png");
+            yield return Wait(1.5f);
+            Debug.Log("[AutoShot] " + game.smokeTestShop("buy"));
+            yield return Wait(0.35f);
+            yield return Shot("53-shop-bought.png");
+            yield return Wait(0.45f);
+            yield return Shot("53-shop-give-a.png");
+            yield return Wait(0.85f);
+            yield return Shot("53-shop-give-b.png");
+            yield return Wait(0.4f);
+            yield return Shot("53-shop-give-c.png");
+            yield return Wait(0.4f);
+            yield return Shot("53-shop-give-d.png");
+            yield return Wait(1f);
+            Debug.Log("[AutoShot] " + game.smokeTestShop("close"));
+            yield return Wait(0.6f);
+            yield return Shot("53-shop-bye.png");
+            // everything small she hands over, each as she holds it out (nothing is bought), with the HUD hidden; then a
+            // detector, too big to hand over
+            if (ui != null) ui.style.display = UnityEngine.UIElements.DisplayStyle.None;
+            Debug.Log("[AutoShot] " + game.smokeTestShopView(0.28, 1.5, 0.12, 0.04));
+            yield return Wait(1.5f);
+            foreach (var what in new[] { "cart_key", "boat_key", "flags", "bone", "gold_bone", "gull_scraps", "bait_shrimp", "bait_glow",
+                "disc", "volleyball", "bucket", "gear_2", "gear_3", "cleaning_2", "mould_star" })
+            {
+                Debug.Log("[AutoShot] " + game.smokeTestGive(what));
+                yield return Wait(2.15f);
+                yield return Shot($"53-shop-gift-{what}.png");
+                yield return Wait(1.2f);
+            }
+            Debug.Log("[AutoShot] " + game.smokeTestGive("detector_2"));
+            // the sign over the hatch in other languages, painted again as the language changes (for this run only: the
+            // player's saved language stays as it was)
+            if (ui != null) ui.style.display = UnityEngine.UIElements.DisplayStyle.None;
+            Debug.Log("[AutoShot] " + game.smokeTestShopView(0.28, 4.2, 0.2, 0.02));
+            foreach (var code in new[] { "de", "hy", "ja", "ru" })
+            {
+                Debug.Log("[AutoShot] sign in " + code + ": " + game.smokeTestLanguage(code));
+                yield return Wait(0.5f);
+                yield return Shot($"53-shop-sign-{code}.png");
+            }
+            game.smokeTestLanguage("en");
+            game.smokeHour = null;
+            Quit(0);
+            yield break;
+        }
+
+        // -autoshot-rosa: Rosa close up, through a narrow lens from a few steps away with the HUD hidden, at noon: her face
+        // from in front and from either side, her hands on the counter, her shirt and apron, her hand holding something out,
+        // a wave, and her face at night (`54-rosa-<view>.png`). Then quit
+        if (Array.IndexOf(args, "-autoshot-rosa") >= 0)
+        {
+            var ui = UiRoot.Root;
+            if (ui != null) ui.style.display = UnityEngine.UIElements.DisplayStyle.None;
+            var looks = new (string name, double hour, double dist, double around, double x, double y, double z, double fov)[]
+            {
+                ("face", 0.28, 2.4, 0, 0, 0.7, 0.1, 11),
+                ("face-left", 0.28, 2.4, 0.6, 0, 0.7, 0.1, 11),
+                ("face-right", 0.28, 2.4, -0.6, 0, 0.7, 0.1, 11),
+                ("hands", 0.28, 2.2, 0.15, 0, 0.29, 0.44, 15),
+                ("body", 0.28, 2.6, 0.25, 0, 0.42, 0.12, 24),
+                ("face-night", 0.78, 2.4, 0.2, 0, 0.7, 0.1, 11),
+            };
+            // up to her first, and long enough for the wave she gives anyone who walks up to be over
+            game.smokeTestRosaLook(0.28, 2.4, 0, 0, 0.7, 0.1);
+            yield return Wait(4f);
+            foreach (var v in looks)
+            {
+                game.smokeTestRosaLook(v.hour, v.dist, v.around, v.x, v.y, v.z);
+                game.smokeFov = v.fov;
+                yield return Wait(0.3f);
+                // once more, now the camera stands where the player was put
+                Debug.Log("[AutoShot] " + game.smokeTestRosaLook(v.hour, v.dist, v.around, v.x, v.y, v.z));
+                yield return Wait(1.6f);
+                yield return Shot($"54-rosa-{v.name}.png");
+            }
+            // something handed over, caught as she holds it out, and a wave
+            game.smokeTestRosaLook(0.28, 2.2, 0.15, -0.04, 0.46, 0.5);
+            game.smokeFov = 17;
+            yield return Wait(0.3f);
+            Debug.Log("[AutoShot] " + game.smokeTestRosaLook(0.28, 2.2, 0.15, -0.04, 0.46, 0.5));
+            yield return Wait(1f);
+            Debug.Log("[AutoShot] " + game.smokeTestGive("bone"));
+            yield return Wait(2.15f);
+            yield return Shot("54-rosa-give.png");
+            yield return Wait(1.5f);
+            Debug.Log("[AutoShot] " + game.smokeTestRosaLook(0.28, 2.6, 0.1, -0.12, 0.68, 0.12));
+            game.smokeFov = 24;
+            yield return Wait(0.3f);
+            Debug.Log("[AutoShot] " + game.smokeTestRosaWave());
+            yield return Wait(0.75f);
+            yield return Shot("54-rosa-wave.png");
+            game.smokeFov = 0;
+            game.smokeHour = null;
+            Quit(0);
+            yield break;
+        }
+
         // -autoshot-trees: palms come up on the open beach as the days go by (four in three days), each from a sapling to a
         // grown palm in five days, with coconuts only once grown. The trees' clock is run on by the test and the palms
         // counted, and the new palms shown on the map. Then, with no more coming up, the youngest is watched from one spot

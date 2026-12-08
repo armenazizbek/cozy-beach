@@ -28,7 +28,7 @@ public static class Journal
             icon = "🏕️",
             title = "Home on Wheels",
             initial = true,
-            text = "A small camper with a crooked chimney and a very good awning. It creaks when the wind comes up and drips a little when it rains, and you would not swap it for anything.",
+            text = "A small camper with a crooked chimney and a little hatch in its side, where Rosa sells everything you need. It creaks when the wind comes up and drips a little when it rains, and you would not swap it for anything.",
         },
         new JournalPage
         {
@@ -652,7 +652,7 @@ public static class Journal
             group = "Sky",
             icon = "🌧️",
             title = "Rare Rain",
-            text = "The sky turns grey and the sea turns silver. Rain on the awning, wet sand underfoot, and the whole beach smells brand new.",
+            text = "The sky turns grey and the sea turns silver. Rain on the camper roof, wet sand underfoot, and the whole beach smells brand new.",
         },
         new JournalPage
         {

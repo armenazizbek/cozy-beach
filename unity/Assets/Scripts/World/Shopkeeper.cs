@@ -1,0 +1,1414 @@
+using System;
+using System.Collections.Generic;
+
+/// <summary>
+/// Rosa, who keeps the camp's shop in the camper. She stands in the camper's serving hatch under the shop's sign and is
+/// seen from the waist up, leaning on the counter. She looks round at whoever comes up to the hatch, waves as they walk up,
+/// talks when the shop is opened, hands small things that are bought over the counter (she bends down for them under it,
+/// brings them up and holds them out, and they come to the player), nods at anything bigger and waves goodbye when the
+/// shop is shut; left alone she breathes, blinks, looks out over the beach, down at her counter, and drums her fingers on it.
+/// She is built here as a description whose origin is at her hips, facing +z (out of the hatch); the camp stands her in the
+/// camper (Camp.standInHatch) and keeps her moving parts in line (Camp.follow, Moving).
+/// </summary>
+public class Shopkeeper
+{
+    public readonly THREE.Group group = new THREE.Group();
+
+    /// <summary>where the top of the counter is, above her hips: the camp stands her this far below it</summary>
+    public const double COUNTER = 0.25;
+
+    /// <summary>the body from the hips up: it leans on the counter, turns a little toward the player and breathes</summary>
+    private readonly THREE.Group spine = new THREE.Group();
+    private readonly THREE.Group head = new THREE.Group();
+    /// <summary>both eyes, squashed for a blink</summary>
+    private readonly THREE.Group eyes = new THREE.Group();
+    /// <summary>both brows, raised when she greets someone</summary>
+    private readonly THREE.Group brows = new THREE.Group();
+    /// <summary>her smile, put away while she talks</summary>
+    private readonly THREE.Mesh smile;
+    /// <summary>the open mouth shown in its place while she talks</summary>
+    private readonly THREE.Group mouth = new THREE.Group();
+    /// <summary>the left arm (0, at +x) and the right one (1, at -x): shoulder, elbow and wrist</summary>
+    private readonly THREE.Group[] shoulder = { new THREE.Group(), new THREE.Group() };
+    private readonly THREE.Group[] elbow = { new THREE.Group(), new THREE.Group() };
+    private readonly THREE.Group[] hand = { new THREE.Group(), new THREE.Group() };
+
+    private const double UPPER = 0.27, FORE = 0.235;
+    private static readonly double[] SIDE = { 1, -1 };
+    private const double SHOULDER_X = 0.175, SHOULDER_Y = 0.43;
+    private const double NECK_Y = 0.58;
+    /// <summary>how far she leans on the counter when nothing else is going on</summary>
+    private const double LEAN = 0.15;
+
+    private const int CREAM = 0xf1ead8, NAVY = 0x2f4472;
+
+    /// <summary>One cross-section of a body part: its height, half its width, half its depth, and how far forward its middle sits.</summary>
+    private struct Ring
+    {
+        public double y, a, b, c;
+        public Ring(double y, double a, double b, double c = 0) { this.y = y; this.a = a; this.b = b; this.c = c; }
+    }
+
+    private static double catmull(double p0, double p1, double p2, double p3, double u) =>
+        0.5 * (2 * p1 + (-p0 + p2) * u + (2 * p0 - 5 * p1 + 4 * p2 - p3) * u * u + (-p0 + 3 * p1 - 3 * p2 + p3) * u * u * u);
+
+    /// <summary>The cross-section at height `y`, eased through the given ones.</summary>
+    private static Ring at(Ring[] keys, double y)
+    {
+        int n = keys.Length, i = 0;
+        while (i < n - 2 && y > keys[i + 1].y) i++;
+        var k0 = keys[Math.Max(0, i - 1)];
+        var k1 = keys[i];
+        var k2 = keys[i + 1];
+        var k3 = keys[Math.Min(n - 1, i + 2)];
+        double u = Math.Min(1, Math.Max(0, (y - k1.y) / (k2.y - k1.y)));
+        return new Ring(y,
+            Math.Max(0.002, catmull(k0.a, k1.a, k2.a, k3.a, u)),
+            Math.Max(0.002, catmull(k0.b, k1.b, k2.b, k3.b, u)),
+            catmull(k0.c, k1.c, k2.c, k3.c, u));
+    }
+
+    /// <summary>
+    /// A smooth part through cross-sections stacked up its height (y), from `y0` to `y1`, all the way round or only from angle
+    /// `th0` to `th1` (0 is +x, a quarter turn is the front), `grow` further out than the sections. `band` says which of
+    /// `colours` a height is; each change of colour gets a ring of its own in each colour, so stripes have clean edges.
+    /// </summary>
+    private static THREE.BufferGeometry loft(Ring[] keys, double y0, double y1, double th0, double th1, double grow = 0,
+        Func<double, int> band = null, int[] colours = null, double step = 0.012, int around = 24)
+    {
+        bool closed = th1 - th0 >= Math.PI * 2 - 1e-6;
+        int cols = closed ? around : around + 1;
+        var rows = new List<(double y, int col)>();
+        int n = Math.Max(2, (int)Math.Ceiling((y1 - y0) / step));
+        int last = band?.Invoke(y0) ?? 0;
+        for (int i = 0; i <= n; i++)
+        {
+            double y = y0 + (y1 - y0) * i / n;
+            int b = band?.Invoke(y) ?? 0;
+            if (i > 0 && b != last)
+            {
+                // the edge between the last row and this one, found by halving
+                double lo = rows[rows.Count - 1].y, hi = y;
+                for (int k = 0; k < 24; k++)
+                {
+                    double mid = (lo + hi) / 2;
+                    if ((band?.Invoke(mid) ?? 0) == last) lo = mid;
+                    else hi = mid;
+                }
+                rows.Add((hi, last));
+                rows.Add((hi, b));
+                last = b;
+            }
+            rows.Add((y, b));
+        }
+        var tints = new List<THREE.Color>();
+        if (colours != null) foreach (var c in colours) tints.Add(new THREE.Color(c));
+        var pos = new List<double>();
+        var col = new List<double>();
+        var idx = new List<int>();
+        foreach (var (y, b) in rows)
+        {
+            var r = at(keys, y);
+            for (int k = 0; k < cols; k++)
+            {
+                double th = th0 + (th1 - th0) * k / around;
+                pos.Add((r.a + grow) * Math.Cos(th));
+                pos.Add(y);
+                pos.Add(r.c + (r.b + grow) * Math.Sin(th));
+                if (tints.Count > 0)
+                {
+                    var t = tints[Math.Min(tints.Count - 1, b)];
+                    col.Add(t.r); col.Add(t.g); col.Add(t.b);
+                }
+            }
+        }
+        for (int i = 0; i < rows.Count - 1; i++)
+        {
+            for (int k = 0; k < around; k++)
+            {
+                int k1 = closed ? (k + 1) % around : k + 1;
+                int a0 = i * cols + k, a1 = i * cols + k1, b0 = (i + 1) * cols + k, b1 = (i + 1) * cols + k1;
+                idx.AddRange(new[] { a0, b0, a1, a1, b0, b1 });
+            }
+        }
+        if (closed)
+        {
+            // both ends closed with a fan to the middle of the end ring
+            foreach (var end in new[] { 0, rows.Count - 1 })
+            {
+                var r = at(keys, rows[end].y);
+                int centre = pos.Count / 3;
+                pos.Add(0); pos.Add(rows[end].y); pos.Add(r.c);
+                if (tints.Count > 0) { col.Add(col[end * cols * 3]); col.Add(col[end * cols * 3 + 1]); col.Add(col[end * cols * 3 + 2]); }
+                for (int k = 0; k < around; k++)
+                {
+                    int p = end * cols + k, q = end * cols + (k + 1) % around;
+                    if (end == 0) idx.AddRange(new[] { centre, p, q });
+                    else idx.AddRange(new[] { centre, q, p });
+                }
+            }
+        }
+        var geo = new THREE.BufferGeometry();
+        geo.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+        if (col.Count > 0) geo.setAttribute("color", new THREE.Float32BufferAttribute(col, 3));
+        geo.setIndex(idx);
+        geo.computeVertexNormals();
+        return geo;
+    }
+
+    /// <summary>the stripes of her shirt: navy and cream, a hand's width apart</summary>
+    private static int stripe(double y) => ((int)Math.Floor((y + 0.4) / 0.042)) & 1;
+
+    private static THREE.Mesh part(THREE.BufferGeometry geo, THREE.Material mat, double x = 0, double y = 0, double z = 0)
+    {
+        var m = new THREE.Mesh(geo, mat);
+        m.position.set(x, y, z);
+        m.castShadow = true;
+        m.receiveShadow = true;
+        return m;
+    }
+
+    private static THREE.Mesh ball(double r, THREE.Material mat, double x, double y, double z, double sx = 1, double sy = 1, double sz = 1, int seg = 12)
+    {
+        var m = part(new THREE.SphereGeometry(r, seg, Math.Max(6, seg * 3 / 4)), mat, x, y, z);
+        m.scale.set(sx, sy, sz);
+        return m;
+    }
+
+    // ------------------------------------------------------------------ smooth parts, made from distances
+
+    /// <summary>her skin, as painted on her face and as the colour of the rest</summary>
+    private const int SKIN = 0xc68b60;
+
+    /// <summary>Distance (near enough, close to its surface) from a point to an ellipsoid with radii a, b, c round the origin: negative inside.</summary>
+    private static double ellipsoid(double x, double y, double z, double a, double b, double c)
+    {
+        double k0 = Math.Sqrt(x * x / (a * a) + y * y / (b * b) + z * z / (c * c));
+        double k1 = Math.Sqrt(x * x / (a * a * a * a) + y * y / (b * b * b * b) + z * z / (c * c * c * c));
+        return k1 > 1e-12 ? k0 * (k0 - 1) / k1 : -Math.Min(a, Math.Min(b, c));
+    }
+
+    /// <summary>Distance from a point to a rounded rod from (ax, ay, az) to (bx, by, bz), its radius going from ra to rb.</summary>
+    private static double rod(double x, double y, double z, double ax, double ay, double az, double bx, double by, double bz, double ra, double rb)
+    {
+        double dx = bx - ax, dy = by - ay, dz = bz - az;
+        double px = x - ax, py = y - ay, pz = z - az;
+        double t = Math.Min(1, Math.Max(0, (px * dx + py * dy + pz * dz) / (dx * dx + dy * dy + dz * dz)));
+        double qx = px - dx * t, qy = py - dy * t, qz = pz - dz * t;
+        return Math.Sqrt(qx * qx + qy * qy + qz * qz) - (ra + (rb - ra) * t);
+    }
+
+    /// <summary>Distance from a point to a ball of radius r at (cx, cy, cz).</summary>
+    private static double globe(double x, double y, double z, double cx, double cy, double cz, double r) =>
+        Math.Sqrt((x - cx) * (x - cx) + (y - cy) * (y - cy) + (z - cz) * (z - cz)) - r;
+
+    /// <summary>Two shapes as one, the crease between them filled in over about k.</summary>
+    private static double join(double a, double b, double k) => Hand.blendShapes(a, b, k);
+
+    /// <summary>Only where two shapes overlap, its edge rounded over about k.</summary>
+    private static double within(double a, double b, double k) => -Hand.blendShapes(-a, -b, k);
+
+    /// <summary>
+    /// Her head without its hair, in the skull's space (its middle at the origin, the face toward +z): a round crown, a
+    /// narrower, softer jaw down to a small chin, full cheeks, a button nose on a short bridge, the ears, and the top of
+    /// her neck, a little thinner than the neck on her shoulders and going down inside it, so that no gap opens as she
+    /// turns or nods her head.
+    /// </summary>
+    private static double headShape(double x, double y, double z)
+    {
+        double ax = Math.Abs(x);
+        double d = ellipsoid(x, y - 0.025, z + 0.012, 0.118, 0.118, 0.122);
+        d = join(d, ellipsoid(x, y + 0.035, z - 0.018, 0.1, 0.095, 0.105), 0.05);
+        d = join(d, ellipsoid(x, y + 0.099, z - 0.056, 0.045, 0.032, 0.036), 0.035);
+        d = join(d, globe(ax, y, z, 0.058, -0.04, 0.068, 0.042), 0.03);
+        d = join(d, rod(x, y, z, 0, 0.018, 0.106, 0, -0.012, 0.121, 0.006, 0.008), 0.012);
+        d = join(d, ellipsoid(x, y + 0.017, z - 0.12, 0.0195, 0.0195, 0.019), 0.014);
+        d = join(d, ellipsoid(ax - 0.117, y + 0.005, z + 0.008, 0.016, 0.03, 0.022), 0.008);
+        return join(d, rod(x, y, z, 0, -0.07, -0.022, 0, -0.15, -0.022, 0.042, 0.042), 0.03);
+    }
+
+    /// <summary>How far forward her face is at (x, y) in the skull's space: where a line coming back from in front of her meets it.</summary>
+    private static double faceZ(double x, double y)
+    {
+        double z = 0.2;
+        while (z > 0 && headShape(x, y, z) > 0) z -= 0.001;
+        double lo = z, hi = z + 0.001;
+        for (int i = 0; i < 14; i++)
+        {
+            double m = (lo + hi) / 2;
+            if (headShape(x, y, m) > 0) hi = m;
+            else lo = m;
+        }
+        return (lo + hi) / 2;
+    }
+
+    /// <summary>
+    /// where her hair starts, by the angle round her head (0 the middle of her face, toward her left positive, +-pi the
+    /// back), its height there: high at a parting over her right eye, from where her fringe is swept down across her
+    /// forehead to her left temple; down in front of her ears, over them, and low at the nape
+    /// </summary>
+    private static readonly double[] HAIR_AT = { -Math.PI, -2.6, -2.15, -1.75, -1.45, -1.15, -0.75, -0.42, -0.18, 0, 0.3, 0.6, 0.9, 1.15, 1.45, 1.75, 2.15, 2.6, Math.PI };
+    private static readonly double[] HAIR_Y = { -0.095, -0.085, -0.045, 0.026, 0.03, 0.036, 0.072, 0.092, 0.087, 0.08, 0.072, 0.063, 0.047, 0.034, 0.03, 0.026, -0.045, -0.085, -0.095 };
+
+    private static double hairline(double x, double z)
+    {
+        double a = Math.Atan2(x, z + 0.012);
+        int n = HAIR_AT.Length, i = 0;
+        while (i < n - 2 && a > HAIR_AT[i + 1]) i++;
+        double u = Math.Max(0, Math.Min(1, (a - HAIR_AT[i]) / (HAIR_AT[i + 1] - HAIR_AT[i])));
+        return catmull(HAIR_Y[Math.Max(0, i - 1)], HAIR_Y[i], HAIR_Y[i + 1], HAIR_Y[Math.Min(n - 1, i + 2)], u);
+    }
+
+    /// <summary>
+    /// the edge of her fringe, a soft roll of hair along it from the parting to her left temple: for each point its angle
+    /// round her head, its height and how thick the roll is there
+    /// </summary>
+    private static readonly double[][] FRINGE = fringe(new[,]
+    {
+        { -0.42, 0.1, 0.007 }, { -0.17, 0.095, 0.012 }, { 0.12, 0.087, 0.0145 }, { 0.42, 0.08, 0.0135 }, { 0.72, 0.066, 0.012 }, { 0.98, 0.048, 0.009 }, { 1.2, 0.034, 0.006 },
+    });
+
+    private static double[][] fringe(double[,] keys)
+    {
+        var pts = new double[keys.GetLength(0)][];
+        for (int i = 0; i < pts.Length; i++)
+        {
+            double a = keys[i, 0], y = keys[i, 1];
+            // just out from her forehead (the crown's round, as headShape makes it) at that angle and height
+            double s = Math.Sqrt(Math.Max(0, 1 - (y - 0.025) * (y - 0.025) / (0.118 * 0.118)));
+            pts[i] = new[] { (0.118 * s + 0.004) * Math.Sin(a), y, -0.012 + (0.122 * s + 0.004) * Math.Cos(a), keys[i, 2] };
+        }
+        return pts;
+    }
+
+    /// <summary>
+    /// Her hair, pulled up into a bun: a cap a little out from her crown down to the hairline, the soft roll of her fringe
+    /// along its edge over her forehead, and the bun high on the back of her head, where it shows over the top.
+    /// </summary>
+    private static double hairShape(double x, double y, double z)
+    {
+        // (the hairline is a height, not a distance: halved, it never says the surface is further off than it is)
+        double d = within(ellipsoid(x, y - 0.03, z + 0.015, 0.127, 0.126, 0.132), (hairline(x, z) - y) * 0.5, 0.006);
+        double roll = 1;
+        for (int i = 0; i + 1 < FRINGE.Length; i++)
+        {
+            var p = FRINGE[i];
+            var q = FRINGE[i + 1];
+            roll = Math.Min(roll, rod(x, y, z, p[0], p[1], p[2], q[0], q[1], q[2], p[3], q[3]));
+        }
+        d = join(d, roll, 0.02);
+        return join(d, globe(x, y, z, 0, 0.148, -0.058, 0.05), 0.012);
+    }
+
+    /// <summary>
+    /// Her coral headband: a band lying on her hair from behind one ear, up over her head in front of the bun and down
+    /// behind the other ear, leaning forward so that from in front it crosses the top of her hair.
+    /// </summary>
+    private static double bandShape(double x, double y, double z)
+    {
+        // (a thin shell, its inside tucked under her hair, so no part of it is hidden inside her head)
+        double shell = Math.Max(ellipsoid(x, y - 0.03, z + 0.015, 0.134, 0.133, 0.139), -ellipsoid(x, y - 0.03, z + 0.015, 0.123, 0.122, 0.128));
+        double d = within(shell, Math.Abs((z - 0.6 * y + 0.035) / 1.1662) - 0.013, 0.004);
+        return within(d, -y, 0.008);
+    }
+
+    /// <summary>Paints her face: her skin, a soft blush over each cheek and a little warmth on the tip of her nose.</summary>
+    private static THREE.BufferGeometry paintFace(THREE.BufferGeometry geo)
+    {
+        var p = geo.getAttribute("position");
+        var skin = new THREE.Color(SKIN);
+        var blush = new THREE.Color(0xd8806c);
+        var tip = new THREE.Color(0xd27e62);
+        var col = new double[p.count * 3];
+        for (int i = 0; i < p.count; i++)
+        {
+            double x = p.getX(i), y = p.getY(i), z = p.getZ(i), ax = Math.Abs(x);
+            double b = z > 0.04 ? 0.78 * Math.Exp(-((ax - 0.066) * (ax - 0.066) / (2 * 0.019 * 0.019) + (y + 0.034) * (y + 0.034) / (2 * 0.0145 * 0.0145))) : 0;
+            double n = 0.35 * Math.Exp(-(x * x + (y + 0.02) * (y + 0.02) + (z - 0.139) * (z - 0.139)) / (2 * 0.01 * 0.01));
+            double r = skin.r + (blush.r - skin.r) * b, g = skin.g + (blush.g - skin.g) * b, bl = skin.b + (blush.b - skin.b) * b;
+            col[i * 3] = r + (tip.r - r) * n;
+            col[i * 3 + 1] = g + (tip.g - g) * n;
+            col[i * 3 + 2] = bl + (tip.b - bl) * n;
+        }
+        geo.setAttribute("color", new THREE.Float32BufferAttribute(col, 3));
+        return geo;
+    }
+
+    /// <summary>the top of her mouth in the middle, in the skull's space; its corners are higher, half its width out</summary>
+    private const double MOUTH_Y = -0.067, MOUTH_W = 0.025, MOUTH_UP = 0.0105;
+
+    /// <summary>
+    /// A flat piece of her mouth laid on her face, `lift` out from the skin: from x = -w to w, between the heights `top`
+    /// and `bottom` give at each x (in the mouth's space, its top in the middle at y = 0, so that scaling it in y opens it
+    /// downward). Its points crowd toward the corners, so they come out round.
+    /// </summary>
+    private static THREE.BufferGeometry mouthPiece(double w, Func<double, double> top, Func<double, double> bottom, double lift)
+    {
+        const int n = 24;
+        var pos = new List<double>();
+        var idx = new List<int>();
+        for (int i = 0; i <= n; i++)
+        {
+            double x = -w * Math.Cos(Math.PI * i / n);
+            foreach (var y in new[] { top(x), bottom(x) })
+            {
+                pos.Add(x);
+                pos.Add(y);
+                pos.Add(faceZ(x, MOUTH_Y + y) + lift);
+            }
+            if (i > 0)
+            {
+                int k = (i - 1) * 2;
+                idx.AddRange(new[] { k, k + 1, k + 2, k + 2, k + 1, k + 3 });
+            }
+        }
+        var geo = new THREE.BufferGeometry();
+        geo.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+        geo.setIndex(idx);
+        geo.computeVertexNormals();
+        return geo;
+    }
+
+    /// <summary>how far down from the top of her open mouth its bottom is at x, for a mouth half `w` wide and `deep` deep</summary>
+    private static double openEdge(double x, double w, double deep) => -deep * Math.Sqrt(Math.Max(0, 1 - x * x / (w * w)));
+
+    /// <summary>her fingers, from the thumb's side: where each sits across the hand, its knuckle, length, thickness and fan</summary>
+    private static readonly double[] FINGER_X = { -0.0225, -0.0075, 0.0075, 0.0215 };
+    private static readonly double[] KNUCKLE_Y = { -0.066, -0.069, -0.066, -0.06 };
+    private static readonly double[] FINGER_LEN = { 0.056, 0.062, 0.058, 0.046 };
+    private static readonly double[] FINGER_R = { 0.0098, 0.0102, 0.0096, 0.0086 };
+    private static readonly double[] FINGER_FAN = { -0.09, -0.025, 0.03, 0.09 };
+    /// <summary>the joints of each finger, knuckle to tip (x, y, z of four points), each joint bent a little more toward the palm</summary>
+    private static readonly double[][] FINGER_JOINTS = fingerJoints();
+
+    private static double[][] fingerJoints()
+    {
+        var all = new double[4][];
+        double[] bend = { 0.22, 0.55, 0.85 };
+        double[] share = { 0.45, 0.32, 0.23 };
+        for (int i = 0; i < 4; i++)
+        {
+            var p = new double[12];
+            p[0] = FINGER_X[i];
+            p[1] = KNUCKLE_Y[i];
+            p[2] = 0.001;
+            for (int j = 0; j < 3; j++)
+            {
+                double L = FINGER_LEN[i] * share[j];
+                p[3 * j + 3] = p[3 * j] + FINGER_FAN[i] * L;
+                p[3 * j + 4] = p[3 * j + 1] - Math.Cos(bend[j]) * L;
+                p[3 * j + 5] = p[3 * j + 2] - Math.Sin(bend[j]) * L;
+            }
+            all[i] = p;
+        }
+        return all;
+    }
+
+    private static double finger(int i, double x, double y, double z)
+    {
+        var p = FINGER_JOINTS[i];
+        double r = FINGER_R[i];
+        double d = rod(x, y, z, p[0], p[1], p[2], p[3], p[4], p[5], r, r * 0.96);
+        d = Math.Min(d, rod(x, y, z, p[3], p[4], p[5], p[6], p[7], p[8], r * 0.96, r * 0.9));
+        return Math.Min(d, rod(x, y, z, p[6], p[7], p[8], p[9], p[10], p[11], r * 0.9, r * 0.8));
+    }
+
+    /// <summary>
+    /// Her bare upper arm, in the shoulder's space (hanging down -y), from inside the sleeve to the elbow, fuller halfway down. It
+    /// ends at the elbow in a ball round the joint, which the forearm's own, a little smaller, turns inside: however the
+    /// elbow bends, the two meet without a gap or a step.
+    /// </summary>
+    private static double upperArmShape(double x, double y, double z)
+    {
+        double d = rod(x, y, z, 0, -0.1, 0, 0, -UPPER, 0, 0.037, 0.0345);
+        return join(d, ellipsoid(x, y + 0.205, z, 0.0405, 0.055, 0.038), 0.025);
+    }
+
+    /// <summary>
+    /// Her forearm, in the elbow's space, from the ball of the elbow down to the wrist: fuller below the elbow, narrowing
+    /// to a wrist a little wider than deep and round as seen from the side, so that the hand (whose wrist is the same,
+    /// a little smaller) bends inside it without a seam.
+    /// </summary>
+    private static double foreArmShape(double x, double y, double z)
+    {
+        double d = rod(x, y, z, 0, 0, 0, 0, -FORE, 0, 0.0318, 0.0185);
+        d = join(d, ellipsoid(x, y + 0.06, z - 0.002, 0.0365, 0.07, 0.033), 0.03);
+        return join(d, ellipsoid(x, y + FORE, z, 0.0235, 0.0192, 0.0192), 0.02);
+    }
+
+    /// <summary>
+    /// Her left hand, relaxed, in the hand's own space: the wrist at the origin (with a little of the forearm above it), the
+    /// fingers reaching down (-y) side by side and curling a little toward the palm (-z), the back of the hand toward +z and
+    /// the thumb toward -x, resting in front of the first finger. The right hand is its mirror image.
+    /// </summary>
+    private static double handShape(double x, double y, double z)
+    {
+        // the wrist and the palm: the bones fanning out from the wrist to the knuckles, the pad of the palm and the ball of the thumb
+        double palm = ellipsoid(x, y, z, 0.0228, 0.0186, 0.0186);
+        for (int i = 0; i < 4; i++) palm = join(palm, rod(x, y, z, FINGER_X[i] * 0.4, -0.014, 0.001, FINGER_X[i], KNUCKLE_Y[i], 0.002, 0.0135, 0.0118), 0.016);
+        palm = join(palm, rod(x, y, z, -0.008, -0.026, -0.006, 0.01, -0.05, -0.006, 0.016, 0.0145), 0.014);
+        palm = join(palm, rod(x, y, z, -0.012, -0.014, -0.004, -0.028, -0.034, -0.012, 0.015, 0.0135), 0.014);
+        // the fingers, each in three joints, touching but kept apart
+        double fingers = finger(0, x, y, z);
+        for (int i = 1; i < 4; i++) fingers = join(fingers, finger(i, x, y, z), 0.002);
+        double d = join(palm, fingers, 0.01);
+        // the thumb
+        double thumb = Math.Min(rod(x, y, z, -0.028, -0.034, -0.012, -0.036, -0.052, -0.022, 0.0128, 0.0118),
+            rod(x, y, z, -0.036, -0.052, -0.022, -0.032, -0.068, -0.032, 0.0118, 0.0105));
+        return join(d, thumb, 0.012);
+    }
+
+    /// <summary>
+    /// A flat strap lying on her body: along a path given as heights and angles round the torso (as for loft), eased
+    /// between them, `width` wide and `lift` out from the surface, as one strip (seen from both sides).
+    /// </summary>
+    private static THREE.BufferGeometry strap(Ring[] keys, (double y, double th)[] path, double width, double lift, int steps = 8)
+    {
+        var pts = new List<THREE.Vector3>();
+        var outs = new List<THREE.Vector3>();
+        int n = path.Length;
+        for (int s = 0; s < n - 1; s++)
+        {
+            var a = path[Math.Max(0, s - 1)];
+            var b = path[s];
+            var c = path[s + 1];
+            var d = path[Math.Min(n - 1, s + 2)];
+            for (int k = 0; k < steps || (s == n - 2 && k == steps); k++)
+            {
+                double u = (double)k / steps;
+                double y = catmull(a.y, b.y, c.y, d.y, u), th = catmull(a.th, b.th, c.th, d.th, u);
+                var r = at(keys, y);
+                var o = new THREE.Vector3(Math.Cos(th) / r.a, 0, Math.Sin(th) / r.b).normalize();
+                pts.Add(new THREE.Vector3(r.a * Math.Cos(th), y, r.c + r.b * Math.Sin(th)).addScaledVector(o, lift));
+                outs.Add(o);
+            }
+        }
+        var pos = new List<double>();
+        var idx = new List<int>();
+        var side = new THREE.Vector3();
+        for (int i = 0; i < pts.Count; i++)
+        {
+            var t = pts[Math.Min(pts.Count - 1, i + 1)].clone().sub(pts[Math.Max(0, i - 1)]).normalize();
+            side.crossVectors(t, outs[i]).normalize().multiplyScalar(width / 2);
+            pos.Add(pts[i].x - side.x); pos.Add(pts[i].y - side.y); pos.Add(pts[i].z - side.z);
+            pos.Add(pts[i].x + side.x); pos.Add(pts[i].y + side.y); pos.Add(pts[i].z + side.z);
+            if (i > 0)
+            {
+                int a0 = (i - 1) * 2;
+                idx.AddRange(new[] { a0, a0 + 1, a0 + 2, a0 + 1, a0 + 3, a0 + 2 });
+            }
+        }
+        var geo = new THREE.BufferGeometry();
+        geo.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+        geo.setIndex(idx);
+        geo.computeVertexNormals();
+        return geo;
+    }
+
+    public Shopkeeper()
+    {
+        var skin = new THREE.MeshStandardMaterial { color = SKIN, roughness = 0.72 };
+        var face = new THREE.MeshStandardMaterial { color = 0xffffff, vertexColors = true, roughness = 0.72 };
+        var hair = new THREE.MeshStandardMaterial { color = 0x3a2820, roughness = 0.85 };
+        var scarf = new THREE.MeshStandardMaterial { color = 0xd4603f, roughness = 0.75 };
+        var dark = new THREE.MeshStandardMaterial { color = 0x2a211d, roughness = 0.45 };
+        var lips = new THREE.MeshStandardMaterial { color = 0x8a3a30, roughness = 0.6 };
+        var inside = new THREE.MeshStandardMaterial { color = 0x5a1f1b, roughness = 0.8 };
+        var tongue = new THREE.MeshStandardMaterial { color = 0xd0675f, roughness = 0.7 };
+        var shine = new THREE.MeshBasicMaterial { color = 0xffffff };
+        var gold = new THREE.MeshStandardMaterial { color = 0xd9ac45, metalness = 0.7, roughness = 0.35 };
+        var apron = new THREE.MeshStandardMaterial { color = 0xe0a63e, roughness = 0.85, side = THREE.Side.DoubleSide };
+        var trim = new THREE.MeshStandardMaterial { color = 0xc2872c, roughness = 0.85, side = THREE.Side.DoubleSide };
+        var pocket = new THREE.MeshStandardMaterial { color = 0xc68d2c, roughness = 0.85 };
+        var pencil = new THREE.MeshStandardMaterial { color = 0xf0c64a, roughness = 0.6 };
+        var eraser = new THREE.MeshStandardMaterial { color = 0xe58a96, roughness = 0.7 };
+        var shirt = new THREE.MeshStandardMaterial { color = 0xffffff, vertexColors = true, roughness = 0.85 };
+        var stripes = new[] { CREAM, NAVY };
+
+        group.add(spine);
+
+        // ---- the body: a striped shirt with a mustard apron over it
+        var torsoKeys = new[]
+        {
+            new Ring(-0.16, 0.165, 0.12),
+            new Ring(-0.04, 0.162, 0.115),
+            new Ring(0.08, 0.148, 0.104),
+            new Ring(0.2, 0.158, 0.11, 0.006),
+            new Ring(0.3, 0.172, 0.118, 0.014),
+            new Ring(0.38, 0.182, 0.112, 0.01),
+            new Ring(0.44, 0.172, 0.098, 0.0),
+            new Ring(0.49, 0.125, 0.078, -0.004),
+            new Ring(0.52, 0.06, 0.052, -0.004),
+        };
+        spine.add(part(loft(torsoKeys, -0.16, 0.52, 0, Math.PI * 2, 0, stripe, stripes), shirt));
+        // a navy band round the neck of the shirt
+        spine.add(part(tint(new THREE.TorusGeometry(0.057, 0.0075, 6, 22).rotateX(Math.PI / 2).scale(1, 1, 0.9), NAVY), shirt, 0, 0.513, -0.006));
+        // the apron's bib over the front of the shirt, a hem along its top, and its skirt round the hips under the counter
+        spine.add(part(loft(torsoKeys, 0.02, 0.345, Math.PI / 2 - 0.62, Math.PI / 2 + 0.62, 0.006, step: 0.03, around: 12), apron));
+        spine.add(part(loft(torsoKeys, 0.333, 0.347, Math.PI / 2 - 0.63, Math.PI / 2 + 0.63, 0.0088, step: 0.007, around: 12), trim));
+        spine.add(part(loft(torsoKeys, -0.16, 0.06, Math.PI / 2 - 1.35, Math.PI / 2 + 1.35, 0.008, step: 0.04, around: 16), apron));
+        // its straps, from the corners of the bib up over the collarbones and round the back of her neck
+        foreach (var s in SIDE)
+        {
+            double th(double a) => s > 0 ? a : Math.PI - a;
+            var path = new (double y, double th)[]
+            {
+                (0.335, th(Math.PI / 2 - 0.56)), (0.4, th(0.98)), (0.452, th(0.8)), (0.488, th(0.42)),
+                (0.505, th(-0.25)), (0.512, th(-0.95)), (0.516, th(-Math.PI / 2)),
+            };
+            spine.add(part(strap(torsoKeys, path, 0.022, 0.0095), apron));
+        }
+        // a pocket on the bib, hemmed along the top, with a pencil in it
+        spine.add(part(new THREE.BoxGeometry(0.085, 0.055, 0.006), pocket, -0.03, 0.22, 0.128));
+        spine.add(part(new THREE.BoxGeometry(0.087, 0.009, 0.0075), trim, -0.03, 0.2455, 0.1285));
+        var stick = part(new THREE.CylinderGeometry(0.0055, 0.0055, 0.09, 6), pencil, -0.055, 0.262, 0.126);
+        stick.rotation.z = 0.25;
+        spine.add(stick);
+        var rubber = part(new THREE.CylinderGeometry(0.006, 0.006, 0.014, 6), eraser, -0.0665, 0.307, 0.126);
+        rubber.rotation.z = 0.25;
+        spine.add(rubber);
+        // the neck
+        spine.add(part(new THREE.CylinderGeometry(0.046, 0.053, 0.14, 20), skin, 0, NECK_Y - 0.03, -0.008));
+
+        // ---- the arms: striped sleeves with a navy cuff to above the elbow, then bare arms made as smooth surfaces, round
+        // at the elbow and the wrist so that they bend there without seams, and her hands
+        var sleeveKeys = new[]
+        {
+            new Ring(-0.17, 0.047, 0.047),
+            new Ring(-0.12, 0.05, 0.05),
+            new Ring(-0.04, 0.055, 0.055),
+            new Ring(0.01, 0.058, 0.058),
+            new Ring(0.045, 0.04, 0.04),
+            new Ring(0.06, 0.012, 0.012),
+        };
+        var handGeo = new THREE.BufferGeometry[2];
+        for (int i = 0; i < 2; i++)
+        {
+            double s = SIDE[i];
+            shoulder[i].position.set(s * SHOULDER_X, SHOULDER_Y, -0.005);
+            spine.add(shoulder[i]);
+            shoulder[i].add(part(loft(sleeveKeys, -0.17, 0.06, 0, Math.PI * 2, 0, y => stripe(y + 0.02), stripes, 0.01, 16), shirt));
+            shoulder[i].add(part(tint(new THREE.TorusGeometry(0.0478, 0.0058, 6, 18).rotateX(Math.PI / 2), NAVY), shirt, 0, -0.165, 0));
+            shoulder[i].add(part(Hand.solidSurface(upperArmShape, new THREE.Vector3(-0.05, -UPPER - 0.04, -0.05), new THREE.Vector3(0.05, -0.085, 0.05), 0.005), skin));
+            elbow[i].position.set(0, -UPPER, 0);
+            shoulder[i].add(elbow[i]);
+            elbow[i].add(part(Hand.solidSurface(foreArmShape, new THREE.Vector3(-0.045, -FORE - 0.025, -0.045), new THREE.Vector3(0.045, 0.04, 0.045), 0.005), skin));
+            hand[i].position.set(0, -FORE, 0);
+            elbow[i].add(hand[i]);
+            // the hand: the left as made, the right its mirror image (its thumb, too, toward her middle when the palm is down)
+            handGeo[i] = s > 0
+                ? Hand.solidSurface(handShape, new THREE.Vector3(-0.065, -0.15, -0.055), new THREE.Vector3(0.05, 0.04, 0.035), 0.0042)
+                : Hand.solidSurface((x, y, z) => handShape(-x, y, z), new THREE.Vector3(-0.05, -0.15, -0.055), new THREE.Vector3(0.065, 0.04, 0.035), 0.0042);
+            hand[i].add(part(handGeo[i], skin));
+        }
+
+        // ---- the head, made as smooth surfaces: her face (painted with her blush), her hair, and her headband
+        head.position.set(0, NECK_Y, 0);
+        spine.add(head);
+        var skull = new THREE.Group();
+        skull.position.set(0, 0.11, 0.012);
+        head.add(skull);
+        skull.add(part(paintFace(Hand.solidSurface(headShape, new THREE.Vector3(-0.15, -0.2, -0.15), new THREE.Vector3(0.15, 0.165, 0.165), 0.0072)), face));
+        skull.add(part(Hand.solidSurface(hairShape, new THREE.Vector3(-0.15, -0.12, -0.16), new THREE.Vector3(0.15, 0.215, 0.145), 0.0075), hair));
+        skull.add(part(Hand.solidSurface(bandShape, new THREE.Vector3(-0.15, -0.02, -0.09), new THREE.Vector3(0.15, 0.18, 0.1), 0.005), scarf));
+        // little gold hoops in her ears
+        foreach (var s in SIDE)
+        {
+            var hoop = part(new THREE.TorusGeometry(0.013, 0.003, 6, 16), gold, s * 0.124, -0.046, -0.006);
+            hoop.rotation.y = Math.PI / 2;
+            skull.add(hoop);
+        }
+        // the eyes, each with a glint and a dark line of lashes over it (squashed together for a blink)
+        eyes.position.set(0, 0.012, 0);
+        skull.add(eyes);
+        double eyeZ = faceZ(0.045, 0.012);
+        foreach (var s in SIDE)
+        {
+            var eye = ball(0.019, dark, s * 0.045, 0, eyeZ - 0.004, 0.8, 1.12, 0.45);
+            eye.rotation.y = s * 0.2;
+            eyes.add(eye);
+            eyes.add(ball(0.0055, shine, s * 0.045 + 0.0055, 0.007, eyeZ + 0.004, 1, 1, 1, 6));
+            var lash = part(new THREE.TorusGeometry(0.0175, 0.0024, 4, 12, 2.0).rotateZ(Math.PI / 2 - 1.0).scale(0.95, 1.25, 1), dark, s * 0.045, 0, eyeZ + 0.0005);
+            lash.rotation.set(-0.2, s * 0.25, 0);
+            eyes.add(lash);
+        }
+        // the brows: soft arches, a little lower at the outer ends
+        brows.position.set(0, 0.058, 0);
+        skull.add(brows);
+        double browZ = faceZ(0.048, 0.062);
+        foreach (var s in SIDE)
+        {
+            var brow = part(new THREE.TorusGeometry(0.028, 0.0058, 5, 12, 1.3).rotateZ(Math.PI / 2 - 0.65).scale(1, 0.6, 1), hair, s * 0.048, 0.004 - 0.0168, browZ + 0.0005);
+            brow.rotation.set(0, s * 0.3, -s * 0.1);
+            brows.add(brow);
+        }
+        // her smile, a crescent laid on her face that tapers to its turned-up corners
+        smile = part(mouthPiece(MOUTH_W, x => MOUTH_UP * x * x / (MOUTH_W * MOUTH_W),
+            x => MOUTH_UP * x * x / (MOUTH_W * MOUTH_W) - 0.0012 - 0.0046 * Math.Pow(Math.Max(0, 1 - x * x / (MOUTH_W * MOUTH_W)), 0.7), 0.0016), lips, 0, MOUTH_Y, 0);
+        skull.add(smile);
+        // in its place as she talks, her open mouth: rounded, its lips all round it, dark inside, and her tongue
+        mouth.position.set(0, MOUTH_Y, 0);
+        skull.add(mouth);
+        const double OW = 0.022, OUP = 0.0055, OD = 0.016;
+        double openTop(double x) => OUP * x * x / (OW * OW);
+        mouth.add(part(mouthPiece(OW + 0.0028, x => openTop(x) + 0.0024 * Math.Sqrt(Math.Max(0, 1 - x * x / ((OW + 0.0028) * (OW + 0.0028)))),
+            x => openTop(x) + openEdge(x, OW + 0.0028, OD + 0.0026), 0.0012), lips));
+        mouth.add(part(mouthPiece(OW, openTop, x => openTop(x) + openEdge(x, OW, OD), 0.0017), inside));
+        mouth.add(part(mouthPiece(0.011, x => openTop(x) + openEdge(x, OW, OD) + 0.0012 + 0.0062 * Math.Sqrt(Math.Max(0, 1 - x * x / (0.011 * 0.011))),
+            x => openTop(x) + openEdge(x, OW, OD) + 0.0008, 0.0021), tongue));
+        mouth.visible = false;
+
+        // her fixed parts are welded into one mesh per material on each moving part: she costs a handful of draws, not dozens
+        Merge.mergeStatic(skull, new HashSet<THREE.Object3D> { eyes, brows, smile, mouth });
+        Merge.mergeStatic(spine, new HashSet<THREE.Object3D> { head, shoulder[0], shoulder[1] });
+        for (int i = 0; i < 2; i++)
+        {
+            Merge.mergeStatic(shoulder[i], new HashSet<THREE.Object3D> { elbow[i] });
+            Merge.mergeStatic(hand[i]);
+        }
+
+        // what she hands over, each in her right palm (after the hand is welded, so they stay apart from it) and hidden
+        buildGoods();
+        foreach (var g in goods.Values)
+        {
+            Merge.mergeStatic(g);
+            g.visible = false;
+            hand[1].add(g);
+            inPalm(g);
+        }
+        for (int k = 0; k < GIVE.Length; k++) keyTurn[k] = basis(new THREE.Quaternion(), GIVE[k].fingers, GIVE[k].backOf);
+
+        spine.rotation.order = "YXZ";
+        head.rotation.order = "YXZ";
+        spine.rotation.set(LEAN, 0, 0);
+        pose(-1);
+    }
+
+    // ------------------------------------------------------------------ what she hands over
+
+    /// <summary>
+    /// What each purchase is handed over as, by the name the shop gives it: only small things (a key, marker flags, a bone,
+    /// the tin of fish scraps, bait, the disc, the ball, the bucket and spade, a flask, a brush, and a wrapped parcel for the
+    /// rest of the small gear). Anything bigger (detectors, the shovel, the ultrasonic bath, rods, the bow, the kite, the
+    /// tank, the golden cart and boat, the skull, decorations) is not handed over: for those she only nods.
+    /// </summary>
+    private static readonly Dictionary<string, string> HANDED = new Dictionary<string, string>
+    {
+        ["cart_key"] = "cart_key", ["boat_key"] = "boat_key", ["flags"] = "flags", ["bone"] = "bone", ["gold_bone"] = "gold_bone",
+        ["gull_scraps"] = "tin", ["bait_shrimp"] = "shrimp", ["bait_glow"] = "glow", ["disc"] = "disc", ["volleyball"] = "ball",
+        ["bucket"] = "bucket", ["gear_2"] = "thermos", ["gear_3"] = "flask", ["cleaning_2"] = "brush",
+        ["digging_2"] = "parcel", ["dive"] = "parcel", ["net"] = "parcel", ["reel"] = "parcel", ["gold_trowel"] = "parcel",
+    };
+
+    /// <summary>the things she can hand over, by name: children of her right hand, each hidden until she has it in hand</summary>
+    private readonly Dictionary<string, THREE.Group> goods = new Dictionary<string, THREE.Group>();
+
+    /// <summary>The model a purchase is handed over as (castle moulds come wrapped), or null if it is too big to hand over.</summary>
+    private THREE.Group handedAs(string what)
+    {
+        if (what == null) return null;
+        if (what.StartsWith("mould_")) return goods["parcel"];
+        return HANDED.TryGetValue(what, out var name) ? goods[name] : null;
+    }
+
+    /// <summary>Lays a thing in her right palm: its bottom on the palm, its length along the fingers (its -z toward their tips).</summary>
+    private static void inPalm(THREE.Object3D g)
+    {
+        g.position.set(0, -0.05, -0.022);
+        g.rotation.set(-Math.PI / 2, 0, 0);
+        g.scale.set(1, 1, 1);
+    }
+
+    private static THREE.BufferGeometry tint(THREE.BufferGeometry geo, int hex)
+    {
+        var c = new THREE.Color(hex);
+        int n = geo.getAttribute("position").count;
+        var col = new double[n * 3];
+        for (int i = 0; i < n; i++)
+        {
+            col[i * 3] = c.r;
+            col[i * 3 + 1] = c.g;
+            col[i * 3 + 2] = c.b;
+        }
+        geo.setAttribute("color", new THREE.Float32BufferAttribute(col, 3));
+        return geo;
+    }
+
+    /// <summary>A geometry painted face by face (each face the colour `at` gives for its middle), so colours meet in clean edges.</summary>
+    private static THREE.BufferGeometry facets(THREE.BufferGeometry geo, Func<double, double, double, int> at)
+    {
+        var g = geo.index != null ? geo.toNonIndexed() : geo;
+        var p = g.getAttribute("position");
+        var col = new double[p.count * 3];
+        for (int i = 0; i + 2 < p.count; i += 3)
+        {
+            var c = new THREE.Color(at((p.getX(i) + p.getX(i + 1) + p.getX(i + 2)) / 3,
+                (p.getY(i) + p.getY(i + 1) + p.getY(i + 2)) / 3, (p.getZ(i) + p.getZ(i + 1) + p.getZ(i + 2)) / 3));
+            for (int k = i; k < i + 3; k++)
+            {
+                col[k * 3] = c.r;
+                col[k * 3 + 1] = c.g;
+                col[k * 3 + 2] = c.b;
+            }
+        }
+        g.setAttribute("color", new THREE.Float32BufferAttribute(col, 3));
+        return g;
+    }
+
+    /// <summary>
+    /// The small things she hands over, each built as it lies in her palm: its bottom at y = 0 and -z toward her fingertips
+    /// (toward the player as she holds it out), so anything long lies across her palm (along x) to be seen side on, and
+    /// anything flat with a face to show (a packet, the flask) stands up. Each is a handful of low-poly parts in two
+    /// vertex-painted materials, one plain and one metal, welded together; the small ones are made a little larger than
+    /// life, to be made out across the counter.
+    /// </summary>
+    private void buildGoods()
+    {
+        var plain = new THREE.MeshStandardMaterial { color = 0xffffff, vertexColors = true, roughness = 0.6 };
+        var metal = new THREE.MeshStandardMaterial { color = 0xffffff, vertexColors = true, metalness = 0.65, roughness = 0.32 };
+        const double HALF = Math.PI / 2;
+        const int BRASS = 0xd9ac45, STEEL = 0xc9ced3, CORK = 0xc89a5b, BONE = 0xf1ead8, GOLD = 0xe3b64a, WHITE = 0xf6f3ea, WOOD = 0x8a6240;
+        // the item being built: how much larger than given it is made, and its turn about its own up
+        double size = 1, turn = 0;
+        THREE.Group item(string name, double scale = 1, double turned = 0)
+        {
+            var g = new THREE.Group();
+            goods[name] = g;
+            size = scale;
+            turn = turned;
+            return g;
+        }
+        // a part, turned (as a rotation in x, y, z order) and placed as given, then sized and turned with its item; all baked
+        // into its geometry, so the welding leaves nothing behind
+        void bit(THREE.Group g, THREE.BufferGeometry geo, int hex, double x, double y, double z, double rx = 0, double ry = 0, double rz = 0, bool shiny = false)
+        {
+            geo.rotateZ(rz).rotateY(ry).rotateX(rx).translate(x, y, z).scale(size, size, size).rotateY(turn);
+            g.add(part(tint(geo, hex), shiny ? metal : plain));
+        }
+
+        // the keys: brass, on a little steel ring, with a green tag and a golf ball on it for the cart, a cork float for the boat
+        foreach (var boat in new[] { false, true })
+        {
+            var g = item(boat ? "boat_key" : "cart_key", 1.35, HALF);
+            bit(g, new THREE.TorusGeometry(0.014, 0.0045, 6, 14), BRASS, 0, 0.0045, -0.019, HALF, shiny: true);
+            bit(g, new THREE.BoxGeometry(0.01, 0.006, 0.046), BRASS, 0, 0.003, -0.055, shiny: true);
+            bit(g, new THREE.BoxGeometry(0.009, 0.006, 0.007), BRASS, 0.008, 0.003, -0.068, shiny: true);
+            bit(g, new THREE.BoxGeometry(0.007, 0.006, 0.006), BRASS, 0.007, 0.003, -0.055, shiny: true);
+            bit(g, new THREE.TorusGeometry(0.01, 0.0022, 5, 12), STEEL, 0, 0.003, 0.003, HALF, shiny: true);
+            if (boat)
+            {
+                bit(g, new THREE.CapsuleGeometry(0.013, 0.04, 3, 8), CORK, 0, 0.013, 0.047, HALF);
+                bit(g, new THREE.CylinderGeometry(0.0136, 0.0136, 0.012, 8), 0xd8453a, 0, 0.013, 0.047, HALF);
+            }
+            else
+            {
+                bit(g, new THREE.BoxGeometry(0.036, 0.009, 0.048), 0x4f9a5a, 0, 0.0045, 0.035);
+                bit(g, new THREE.SphereGeometry(0.008, 8, 6), WHITE, 0, 0.012, 0.04);
+            }
+        }
+        // a bundle of three marker flags lying across her palm, their ends fanned up a little so each flag shows, in the
+        // colours of the ones on the shelf
+        {
+            var g = item("flags", 1.2);
+            var cloth = new[] { 0xd8453a, 0xf0c64a, 0x3f78b0 };
+            for (int i = 0; i < 3; i++)
+            {
+                double tilt = 0.1 + 0.16 * i, back = (i - 1) * 0.012;
+                bit(g, new THREE.CylinderGeometry(0.0045, 0.0045, 0.19, 5).rotateZ(-HALF).translate(0, 0.005, 0).rotateZ(tilt), WOOD, 0, 0, back);
+                bit(g, new THREE.BoxGeometry(0.056, 0.038, 0.003).translate(0.062, 0.025, 0).rotateZ(tilt), cloth[i], 0, 0, back);
+            }
+        }
+        // a dog bone, and the golden one
+        foreach (var gold in new[] { false, true })
+        {
+            var g = item(gold ? "gold_bone" : "bone");
+            int hex = gold ? GOLD : BONE;
+            bit(g, new THREE.CylinderGeometry(0.0105, 0.0105, 0.075, 8), hex, 0, 0.015, 0, 0, 0, HALF, gold);
+            foreach (var ex in new[] { -0.04, 0.04 })
+                foreach (var ez in new[] { -0.011, 0.011 })
+                    bit(g, new THREE.SphereGeometry(0.0155, 8, 6), hex, ex, 0.015, ez, shiny: gold);
+        }
+        // the tin of fish scraps, as on the shelf: blue with a label and a steel lid
+        {
+            var g = item("tin");
+            bit(g, new THREE.CylinderGeometry(0.038, 0.038, 0.06, 14), 0x3f78b0, 0, 0.03, 0);
+            bit(g, new THREE.CylinderGeometry(0.0388, 0.0388, 0.028, 14), BONE, 0, 0.028, 0);
+            bit(g, new THREE.CylinderGeometry(0.0395, 0.0395, 0.01, 14), STEEL, 0, 0.064, 0, shiny: true);
+        }
+        // packets of bait standing up, face out: pink for the shrimp, green for the glow lures, each crimped along the top
+        // and labelled
+        foreach (var glow in new[] { false, true })
+        {
+            var g = item(glow ? "glow" : "shrimp", 1.15);
+            bit(g, new THREE.BoxGeometry(0.062, 0.085, 0.016), glow ? 0x5fbf63 : 0xe58a96, 0, 0.0425, 0);
+            bit(g, new THREE.BoxGeometry(0.064, 0.012, 0.018), glow ? 0x3f8f45 : 0xc96a77, 0, 0.086, 0);
+            bit(g, new THREE.BoxGeometry(0.04, 0.032, 0.0176), WHITE, 0, 0.04, 0);
+        }
+        // the flying disc: orange, with a ring round its top and a cream spot in the middle
+        {
+            var g = item("disc");
+            bit(g, new THREE.CylinderGeometry(0.085, 0.078, 0.016, 18), 0xf2662a, 0, 0.008, 0);
+            bit(g, new THREE.TorusGeometry(0.074, 0.004, 4, 18), 0xf7a36e, 0, 0.016, 0, HALF);
+            bit(g, new THREE.CylinderGeometry(0.03, 0.03, 0.018, 14), WHITE, 0, 0.009, 0);
+        }
+        // the volleyball: three bands of panels each of three ways round, white, yellow and blue
+        {
+            var g = item("ball");
+            var ball = facets(new THREE.SphereGeometry(0.062, 16, 12), (x, y, z) =>
+            {
+                double ax = Math.Abs(x), ay = Math.Abs(y), az = Math.Abs(z);
+                int way;
+                double across;
+                if (ax >= ay && ax >= az) { way = 0; across = y / ax; }
+                else if (ay >= az) { way = 1; across = z / ay; }
+                else { way = 2; across = x / az; }
+                bool middle = Math.Abs(across) < 0.36;
+                return way == 0 ? (middle ? WHITE : 0xf2c230) : way == 1 ? (middle ? 0x2f6fb5 : WHITE) : (middle ? WHITE : 0x2f6fb5);
+            });
+            var m = part(ball, plain, 0, 0.062, 0);
+            m.rotation.set(0.4, 0.5, 0);
+            g.add(m);
+        }
+        // the bucket and spade: a red bucket with a steel handle and a yellow spade standing in it
+        {
+            var g = item("bucket");
+            bit(g, new THREE.CylinderGeometry(0.056, 0.044, 0.085, 14), 0xe0503c, 0, 0.0425, 0);
+            bit(g, new THREE.CylinderGeometry(0.05, 0.05, 0.004, 14), 0x8e2f24, 0, 0.083, 0);
+            bit(g, new THREE.TorusGeometry(0.056, 0.004, 4, 16), 0xe86a58, 0, 0.085, 0, HALF);
+            bit(g, new THREE.TorusGeometry(0.056, 0.0025, 4, 12, Math.PI), STEEL, 0, 0.085, 0, shiny: true);
+            bit(g, new THREE.CylinderGeometry(0.0045, 0.0045, 0.11, 6), 0xf0c64a, 0.018, 0.11, -0.01, 0, 0, -0.35);
+            bit(g, new THREE.BoxGeometry(0.028, 0.008, 0.008), 0xf0c64a, 0.037, 0.162, -0.01, 0, 0, -0.35);
+        }
+        // the thermos lying across her palm (teal, with a black cup for a lid), and the brass espresso flask standing up
+        {
+            var g = item("thermos", 1, HALF);
+            bit(g, new THREE.CylinderGeometry(0.028, 0.028, 0.13, 12), 0x3e8f88, 0, 0.028, 0, HALF);
+            bit(g, new THREE.CylinderGeometry(0.03, 0.03, 0.03, 12), 0x2a2c30, 0, 0.028, -0.075, HALF);
+            bit(g, new THREE.CylinderGeometry(0.0285, 0.0285, 0.012, 12), STEEL, 0, 0.028, 0.058, HALF, shiny: true);
+        }
+        {
+            var g = item("flask");
+            bit(g, new THREE.RoundedBoxGeometry(0.07, 0.1, 0.026, 2, 0.01), BRASS, 0, 0.05, 0, shiny: true);
+            bit(g, new THREE.CylinderGeometry(0.009, 0.009, 0.014, 8), BRASS, 0, 0.106, 0, shiny: true);
+            bit(g, new THREE.CylinderGeometry(0.012, 0.012, 0.012, 8), 0x2a2c30, 0, 0.118, 0);
+        }
+        // the horsehair and brass brush lying across her palm: a wooden handle, a brass ferrule and a tuft of dark bristles
+        {
+            var g = item("brush", 1.3, HALF);
+            bit(g, new THREE.CylinderGeometry(0.008, 0.011, 0.1, 8), WOOD, 0, 0.011, 0.035, HALF);
+            bit(g, new THREE.CylinderGeometry(0.0125, 0.0125, 0.022, 10), BRASS, 0, 0.0125, -0.025, HALF, shiny: true);
+            bit(g, new THREE.BoxGeometry(0.03, 0.02, 0.04), 0x3a2820, 0, 0.0125, -0.056);
+        }
+        // everything else small comes wrapped: a brown paper parcel tied with a red ribbon and a bow
+        {
+            var g = item("parcel");
+            bit(g, new THREE.RoundedBoxGeometry(0.1, 0.07, 0.085, 2, 0.008), CORK, 0, 0.035, 0);
+            bit(g, new THREE.BoxGeometry(0.102, 0.072, 0.014), 0xd4453a, 0, 0.035, 0);
+            bit(g, new THREE.BoxGeometry(0.014, 0.072, 0.087), 0xd4453a, 0, 0.035, 0);
+            foreach (var s in SIDE) bit(g, new THREE.TorusGeometry(0.013, 0.0045, 5, 10), 0xd4453a, s * 0.012, 0.08, 0, 0, s * 0.7, 0);
+            bit(g, new THREE.SphereGeometry(0.007, 8, 6), 0xd4453a, 0, 0.073, 0);
+        }
+    }
+
+    /// <summary>Where she stands in the world (her hips) and the way she faces, as a heading (atan2 of x over z).</summary>
+    public (double x, double y, double z, double facing) placeInWorld()
+    {
+        group.updateWorldMatrix(true, false);
+        var e = group.matrixWorld.elements;
+        return (e[12], e[13], e[14], Math.Atan2(e[8], e[10]));
+    }
+
+    /// <summary>What moves (posed every frame by the camp): the body, the head and its eyes, brows and mouth, both arms, and
+    /// the things she hands over.</summary>
+    public IEnumerable<THREE.Object3D> Moving()
+    {
+        yield return spine;
+        yield return head;
+        yield return eyes;
+        yield return brows;
+        yield return smile;
+        yield return mouth;
+        for (int i = 0; i < 2; i++)
+        {
+            yield return shoulder[i];
+            yield return elbow[i];
+            yield return hand[i];
+        }
+        foreach (var g in goods.Values) yield return g;
+    }
+
+    // ------------------------------------------------------------------ what she is doing
+
+    private double time;
+    /// <summary>seconds to the next blink, and what is left of the one under way</summary>
+    private double blinkIn = 2.5, blinkLeft;
+    private double talkLeft, talkFor = 1;
+    /// <summary>a wave: how far through it is (0..1 going in, held, out again), how long it lasts and when it began</summary>
+    private double waveLeft, waveFor = 1, lastWave = -100;
+    private double nodLeft;
+    private double browUp;
+    /// <summary>what she does to pass the time while nobody is near: 0 look left, 1 look right, 2 look down at the counter, 3 drum her fingers, 4 shift her weight</summary>
+    private int fidget = -1;
+    private double fidgetIn = 4, fidgetLeft;
+    private double drumSide = 1;
+    /// <summary>where her look is now and where it wants to be (relative to the body), and the body's own turn and lean</summary>
+    private double yaw, pitch, twist, lean = LEAN, roll;
+    /// <summary>a small wander of the eyes about the player's face, changed every second or two</summary>
+    private double wanderX, wanderY, wanderIn;
+    /// <summary>how long the player has been away from the hatch (they get a wave when they come back after a while)</summary>
+    private double awayFor = 999;
+    private bool wasNear;
+    private double waveAmt;
+
+    private THREE.Matrix4 toMe;
+    private readonly THREE.Vector3 seen = new THREE.Vector3();
+    /// <summary>how far she leans and has stepped back from the counter as shown last frame (a hand-over changes both)</summary>
+    private double shownLean = LEAN, shownStep;
+
+    /// <summary>She talks for a moment, brows up, with a wave if she has not just waved: the shop has been opened.</summary>
+    public void greet()
+    {
+        talk(1.5);
+        browUp = 1;
+        if (time - lastWave > 6) wave(1.6);
+    }
+
+    /// <summary>A nod and a word: something has been bought that she does not hand over (a hand-over has its own).</summary>
+    public void thank()
+    {
+        if (giving != null) return;
+        nodLeft = 0.9;
+        talk(0.7);
+    }
+
+    /// <summary>A short wave goodbye: the shop has been shut. Whatever she is handing over she finishes; the rest waits for next time.</summary>
+    public void bye()
+    {
+        toGive.Clear();
+        talk(0.6);
+        if (waveLeft <= 0) wave(1.3);
+    }
+
+    /// <summary>
+    /// Hands over what has just been bought (by the name the shop gives it), if it is small enough (see HANDED): at once,
+    /// or after what she is already handing over (two more can wait their turn). Returns whether it is something she hands
+    /// over; for anything else she only nods (thank).
+    /// </summary>
+    public bool give(string what)
+    {
+        var g = handedAs(what);
+        if (g == null) return false;
+        if (giving == null) begin(g);
+        else if (toGive.Count < 2) toGive.Enqueue(g);
+        return true;
+    }
+
+    private void talk(double s)
+    {
+        talkFor = Math.Max(talkLeft, s);
+        talkLeft = talkFor;
+    }
+
+    private void wave(double s)
+    {
+        // both hands are busy while she hands something over
+        if (giving != null) return;
+        waveFor = s;
+        waveLeft = s;
+        lastWave = time;
+        browUp = 1;
+    }
+
+    // ------------------------------------------------------------------ handing things over
+
+    /// <summary>One moment of a hand-over: where her right hand is (as for pose), how far she leans and has stepped back
+    /// from the counter, and how much she looks down at her hand instead of at the player (0 to 1).</summary>
+    private sealed class Key
+    {
+        public readonly double t, lean, step, down;
+        public readonly THREE.Vector3 to, bend, fingers, backOf;
+        public Key(double t, double lean, double step, double down, THREE.Vector3 to, THREE.Vector3 bend, THREE.Vector3 fingers, THREE.Vector3 backOf)
+        {
+            this.t = t; this.lean = lean; this.step = step; this.down = down;
+            this.to = to; this.bend = bend; this.fingers = fingers; this.backOf = backOf;
+        }
+    }
+
+    private static THREE.Vector3 V(double x, double y, double z) => new THREE.Vector3(x, y, z);
+
+    /// <summary>
+    /// A hand-over, in her own space and in seconds: her right hand comes up off the counter and goes down under it (she
+    /// steps back from the counter to make room, leans over it and looks down), feels about there, turns palm up with the
+    /// thing in it and comes up close to her chest, then goes out to the player, palm up; a little lift lets it go, and the
+    /// hand comes back down. Between these the hand's turn is eased round (slerp), not its pointing directions.
+    /// </summary>
+    private static readonly Key[] GIVE =
+    {
+        new Key(0.3, 0.32, 0.07, 0.6, V(-0.13, 0.36, 0.13), V(-1, -0.8, -0.4), V(0.15, -0.5, 0.8), V(0, 1, 0.5)),
+        new Key(0.65, 0.55, 0.15, 1, V(-0.12, 0.0, 0.33), V(-1, 0, -0.5), V(0, -1, 0.35), V(0, 0.35, 1)),
+        new Key(1.0, 0.55, 0.15, 1, V(-0.12, 0.0, 0.33), V(-1, 0, -0.5), V(0, -1, 0.35), V(0, 0.35, 1)),
+        new Key(1.3, 0.38, 0.15, 0.7, V(-0.11, 0.12, 0.13), V(-1, -0.4, -0.5), V(0.15, 0.3, 1), V(0, -1, 0.3)),
+        new Key(1.62, 0.2, 0.12, 0, V(-0.1, 0.42, 0.14), V(-1, -0.8, -0.3), V(0.2, 0.1, 1), V(0, -1, 0)),
+        new Key(2.0, 0.26, 0, 0, V(-0.04, 0.43, 0.56), V(-1, -0.8, 0), V(0.1, 0.25, 1), V(0, -1, 0.25)),
+        new Key(2.3, 0.26, 0, 0, V(-0.04, 0.44, 0.57), V(-1, -0.8, 0), V(0.1, 0.25, 1), V(0, -1, 0.25)),
+        new Key(2.42, 0.25, 0, 0, V(-0.04, 0.49, 0.55), V(-1, -0.8, 0), V(0.1, 0.45, 1), V(0, -1, 0.45)),
+        new Key(2.7, 0.2, 0, 0, V(-0.08, 0.34, 0.48), V(-0.8, -1, -0.3), V(0.3, -0.2, 1), V(-1, 0.3, 0.1)),
+    };
+    /// <summary>the turn of her hand at each moment of GIVE</summary>
+    private readonly THREE.Quaternion[] keyTurn = new THREE.Quaternion[GIVE.Length];
+    /// <summary>when the thing shows in her hand (still under the counter), when she lets it go, how long it takes to reach
+    /// the player, and when the hand-over is over</summary>
+    private const double GIVE_SHOW = 0.85, GIVE_TOSS = 2.36, GIVE_FLY = 0.42, GIVE_END = 3.1;
+    /// <summary>a moment into the hand-over she says something to the player as the thing comes up</summary>
+    private const double GIVE_SAY = 1.7;
+
+    /// <summary>what she is handing over now (null if nothing), how far into it she is, and what waits its turn</summary>
+    private THREE.Group giving;
+    private double giveT;
+    private readonly Queue<THREE.Group> toGive = new Queue<THREE.Group>();
+    /// <summary>whether she has let it go yet, and whether it is on its way to the player (who might have walked off)</summary>
+    private bool tossed, flying;
+    /// <summary>where the hand-over has her right hand now, and her lean, step back and look down</summary>
+    private readonly THREE.Vector3 giveTo = new THREE.Vector3(), giveBend = new THREE.Vector3(), giveFingers = new THREE.Vector3(), giveBack = new THREE.Vector3();
+    private readonly THREE.Quaternion giveTurn = new THREE.Quaternion();
+    private double giveW, giveLean, giveStep, giveDown;
+    private readonly THREE.Vector3 flyFrom = new THREE.Vector3(), flyTo = new THREE.Vector3(), flyAt = new THREE.Vector3(), flySize = new THREE.Vector3();
+    private readonly THREE.Quaternion flyTurn = new THREE.Quaternion(), flyQ = new THREE.Quaternion(), flySpin = new THREE.Quaternion();
+    private readonly THREE.Matrix4 mHand = new THREE.Matrix4(), mItem = new THREE.Matrix4();
+    private static readonly THREE.Vector3 UP = new THREE.Vector3(0, 1, 0);
+
+    private void begin(THREE.Group g)
+    {
+        giving = g;
+        giveT = 0;
+        tossed = flying = false;
+        inPalm(g);
+        g.visible = false;
+        // a wave under way is let down
+        if (waveLeft > 0.4) waveLeft = 0.4;
+    }
+
+    /// <summary>
+    /// Where the hand-over has her at this moment (her right hand, lean, step back and look down), and how much it counts
+    /// for against what she would otherwise be doing: it eases in over its first moments and out over its last.
+    /// </summary>
+    private double sampleGive()
+    {
+        int n = GIVE.Length, i = 0;
+        while (i < n - 1 && giveT >= GIVE[i + 1].t) i++;
+        int j = Math.Min(n - 1, i + 1);
+        var a = GIVE[i];
+        var b = GIVE[j];
+        double u = b.t > a.t ? Math.Max(0, Math.Min(1, (giveT - a.t) / (b.t - a.t))) : 0;
+        u = u * u * (3 - 2 * u);
+        giveTo.lerpVectors(a.to, b.to, u);
+        giveBend.lerpVectors(a.bend, b.bend, u);
+        giveTurn.slerpQuaternions(keyTurn[i], keyTurn[j], u);
+        giveFingers.set(0, -1, 0).applyQuaternion(giveTurn);
+        giveBack.set(0, 0, 1).applyQuaternion(giveTurn);
+        giveLean = a.lean + (b.lean - a.lean) * u;
+        giveStep = a.step + (b.step - a.step) * u;
+        giveDown = a.down + (b.down - a.down) * u;
+        // a feel about under the counter for the right thing
+        if (giveT > GIVE[1].t && giveT < GIVE[2].t)
+        {
+            double f = Math.Sin((giveT - GIVE[1].t) / (GIVE[2].t - GIVE[1].t) * Math.PI);
+            giveTo.x += Math.Sin(giveT * 23) * 0.018 * f;
+            giveTo.z += Math.Sin(giveT * 17) * 0.014 * f;
+        }
+        double inW = Math.Min(1, giveT / 0.3), outW = Math.Max(0, Math.Min(1, (GIVE_END - giveT) / 0.45));
+        return Math.Min(inW * inW * (3 - 2 * inW), outW * outW * (3 - 2 * outW));
+    }
+
+    /// <summary>
+    /// The thing she is handing over: in her palm, hidden until she has it in hand under the counter; once she lets it go,
+    /// on its way to the player, in a low arc to a little in front of and below their eyes, getting smaller as it goes, as if
+    /// into their hands, and then gone. If they have walked off (more than a few steps away) it is put away instead.
+    /// </summary>
+    private void carry()
+    {
+        var g = giving;
+        if (giveT < GIVE_TOSS)
+        {
+            g.visible = giveT >= GIVE_SHOW;
+            return;
+        }
+        if (!tossed)
+        {
+            tossed = true;
+            g.updateWorldMatrix(true, false);
+            mItem.multiplyMatrices(toMe, g.matrixWorld).decompose(flyFrom, flyTurn, flySize);
+            flying = flyFrom.distanceTo(seen) < 4.5;
+        }
+        double u = (giveT - GIVE_TOSS) / GIVE_FLY;
+        if (!flying || u >= 1)
+        {
+            g.visible = false;
+            return;
+        }
+        // most of the way to their eyes and a little below, where their hands would be
+        flyTo.copy(flyFrom).sub(seen).multiplyScalar(0.15).add(seen);
+        flyTo.y -= 0.3;
+        flyAt.lerpVectors(flyFrom, flyTo, u);
+        flyAt.y += Math.Sin(Math.PI * u) * 0.09;
+        flyQ.copy(flyTurn).multiply(flySpin.setFromAxisAngle(UP, u * 1.6));
+        double s = 1 - 0.45 * u;
+        mItem.compose(flyAt, flyQ, flySize.set(s, s, s));
+        // it still hangs from her hand, so where it is goes into the hand's own space
+        hand[1].updateWorldMatrix(true, false);
+        mHand.multiplyMatrices(toMe, hand[1].matrixWorld).invert();
+        mHand.multiply(mItem).decompose(g.position, g.quaternion, g.scale);
+        g.visible = true;
+    }
+
+    /// <summary>
+    /// Moves her on by `dt` seconds. `x`, `y`, `z` is where the player's eyes are in the world: she looks at them when they
+    /// are in front of the hatch, waves when they walk up after being away a while, and otherwise keeps herself busy.
+    /// </summary>
+    public void update(double dt, double x, double y, double z)
+    {
+        time += dt;
+        if (toMe == null)
+        {
+            // the camp never moves, so where she stands is worked out once
+            group.updateWorldMatrix(true, false);
+            toMe = group.matrixWorld.clone().invert();
+        }
+        seen.set(x, y, z).applyMatrix4(toMe);
+        double dist = JS.Hypot(seen.x, seen.z);
+        bool inFront = seen.z > 0.15 && Math.Abs(Math.Atan2(seen.x, seen.z)) < 1.5;
+        bool near = inFront && dist < 9;
+        bool watching = inFront && dist < 15;
+        if (near && !wasNear && awayFor > 8) wave(1.8);
+        if (near) awayFor = 0;
+        else if (dist > 12 || !inFront) awayFor += dt;
+        wasNear = near;
+
+        // a blink every few seconds (now and then two together)
+        blinkIn -= dt;
+        if (blinkIn <= 0)
+        {
+            blinkLeft = 0.13;
+            blinkIn = JS.Random() < 0.2 ? 0.3 : 2 + JS.Random() * 4;
+        }
+        blinkLeft = Math.Max(0, blinkLeft - dt);
+        talkLeft = Math.Max(0, talkLeft - dt);
+        waveLeft = Math.Max(0, waveLeft - dt);
+        nodLeft = Math.Max(0, nodLeft - dt);
+        browUp = Math.Max(0, browUp - dt * 0.8);
+
+        // handing something over: a word as it comes up, a nod as it goes, then the next one if any wait
+        giveW = 0;
+        if (giving != null)
+        {
+            double was = giveT;
+            giveT += dt;
+            if (was < GIVE_SAY && giveT >= GIVE_SAY)
+            {
+                talk(1.1);
+                browUp = 1;
+            }
+            if (was < GIVE_TOSS && giveT >= GIVE_TOSS) nodLeft = 0.9;
+            if (giveT >= GIVE_END)
+            {
+                giving.visible = false;
+                giving = null;
+                if (toGive.Count > 0) begin(toGive.Dequeue());
+            }
+            if (giving != null) giveW = sampleGive();
+        }
+
+        // where she wants to look
+        double wantYaw = 0, wantPitch = -0.05, wantTwist = 0, wantRoll = 0, wantLean = LEAN;
+        bool drum = false;
+        if (watching)
+        {
+            fidget = -1;
+            fidgetIn = 3 + JS.Random() * 3;
+            wanderIn -= dt;
+            if (wanderIn <= 0)
+            {
+                wanderIn = 1 + JS.Random() * 1.5;
+                wanderX = (JS.Random() - 0.5) * 0.08;
+                wanderY = (JS.Random() - 0.5) * 0.05;
+            }
+            // the turn toward the player is shared: a little by the body, the rest by the head
+            double toward = Math.Atan2(seen.x, seen.z);
+            wantTwist = Math.Max(-0.3, Math.Min(0.3, toward * 0.3));
+            // her eyes are above the hips, a little forward as she leans (and back if she has stepped back)
+            const double EYES = NECK_Y + 0.13;
+            double dx = seen.x, dy = seen.y - Math.Cos(shownLean) * EYES, dz = seen.z - (Math.Sin(shownLean) * EYES - shownStep);
+            double flat = JS.Hypot(dx, dz);
+            wantYaw = Math.Max(-1.05, Math.Min(1.05, Math.Atan2(dx, dz) - wantTwist)) + wanderX;
+            wantPitch = Math.Max(-0.45, Math.Min(0.4, Math.Atan2(dy, flat))) + wanderY;
+        }
+        else
+        {
+            fidgetIn -= dt;
+            if (fidget < 0 && fidgetIn <= 0)
+            {
+                fidget = (int)(JS.Random() * 5);
+                fidgetLeft = fidget == 3 ? 1.6 : fidget == 4 ? 3.5 : 1.6 + JS.Random() * 1.2;
+                drumSide = JS.Random() < 0.5 ? 1 : -1;
+            }
+            if (fidget >= 0)
+            {
+                fidgetLeft -= dt;
+                switch (fidget)
+                {
+                    case 0: wantYaw = 0.75; wantPitch = 0.02; wantTwist = 0.12; break;
+                    case 1: wantYaw = -0.75; wantPitch = 0.02; wantTwist = -0.12; break;
+                    case 2: wantPitch = -0.42; wantLean = LEAN + 0.04; break;
+                    case 3: drum = true; wantPitch = -0.3; wantYaw = drumSide * 0.25; break;
+                    case 4: wantRoll = drumSide * 0.06; wantTwist = drumSide * 0.08; wantYaw = -drumSide * 0.15; break;
+                }
+                if (fidgetLeft <= 0)
+                {
+                    fidget = -1;
+                    fidgetIn = 4 + JS.Random() * 6;
+                }
+            }
+        }
+        if (giveW > 0)
+        {
+            // down at her hand under the counter
+            double d = giveDown * giveW;
+            wantPitch += (-0.8 - wantPitch) * d;
+            wantYaw += (-0.12 - wantYaw) * d;
+        }
+        // waving she stands up a little; nodding the head dips twice
+        double waveK = waveLeft > 0 ? Math.Min(1, Math.Min((waveFor - waveLeft) / 0.3, waveLeft / 0.4)) : 0;
+        waveAmt = waveK * waveK * (3 - 2 * waveK);
+        wantLean -= waveAmt * 0.08;
+        double nod = nodLeft > 0 ? Math.Sin((0.9 - nodLeft) / 0.9 * Math.PI * 2) * 0.16 * Math.Min(1, nodLeft * 4) : 0;
+
+        double k = 1 - Math.Exp(-dt * 7);
+        double kBody = 1 - Math.Exp(-dt * 3);
+        yaw += (wantYaw - yaw) * k;
+        pitch += (wantPitch - pitch) * k;
+        twist += (wantTwist - twist) * kBody;
+        lean += (wantLean - lean) * kBody;
+        roll += (wantRoll - roll) * kBody;
+        double breath = Math.Sin(time * 1.7);
+        // a hand-over leans her further over the counter and steps her back from it, as it goes
+        double shown = lean + (giveLean - lean) * giveW;
+        double step = giveStep * giveW;
+        spine.position.set(0, 0, -step);
+        spine.rotation.set(shown + breath * 0.006, twist, roll);
+        spine.scale.set(1, 1 + breath * 0.007, 1);
+        shownLean = shown;
+        shownStep = step;
+        // the head is carried on the leaning body, so it tips back by the lean to look where it means to
+        head.rotation.set(-pitch - shown + Math.Max(0, nod) + Math.Min(0, nod) * 0.4, yaw, roll * -0.6 + Math.Sin(time * 0.37) * 0.025);
+        eyes.scale.set(1, blinkLeft > 0 ? 0.12 : 1, 1);
+        brows.position.y = 0.058 + Math.Min(1, browUp) * 0.008;
+        mouth.visible = talkLeft > 0;
+        smile.visible = !mouth.visible;
+        if (mouth.visible) mouth.scale.set(1, 0.45 + 0.55 * Math.Abs(Math.Sin(time * 13)) * Math.Min(1, talkLeft * 5), 1);
+        pose(drum ? time : -1);
+        if (giving != null) carry();
+    }
+
+    // ------------------------------------------------------------------ arms
+
+    private readonly THREE.Vector3 target = new THREE.Vector3(), pole = new THREE.Vector3(), point = new THREE.Vector3(), back = new THREE.Vector3(), waveAt = new THREE.Vector3();
+    private readonly THREE.Vector3 S = new THREE.Vector3(), E = new THREE.Vector3(), T = new THREE.Vector3(), u = new THREE.Vector3(), w = new THREE.Vector3();
+    private readonly THREE.Vector3 d1 = new THREE.Vector3(), d2 = new THREE.Vector3();
+    private readonly THREE.Quaternion q1 = new THREE.Quaternion(), q2 = new THREE.Quaternion(), q3 = new THREE.Quaternion(), qInv = new THREE.Quaternion();
+    private readonly THREE.Matrix4 basisM = new THREE.Matrix4();
+    private readonly THREE.Vector3 bx = new THREE.Vector3(), by = new THREE.Vector3(), bz = new THREE.Vector3();
+
+    /// <summary>
+    /// The turn that lays a part (built hanging down its own -y) along `dir`, with its own +z as near to `face` as it can
+    /// be: for a hand, `face` is the way the back of the hand looks.
+    /// </summary>
+    private THREE.Quaternion basis(THREE.Quaternion into, THREE.Vector3 dir, THREE.Vector3 face)
+    {
+        by.copy(dir).multiplyScalar(-1).normalize();
+        bz.copy(face).addScaledVector(by, -face.dot(by));
+        if (bz.lengthSq() < 1e-8) bz.set(0, 0, 1).addScaledVector(by, -by.z);
+        bz.normalize();
+        bx.crossVectors(by, bz);
+        basisM.makeBasis(bx, by, bz);
+        return into.setFromRotationMatrix(basisM);
+    }
+
+    /// <summary>
+    /// Puts both hands where they belong (on the counter, drumming when `drum` is a time, the right one up in a wave as far
+    /// as it has got, or handing something over), turning each shoulder and elbow to reach them: a two-bone reach with the
+    /// elbow bent toward `pole`.
+    /// Everything is worked out in the body's own space, which leans and turns over the hips.
+    /// </summary>
+    private void pose(double drum)
+    {
+        spine.updateMatrix();
+        for (int i = 0; i < 2; i++)
+        {
+            double s = SIDE[i];
+            // resting on the counter, forearms flat, hands loosely in front, tipped up a little so the fingertips rest on the top
+            target.set(s * 0.1, COUNTER + 0.021, i == 0 ? 0.455 : 0.44);
+            // (the elbows out a little to the sides, so that the forearms lie on the top and not through it)
+            pole.set(s, -0.3, -0.3);
+            point.set(-s * 0.42, 0.15, 0.9);
+            back.set(0, 1, 0);
+            if (drum >= 0 && s == drumSide)
+            {
+                // the fingers lift and tap back down on the top
+                point.y += 0.14 * (1 - Math.Max(0, Math.Sin(drum * 17)));
+            }
+            if (i == 1 && waveAmt > 0)
+            {
+                // the right hand up beside her head, swinging from side to side, palm out
+                double sw = Math.Sin((time - lastWave) * 10);
+                double a = waveAmt;
+                target.lerp(waveAt.set(-0.3 + sw * 0.055, 0.82, 0.16), a);
+                pole.lerp(waveAt.set(-1, -0.7, -0.2), a);
+                point.lerp(waveAt.set(sw * 0.45, 1, 0.12), a);
+                back.lerp(waveAt.set(0, -0.15, -1), a);
+            }
+            if (i == 1 && giveW > 0)
+            {
+                // the right hand handing something over (see GIVE)
+                target.lerp(giveTo, giveW);
+                pole.lerp(giveBend, giveW);
+                point.lerp(giveFingers, giveW);
+                back.lerp(giveBack, giveW);
+            }
+            // from her own space into the body's
+            target.applyMatrix4(qMatInv());
+            pole.applyQuaternion(qInv.copy(spine.quaternion).invert());
+            point.applyQuaternion(qInv);
+            back.applyQuaternion(qInv);
+            reach(i, target, pole, point, back);
+        }
+    }
+
+    private readonly THREE.Matrix4 spineInv = new THREE.Matrix4();
+
+    /// <summary>The way from her own space into the body's (which leans, turns and breathes about the hips).</summary>
+    private THREE.Matrix4 qMatInv() => spineInv.copy(spine.matrix).invert();
+
+    private void reach(int i, THREE.Vector3 to, THREE.Vector3 bendTo, THREE.Vector3 fingers, THREE.Vector3 handBack)
+    {
+        S.copy(shoulder[i].position);
+        u.copy(to).sub(S);
+        double d = Math.Max(0.1, Math.Min(UPPER + FORE - 0.002, u.length()));
+        u.normalize();
+        T.copy(S).addScaledVector(u, d);
+        double cosA = Math.Max(-1, Math.Min(1, (UPPER * UPPER + d * d - FORE * FORE) / (2 * UPPER * d)));
+        double a = Math.Acos(cosA);
+        w.copy(bendTo).addScaledVector(u, -bendTo.dot(u));
+        if (w.lengthSq() < 1e-8) w.set(0, -1, 0).addScaledVector(u, -(-u.y));
+        w.normalize();
+        E.copy(S).addScaledVector(u, UPPER * Math.Cos(a)).addScaledVector(w, UPPER * Math.Sin(a));
+        d1.copy(E).sub(S).normalize();
+        d2.copy(T).sub(E).normalize();
+        basis(q1, d1, handBack);
+        basis(q2, d2, handBack);
+        basis(q3, fingers.lengthSq() > 1e-8 ? fingers : d2, handBack);
+        shoulder[i].quaternion.copy(q1);
+        // each joint's turn is taken from the one above it
+        elbow[i].quaternion.copy(qInv.copy(q1).invert()).multiply(q2);
+        hand[i].quaternion.copy(qInv.copy(q2).invert()).multiply(q3);
+    }
+}

@@ -176,6 +176,17 @@ public partial class Game
                 camp.setLightsNear(campLightsNear);
             }
             using (NativeRender.FrameStats.Time("camp")) camp.update(dt, sky.fireBoost, lanternOn, sky.starAmount);
+            if (fromCamp < 40)
+            {
+                // Rosa in the camper's hatch: she nods at anything bought at her shop, and follows the player with her eyes
+                if (atShop && campModal.isOpen && state.data.coins < shopCoins)
+                {
+                    shopThanks = true;
+                    shopkeeper.thank();
+                }
+                shopCoins = state.data.coins;
+                using (NativeRender.FrameStats.Time("shopkeeper")) shopkeeper.update(dt, camera.position.x, camera.position.y, camera.position.z);
+            }
             if (state.ownsAquarium && JS.Hypot(player.x - Aquarium.AT.x, player.z - CAMP_Z - Aquarium.AT.z) < 28) aquarium.update(dt, time);
             using (NativeRender.FrameStats.Time("ecology")) ecology.update(dt, player.x, player.z);
             using (NativeRender.FrameStats.Time("scenery")) scenery.update(t, sky.fog.color, sky.hills, dt, camera.position.x, camera.position.z);

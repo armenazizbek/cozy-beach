@@ -135,6 +135,23 @@ has sat up for the player. For judging its look.
 Add `-autoshot-glow` to photograph the camp at noon and at night with the colour grade and glow off and on, on the
 handheld preset and on high (`52-glow-<preset>-h<hour>-<off|on>.png`), timing three seconds of each: the log gives what they cost.
 
+Add `-autoshot-shopkeeper` to photograph Rosa in the camper's hatch from afar, from near, at the counter and from the side,
+in the morning, at noon and at night (`53-shop-h<hour>-<view>.png`), with the HUD hidden; then her wave as the player walks
+up (`53-shop-wave-a.png`, `-b`), and with the HUD the prompt at the counter, the shop opened at her hatch, a pack of flags
+bought (she thanks you on the page) and the shop shut again (she waves): `53-shop-prompt.png`, `-open`, `-bought`, `-bye`.
+Between the purchase and the goodbye she hands the flags over: `53-shop-give-a.png` she reaches down under the counter,
+`-b` brings them up, `-c` holds them out, `-d` they fly to the player. Then, with the HUD hidden, everything small she
+hands over, each caught as she holds it out (`53-shop-gift-<what>.png`, nothing bought), and a detector, which the log
+says she does not hand over. Last, the shop's sign over the hatch in German, Armenian, Japanese and Russian
+(`53-shop-sign-<language>.png`; the language changes for that run only). The log gives where she stands, the prompt, what
+she says and what she hands over.
+
+Add `-autoshot-rosa` for close-ups of Rosa herself, with the HUD hidden, after walking up to her hatch: her face from in
+front and from either side in the morning (`54-rosa-face.png`, `-face-left`, `-face-right`), her hands at rest on the
+counter (`54-rosa-hands.png`), her body down to the counter (`54-rosa-body.png`), her face at night under the lamp
+(`54-rosa-face-night.png`), then holding out a bone (`54-rosa-give.png`) and waving (`54-rosa-wave.png`). The log gives
+where each view stands and what it looks at on her.
+
 Add `-autoshot-holes` to dig three deep holes (up the beach, on the wet sand, at the water's edge) and park the golf cart
 across one: no hole may show water, and the log says how far the cart sits below flat sand.
 
