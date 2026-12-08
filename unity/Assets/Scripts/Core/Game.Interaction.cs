@@ -47,6 +47,25 @@ public partial class Game
         return ang > tol ? (double?)null : 1 + ang / tol;
     }
 
+    /// <summary>how near (as a share of its reach) a stone pile or a bottle must be to be picked up without looking at it</summary>
+    private const double NEAR_ENOUGH = 0.35;
+
+    /// <summary>Whether the crosshair is on a gull standing near enough to be fed.</summary>
+    private bool lookingAtGull() => birds.anyStanding((x, y, z) =>
+        JS.Hypot(x - player.x, z - player.z) < FEED_PROMPT_RANGE && aim(x, y + 0.2, z, 1.2) != null);
+
+    /// <summary>
+    /// Whether the player stands at the water's edge (or in it) looking out over the water: the sand under them is no more
+    /// than a hair above the sea (the beach falls only 2 cm a metre, so that is the last few metres of it), and a few steps
+    /// ahead it is under it.
+    /// </summary>
+    private bool facingWater()
+    {
+        if (beach.heightAt(player.x, player.z) > WATER_LEVEL + 0.12) return false;
+        double ax = player.x - Math.Sin(player.yaw) * 4, az = player.z - Math.Cos(player.yaw) * 4;
+        return beach.heightAt(ax, az) < WATER_LEVEL;
+    }
+
     /// <summary>Works out what the player is standing close enough to use (the F prompt).</summary>
     private void updateInteraction()
     {
@@ -232,7 +251,8 @@ public partial class Game
                 interaction2 = offer2(Loc.T("prompt.pet_dog"), (g, _) => g.petDog());
             }
         }
-        if (!driving && vehicle == null && 0.9 < best && canFeedGulls)
+        // the scraps are offered only while a gull is looked at: near the sea, F has stones, bottles and the dive to do too
+        if (!driving && vehicle == null && 0.9 < best && canFeedGulls && lookingAtGull())
         {
             best = 0.9;
             interaction = offer(Loc.F("prompt.feed_gulls", state.data.gullScraps), (g, _) => g.feedGulls());
@@ -327,9 +347,10 @@ public partial class Game
             {
                 var pile = skim.piles[pi];
                 double score = JS.Hypot(player.x - pile.x, player.z - pile.z) / Skimming.REACH;
-                // the pile lies at the player's feet, so it counts even when not looked at, a little less than when it is
-                double aimK = aim(pile.x, pile.y, pile.z, 1.0) ?? 1.6;
-                if (score * 0.7 * aimK < best)
+                // it has to be looked at, unless the player stands right on it: near the sea, F has other things to do
+                double? aimed = aim(pile.x, pile.y, pile.z, 1.0);
+                double aimK = aimed ?? 1.6;
+                if ((aimed != null || score < NEAR_ENOUGH) && score * 0.7 * aimK < best)
                 {
                     best = score * 0.7 * aimK;
                     interaction = offer(Loc.T("prompt.pick_stone"), (g, _) => g.pickStone());
@@ -342,9 +363,10 @@ public partial class Game
             {
                 var (bx, by, bz) = bottles.at(bi);
                 double score = JS.Hypot(player.x - bx, player.z - bz) / BeachBottles.REACH;
-                // it lies at the player's feet, so it counts even when not looked at, a little less than when it is
-                double aimK = aim(bx, by, bz, 0.6) ?? 1.6;
-                if (score * 0.65 * aimK < best)
+                // it has to be looked at, unless the player stands right on it
+                double? aimed = aim(bx, by, bz, 0.6);
+                double aimK = aimed ?? 1.6;
+                if ((aimed != null || score < NEAR_ENOUGH) && score * 0.65 * aimK < best)
                 {
                     best = score * 0.65 * aimK;
                     int idx = bi;
@@ -380,7 +402,8 @@ public partial class Game
             var kc = castleBeside();
             if (kc != null) interaction = offer(Loc.T("prompt.castle_card"), (g, i) => g.openCastleCard((Castle)i.arg), kc);
         }
-        if (interaction == null && !stoneHeld && !discHeld && canDive())
+        // diving only from the water's edge, looking out over the water
+        if (interaction == null && !stoneHeld && !discHeld && canDive() && facingWater())
         {
             interaction = offer(state.data.ownsDiveGear ? Loc.T("prompt.dive") : Loc.T("prompt.dive_needs_gear"), (g, _) => g.enterDive());
         }

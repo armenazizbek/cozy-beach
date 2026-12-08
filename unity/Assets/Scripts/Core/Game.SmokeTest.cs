@@ -2443,4 +2443,48 @@ public partial class Game
         }
         return double.NaN;
     }
+
+    /// <summary>
+    /// For the -autoshot-shore test: puts the player at the water's edge, or beside a stone pile or a bottle, looking at it
+    /// or away from it ("sea", "land", "pile-at", "pile-away", "bottle-at", "bottle-away"), and says where.
+    /// </summary>
+    internal string smokeTestShoreSpot(string what)
+    {
+        double tx, tz;
+        if (what.StartsWith("pile"))
+        {
+            if (skim.piles.Count == 0) return "no stone pile";
+            (tx, tz, _) = skim.piles[0];
+        }
+        else if (what.StartsWith("bottle"))
+        {
+            int bi = bottles?.nearest(0, SHORE_Z) ?? -1;
+            if (bi < 0) return "no bottle";
+            (tx, _, tz) = bottles.at(bi);
+        }
+        else
+        {
+            // a stretch of the water's edge with no stone pile near
+            double sx = 6;
+            for (double x = -40; x <= 40; x += 2)
+            {
+                bool clear = true;
+                foreach (var pl in skim.piles) if (JS.Hypot(pl.x - x, pl.z - SHORE_Z) < 6) clear = false;
+                if (clear) { sx = x; break; }
+            }
+            player.x = sx;
+            player.z = SHORE_Z - 0.5;
+            player.yaw = what == "sea" ? Math.PI : 0;
+            player.pitch = -0.1;
+            return $"at the water's edge (x {sx:0}, sand {beach.heightAt(player.x, player.z):0.00}) facing {(what == "sea" ? "the sea" : "the land")}";
+        }
+        // a metre to one side of it (inland), looking at it, or turned the other way
+        player.x = tx;
+        player.z = tz - 1.0;
+        double toward = Math.Atan2(-(tx - player.x), -(tz - player.z));
+        player.yaw = what.EndsWith("-at") ? toward : toward + Math.PI;
+        player.pitch = what.EndsWith("-at") ? -0.75 : -0.1;
+        return $"{what} at x {tx:0.0}, z {tz:0.0}";
+    }
+
 }

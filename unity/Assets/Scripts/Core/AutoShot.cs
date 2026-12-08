@@ -2168,6 +2168,19 @@ public class AutoShot : MonoBehaviour
             }
         }
 
+        // -autoshot-shore: what F offers at the water's edge: diving only when looking out over the water, and a stone pile
+        // or a bottle only when looked at (`shore-<spot>.png`, the prompt in the log)
+        if (Array.IndexOf(Environment.GetCommandLineArgs(), "-autoshot-shore") >= 0)
+        {
+            foreach (var spot in new[] { "sea", "land", "pile-at", "pile-away", "bottle-at", "bottle-away" })
+            {
+                Debug.Log("[AutoShot] shore " + game.smokeTestShoreSpot(spot));
+                yield return Wait(1);
+                Debug.Log($"[AutoShot] shore {spot}: {game.smokeTestPrompt()}");
+                yield return Shot($"shore-{spot}.png");
+            }
+        }
+
         // -autoshot-seam: the edge of the playable beach, where it meets the coarse land around it; no line may show there
         if (Array.IndexOf(Environment.GetCommandLineArgs(), "-autoshot-seam") >= 0)
         {

@@ -556,6 +556,13 @@ public class Birds
         return best;
     }
 
+    /// <summary>Whether any gull standing on the sand passes `ok` (given where it stands).</summary>
+    public bool anyStanding(Func<double, double, double, bool> ok)
+    {
+        foreach (var g in gulls) if (g.mode == "ground" && ok(g.x, g.y, g.z)) return true;
+        return false;
+    }
+
     /// <summary>
     /// A handful of scraps scattered on the sand at (x, z). The nearest FEED_WALKERS gulls standing within FEED_REACH come
     /// for it, in a short low flight if they are far, and up to FEED_FLIERS of the flock that are off out of sight come down
