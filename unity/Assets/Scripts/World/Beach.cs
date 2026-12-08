@@ -237,6 +237,40 @@ public class Beach
     private static readonly THREE.Color WET = new THREE.Color("#b08968");
     private static readonly THREE.Color DARK = new THREE.Color("#7f5539");
 
+    /// <summary>The surround's grid: 5 m cells, so the playable square's edge lies on its lines.</summary>
+    private const double SURROUND_CELL = 5;
+
+    /// <summary>The surround's height at one of its own vertices.</summary>
+    private static double surroundHeight(double x, double z) => Math.Max(baseHeightMain(x, z), -2.2);
+
+    /// <summary>True for a point on the edge of the playable square.</summary>
+    private static bool onBeachEdge(double x, double z) =>
+        (Math.Abs(Math.Abs(x) - HALF) < 0.01 && Math.Abs(z) <= HALF + 0.01) || (Math.Abs(Math.Abs(z) - HALF) < 0.01 && Math.Abs(x) <= HALF + 0.01);
+
+    /// <summary>
+    /// The height of a point on the edge of the playable square, as the coarse surround draws it: a straight line between its 5 m
+    /// vertices. The beach's own edge row takes these heights, so the two meshes share one edge and no crack or step can show.
+    /// </summary>
+    private static double seamHeight(double x, double z)
+    {
+        bool alongX = Math.Abs(Math.Abs(z) - HALF) < 0.01; // the edge runs along x (front or back), else along z (a side)
+        double t = alongX ? x : z;
+        double a = Math.Floor(t / SURROUND_CELL) * SURROUND_CELL;
+        double f = (t - a) / SURROUND_CELL;
+        double ha = alongX ? surroundHeight(a, z) : surroundHeight(x, a);
+        double hb = alongX ? surroundHeight(a + SURROUND_CELL, z) : surroundHeight(x, a + SURROUND_CELL);
+        return ha + (hb - ha) * f;
+    }
+
+    /// <summary>One normal for the seam, from the height field itself, given to both meshes' edge vertices so the light has no crease there.</summary>
+    private static THREE.Vector3 seamNormal(double x, double z)
+    {
+        const double e = 1.5;
+        double nx = surroundHeight(x - e, z) - surroundHeight(x + e, z);
+        double nz = surroundHeight(x, z - e) - surroundHeight(x, z + e);
+        return new THREE.Vector3(nx, 2 * e, nz).normalize();
+    }
+
     /// <summary>Coarse terrain ring around the playable beach so the world never just ends.</summary>
     public static THREE.Mesh createSurround()
     {
@@ -253,14 +287,8 @@ public class Beach
             double x = pos.getX(i), z = pos.getZ(i);
             // the same height function as the beach (including the levelled camp pad and the dunes behind), so the two meet
             // cleanly and the player walks on what is drawn
-            double y = baseHeightMain(x, z);
-            y = Math.Max(y, -2.2);
-            // the ring of vertices touching the beach sits a hair below it. If the coarse terrain were even slightly higher
-            // than the beach edge, the gap between them would show the sky; the skirt under the beach's edge covers the rest.
-            // Only a hair: walking out there, a step down onto it would show
-            bool onEdge = (Math.Abs(Math.Abs(x) - HALF) < 0.01 && Math.Abs(z) <= HALF + 0.01) || (Math.Abs(Math.Abs(z) - HALF) < 0.01 && Math.Abs(x) <= HALF + 0.01);
-            if (onEdge) y -= 0.05;
-            pos.setY(i, y);
+            // (the beach's edge row follows this ring exactly, see seamHeight, so the two meet with no step)
+            pos.setY(i, surroundHeight(x, z));
             c.copy(DRY).lerp(WET, smooth(WET_Z - 2.5, WET_Z + 2, z));
             c.lerp(far, smooth(-HALF, -HALF - 60, z) * 0.5);
             col[i * 3] = (float)c.r; col[i * 3 + 1] = (float)c.g; col[i * 3 + 2] = (float)c.b;
@@ -277,6 +305,14 @@ public class Beach
         }
         geo.setIndex(kept);
         geo.computeVertexNormals();
+        var nrm = geo.attributes.normal;
+        for (int i = 0; i < pos.count; i++)
+        {
+            double x = pos.getX(i), z = pos.getZ(i);
+            if (!onBeachEdge(x, z)) continue;
+            var nv = seamNormal(x, z);
+            nrm.setXYZ(i, nv.x, nv.y, nv.z);
+        }
         var m = new THREE.Mesh(geo, new THREE.MeshStandardMaterial { vertexColors = true, roughness = 1, metalness = 0, bumpMap = grainTexture(size / 1.6), bumpScale = 1.4 });
         m.receiveShadow = true;
         return m;
@@ -306,7 +342,7 @@ public class Beach
         for (int i = 0; i < pts.Count; i++)
         {
             var (x, z) = pts[i];
-            double h = baseHeight(x, z) - 0.02;
+            double h = seamHeight(x, z) - 0.02;
             c.copy(DRY).lerp(WET, smooth(WET_Z - 2.5, WET_Z + 2, z));
             pos.AddRange(new[] { x, h, z, x, h - depth, z });
             col.AddRange(new[] { c.r, c.g, c.b, c.r * 0.7, c.g * 0.7, c.b * 0.7 });
@@ -464,7 +500,9 @@ public class Beach
         for (int i = 0; i < count; i++)
         {
             double x = pos.getX(i), z = pos.getZ(i);
-            baseH[i] = (float)baseHeight(x, z);
+            int r = i / n, c = i % n;
+            bool edge = r == 0 || c == 0 || r == n - 1 || c == n - 1;
+            baseH[i] = (float)(edge ? seamHeight(x, z) : baseHeight(x, z));
             pos.setY(i, baseH[i]);
             double wet = smooth(WET_Z - 2.5, WET_Z + 2, z);
             tmp.copy(DRY).lerp(WET, wet);
@@ -475,6 +513,7 @@ public class Beach
         }
         refreshColors();
         geo.computeVertexNormals();
+        setEdgeNormals();
 
         buildChunks(makeMaterial());
     }
@@ -905,6 +944,22 @@ public class Beach
         markRowsDirty(minR, maxR, minC, maxC);
     }
 
+    /// <summary>Gives the beach's edge row the seam's normal, the same one the surround's edge has, so the light runs on across.</summary>
+    private void setEdgeNormals()
+    {
+        for (int i = 0; i < n; i++)
+        {
+            setEdgeNormal(i); setEdgeNormal((n - 1) * n + i);
+            setEdgeNormal(i * n); setEdgeNormal(i * n + n - 1);
+        }
+    }
+
+    private void setEdgeNormal(int i)
+    {
+        var nv = seamNormal(pos.getX(i), pos.getZ(i));
+        geo.attributes.normal.setXYZ(i, nv.x, nv.y, nv.z);
+    }
+
     /// <summary>Recomputes normals only around a dig, straight from the height field.</summary>
     private void updateNormals(int minR, int maxR, int minC, int maxC)
     {
@@ -919,6 +974,7 @@ public class Beach
         {
             for (int c = minC; c <= maxC; c++)
             {
+                if (r == 0 || c == 0 || r == n - 1 || c == n - 1) { setEdgeNormal(r * n + c); continue; }
                 double nx = (h(r, c - 1) - h(r, c + 1)) * k;
                 double nz = (h(r - 1, c) - h(r + 1, c)) * k;
                 double len = JS.Hypot(nx, 1, nz);
@@ -1016,6 +1072,7 @@ public class Beach
         }
         refreshColors();
         geo.computeVertexNormals();
+        setEdgeNormals();
         foreach (var ch in chunks) CopyIntoChunk(ch, 0, n - 1, 0, n - 1);
     }
 

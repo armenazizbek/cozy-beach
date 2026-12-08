@@ -2166,6 +2166,25 @@ public class AutoShot : MonoBehaviour
             }
         }
 
+        // -autoshot-seam: the edge of the playable beach, where it meets the coarse land around it; no line may show there
+        if (Array.IndexOf(Environment.GetCommandLineArgs(), "-autoshot-seam") >= 0)
+        {
+            var spots = new (string name, double x, double z, double yaw, double pitch)[]
+            {
+                ("east-in", 62, -20, -Math.PI / 2, -0.18),
+                ("east-out", 78, -20, Math.PI / 2, -0.18),
+                ("back-in", 0, -62, 0, -0.18),
+                ("back-out", 6, -78, Math.PI, -0.18),
+                ("west-along", -70.5, -10, 0, -0.12),
+            };
+            foreach (var s in spots)
+            {
+                game.smokeTestStandAt(s.x, s.z, s.yaw, s.pitch);
+                yield return Wait(2);
+                yield return Shot($"seam-{s.name}.png");
+            }
+        }
+
         // -autoshot-holes: deep holes up the beach, on the wet sand and at the water's edge (none may show water), then the
         // cart parked across one
         if (Array.IndexOf(Environment.GetCommandLineArgs(), "-autoshot-holes") >= 0)
