@@ -695,7 +695,7 @@ public class ViewModel
             var m = new THREE.Mesh(new THREE.LatheGeometry(profile, segs), mat);
             m.rotation.x = -Math.PI / 2;
             m.position.set(x, Y, ZEYE);
-            m.castShadow = true;
+            // no shadow: held under the chin in first person, it cast a block wider than the head on the shadow body
             return m;
         }
         double len = ZEYE - ZFRONT;
@@ -1359,58 +1359,120 @@ public class ViewModel
         group.visible = tool != 0 && !r;
     }
 
+    /// <summary>the shadow body's arms, hung from the shoulders (left, then right), so they swing as the player walks</summary>
+    private readonly THREE.Group[] proxyArms = { new THREE.Group(), new THREE.Group() };
+    /// <summary>the right arm as it hangs, and as it reaches forward to a tool in the hand</summary>
+    private THREE.Mesh proxyRightDown, proxyRightOut;
+
+    // distances to simple shapes, for the shadow body's smooth surfaces
+    private static double sdEll(double x, double y, double z, double a, double b, double c)
+    {
+        double k0 = Math.Sqrt(x * x / (a * a) + y * y / (b * b) + z * z / (c * c));
+        double k1 = Math.Sqrt(x * x / (a * a * a * a) + y * y / (b * b * b * b) + z * z / (c * c * c * c));
+        return k1 > 1e-12 ? k0 * (k0 - 1) / k1 : -Math.Min(a, Math.Min(b, c));
+    }
+
+    private static double sdRod(double x, double y, double z, THREE.Vector3 p, THREE.Vector3 q, double ra, double rb)
+    {
+        double dx = q.x - p.x, dy = q.y - p.y, dz = q.z - p.z, px = x - p.x, py = y - p.y, pz = z - p.z;
+        double t = Math.Min(1, Math.Max(0, (px * dx + py * dy + pz * dz) / (dx * dx + dy * dy + dz * dz)));
+        double qx = px - dx * t, qy = py - dy * t, qz = pz - dz * t;
+        return Math.Sqrt(qx * qx + qy * qy + qz * qz) - (ra + (rb - ra) * t);
+    }
+
     /// <summary>
-    /// The body nobody sees, which is there only to cast the player's shadow: a torso with shoulders, a head on a neck, arms
-    /// bent at the elbow down to the hands on the tool, and legs that swing from the hip. Every joint is rounded, so the shadow
-    /// reads as a person on sand and on stone alike. (It was a capsule with two cut-off tubes for arms, which on a rock showed
-    /// as a stick figure with square stubs at its sides.)
+    /// The torso, in the body's space (feet at the origin, facing -z): hips, a narrower waist, a chest, shoulders that
+    /// slope down from the neck, and the neck.
+    /// </summary>
+    private static double torsoShape(double x, double y, double z)
+    {
+        double d = sdEll(x, y - 0.93, z, 0.165, 0.13, 0.11);
+        d = Hand.blendShapes(d, sdEll(x, y - 1.06, z, 0.135, 0.1, 0.095), 0.07);
+        d = Hand.blendShapes(d, sdEll(x, y - 1.2, z + 0.005, 0.155, 0.14, 0.11), 0.06);
+        foreach (var sx in new[] { -1.0, 1.0 })
+        {
+            // the slope from the neck to the shoulder, and the round of the shoulder
+            d = Hand.blendShapes(d, sdRod(x, y, z, v(sx * 0.05, 1.415, 0.01), v(sx * 0.15, 1.37, 0.005), 0.048, 0.05), 0.05);
+            d = Hand.blendShapes(d, sdEll(x - sx * 0.165, y - 1.335, z - 0.005, 0.055, 0.06, 0.055), 0.04);
+        }
+        // fill across the top of the back so no light shows between the neck and shoulders
+        d = Hand.blendShapes(d, sdEll(x, y - 1.35, z - 0.008, 0.19, 0.07, 0.1), 0.05);
+        return Hand.blendShapes(d, sdRod(x, y, z, v(0, 1.38, 0.01), v(0, 1.5, 0.0), 0.055, 0.052), 0.03);
+    }
+
+    /// <summary>The head, in the head's space (it nods about the top of the neck): one egg-shaped piece, a little longer than wide and narrower at the chin, with a nose.</summary>
+    private static double headShape(double x, double y, double z)
+    {
+        // one egg, a little narrower at the jaw (a separate ball for the jaw read in the shadow as a second head)
+        double d = sdEll(x, y - 0.1, z - 0.005, 0.092, 0.118, 0.106);
+        d = Hand.blendShapes(d, sdEll(x, y - 0.03, z + 0.04, 0.055, 0.045, 0.05), 0.06);
+        d = Hand.blendShapes(d, sdEll(x, y - 0.075, z + 0.105, 0.014, 0.022, 0.016), 0.02);
+        return Hand.blendShapes(d, sdRod(x, y, z, v(0, 0.02, 0.02), v(0, -0.06, 0.015), 0.05, 0.05), 0.03);
+    }
+
+    /// <summary>A leg, from the hip down (its own space, hanging along -y): a thigh, a knee, a calf, the ankle and a foot pointing forward.</summary>
+    private static double legShape(double x, double y, double z)
+    {
+        double d = sdRod(x, y, z, v(0, 0, 0), v(0, -0.42, -0.005), 0.08, 0.052);
+        d = Hand.blendShapes(d, sdRod(x, y, z, v(0, -0.42, -0.005), v(0, -0.78, 0.01), 0.05, 0.034), 0.03);
+        d = Hand.blendShapes(d, sdEll(x, y + 0.57, z - 0.012, 0.05, 0.09, 0.05), 0.04);
+        return Hand.blendShapes(d, sdEll(x, y + 0.81, z + 0.055, 0.045, 0.03, 0.115), 0.03);
+    }
+
+    /// <summary>An arm from the shoulder (its own space) by way of the elbow to the wrist, with a hand on the end.</summary>
+    private static Func<double, double, double, double> armShape(THREE.Vector3 elbow, THREE.Vector3 wrist, THREE.Vector3 handTip)
+    {
+        return (x, y, z) =>
+        {
+            double d = sdRod(x, y, z, v(0, 0, 0), elbow, 0.042, 0.035);
+            d = Hand.blendShapes(d, sdRod(x, y, z, elbow, wrist, 0.04, 0.03), 0.02);
+            return Hand.blendShapes(d, sdRod(x, y, z, wrist, handTip, 0.032, 0.026), 0.02);
+        };
+    }
+
+    /// <summary>
+    /// The body nobody sees, which is there only to cast the player's shadow: made of smooth shapes like a person's, with
+    /// hips, a waist and a chest, sloping shoulders, a head on a neck, arms hanging at the sides (the right one reaching
+    /// forward when a tool is in the hand) and legs with knees and feet. Arms and legs swing as the player walks. (It was a
+    /// thick capsule with both arms bent out at the elbows, which showed as a robot.)
     /// </summary>
     private void buildProxy()
     {
         var mat = new THREE.MeshBasicMaterial { colorWrite = false, depthWrite = false };
-        THREE.Mesh part(THREE.BufferGeometry geo, THREE.Vector3 p, THREE.Object3D parent = null)
+        THREE.Mesh part(THREE.BufferGeometry geo, THREE.Object3D parent)
         {
             var m = new THREE.Mesh(geo, mat);
-            m.position.copy(p);
             m.castShadow = true;
-            (parent ?? proxy).add(m);
+            parent.add(m);
             return m;
         }
-        // a rounded limb from a to b: a tube with a ball at each end
-        void bone(THREE.Vector3 a, THREE.Vector3 b, double r, THREE.Object3D parent = null)
-        {
-            var t = limb(a, b, r, mat);
-            t.castShadow = true;
-            (parent ?? proxy).add(t);
-            part(new THREE.SphereGeometry(r, 10, 8), a, parent);
-            part(new THREE.SphereGeometry(r, 10, 8), b, parent);
-        }
-        // torso, a little wider at the shoulders, and a neck
-        part(new THREE.CapsuleGeometry(0.2, 0.5, 4, 10), v(0, 1.12, 0));
-        var shoulders = part(new THREE.CapsuleGeometry(0.1, 0.32, 4, 8), v(0, 1.38, 0));
-        shoulders.rotation.z = Math.PI / 2;
-        part(new THREE.CylinderGeometry(0.06, 0.07, 0.14, 8), v(0, 1.5, 0));
+        part(Hand.solidSurface(torsoShape, v(-0.28, 0.75, -0.16), v(0.28, 1.6, 0.16), 0.014), proxy);
         proxy.add(proxyHead);
-        proxyHead.position.set(0, 1.58, 0);
-        part(new THREE.SphereGeometry(0.13, 12, 10), v(0, 0.08, 0), proxyHead);
-        // legs, hung from the hips
-        foreach (var s in new[] { -1, 1 })
+        proxyHead.position.set(0, 1.46, 0);
+        part(Hand.solidSurface(headShape, v(-0.13, -0.13, -0.15), v(0.13, 0.25, 0.14), 0.012), proxyHead);
+        foreach (var sx in new[] { -1, 1 })
         {
             var hip = new THREE.Group();
-            hip.position.set(s * 0.1, 0.82, 0);
+            hip.position.set(sx * 0.09, 0.84, 0);
             proxy.add(hip);
-            part(new THREE.CapsuleGeometry(0.095, 0.6, 4, 8), v(0, -0.4, 0), hip);
+            part(Hand.solidSurface(legShape, v(-0.1, -0.87, -0.2), v(0.1, 0.1, 0.1), 0.012), hip);
             legs.Add(hip);
         }
-        // arms: shoulder to elbow to the hands, which meet on the tool in front
-        var hand = v(0.08, 1.06, -0.46);
-        foreach (var s in new[] { -1, 1 })
+        // the arms, from the shoulders: hanging close to the body, elbows a little bent
+        for (int i = 0; i < 2; i++)
         {
-            var shoulder = v(s * 0.24, 1.38, 0);
-            var elbow = v(s * 0.24, 1.12, -0.2);
-            bone(shoulder, elbow, 0.062);
-            bone(elbow, v(hand.x + s * 0.05, hand.y, hand.z), 0.052);
+            double sx = i == 0 ? -1 : 1;
+            proxyArms[i].position.set(sx * 0.175, 1.32, 0.005);
+            proxy.add(proxyArms[i]);
+            var down = part(Hand.solidSurface(armShape(v(sx * 0.025, -0.28, 0.025), v(sx * 0.045, -0.52, -0.015), v(sx * 0.045, -0.68, -0.025)),
+                v(-0.1, -0.76, -0.1), v(0.1, 0.07, 0.1), 0.012), proxyArms[i]);
+            if (i == 1) proxyRightDown = down;
         }
+        // the right arm reaching forward and down to the tool's grip
+        var grip = v(0.08 - 0.175, 1.06 - 1.32, -0.46);
+        proxyRightOut = part(Hand.solidSurface(armShape(v(0.03, -0.25, -0.12), grip, v(grip.x - 0.01, grip.y - 0.04, grip.z - 0.12)),
+            v(-0.2, -0.45, -0.7), v(0.12, 0.07, 0.1), 0.012), proxyArms[1]);
+        var hand = v(0.08, 1.06, -0.46);
         // the tools, from the hands
         var stick = limb(hand, v(0.05, 0.12, -1.35), 0.025, mat);
         stick.castShadow = true;
@@ -1612,6 +1674,12 @@ public class ViewModel
         double stride = Math.Sin(bob) * 0.45 * moving;
         legs[0].rotation.x = stride;
         legs[1].rotation.x = -stride;
+        // the arms swing against the legs; the right one reaches for whatever is in the hand instead
+        bool holding = tool != 0 && tool != 4 && tool != 13 && tool != 14 && tool != 15;
+        proxyRightOut.visible = holding;
+        proxyRightDown.visible = !holding;
+        proxyArms[0].rotation.x = -stride * 0.6;
+        proxyArms[1].rotation.x = holding ? 0 : stride * 0.6;
         proxyTrowel.rotation.x = -s * 0.5;
     }
 }
