@@ -1,4 +1,4 @@
-using System.Collections.Generic;
+﻿using System.Collections.Generic;
 using System;
 using System.Threading.Tasks;
 
@@ -21,6 +21,8 @@ public class CleaningStation
     public string phase = "idle";
     public Action<double> onProgress = _ => { };
     public Action onComplete = () => { };
+    /// <summary>the bath's sounds: "in" as the find goes under, "hum" while it works, "out" as it comes up dripping</summary>
+    public Action<string> onBath = _ => { };
 
     private readonly THREE.Group pivot = new THREE.Group();
     /// <summary>where the item is turning to; the pivot eases toward it so dragging feels smooth</summary>
@@ -68,6 +70,9 @@ public class CleaningStation
             scene.add(b);
         }
         brushMesh = brushes[0];
+        bath = buildBath();
+        bath.visible = false;
+        scene.add(bath);
 
         // what the close-up draws is native, on its own layer under its scene's root; the parts stay in its description,
         // claimed (so the scene's own view does not draw them again). Each is kept in line by name (unity/UI_PLAN.md B1):
@@ -80,6 +85,8 @@ public class CleaningStation
         Tracked.Place(particles.points, root, none, () => new THREE.Object3D[] { particles.points }, claim: true, layer: scene.unityLayer);
         Tracked.Place(sparkles.points, root, none, () => new THREE.Object3D[] { sparkles.points }, claim: true, layer: scene.unityLayer);
         foreach (var b in brushes) Tracked.Place(b, root, none, claim: true, layer: scene.unityLayer);
+        // the bath moves, shakes, turns its dial and ripples: all of it is kept in line
+        Tracked.PlaceAll(bath, root, claim: true, layer: scene.unityLayer);
 
         camera.position.set(0, 3.1, 4.6);
         camera.lookAt(0, -0.2, 0);
@@ -178,6 +185,8 @@ public class CleaningStation
         brushPx = brush;
         clean.traverse(o => o.castShadow = true);
         rig = LootGenerator.wrapWithCrust(clean, canvas, fitSize);
+        fitHalf = fitSize / 2;
+        bathed = false;
         pivot.add(rig.root);
         pivot.position.set(0, -0.15, 0);
         target.setFromEuler(initialPose ?? new THREE.Euler(0.9, 0.4, 0, "YXZ"));
@@ -196,6 +205,8 @@ public class CleaningStation
         item = null;
         phase = "idle";
         brushMesh.visible = false;
+        bath.visible = false;
+        pivot.scale.setScalar(1);
     }
 
     public void rotate(double dyaw, double dpitch)
@@ -384,15 +395,252 @@ public class CleaningStation
         return g;
     }
 
+    // ---------------------------------------------------------------- the Camp Ultrasonic Bath (Instant Clean)
+
+    /// <summary>the bath's rim when it stands under the find, how far below that it hides, and how far back it stands</summary>
+    private const double BATH_TOP = -0.5, BATH_SUNK = 3.4, BATH_Z = -0.1;
+    private const double BATH_W = 3.0, BATH_H = 1.45, BATH_D = 1.8, BATH_WALL = 0.08;
+    /// <summary>the water's surface, a little under the rim, and how big the find is while it is in (half its size, metres)</summary>
+    private const double WATER = BATH_TOP - 0.12, IN_HALF = 0.56;
+    /// <summary>where the find is held up out of the way while the bath comes, and where its middle is when under water</summary>
+    private const double HELD_Y = 0.28, UNDER_Y = WATER - IN_HALF * 0.4;
+    /// <summary>how far back in the tub the find goes, so the bath's front wall does not hide it</summary>
+    private const double UNDER_Z = -0.3;
+    /// <summary>
+    /// the steps, in seconds from the button: the find lifts and the bath comes up; the find goes in; the bath hums;
+    /// the find comes up; the bath sinks away and the find settles back
+    /// </summary>
+    private const double T_UP = 0.8, T_IN = 1.3, T_HUM = 2.8, T_OUT = 3.35, T_END = 3.95;
+    private readonly THREE.Group bath;
+    private THREE.Object3D dialNeedle, lamp;
+    private readonly List<THREE.Object3D> ripples = new List<THREE.Object3D>();
+    private double bathT, bathStart, fitHalf = 1;
+    private int bathSaid;
+    /// <summary>the find came out of the bath: no brush comes back over it</summary>
+    private bool bathed;
+    private readonly THREE.Color bubble = new THREE.Color(0xd8f4ff), drip = new THREE.Color(0x8fd0ee);
+
+    private static double smooth(double a, double b, double t)
+    {
+        double k = Math.Max(0, Math.Min(1, (t - a) / (b - a)));
+        return k * k * (3 - 2 * k);
+    }
+
+    private void updateBath(double dt)
+    {
+        bathT += dt;
+        double t = bathT;
+        double inScale = Math.Min(1, IN_HALF / Math.Max(0.1, fitHalf));
+        double restY = -0.15;
+
+        // the bath: up from below, humming in place, then away again
+        double up = 1 - Math.Pow(1 - smooth(0.15, T_UP, t), 2);
+        double away = smooth(T_OUT, T_END - 0.1, t);
+        double by = BATH_TOP - BATH_SUNK * (1 - up) - BATH_SUNK * away * away;
+        bool humming = t > T_IN && t < T_HUM;
+        double shake = humming ? 0.012 : 0;
+        bath.position.set(Math.Sin(time * 97) * shake, by + Math.Sin(time * 131) * shake * 0.5, BATH_Z + Math.Cos(time * 83) * shake);
+        bath.visible = by > BATH_TOP - BATH_SUNK + 0.05;
+
+        // the find: held up and made smaller, put in, brought out, put back
+        double y, sc;
+        if (t < T_UP) { double k = smooth(0, T_UP * 0.8, t); y = restY + (HELD_Y - restY) * k; sc = 1 + (inScale - 1) * k; }
+        else if (t < T_IN) { double k = smooth(T_UP, T_IN, t); y = HELD_Y + (UNDER_Y - HELD_Y) * k; sc = inScale; }
+        else if (t < T_HUM) { y = UNDER_Y + Math.Sin(time * 6) * 0.015; sc = inScale; }
+        else if (t < T_OUT) { double k = smooth(T_HUM, T_OUT, t); y = UNDER_Y + (HELD_Y - UNDER_Y) * k; sc = inScale; }
+        else { double k = smooth(T_OUT + 0.15, T_END, t); y = HELD_Y + (restY - HELD_Y) * k; sc = inScale + (1 - inScale) * k; }
+        // it goes toward the back of the tub as it goes in, and comes forward again as it comes out
+        double back = smooth(T_UP, T_IN, t) * (1 - smooth(T_HUM, T_OUT, t));
+        pivot.position.set(0, y, UNDER_Z * back);
+        pivot.scale.setScalar(sc);
+        pivot.quaternion.slerp(target, 1 - Math.Exp(-dt * 14));
+        if (humming) pivot.rotateY(dt * 0.35);
+
+        // the dial counts the bath's run round; its lamp blinks while it works
+        double run = smooth(T_IN, T_HUM, t);
+        dialNeedle.rotation.z = 1.0 - 2.0 * run;
+        lamp.visible = humming && Math.Sin(time * 14) > -0.2;
+
+        // the water rings out from the find while it is in
+        for (int i = 0; i < ripples.Count; i++)
+        {
+            double ph = (time * 0.9 + i / (double)ripples.Count) % 1;
+            ripples[i].visible = t > T_IN - 0.1 && t < T_HUM + 0.2;
+            ripples[i].scale.setScalar(0.25 + ph * 1.1);
+        }
+
+        var p = new THREE.Vector3();
+        if (bathSaid == 0 && t >= T_IN - 0.25)
+        {
+            bathSaid = 1;
+            onBath("in");
+            for (int i = 0; i < 26; i++)
+            {
+                p.set((JS.Random() - 0.5) * 1.0, WATER + 0.02, BATH_Z + (JS.Random() - 0.5) * 0.8);
+                particles.emit(p, new THREE.Vector3((JS.Random() - 0.5) * 1.6, 1.2 + JS.Random() * 1.4, (JS.Random() - 0.5) * 1.2), 0.5 + JS.Random() * 0.3, drip);
+            }
+        }
+        if (bathSaid == 1 && t >= T_IN)
+        {
+            bathSaid = 2;
+            onBath("hum");
+        }
+        if (bathSaid == 2 && t >= T_HUM)
+        {
+            bathSaid = 3;
+            onBath("out");
+        }
+        if (humming)
+        {
+            // bubbles fizz up through the water all over the bath
+            if (JS.Random() < 0.6)
+            {
+                p.set((JS.Random() - 0.5) * (BATH_W - 0.4), WATER - 0.05, BATH_Z + (JS.Random() - 0.5) * (BATH_D - 0.4));
+                sparkles.emit(p, new THREE.Vector3((JS.Random() - 0.5) * 0.1, 0.25 + JS.Random() * 0.35, (JS.Random() - 0.5) * 0.1), 0.4 + JS.Random() * 0.4, bubble);
+            }
+            // the crust comes away while it is under
+            if (rig != null)
+            {
+                var ctx = rig.canvas.getContext("2d");
+                ctx.fillStyle = "rgba(0,0,0,0.09)";
+                ctx.fillRect(0, 0, rig.canvas.width, rig.canvas.height);
+                rig.texture.needsUpdate = true;
+            }
+            progress = bathStart + (1 - bathStart) * run;
+            onProgress(progress);
+        }
+        else if (t >= T_HUM && t < T_OUT + 0.3 && rig != null)
+        {
+            if (rig.crust.visible)
+            {
+                var ctx = rig.canvas.getContext("2d");
+                ctx.fillStyle = "#000";
+                ctx.fillRect(0, 0, rig.canvas.width, rig.canvas.height);
+                rig.texture.needsUpdate = true;
+                rig.crust.visible = false;
+                progress = 1;
+                onProgress(1);
+            }
+            // it comes up dripping
+            if (JS.Random() < 0.7)
+            {
+                p.set(pivot.position.x + (JS.Random() - 0.5) * 0.9 * sc, pivot.position.y - IN_HALF * 0.8, (JS.Random() - 0.5) * 0.7);
+                particles.emit(p, new THREE.Vector3(0, -0.2, 0), 0.6, drip);
+            }
+        }
+        if (bathSaid == 3 && t >= T_OUT)
+        {
+            bathSaid = 4;
+            for (int i = 0; i < 70; i++)
+            {
+                p.set((JS.Random() - 0.5) * 1.6, HELD_Y + (JS.Random() - 0.5) * 1.0, (JS.Random() - 0.5) * 1.6);
+                sparkles.emit(p, new THREE.Vector3((JS.Random() - 0.5) * 1.4, JS.Random() * 1.4, (JS.Random() - 0.5) * 1.4), 1.0 + JS.Random() * 0.7, gold);
+            }
+        }
+        if (t >= T_END)
+        {
+            bath.visible = false;
+            pivot.scale.setScalar(1);
+            progress = 1;
+            onProgress(1);
+            phase = "done";
+            onComplete();
+        }
+    }
+
+    /// <summary>
+    /// The Camp Ultrasonic Bath, as in the shop: a brushed-steel tub with a paler rim, full of blue water; on its front a
+    /// dark panel with a green screen and a lamp, and a dial with a yellow needle; four rubber feet. Its rim's middle is at
+    /// the group's origin.
+    /// </summary>
+    private THREE.Group buildBath()
+    {
+        var g = new THREE.Group { name = "Ultrasonic bath" };
+        var steel = new THREE.MeshStandardMaterial { color = 0xc9ced4, roughness = 0.3, metalness = 0.8 };
+        var rimMat = new THREE.MeshStandardMaterial { color = 0x9aa3ad, roughness = 0.25, metalness = 0.85 };
+        var inner = new THREE.MeshStandardMaterial { color = 0x8a949e, roughness = 0.35, metalness = 0.7 };
+        var dark = new THREE.MeshStandardMaterial { color = 0x2b3036, roughness = 0.6 };
+        var knob = new THREE.MeshStandardMaterial { color = 0x3a4048, roughness = 0.45, metalness = 0.3 };
+        var screen = new THREE.MeshStandardMaterial { color = 0x39ff88, emissive = 0x22d96a, emissiveIntensity = 1.1, roughness = 0.3 };
+        var lampMat = new THREE.MeshStandardMaterial { color = 0xff6a3a, emissive = 0xff5a2a, emissiveIntensity = 1.4, roughness = 0.3 };
+        var needleMat = new THREE.MeshStandardMaterial { color = 0xe6b422, emissive = 0x5a4208, roughness = 0.4 };
+        var water = new THREE.MeshStandardMaterial { color = 0x5aa8d4, roughness = 0.6, transparent = true, opacity = 0.28, depthWrite = false };
+        var ringMat = new THREE.MeshStandardMaterial { color = 0xe9f7ff, roughness = 0.1, transparent = true, opacity = 0.35, depthWrite = false };
+        var rubber = new THREE.MeshStandardMaterial { color = 0x1f2124, roughness = 0.9 };
+
+        double h = BATH_H, w = BATH_W, d = BATH_D, wall = BATH_WALL;
+        THREE.Mesh box(THREE.BufferGeometry geo, THREE.Material m, double x, double y, double z)
+        {
+            var mesh = new THREE.Mesh(geo, m);
+            mesh.position.set(x, y, z);
+            g.add(mesh);
+            return mesh;
+        }
+        // the tub: a floor and four walls, so it is open at the top and the find goes down into it
+        box(new THREE.RoundedBoxGeometry(w, wall, d, 2, 0.03), steel, 0, -h + wall / 2, 0);
+        foreach (var s in new[] { -1, 1 })
+        {
+            box(new THREE.RoundedBoxGeometry(w, h, wall, 2, 0.03), steel, 0, -h / 2, s * (d - wall) / 2);
+            box(new THREE.RoundedBoxGeometry(wall, h, d, 2, 0.03), steel, s * (w - wall) / 2, -h / 2, 0);
+            // the inside, a little darker
+            box(new THREE.BoxGeometry(w - 2 * wall, h - wall, 0.01), inner, 0, -h / 2 + wall / 2, s * (d / 2 - wall - 0.006));
+            box(new THREE.BoxGeometry(0.01, h - wall, d - 2 * wall), inner, s * (w / 2 - wall - 0.006), -h / 2 + wall / 2, 0);
+        }
+        // the paler rim round the top, standing a little proud
+        foreach (var s in new[] { -1, 1 })
+        {
+            box(new THREE.RoundedBoxGeometry(w + 0.08, 0.07, 0.16, 2, 0.025), rimMat, 0, 0.01, s * (d / 2 - 0.04));
+            box(new THREE.RoundedBoxGeometry(0.16, 0.07, d + 0.08, 2, 0.025), rimMat, s * (w / 2 - 0.04), 0.01, 0);
+        }
+        // the water
+        var surface = new THREE.Mesh(new THREE.PlaneGeometry(w - 2 * wall, d - 2 * wall), water);
+        surface.rotation.x = -Math.PI / 2;
+        surface.position.y = WATER - BATH_TOP;
+        g.add(surface);
+        for (int i = 0; i < 3; i++)
+        {
+            var ring = new THREE.Mesh(new THREE.RingGeometry(0.44, 0.47, 32), ringMat);
+            ring.rotation.x = -Math.PI / 2;
+            ring.position.set(0, WATER - BATH_TOP + 0.005, UNDER_Z - BATH_Z);
+            ring.visible = false;
+            g.add(ring);
+            ripples.Add(ring);
+        }
+        // the front panel: a dark plate with the green screen and the lamp on the left, and the dial on the right
+        double fz = d / 2 + 0.01, py = -0.36;
+        box(new THREE.RoundedBoxGeometry(1.0, 0.5, 0.03, 2, 0.012), dark, -0.75, py, fz);
+        box(new THREE.BoxGeometry(0.56, 0.24, 0.02), screen, -0.83, py + 0.02, fz + 0.02);
+        lamp = box(new THREE.SphereGeometry(0.035, 10, 8), lampMat, -0.4, py + 0.13, fz + 0.03);
+        lamp.visible = false;
+        var dial = box(new THREE.CylinderGeometry(0.2, 0.2, 0.06, 24), knob, 0.85, py, fz + 0.02);
+        dial.rotation.x = Math.PI / 2;
+        box(new THREE.TorusGeometry(0.2, 0.018, 6, 24), rimMat, 0.85, py, fz + 0.04);
+        // the needle turns about the dial's middle, from upper right round to upper left as the bath runs
+        var hub = new THREE.Group();
+        hub.position.set(0.85, py, fz + 0.06);
+        var needle = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.16, 0.02), needleMat);
+        needle.position.y = 0.08;
+        hub.add(needle);
+        hub.rotation.z = 1.0;
+        g.add(hub);
+        dialNeedle = hub;
+        // the feet
+        foreach (var sx in new[] { -1, 1 })
+            foreach (var sz in new[] { -1, 1 })
+                box(new THREE.CylinderGeometry(0.09, 0.11, 0.06, 12), rubber, sx * (w / 2 - 0.25), -h - 0.03, sz * (d / 2 - 0.22));
+        g.traverse(o => { if (o is THREE.Mesh m && m.material != water && m.material != ringMat) { m.castShadow = true; m.receiveShadow = true; } });
+        return g;
+    }
+
     /// <summary>Pointer position in NDC; moves the brush mesh and, when `down`, scrubs.</summary>
     public bool pointer(THREE.Vector2 ndc, bool down, double speed)
     {
         ndcV.copy(ndc);
-        if (rig == null || phase == "idle") return false;
+        if (rig == null || phase == "idle" || phase == "bathing") return false;
         raycaster.setFromCamera(ndc, camera);
         var all = raycaster.intersectObject(rig.crust, false);
         var hit = all.Count > 0 ? all[0] : null;
-        brushMesh.visible = hit != null || phase == "brushing";
+        brushMesh.visible = (hit != null && !bathed) || phase == "brushing";
         if (hit == null || hit.uv == null)
         {
             lastUV = null;
@@ -495,16 +743,21 @@ public class CleaningStation
         onProgress(progress);
     }
 
-    /// <summary>Instantly clears the crust (Ultrasonic Bath).</summary>
+    /// <summary>
+    /// The Camp Ultrasonic Bath does the cleaning: the bath comes up beside the find, the find goes down into its water,
+    /// the bath hums and fizzes while the crust lifts off, and the find comes up clean and dripping (see <see cref="updateBath"/>).
+    /// </summary>
     public void instantClean()
     {
         if (rig == null || phase != "brushing") return;
-        var ctx = rig.canvas.getContext("2d");
-        ctx.fillStyle = "#000";
-        ctx.fillRect(0, 0, rig.canvas.width, rig.canvas.height);
-        rig.texture.needsUpdate = true;
-        sampleNow();
-        beginFinish();
+        phase = "bathing";
+        bathT = 0;
+        bathSaid = 0;
+        brushMesh.visible = false;
+        bathStart = progress;
+        bathed = true;
+        bath.visible = true;
+        bath.position.set(0, BATH_TOP - BATH_SUNK, BATH_Z);
     }
 
     private void beginFinish()
@@ -524,7 +777,7 @@ public class CleaningStation
     public void update(double dt)
     {
         time += dt;
-        if (rig != null)
+        if (rig != null && phase != "bathing")
         {
             pivot.quaternion.slerp(target, 1 - Math.Exp(-dt * 14));
             pivot.position.y = -0.15 + Math.Sin(time * 1.2) * 0.02;
@@ -532,7 +785,8 @@ public class CleaningStation
         brushT = Math.Max(0, brushT - dt * 6);
         brushMesh.rotation.z = Math.Sin(time * 40) * 0.25 * brushT;
 
-        if (phase == "brushing")
+        if (phase == "bathing") updateBath(dt);
+        else if (phase == "brushing")
         {
             sinceSample += dt * 1000;
             if (sinceSample >= SAMPLE_EVERY_MS)

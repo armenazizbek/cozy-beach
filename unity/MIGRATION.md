@@ -108,6 +108,9 @@ and measure the frame rate down there (`22-*`).
 Add `-autoshot-dolphins` to take the boat across open water with the dolphin pod called up: arriving, alongside (ahead and
 to each side) and after the boat has stopped (`21-*`). The log says whether the pod is with the boat.
 
+Add `-autoshot-bath` to press Instant Clean at the top cleaning tier and photograph the find going through the camp's
+ultrasonic bath (`11-bath-*.png`): the bath comes up, the find goes in, the bath hums and fizzes, and the find comes out clean.
+
 Add `-autoshot-crust` to dig a hole just ahead of the player and photograph finds of different shapes being cleaned over
 it, still in their sand; the live world (the hole, its rim, the sand round it) must show behind each find.
 

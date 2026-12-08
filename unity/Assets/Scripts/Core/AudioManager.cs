@@ -265,6 +265,23 @@ public class AudioManager
         noise(0.4, 0.08, Filter.Lowpass, 500, 1, 0.3);
     }
 
+    /// <summary>The camp's ultrasonic bath: "in" a plop as the find goes under, "hum" its high whine and fizz while it runs, "out" the water running off.</summary>
+    public void bath(string what)
+    {
+        if (what == "in")
+        {
+            noise(0.35, 0.2, Filter.Bandpass, 900, 0.8, 0, 320);
+            tone(340, 0.16, Wave.Sine, 0.07, 0, 170);
+        }
+        else if (what == "hum")
+        {
+            tone(1320, 1.5, Wave.Sine, 0.022);
+            tone(660, 1.5, Wave.Triangle, 0.018);
+            noise(1.5, 0.05, Filter.Bandpass, 3400, 2.5);
+        }
+        else if (what == "out") pour();
+    }
+
     /// <summary>A sandcastle slumping into the sand.</summary>
     public void crumble()
     {

@@ -1531,6 +1531,12 @@ public partial class Game
         station.pointer(new THREE.Vector2(0.04, 0.02), false, 0);
     }
 
+    /// <summary>For the -autoshot-bath test: presses Instant Clean.</summary>
+    internal void smokeTestInstantClean() => station.instantClean();
+
+    /// <summary>For the -autoshot-bath test: where the bath has got to.</summary>
+    internal string smokeTestBath() => $"phase={station.phase}, progress={station.progress:0.00}, state={gameState}";
+
     /// <summary>For the -autoshot-crust test: brushes a band across the middle of the find, as a held mouse would. Returns how clean it is.</summary>
     internal double smokeTestScrub()
     {

@@ -3185,6 +3185,27 @@ public class AutoShot : MonoBehaviour
             }
         }
 
+        // -autoshot-bath: Instant Clean puts the find through the camp's ultrasonic bath: the bath comes up, the find goes
+        // in, it hums and fizzes, and the find comes out clean
+        if (Array.IndexOf(Environment.GetCommandLineArgs(), "-autoshot-bath") >= 0)
+        {
+            game.smokeTestBrushTier(3);
+            yield return Wait(1.6f);
+            game.smokeTestInstantClean();
+            float[] at = { 0.6f, 1.2f, 2.0f, 3.1f, 3.6f };
+            float was = 0;
+            for (int i = 0; i < at.Length; i++)
+            {
+                yield return Wait(at[i] - was);
+                was = at[i];
+                Debug.Log($"[AutoShot] bath at {at[i]:0.0}s: {game.smokeTestBath()}");
+                yield return Shot($"11-bath-{i + 1}.png");
+            }
+            yield return Wait(1.0f);
+            Debug.Log($"[AutoShot] bath done: {game.smokeTestBath()}");
+            yield return Shot("11-bath-done.png");
+        }
+
         // -autoshot-mail: three letters arrive; the HUD counts them, and the count goes down as each letter is opened
         if (Array.IndexOf(Environment.GetCommandLineArgs(), "-autoshot-mail") >= 0)
         {

@@ -619,6 +619,7 @@ public partial class Game
         yield return null;
         station.onProgress = p => ui.setProgress(p);
         station.onComplete = () => onCleaned();
+        station.onBath = what => audio.bath(what);
         state.subscribe(() => ecology.setScore(state.data.ecology));
         // the flag count shows next to the tool name
         state.subscribe(() =>
