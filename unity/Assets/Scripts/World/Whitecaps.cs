@@ -10,33 +10,49 @@ public class Whitecaps
     private const int COUNT = 260;
     private const double RADIUS = 110;
 
-    /// <summary>A lacy, streaky foam patch, wider than it is tall.</summary>
+    /// <summary>
+    /// A lacy, streaky foam patch, wider than it is tall: strands of foam wandering along it, thin toward its ends, fuller
+    /// where they run together, and full of small holes.
+    /// </summary>
     private static THREE.CanvasTexture foamTexture()
     {
         const int w = 256, h = 96;
         var c = new TexturePainter(w, h);
         var g = c.getContext("2d");
-        // a body of soft blobs along the streak
-        for (int i = 0; i < 70; i++)
+        void blob(double x, double y, double r, double a)
         {
-            double t = JS.Random();
-            double x = 20 + t * (w - 40);
-            double spread = Math.Sin(t * Math.PI);
-            double y = h / 2.0 + (JS.Random() - 0.5) * h * 0.5 * spread;
-            double r = 5 + JS.Random() * 14 * (0.4 + spread);
             var grad = g.createRadialGradient(x, y, 0, x, y, r);
-            grad.addColorStop(0, "rgba(255,255,255,0.9)");
+            grad.addColorStop(0, $"rgba(255,255,255,{JS.Str(a)})");
             grad.addColorStop(1, "rgba(255,255,255,0)");
             g.fillStyle = grad;
             g.fillRect(x - r, y - r, r * 2, r * 2);
         }
+        // the strands: each a run of small soft blobs along a wandering line
+        for (int s = 0; s < 4; s++)
+        {
+            double y0 = h * (0.3 + 0.4 * JS.Random()), sway = h * (0.05 + 0.1 * JS.Random()), phase = JS.Random() * Math.PI * 2, turns = 1.2 + JS.Random() * 2.4;
+            double from = JS.Random() * 0.3, to = 0.7 + JS.Random() * 0.3;
+            for (int i = 0; i < 44; i++)
+            {
+                double t = from + (to - from) * (i + JS.Random()) / 44;
+                double thin = Math.Sin(t * Math.PI);
+                blob(16 + t * (w - 32), y0 + Math.Sin(t * turns * Math.PI * 2 + phase) * sway + (JS.Random() - 0.5) * 6,
+                    (2.2 + JS.Random() * 5) * (0.45 + 0.55 * thin), 0.9);
+            }
+        }
+        // fuller clumps here and there along its middle
+        for (int i = 0; i < 5; i++)
+        {
+            double t = 0.15 + JS.Random() * 0.7;
+            blob(16 + t * (w - 32), h * (0.36 + 0.28 * JS.Random()), 5 + JS.Random() * 6, 0.75);
+        }
         // punch lace holes so it reads as foam rather than a smudge
         g.globalCompositeOperation = "destination-out";
-        for (int i = 0; i < 55; i++)
+        for (int i = 0; i < 150; i++)
         {
-            g.fillStyle = $"rgba(0,0,0,{JS.Str(0.35 + JS.Random() * 0.5)})";
+            g.fillStyle = $"rgba(0,0,0,{JS.Str(0.4 + JS.Random() * 0.55)})";
             g.beginPath();
-            g.arc(JS.Random() * w, JS.Random() * h, 1.5 + JS.Random() * 5, 0, Math.PI * 2);
+            g.arc(JS.Random() * w, h * (0.12 + 0.76 * JS.Random()), 1 + JS.Random() * 2.6, 0, Math.PI * 2);
             g.fill();
         }
         return new THREE.CanvasTexture(c);

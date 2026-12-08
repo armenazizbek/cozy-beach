@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using static Beach;
 
 // Port of src/world/Ocean.ts (the GLSL patches are in Resources/Shaders/CozyOcean.shader and CozyOceanFoam.shader)
@@ -278,6 +279,18 @@ public class Ocean
         group.add(foam);
 
         update(0);
+    }
+
+    /// <summary>
+    /// The sky the sea lies under: the water shows the dome's own colours (Sky.domeUniforms), whatever they are each moment.
+    /// </summary>
+    public void mirror(IReadOnlyDictionary<string, THREE.Uniform> dome)
+    {
+        var mat = water.material;
+        mat.customUniforms["uSkyTop"] = dome["uTop"];
+        mat.customUniforms["uSkyLow"] = dome["uBottom"];
+        mat.customUniforms["uSkyGlow"] = dome["uHorizon"];
+        mat.customUniforms["uSkyGlowAmount"] = dome["uHorizonGlow"];
     }
 
     /// <summary>A sheet of this same open sea, with the same waves and colours, for looking out at it from somewhere else.</summary>

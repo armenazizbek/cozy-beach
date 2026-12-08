@@ -5,6 +5,7 @@
 
 CBUFFER_START(UnityPerMaterial)
     float uSize;
+    float uPuff;    // Cozy/ParticlesMist only: 1 a puff that opens out, 0 a drop of one size
     float _ZWrite, _ZTest, _SrcBlend, _DstBlend, _SrcBlendA, _DstBlendA, _ColorMask;
 CBUFFER_END
 

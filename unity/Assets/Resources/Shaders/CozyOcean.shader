@@ -1,7 +1,9 @@
 // The open sea (src/world/Ocean.ts): MeshStandardMaterial plus its onBeforeCompile patch. Three long swells lift the surface (the
-// same sums as Ocean.swellAt in C#), ripples from a tiling bump texture tilt the normal at three sizes, the colour follows the
-// sea-bed depth (aDepth, in TEXCOORD2.x), the sun's glint is held back, the horizon takes the sky's colour and the haze is lighter
-// than over the land.
+// same sums as Ocean.swellAt in C#), ripples from a tiling bump texture tilt the normal at three sizes, and the colour follows
+// the sea-bed depth (aDepth, in TEXCOORD2.x): clear turquoise over the sand at the water's edge, the open sea's blue beyond.
+// The sky lies in the water (Cozy/SkyDome's own colours, more of them the flatter the water is looked across), the sun's
+// glint is held back to a sheen with a glitter of sparks in it, thin lace of foam gathers where the swell crests, and the
+// haze is lighter than over the land.
 Shader "Cozy/Ocean"
 {
     Properties
@@ -19,6 +21,10 @@ Shader "Cozy/Ocean"
         uShallow ("Shallow", Vector) = (0, 0.3, 0.4, 1)
         uMid ("Mid", Vector) = (0, 0.2, 0.5, 1)
         uDeep ("Deep", Vector) = (0, 0.1, 0.4, 1)
+        uSkyTop ("Sky top", Vector) = (0.2, 0.45, 0.85, 1)
+        uSkyLow ("Sky bottom", Vector) = (0.7, 0.85, 0.95, 1)
+        uSkyGlow ("Sky horizon band", Vector) = (1, 0.85, 0.7, 1)
+        uSkyGlowAmount ("Sky horizon band strength", Float) = 0
         [HideInInspector] _Cull ("Cull", Float) = 2
         [HideInInspector] _ShadowCull ("Shadow Cull", Float) = 1
         [HideInInspector] _ZWrite ("ZWrite", Float) = 1
@@ -73,6 +79,10 @@ Shader "Cozy/Ocean"
                 float4 uShallow;
                 float4 uMid;
                 float4 uDeep;
+                float4 uSkyTop;
+                float4 uSkyLow;
+                float4 uSkyGlow;
+                float uSkyGlowAmount;
                 float _Cull, _ShadowCull, _ZWrite, _ZTest, _SrcBlend, _DstBlend, _SrcBlendA, _DstBlendA, _ColorMask, _OffsetFactor, _OffsetUnits;
             CBUFFER_END
 
@@ -156,14 +166,20 @@ Shader "Cozy/Ocean"
                 float3 seaMid = SAMPLE_TEXTURE2D(uRipple, sampleruRipple, seaP / 11.0 + uTime * float2(-0.017, -0.026)).xyz;
                 float3 seaFine = SAMPLE_TEXTURE2D(uRipple, sampleruRipple, seaP / 4.1 + uTime * float2(0.035, -0.052)).xyz;
                 float seaD = clamp(i.seaDepth, 0.0, 40.0);
-                float3 seaColor = lerp(uShallow.rgb, uMid.rgb, smoothstep(0.02, 0.7, seaD));
-                seaColor = lerp(seaColor, uDeep.rgb, smoothstep(0.8, 4.0, seaD) * 0.85);
-                seaColor *= 0.72 + 0.3 * seaWide.z + 0.2 * seaMid.z + 0.08 * seaFine.z;
+                float3 seaColor = lerp(uShallow.rgb, uMid.rgb, smoothstep(0.02, 1.0, seaD));
+                seaColor = lerp(seaColor, uDeep.rgb, smoothstep(1.0, 4.5, seaD) * 0.85);
+                seaColor *= 0.8 + 0.2 * seaWide.z + 0.14 * seaMid.z + 0.06 * seaFine.z;
                 seaColor += float3(0.05, 0.09, 0.11) * smoothstep(0.0, 0.2, i.sea.y);
-                float seaFoam = smoothstep(0.74, 0.84, seaMid.z * 0.62 + seaFine.z * 0.32 + i.sea.y * 0.5 + 0.04);
-                seaFoam *= smoothstep(0.3, 0.9, seaD) * 0.3;
+                // foam where the swell crests: near the eye a lace of thin lines, further off (where the lines are too fine to
+                // see) the soft flecks it always was
+                float seaWeb = 1.0 - abs(seaFine.z * 2.0 - 1.0) + (seaMid.x - 0.5) * 0.3;
+                float seaLace = smoothstep(0.8, 0.95, seaWeb) * smoothstep(0.56, 0.74, seaMid.z * 0.62 + seaWide.z * 0.2 + i.sea.y * 0.6);
+                seaLace *= (1.0 - smoothstep(30.0, 90.0, i.fogDepth)) * 0.45;
+                float seaFoam = smoothstep(0.74, 0.84, seaMid.z * 0.62 + seaFine.z * 0.32 + i.sea.y * 0.5 + 0.04) * 0.3;
+                seaFoam = max(seaFoam, seaLace) * smoothstep(0.3, 0.9, seaD);
                 float3 albedo = lerp(seaColor, float3(0.92, 0.96, 0.98), seaFoam);
-                float alpha = lerp(0.8, 0.96, smoothstep(0.0, 0.3, seaD));
+                // clear at the very edge, where the sand shows through it
+                float alpha = lerp(0.68, 0.96, smoothstep(0.0, 0.5, seaD));
 
                 float3 V = GetWorldSpaceNormalizeViewDir(i.positionWS);
                 float3 flatN = float3(0, 1, 0);
@@ -175,24 +191,38 @@ Shader "Cozy/Ocean"
                 CozySurface s = CozyMakeSurface(albedo, _Metal, _Rough, flatN, 0);
                 float3 diffuse, directSpec, indirectSpec;
                 CozyShadeSplit(i.positionWS, N, V, GetNormalizedScreenSpaceUV(i.positionCS), s, _Params.x, uShadow > 0.5, diffuse, directSpec, indirectSpec);
-                // keep the sun's reflection a glitter on the water rather than a white sheet across it
+                // keep the sun's reflection a sheen on the water rather than a white sheet across it. What the water shows of
+                // its surroundings is the sky (below), not the pale room the land's materials are lit by: only a little of that
+                // is left, or the sea would be milky wherever it is looked across
                 directSpec *= 0.3;
-                float3 outgoing = diffuse + directSpec + indirectSpec + _Emissive.rgb;
-                // the sea takes on the colour of the sky toward the horizon
-                float graze = pow(1.0 - max(dot(N, V), 0.0), 5.0);
-                outgoing = lerp(outgoing, _CozyFogColor.rgb, graze * 0.14);
+                float3 outgoing = diffuse + directSpec + indirectSpec * 0.3 + _Emissive.rgb;
+                // and its glitter: sparks where a ripple's slope throws the sun (or the moon) straight at the eye; the fine
+                // ripples count for more in them, so they are small and many
+                Light seaSun = GetMainLight();
+                float2 sparkTilt = tilt + (seaFine.xy - 0.5) * 0.3 + (seaMid.xy - 0.5) * 0.1;
+                float3 s3 = normalize(float3(-sparkTilt.x, 1.0, -sparkTilt.y));
+                float spark = pow(saturate(dot(float3(s3.x, s3.y, -s3.z), normalize(seaSun.direction + V))), 520.0);
+                outgoing += seaSun.color * spark * 0.9 * (1.0 - seaFoam);
 
                 float3 c = outgoing;
                 if (_Flags2.y > 0.5 && _CozyTone.x > 0.5) c = CozyACESFilmic(c);
+                float3 sc = CozyLinearToSRGB(max(c, 0.0));
+                // the sky lies in the water: more of it the flatter the water is looked across, and a higher part of it off the
+                // slopes of the ripples (Cozy/SkyDome's colours, as it shows them, with its warm band low on the horizon)
+                float3 R = reflect(-V, N);
+                float skyY = max(R.y, 0.0);
+                float3 skyAt = lerp(uSkyLow.rgb, uSkyTop.rgb, pow(saturate((skyY + 0.16) * 1.6 + 0.12), 0.7));
+                skyAt = lerp(skyAt, uSkyGlow.rgb, uSkyGlowAmount * exp(-8.0 * skyY));
+                float fres = pow(1.0 - saturate(dot(N, V)), 5.0);
+                sc = lerp(sc, skyAt, fres * 0.6 * (1.0 - seaFoam));
                 if (_CozyFogParams.w > 0.5)
                 {
                     // the haze sits over the land: the sea keeps its colour far longer than the beach does
-                    float haze = max(_CozyFogParams.z * 0.2, 0.004);
+                    float haze = max(_CozyFogParams.z * 0.16, 0.0031);
                     haze = 1.0 - exp(-haze * haze * i.fogDepth * i.fogDepth);
-                    float3 sc = CozyLinearToSRGB(max(c, 0.0));
                     sc = lerp(sc, _CozyFogColor.rgb, haze);
-                    c = CozySRGBToLinear(sc);
                 }
+                c = CozySRGBToLinear(sc);
                 return half4(c, alpha);
             }
             ENDHLSL

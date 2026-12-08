@@ -216,6 +216,11 @@ public class Sky
         { "uHorizon", new THREE.Uniform(new THREE.Color()) },
         { "uHorizonGlow", new THREE.Uniform(0.0) },
     };
+    /// <summary>
+    /// the dome's colours as they are this moment: its top, its bottom, the warm band low on the horizon and how strong that
+    /// band is (uTop, uBottom, uHorizon, uHorizonGlow). The sea shows them in its water (Ocean.mirror)
+    /// </summary>
+    public IReadOnlyDictionary<string, THREE.Uniform> domeUniforms => uniforms;
     private THREE.Color uTop => (THREE.Color)uniforms["uTop"].value;
     private THREE.Color uBottom => (THREE.Color)uniforms["uBottom"].value;
     private THREE.Color uHorizon => (THREE.Color)uniforms["uHorizon"].value;

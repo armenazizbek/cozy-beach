@@ -32,7 +32,10 @@ public partial class Game
 {
     // ---------------------------------------------------------------- volleyball
 
-    /// <summary>F at the court: a moment's fade, and the dog is on its side of the net and the player in theirs with the ball.</summary>
+    /// <summary>
+    /// F at the court: a moment's fade, and the dog is on its side of the net and the player in theirs with the ball, seen
+    /// from behind their own figure from here on.
+    /// </summary>
     private void startVolley()
     {
         if (transitioning || volleying || surfing || dartsOn || archeryOn || driving || vehicle != null || alt || seated || fireside || hammock != null) return;
@@ -70,13 +73,16 @@ public partial class Game
             player.x = sx;
             player.z = sz;
             player.yaw = syaw;
-            player.pitch = -0.05;
+            player.pitch = 0;
             eyeY = 0;
             lastFoot.set = false;
+            volleyLift = 0;
             volley.start();
             detector.setActive(false);
             dig.setActive(false);
-            view.setTool(14);
+            // no arms of the player's own in the view: the figure is out there on the sand
+            view.proxy.visible = false;
+            view.setTool(0);
             ui.setTool(0);
             ui.setBadgeText("🐕", Loc.T("volley.badge"));
             audio.yip();
@@ -89,26 +95,77 @@ public partial class Game
     /// <summary>The ball waits by the court's near post once it has been bought, and not before.</summary>
     private void refreshVolleyball() => volley.showBall(state.ownsVolleyball || volleying);
 
-    /// <summary>E on the court: the game is left as it stands, the dog trots home and the tool comes back into the hands.</summary>
+    /// <summary>
+    /// E on the court: the game is left as it stands. A moment's fade, and the view is back in the player's own eyes where
+    /// the figure stood, the tool back in the hands, and the dog trotting home.
+    /// </summary>
     private void leaveVolley()
     {
         if (!volleying || transitioning) return;
-        volley.stop();
-        dog.goHomeVia(Volleyball.dogWayHome());
-        volleyMsg = null;
-        volleyAuto = false;
-        volley.testAim = null;
-        view.setTool(tool);
-        ui.setTool(tool);
-        detector.setActive(tool == 1);
-        dig.setActive(tool == 2);
+        transitioning = true;
+        ui.fade(() =>
+        {
+            volley.stop();
+            dog.goHomeVia(Volleyball.dogWayHome());
+            volleyMsg = null;
+            volleyAuto = false;
+            volley.testAim = null;
+            volley.testPose = null;
+            volleyOrbit = volleyTip = 0;
+            volleyZoom = 1;
+            volleyUp = VOLLEY_UP;
+            player.pitch = -0.05;
+            eyeY = 0;
+            lastFoot.set = false;
+            view.proxy.visible = true;
+            view.setTool(tool);
+            ui.setTool(tool);
+            detector.setActive(tool == 1);
+            dig.setActive(tool == 2);
+            GameTimers.After(350, () => transitioning = false);
+        });
     }
 
-    /// <summary>F or a click on the court: the arms come up together, and the ball goes over if it is there to be hit.</summary>
-    private void volleyHit()
+    /// <summary>F or a click on the court: the figure goes for the ball if it is there to be hit, or serves it.</summary>
+    private void volleyHit() => volley.hit();
+
+    /// <summary>how far the view is tipped up to keep a high ball in it (radians)</summary>
+    private double volleyLift;
+    /// <summary>
+    /// for the tests: the view turned this far round the figure and tipped this far over it, this many times as far off (the
+    /// aim stays as it was); and how far above the figure's shoulders the view looks (radians: the figure is in the lower
+    /// half of it, the net and the dog over its head)
+    /// </summary>
+    private double volleyOrbit, volleyTip, volleyZoom = 1, volleyUp = VOLLEY_UP;
+    private const double VOLLEY_UP = 0.08;
+
+    /// <summary>
+    /// On the court the game is seen from behind the player's own figure, which is stood where the player is: the view is
+    /// back from it and above, looking over it at the net and turned as the player looks (which is the way the ball is hit),
+    /// and it tips up to keep a high ball in it.
+    /// </summary>
+    private void placeVolley(double dt)
     {
-        view.doBump();
-        volley.hit();
+        var p = player;
+        p.pitch = Math.Max(-0.55, Math.Min(0.5, p.pitch));
+        volley.present(dt, p.x, p.z, p.yaw, started && gameState == "EXPLORE" && !transitioning);
+        // high enough behind the figure that the dog's half shows over its head; looking up brings the view down behind it,
+        // looking down takes it up over it
+        double over = Math.Max(-0.04, Math.Min(0.95, 0.38 - p.pitch * 0.9 + volleyTip));
+        double yaw = p.yaw + volleyOrbit, far = 5.4 * volleyZoom;
+        double sy = Math.Sin(yaw), cy = Math.Cos(yaw);
+        double cx = p.x + sy * Math.Cos(over) * far, cz = p.z + cy * Math.Cos(over) * far;
+        double camY = Math.Max(beach.heightAt(cx, cz) + 0.4, volley.figY + 1.5 + Math.Sin(over) * far);
+        double pitch = volleyUp - over, want = 0;
+        if (volley.phase == "rally" || volley.phase == "serve")
+        {
+            // how far in front of the view the ball is, and how far over the top of it
+            double ahead = -((volley.bx - cx) * sy + (volley.bz - cz) * cy);
+            if (ahead > 0.5) want = Math.Max(0, Math.Min(0.3, Math.Atan2(volley.by - camY, ahead) - pitch - (camera.fov * Math.PI / 360 - 0.12)));
+        }
+        volleyLift += (want - volleyLift) * Math.Min(1, dt * 4);
+        camera.position.set(cx, camY, cz);
+        camera.rotation.set(pitch + volleyLift, yaw, 0);
     }
 
     /// <summary>On the court: the game is told where the player is and looks, and runs its rally; the player walks about as usual.</summary>
@@ -123,17 +180,16 @@ public partial class Game
         }
         volley.px = player.x;
         volley.pz = player.z;
-        volley.eyeY = eyeY != 0 ? eyeY : beach.heightAt(player.x, player.z) + 1.65;
         volley.yaw = player.yaw;
-        volley.pitch = player.pitch;
         if (volleyAuto) autoVolley(dt);
         if (started && gameState == "EXPLORE" && !transitioning) volley.update(dt);
         volleyMsgT = Math.Max(0, volleyMsgT - dt);
     }
 
     /// <summary>
-    /// For the -autoshot-volley test: plays the player's side as a player would. It looks at the ball, walks under where it
-    /// will come down, hits it once it is in reach, and sends it to the dog for a few hits before going for the open corner.
+    /// For the -autoshot-volley test: plays the player's side as a player would. It walks under where the ball will come
+    /// down, looks the way the ball is to go, hits it once it is in reach, and sends it to the dog for a few hits before
+    /// going for the open corner.
     /// </summary>
     private void autoVolley(double dt)
     {
@@ -151,36 +207,23 @@ public partial class Game
                 player.z += dz / d * step;
             }
         }
-        // the eyes on the dog while the ball is on its side, on the ring where it will come down while it is high on this
-        // side, and on the ball as it drops in
-        double lookX = volley.bx, lookY = volley.by, lookZ = volley.bz;
-        if (volley.bz > Volleyball.CZ && volley.phase == "rally")
-        {
-            lookX = (dog.x + volley.bx) / 2;
-            lookY = beach.heightAt(dog.x, dog.z) + 0.9;
-            lookZ = (dog.z + volley.bz) / 2;
-        }
-        else if (inc != null && volley.by - eyeY > 1.2)
-        {
-            lookX = inc.Value.x;
-            lookZ = inc.Value.z;
-            lookY = beach.heightAt(lookX, lookZ);
-        }
-        double bh = lookY - eyeY;
-        double bd = Math.Max(0.5, JS.Hypot(lookX - player.x, lookZ - player.z));
-        player.yaw = Math.Atan2(-(lookX - player.x), -(lookZ - player.z));
-        player.pitch = Math.Max(-1.0, Math.Min(0.45, Math.Atan2(bh, bd) * 0.8));
-        volley.yaw = player.yaw;
-        volley.pitch = player.pitch;
         // the shot: straight back to the dog for the first few, then away from it into the far corner
         bool corner = volley.rally >= 3;
         double side = dog.x > Volleyball.CX ? -1 : 1;
         volley.testAim = corner
             ? (Volleyball.CX + side * (Volleyball.HW - 0.6), Volleyball.CZ + Volleyball.HL - 0.8)
             : (dog.x, dog.z - 0.3);
+        // the view turns toward where the ball is to go, as a player's would
+        var aim = volley.testAim.Value;
+        double to = Math.Atan2(-(aim.x - player.x), -(aim.z - player.z));
+        player.yaw += Math.Atan2(Math.Sin(to - player.yaw), Math.Cos(to - player.yaw)) * Math.Min(1, dt * 5);
+        player.pitch -= player.pitch * Math.Min(1, dt * 5);
+        volley.yaw = player.yaw;
+        double h = volley.by - beach.heightAt(volley.bx, volley.bz);
         if (volley.phase == "serve" && volley.server == "me" && volley.phaseTime > 1.2) volleyHit();
-        // now and then it is a moment too late, so the dog wins a point too
-        else if (volley.inReach && volley.by - beach.heightAt(volley.bx, volley.bz) < 1.7 && !((volley.scoreMe + volley.scoreDog) % 3 == 2 && volley.rally >= 4)) volleyHit();
+        // a ball in reach is hit at a bump's height, or spiked from high up by the net; now and then it is a moment too late,
+        // so the dog wins a point too
+        else if (volley.inReach && (h < 1.7 || (Volleyball.CZ - player.z < 2.5 && h > 2.0 && h < 2.7)) && !((volley.scoreMe + volley.scoreDog) % 3 == 2 && volley.rally >= 4)) volleyHit();
     }
 
     private void onVolleyEvent(string e)

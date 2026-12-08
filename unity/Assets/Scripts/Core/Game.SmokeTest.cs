@@ -546,8 +546,12 @@ public partial class Game
     /// <summary>
     /// For the -autoshot-surf test. "place:x:z:yaw" puts the rider there lying down; "wave:ahead:broken[:peakOffset[:H]]" sends
     /// a wave (2.6 m unless told) from that far seaward; "fwd:f" and "turn:t" hold the controls (null lets the keys have them
-    /// again); "dive:1|0" holds the dive; "stand" stands up; "look:rel:pitch" turns the head on the board; "profile:dx" gives the
-    /// shape of the nearest wave that far along from the rider. Returns what is going on.
+    /// again); "dive:1|0" holds the dive; "stand" stands up; "look:round:up" turns the view round the rider and looks up by
+    /// that much; "zoom:k" brings the camera to k times its distance; "calm:seconds" flattens the sea for that long;
+    /// "profile:dx" gives the shape of the nearest wave that far along from the rider; "pose:stand:crouch:lean:twist:paddle:
+    /// plant:fall:stroke" holds the figure in that pose ("pose:null" lets it go), and while it is held "zoom:k" and "look" turn
+    /// the camera round a spot "aim:high:ahead:right" names (metres over the sea, ahead of the rider and to the right).
+    /// Returns what is going on.
     /// </summary>
     internal string smokeTestSurf(string what = "")
     {
@@ -556,20 +560,32 @@ public partial class Game
         double num(int i) => double.Parse(a[i], ci);
         switch (a[0])
         {
-            case "place": surf.place(num(1), num(2), num(3)); surfYawWas = surf.yaw; player.yaw = surf.yaw; break;
+            case "place": surf.place(num(1), num(2), num(3)); break;
             case "wave": surf.sendWave(num(1), a[2] == "1", a.Length > 4 ? num(4) : 2.6, a.Length > 3 ? num(3) : 0); break;
             case "profile": return surf.profileAt(surf.x + num(1));
             case "fwd": surfTestFwd = a[1] == "null" ? (double?)null : num(1); break;
             case "turn": surfTestTurn = a[1] == "null" ? (double?)null : num(1); break;
             case "dive": surfDive = a[1] == "1"; break;
             case "stand": surf.standUp(); break;
-            case "look": player.yaw = surf.yaw + num(1); player.pitch = num(2); break;
+            case "look": surfLook = num(1); player.pitch = num(2); surfPitchWas = player.pitch; surfLookIdle = 0; break;
             case "auto": surf.autopilot = a[1] == "null" ? (double?)null : num(1); break;
+            case "zoom": surf.camZoom = num(1); break;
+            case "calm": surf.calm(num(1)); break;
+            case "aim":
+                for (int i = 0; i < 3; i++) surf.testAim[i] = num(i + 1);
+                break;
+            case "pose":
+                surf.testPose = a[1] == "null" ? null : new double[8];
+                for (int i = 0; surf.testPose != null && i < 8 && i + 1 < a.Length; i++) surf.testPose[i] = num(i + 1);
+                break;
         }
         return $"{surf.describe()}; cue {surf.cue ?? "-"}; counter '{ui.ScoreNow}'; hint '{ui.HintNow}'; rides {state.data.surfRides}, ducks {state.data.surfDucks}, wipeouts {state.data.surfWipeouts}, best {state.data.surfBestRide:0.0}/{state.data.surfBestTube:0.0}";
     }
 
     internal string smokeTestSurfPhase() => surf.phase;
+
+    /// <summary>For the -autoshot-surf test: a figure about the ride (see Surfing.testNum).</summary>
+    internal double smokeTestSurfNum(string what) => surf.testNum(what);
 
     /// <summary>
     /// For the -autoshot-darts test. "own" puts the dartboard in the camp; "look" stands back from it where the whole board shows;
@@ -764,7 +780,8 @@ public partial class Game
 
     /// <summary>
     /// For the -autoshot-volley test. "start" presses F at the court; "leave" presses E; "auto:1" lets the test play the
-    /// player's side; "hit" presses F once; "look:yaw:pitch" turns the view. Returns the game and the counter, hint and prompt.
+    /// player's side; "hit" presses F once; "look:yaw:pitch" turns the view (and the aim); "orbit" and "pose" are for looking
+    /// at the figure. Returns the game and the counter, hint and prompt.
     /// </summary>
     internal string smokeTestVolley(string what = "")
     {
@@ -790,7 +807,33 @@ public partial class Game
             case "leave": leaveVolley(); break;
             case "auto": volleyAuto = a[1] == "1"; if (!volleyAuto) volley.testAim = null; break;
             case "hit": volleyHit(); break;
+            // "lob:x:z:t": the ball comes over from the dog's half to come down at (x, z) from the middle of the net in t seconds;
+            // "spike": it is hit if it is in reach, on its way down and high enough to spike
+            case "lob": volley.testLob(Volleyball.CX + num(1), Volleyball.CZ + num(2), num(3)); break;
+            case "spike": if (volley.testHigh) volleyHit(); break;
             case "look": player.yaw = num(1); player.pitch = num(2); break;
+            // "orbit:yaw:tip:zoom:up": the view turned this far round the figure, tipped this far over it, this many times as far
+            // off, and looking this far above the figure's shoulders (as the game does: 0.08)
+            case "orbit":
+                volleyOrbit = num(1);
+                volleyTip = num(2);
+                volleyZoom = num(3);
+                volleyUp = num(4);
+                break;
+            // "pose:act:into:swing:x:y:z[:ready[:fwd[:right[:stride]]]]": the figure held `into` an act (0 none, 1 bump, 2 set, 3 spike,
+            // 4 serve, 5 cheer, 6 slump) and `swing` through it, the ball met at (x, y, z) in its own space (its eyes on that),
+            // standing `ready` and going `fwd` and `right` at this point of its `stride`; "pose" alone lets it go
+            case "pose":
+                if (a.Length < 7) volley.testPose = null;
+                else
+                    volley.testPose = new Surfer.Court
+                    {
+                        act = (int)num(1), into = num(2), legs = num(2), swing = num(3), ballX = num(4), ballY = num(5), ballZ = num(6),
+                        lookX = num(4), lookY = num(5), lookZ = num(6), sendZ = -1,
+                        ready = a.Length > 7 ? num(7) : 1, fwd = a.Length > 8 ? num(8) : 0, right = a.Length > 9 ? num(9) : 0,
+                        stride = a.Length > 10 ? num(10) : 0,
+                    };
+                break;
             // "score:me:dog[:why]": the score as it stands, and the reason for the last point (volley.why.*)
             case "score":
                 volley.scoreMe = (int)num(1);

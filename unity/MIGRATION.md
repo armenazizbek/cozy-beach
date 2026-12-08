@@ -174,6 +174,38 @@ Shelf page; 5 the whole medallion on the shelf over the workbench; 6 the great d
 sun on it, the medallion turning in it as the door opens, and the lock on the open leaf. `-autoshot-medallion-part N` runs
 only part N.
 
+Add `-autoshot-surf` to photograph surfing (`33-*`), which is seen from behind the rider, not through the player's eyes:
+the rack and its page; lying on the board at the start, paddling out, and the rider up close; whitewater coming with the
+cue to dive, the duck dive going under and coming up, and a wall not dived under (knocked off, then under the water with
+the fish); a big wave peeling toward the rider; then four rides on waves the test sends. Ride 0: the wave to paddle for,
+the catch, the pop-up, a line ahead of the curl (what riding costs a frame is measured here, as `surf ride`), the rider
+up close from behind and from in front, and the ride's end. Ride 1: a bottom turn, a turn off the top, a stall, a cutback
+run back at the curl until the whitewater knocks the board round and drives it out ahead again, and straight back for
+more, which ends in a fall. Ride 2: the tube: the view on its way in under the lip, and inside behind the rider. Ride 3:
+left alone, in trim to the end of the wave. After each stage the log says how fast the view moved against the rider and
+turned, and how fast the rider moved: a jolt shows there as a great speed (a long run back toward the curl pans the view
+round the rider, which shows as a steady speed, not a jolt).
+
+Add `-autoshot-surfer` to photograph the rider's figure and the board up close on flat water in the light of mid-morning,
+with the HUD hidden (`34-surfer-<pose>-<view>.png`): lying, paddling, hands planted, standing, leant into a turn each way,
+tucked and thrown off, each from behind, from both sides, from in front, from above, and its face and a hand close up,
+for judging its look.
+
+Add `-autoshot-waves` to photograph the surf's waves by themselves, with the HUD hidden (`35-waves-*.png`): a wall of
+whitewater coming, a broken wave from behind with the foam it leaves on the sea, a wave breaking along its length, a green
+wave coming, a ride from behind, from in front, from close by and from the side (what a frame costs there is measured, as
+`surf ride`), a hard turn with the spray off the board's rail, and the tube. The light is mid-morning's; with
+`-waves-evening` as well, sunset's, and with `-waves-night` the night's.
+
+Add `-autoshot-volley` to photograph volleyball (`35-volley-*`), which is seen from behind the player's figure too (the
+surfer's): the court from outside it, the prompt, and a whole game against the dog that the test plays itself (what a
+frame costs is measured stood in the player's half, as `court, on foot`, and in the game, as `volleyball rally`). The first
+time the figure catches the ball to serve, serves, bumps, sets, spikes, cheers and slumps there is a run of nine pictures a
+few frames apart (`35-volley-<what>-<n>.png`). `-autoshot-volley-figure` holds the figure in each thing it does on the
+court and looks at it from the side, from in front or from behind (`37-fig-<pose>.png`), for judging its poses, and then
+has a ball lobbed to the net and spiked, as the game shows it (`37-fig-spike-live-<n>.png`); `-autoshot-volley-board`
+photographs the scoreboard (`36-board-*`).
+
 ## How the port is laid out
 
 The TypeScript was written against Three.js, and nearly every model, texture and sound is made in code. Rather than redesign it,

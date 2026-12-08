@@ -5,14 +5,18 @@ using static Beach;
 /// <summary>
 /// Beach volleyball with the dog, on a court on the open sand past the nets at the east end of the beach (the old house is at
 /// the west end). The net runs along the beach; the player's half is the one toward the land, the dog's the one toward the sea.
-/// The player walks about their half and hits the ball (the use button, or a click) when it comes down within reach; it goes
-/// over the net the way the player is looking, so turning toward an open corner before the hit is how points are won. The dog
-/// runs under the ball, a little late now and then, and bounces it back with its nose (jumping for the high ones).
+/// It is seen from behind the player's own figure (the rest of the game is seen through the player's eyes): the figure runs
+/// about its half and goes for the ball (the use button, or a click) when it comes down within reach, with a lunge, a set
+/// over its head or a jump, and meets it a moment later. The ball goes over the net the way the player is looking (a coral
+/// ring on the sand of the dog's half shows where it would come down), so turning toward an open corner before the hit is
+/// how points are won. The dog runs under the ball, a little late now and then, and bounces it back with its nose (jumping
+/// for the high ones).
 /// A point goes to whoever's opponent lets the ball land in their own half, or hits it out; the winner of a point serves the
 /// next. First to seven wins, and the dog plays a little sharper while the player is ahead and a little softer while behind.
-/// This class owns the court, the ball and the rules, and steers the dog; the game says where the player is and looks.
+/// This class owns the court, the ball and the rules, steers the dog and poses the figure (Volleyball.Player.cs); the game
+/// says where the player is and looks, and puts the camera behind them.
 /// </summary>
-public class Volleyball
+public partial class Volleyball
 {
     /// <summary>the middle of the court, under the net, in line with the gap in the cove's nets at the east side</summary>
     public const double CX = 88, CZ = CoveNets.TOP_Z + 85;
@@ -36,6 +40,14 @@ public class Volleyball
 
     public readonly THREE.Group group = new THREE.Group { name = "Volleyball" };
     private readonly THREE.Mesh ball, marker;
+    /// <summary>
+    /// where the player's hit would come down: a ring on the sand of the dog's half, along the way the player looks. It is
+    /// long that way (the ball lands somewhere along it), which from behind the player, low over the sand, looks round.
+    /// </summary>
+    private readonly THREE.Mesh aimMark;
+    private readonly THREE.MeshBasicMaterial aimMat;
+    /// <summary>the ring of the aim: how far past the net its middle is, and half its length and its width (to the outer edge)</summary>
+    private const double AIM_DEPTH = 3.9, AIM_LONG = 1.6, AIM_WIDE = 0.5;
     /// <summary>the painted face of the scoreboard, and what is on it now</summary>
     private THREE.MeshStandardMaterial boardMat;
     private string boardKey;
@@ -62,8 +74,8 @@ public class Volleyball
     public string server = "me", lastHit = "";
     /// <summary>hits so far in this rally (both sides), and the longest rally of this game</summary>
     public int rally, bestRally;
-    /// <summary>the player, as the game has them this frame: where they stand, the eye's height, and which way they look</summary>
-    public double px, pz, eyeY, yaw, pitch;
+    /// <summary>the player, as the game has them this frame: where they stand, and which way they look</summary>
+    public double px, pz, yaw;
     /// <summary>the ball would be hit right now, if the button went down (for the marker and the tests)</summary>
     public bool inReach;
     /// <summary>where the ball is</summary>
@@ -85,23 +97,7 @@ public class Volleyball
     public Volleyball()
     {
         buildCourt();
-        // the ball: white, sunny yellow and sea blue panels, swirling round it
-        var geo = new THREE.SphereGeometry(BALL_R, 22, 16);
-        var p = geo.attributes.position;
-        var col = new float[p.count * 3];
-        var cols = new[] { new THREE.Color(0xf6f2e6), new THREE.Color(0xf2c23a), new THREE.Color(0x2f72b8) };
-        for (int i = 0; i < p.count; i++)
-        {
-            double x = p.getX(i), y = p.array[i * 3 + 1], z = p.array[i * 3 + 2];
-            double a = Math.Atan2(z, x) + y / BALL_R * 1.3;
-            int band = ((int)Math.Floor((a / (Math.PI * 2) + 1) * 6) % 3 + 3) % 3;
-            var c = cols[band];
-            col[i * 3] = (float)c.r;
-            col[i * 3 + 1] = (float)c.g;
-            col[i * 3 + 2] = (float)c.b;
-        }
-        geo.setAttribute("color", new THREE.BufferAttribute(col, 3));
-        ball = new THREE.Mesh(geo, new THREE.MeshStandardMaterial { vertexColors = true, roughness = 0.55 });
+        ball = new THREE.Mesh(ballShape(), new THREE.MeshStandardMaterial { vertexColors = true, roughness = 0.55 });
         ball.castShadow = true;
         group.add(ball);
         // where the ball will come down in the player's half: a soft ring on the sand, brighter while it is in reach
@@ -111,7 +107,80 @@ public class Volleyball
         marker.renderOrder = 3;
         marker.visible = false;
         group.add(marker);
+        // (coral, as the figure's shorts: a pale one is lost on the sand)
+        aimMat = new THREE.MeshBasicMaterial { color = 0xe8674a, transparent = true, opacity = 0, depthWrite = false, side = THREE.Side.DoubleSide, fog = true };
+        var oval = new THREE.RingGeometry(0.76, 1, 48);
+        oval.scale(AIM_WIDE, AIM_LONG, 1);
+        aimMark = new THREE.Mesh(oval, aimMat);
+        aimMark.renderOrder = 3;
+        aimMark.visible = false;
+        group.add(aimMark);
+        figure.group.visible = false;
+        group.add(figure.group);
         rest();
+    }
+
+    /// <summary>
+    /// The ball: eighteen panels, three side by side on each face of a cube blown up into a ball, in white, sunny yellow and
+    /// sea blue (as the one the camper hands over), each with a thin darker seam round it.
+    /// </summary>
+    private static THREE.BufferGeometry ballShape()
+    {
+        var pos = new List<double>();
+        var nor = new List<double>();
+        var col = new List<double>();
+        var idx = new List<int>();
+        var white = new THREE.Color(0xf6f2e6);
+        var yellow = new THREE.Color(0xf2c23a);
+        var blue = new THREE.Color(0x2f72b8);
+        // across a panel and along it: the seam at its edge, a little way in, and the rest
+        double[] across = { 0, 0.06, 0.35, 0.65, 0.94, 1 };
+        double[] along = { 0, 0.025, 0.14, 0.3, 0.5, 0.7, 0.86, 0.975, 1 };
+        // where a face is cut into its three panels
+        double[] cut = { -1, -0.36, 0.36, 1 };
+        int w = across.Length;
+        for (int face = 0; face < 6; face++)
+        {
+            int way = face / 2;
+            double sign = face % 2 == 0 ? 1 : -1;
+            for (int strip = 0; strip < 3; strip++)
+            {
+                bool middle = strip == 1;
+                var c = way == 0 ? (middle ? white : yellow) : way == 1 ? (middle ? blue : white) : (middle ? white : blue);
+                int first = pos.Count / 3;
+                for (int j = 0; j < along.Length; j++)
+                for (int i = 0; i < w; i++)
+                {
+                    // on the cube's face: `a` across the panels, `b` along them (evenly round the ball)
+                    double a = cut[strip] + (cut[strip + 1] - cut[strip]) * across[i];
+                    double b = Math.Tan((along[j] * 2 - 1) * Math.PI / 4);
+                    double x = way == 0 ? sign : way == 1 ? b : a;
+                    double y = way == 0 ? a : way == 1 ? sign : b;
+                    double z = way == 0 ? b : way == 1 ? a : sign;
+                    double l = Math.Sqrt(x * x + y * y + z * z);
+                    x /= l;
+                    y /= l;
+                    z /= l;
+                    pos.AddRange(new[] { x * BALL_R, y * BALL_R, z * BALL_R });
+                    nor.AddRange(new[] { x, y, z });
+                    double k = i == 0 || i == w - 1 || j == 0 || j == along.Length - 1 ? 0.7 : 1;
+                    col.AddRange(new[] { c.r * k, c.g * k, c.b * k });
+                }
+                for (int j = 0; j < along.Length - 1; j++)
+                for (int i = 0; i < w - 1; i++)
+                {
+                    // wound so that the panel looks outward
+                    int p0 = first + j * w + i, p1 = p0 + 1, p2 = p0 + w, p3 = p2 + 1;
+                    idx.AddRange(sign > 0 ? new[] { p0, p1, p2, p1, p3, p2 } : new[] { p0, p2, p1, p1, p2, p3 });
+                }
+            }
+        }
+        var geo = new THREE.BufferGeometry();
+        geo.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+        geo.setAttribute("normal", new THREE.Float32BufferAttribute(nor, 3));
+        geo.setAttribute("color", new THREE.Float32BufferAttribute(col, 3));
+        geo.setIndex(idx);
+        return geo;
     }
 
     // ---------------------------------------------------------------- the court
@@ -405,11 +474,13 @@ public class Volleyball
         return new THREE.CanvasTexture(cv);
     }
 
-    /// <summary>What moves: the ball and the ring under it.</summary>
+    /// <summary>What moves: the ball, the ring under it, the ring of the aim, and every part of the figure.</summary>
     public IEnumerable<THREE.Object3D> Moving()
     {
         yield return ball;
         yield return marker;
+        yield return aimMark;
+        foreach (var o in figure.Moving()) yield return o;
     }
 
     public bool active => phase != "off";
@@ -428,7 +499,11 @@ public class Volleyball
         bestRally = 0;
         server = "me";
         newPoint();
-        if (placeDog) dog?.startPlay(CX, CZ + HL * 0.5, 0);
+        if (placeDog)
+        {
+            dog?.startPlay(CX, CZ + HL * 0.5, 0);
+            enterFigure();
+        }
     }
 
     /// <summary>The game is left: the ball goes back by the post where it waits.</summary>
@@ -438,6 +513,9 @@ public class Volleyball
         if (lastWinner == "") scoreMe = scoreDog = 0;
         phase = "off";
         marker.visible = false;
+        aimMark.visible = false;
+        aimMat.opacity = 0;
+        figure.group.visible = false;
         rest();
     }
 
@@ -461,6 +539,9 @@ public class Volleyball
         netTouched = shanked = fumbled = false;
         dogPlanned = false;
         hitBuf = 0;
+        commitT = 0;
+        serveT = -1;
+        if (server == "me") fetchBall();
         onEvent("serve:" + server);
     }
 
@@ -474,15 +555,17 @@ public class Volleyball
         }
         if (phase == "serve" && server == "me")
         {
-            playerShot(true);
+            // the swing begins, once the ball is in the hand: the other hand meets it part of the way through (see update)
+            if (serveT < 0 && phaseT > 0.3 && fetchT < 0) serveT = 0;
             return;
         }
-        if (phase != "rally") return;
+        if (phase != "rally" || commitT > 0) return;
         hitBuf = HIT_BUFFER;
         if (whiffT <= 0 && !ballInReach())
         {
             whiffT = 0.3;
             sound("whiff", 1);
+            swingAtNothing();
         }
     }
 
@@ -499,12 +582,9 @@ public class Volleyball
             case "serve":
                 if (server == "me")
                 {
-                    // held low in the right hand, out of the way of the view over the net, ready to go
-                    double fx = -Math.Sin(yaw), fz = -Math.Cos(yaw), rx = Math.Cos(yaw), rz = -Math.Sin(yaw);
-                    bx = px + fx * 0.8 + rx * 0.35;
-                    bz = pz + fz * 0.8 + rz * 0.35;
-                    by = eyeY - 0.33 + Math.Sin(phaseT * 2.2) * 0.02;
+                    // the ball lies on the figure's palm (see present) until the swing, once begun, meets it
                     driveDog(dt, CX + (px - CX) * 0.3, CZ + HL * 0.5, false);
+                    if (serveT >= SERVE_TIME * Surfer.SERVE_HIT) playerShot(true);
                 }
                 else
                 {
@@ -519,10 +599,25 @@ public class Volleyball
                 break;
             case "rally":
                 fly(dt);
-                if (phase != "rally") break;
+                if (phase != "rally")
+                {
+                    // the ball was down before the hands got to it
+                    if (commitT > 0) swingAtNothing();
+                    break;
+                }
                 inReach = ballInReach();
-                if (hitBuf > 0 && inReach) playerShot(false);
-                else rallyDog(dt);
+                if (commitT > 0)
+                {
+                    // the figure is on its way to the ball: the hands meet it where it has got to
+                    commitT -= dt;
+                    if (commitT <= 0) playerShot(false);
+                    else rallyDog(dt);
+                }
+                else
+                {
+                    if (hitBuf > 0 && inReach) commit();
+                    rallyDog(dt);
+                }
                 break;
             case "dead":
                 settle(dt);
@@ -535,6 +630,7 @@ public class Volleyball
                         phaseT = 0;
                         bool won = scoreMe > scoreDog;
                         lastWinner = won ? "me" : "dog";
+                        feel(won ? Surfer.CHEER : Surfer.SLUMP, won ? 3.0 : 2.2);
                         sound(won ? "win" : "lose", 1);
                         onEvent(won ? "game:me" : "game:dog");
                     }
@@ -551,6 +647,7 @@ public class Volleyball
         spin += Math.Sqrt(vx * vx + vz * vz) * dt / BALL_R * 0.25;
         ball.rotation.set(spin, Math.Atan2(vx, vz), 0, "YXZ");
         updateMarker();
+        updateAim();
     }
 
     /// <summary>The ball in the air: gravity, the net, and where it comes down.</summary>
@@ -617,6 +714,7 @@ public class Volleyball
         phase = "dead";
         phaseT = 0;
         marker.visible = false;
+        feel(winner == "me" ? Surfer.CHEER : Surfer.SLUMP, winner == "me" ? 1.15 : 1.5);
         onEvent($"point:{winner}:{(winner == "me" ? "dog_" : "my_")}{why}");
     }
 
@@ -673,15 +771,17 @@ public class Volleyball
         phaseT = 0;
     }
 
-    /// <summary>The player's hit: over the net the way they look, or a serve from the hands.</summary>
+    /// <summary>The player's hit, as the hands meet the ball: over the net the way they look, or a serve off the palm.</summary>
     private void playerShot(bool serve)
     {
         hitBuf = 0;
+        commitT = 0;
+        if (!serve) swingT = 0;
         // served (or reached for) right up at the net, the ball still goes from this side of it
         bz = Math.Min(bz, CZ - 0.3);
-        double h = by - ground(bx, bz);
-        bool spike = !serve && h > 1.9 && CZ - pz < 2.6;
-        bool low = !serve && h < 0.45;
+        // (what kind of hit it is was settled as the figure went for the ball: it has dropped a little since)
+        bool spike = !serve && actSpike;
+        bool low = !serve && actLow;
         shanked = fumbled = false;
         lastHit = "me";
         rally++;
@@ -695,13 +795,8 @@ public class Volleyball
             onEvent("hit:me");
             return;
         }
-        // along the view: where the look crosses a line some way past the net (looking sideways still sends it over, wide)
-        double fx = -Math.Sin(yaw), fz = -Math.Cos(yaw);
-        if (fz < 0.25)
-        {
-            fx = (fx < 0 ? -1 : 1) * Math.Sqrt(1 - 0.25 * 0.25);
-            fz = 0.25;
-        }
+        // along the view: where the look crosses a line some way past the net
+        aimWay(out double fx, out double fz);
         double depth = spike ? 2.5 + rnd.NextDouble() * 2.5 : low ? 1.4 + rnd.NextDouble() * 2.4 : serve ? 3 + rnd.NextDouble() * 2.2 : 2.4 + rnd.NextDouble() * 3;
         double tz = CZ + depth;
         double tx = px + fx / fz * (tz - pz);
@@ -825,6 +920,13 @@ public class Volleyball
     /// <summary>Where the ball comes down through `hc` above the sand, if nothing touches it.</summary>
     private (double x, double z) predict(double hc)
     {
+        double t = timeDown(hc);
+        return (bx + vx * t, bz + vz * t);
+    }
+
+    /// <summary>Seconds until the ball comes down through `hc` above the sand, if nothing touches it.</summary>
+    private double timeDown(double hc)
+    {
         double t = 0;
         for (int i = 0; i < 3; i++)
         {
@@ -832,7 +934,22 @@ public class Volleyball
             double disc = vy * vy - 2 * G * (gy - by);
             t = disc < 0 ? 0 : (vy + Math.Sqrt(disc)) / G;
         }
-        return (bx + vx * t, bz + vz * t);
+        return t;
+    }
+
+    /// <summary>
+    /// The way the player's hit goes, on the level: the way they look, as far as that is over the net (looking sideways, or
+    /// away from it, still sends the ball over, wide).
+    /// </summary>
+    private void aimWay(out double fx, out double fz)
+    {
+        fx = -Math.Sin(yaw);
+        fz = -Math.Cos(yaw);
+        if (fz < 0.25)
+        {
+            fx = (fx < 0 ? -1 : 1) * Math.Sqrt(1 - 0.25 * 0.25);
+            fz = 0.25;
+        }
     }
 
     /// <summary>The dog heads for (x, z), at a run, facing the ball (`chase`) or the net.</summary>
@@ -865,13 +982,56 @@ public class Volleyball
         markerMat.opacity = Math.Min(inReach ? 0.95 : 0.75, markerMat.opacity + 0.08);
     }
 
+    /// <summary>
+    /// The ring of the aim, on the sand of the dog's half where a hit would come down now (somewhere along it): there while
+    /// the ball is the player's to serve or is on its way to them. It lies along the way from the player, on the sand's slope.
+    /// </summary>
+    private void updateAim()
+    {
+        bool show = (phase == "serve" && server == "me") || (phase == "rally" && lastHit == "dog" && !fumbled);
+        aimMat.opacity = show ? Math.Min(0.8, aimMat.opacity + 0.06) : Math.Max(0, aimMat.opacity - 0.08);
+        bool on = aimMat.opacity > 0.01;
+        aimMark.visible = on;
+        if (!on) return;
+        aimWay(out double fx, out double fz);
+        double z = CZ + AIM_DEPTH;
+        double x = Math.Max(CX - HW - 1.4, Math.Min(CX + HW + 1.4, px + fx / fz * (z - pz)));
+        // from the player to there, on the level; and the sand at the ring's two ends
+        double dx = x - px, dz = z - pz, d = Math.Max(0.01, JS.Hypot(dx, dz));
+        dx /= d;
+        dz /= d;
+        double far = AIM_LONG * 0.8;
+        double near = ground(x - dx * far, z - dz * far), end = ground(x + dx * far, z + dz * far);
+        // a hand's width up, as the ring under the ball (the sand is drawn coarser than it is measured, and would bury it)
+        aimMark.position.set(x, (near + end) / 2 + 0.11, z);
+        // laid flat, its length turned along that way and tipped to the slope (its own +y end is the near one)
+        aimMark.rotation.set(-Math.PI / 2 + Math.Asin(Math.Max(-0.5, Math.Min(0.5, (near - end) / (2 * far)))), Math.Atan2(dx, dz), 0, "YXZ");
+    }
+
     // ---------------------------------------------------------------- for the tests
 
     /// <summary>For the tests: what is going on, in a line.</summary>
-    public string describe() => $"{phase} {scoreMe}-{scoreDog}, serve {server}, last {lastHit}, rally {rally} (best {bestRally}); ball {bx:0.0}, {by:0.00}, {bz:0.0} v {vx:0.0},{vy:0.0},{vz:0.0}; reach {inReach}; dog {(dog == null ? "-" : $"{dog.state} at {dog.x:0.0}, {dog.z:0.0}")}";
+    public string describe() => $"{phase} {scoreMe}-{scoreDog}, serve {server}, last {lastHit}, rally {rally} (best {bestRally}); ball {bx:0.0}, {by:0.00}, {bz:0.0} v {vx:0.0},{vy:0.0},{vz:0.0}; reach {inReach}; figure {figureNow}; dog {(dog == null ? "-" : $"{dog.state} at {dog.x:0.0}, {dog.z:0.0}")}";
 
     /// <summary>For the tests: where the ball will come down in the player's half (null if it is not coming to them).</summary>
     internal (double x, double z)? incoming() => phase == "rally" && lastHit == "dog" && !fumbled ? predict(1.0) : ((double, double)?)null;
+
+    /// <summary>For the tests: the ball comes over from the dog's half to come down at (tx, tz) in `T` seconds, as if the dog had sent it.</summary>
+    internal void testLob(double tx, double tz, double T)
+    {
+        bx = CX;
+        bz = CZ + 2.5;
+        by = ground(bx, bz) + 1.0;
+        lastHit = "dog";
+        shanked = fumbled = false;
+        rally = 1;
+        commitT = 0;
+        serveT = fetchT = -1;
+        launch(tx, tz, T, 1.0);
+    }
+
+    /// <summary>For the tests: the ball is in reach, on its way down, and high enough to be spiked.</summary>
+    internal bool testHigh => inReach && vy < 0 && by - ground(bx, bz) > 2.0 && by - ground(bx, bz) < 2.8;
 
     /// <summary>For the tests: whether the ring on the sand shows now.</summary>
     internal bool markerShown => marker.visible && markerMat.opacity > 0.2;

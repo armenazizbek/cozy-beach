@@ -550,6 +550,186 @@ public class AutoShot : MonoBehaviour
             yield break;
         }
 
+        // -autoshot-surfer: the rider's figure up close on flat water in the light of mid-morning, with the HUD hidden: lying,
+        // paddling, hands planted, standing, leant into a turn each way, tucked and thrown off, each from behind, from both
+        // sides, from in front and from above (`34-surfer-<pose>-<view>.png`), for judging its look. Then quit
+        if (Array.IndexOf(args, "-autoshot-surfer") >= 0)
+        {
+            var ui = UiRoot.Root;
+            if (ui != null) ui.style.display = UnityEngine.UIElements.DisplayStyle.None;
+            game.smokeHour = 0.3;
+            game.smokeTestSurfStart("fish");
+            yield return Wait(2.5f);
+            game.smokeTestSurf("calm:600");
+            game.smokeTestSurf("place:36:100:3.14159");
+            // each pose, and where its middle and its head are: over the sea, ahead of the rider's place and to the right
+            var poses = new (string name, string pose, string body, string head)[]
+            {
+                ("lying", "0:0:0:0:0:0:0:0", "0.25:0.3:0", "0.36:0.8:0"), ("paddle", "0:0:0:0:1:0:0:0.15", "0.25:0.3:0", "0.36:0.8:0"),
+                ("plant", "0:0:0:0:0:1:0:0", "0.3:0.3:0", "0.5:0.75:0"),
+                ("stand", "1:0:0:0:0:0:0:0", "0.72:-0.12:0.1", "1.3:-0.02:0.23"), ("toeside", "1:0.3:0.8:0.6:0:0:0:0", "0.72:-0.12:0.2", "1.2:0.0:0.4"),
+                ("heelside", "1:0.3:-0.8:-0.6:0:0:0:0", "0.72:-0.12:0", "1.2:-0.05:0.05"),
+                ("tuck", "1:1:0:0:0:0:0:0", "0.6:-0.1:0.1", "1.02:0.08:0.3"), ("fall", "1:0:0:0:0:0:1:0", "0.8:-0.12:0.1", "1.3:-0.02:0.23"),
+            };
+            var looks = new (string name, double round, double up, double zoom)[]
+            {
+                ("back", 0, -0.12, 0.42), ("left", 1.5708, -0.06, 0.42), ("front", 3.1416, -0.06, 0.42), ("right", -1.5708, -0.06, 0.42),
+                ("above", 2.5, -0.6, 0.42), ("face", 2.9, -0.04, 0.13), ("hand", 1.9, -0.25, 0.16),
+            };
+            var inv = System.Globalization.CultureInfo.InvariantCulture;
+            foreach (var p in poses)
+            {
+                game.smokeTestSurf("pose:" + p.pose);
+                foreach (var l in looks)
+                {
+                    game.smokeTestSurf("aim:" + (l.name == "face" || l.name == "hand" ? p.head : p.body));
+                    game.smokeTestSurf("zoom:" + l.zoom.ToString(inv));
+                    game.smokeTestSurf(string.Format(inv, "look:{0}:{1}", l.round, l.up));
+                    yield return Wait(0.35f);
+                    yield return Shot($"34-surfer-{p.name}-{l.name}.png");
+                }
+            }
+            Debug.Log("[AutoShot] surfer: " + game.smokeTestSurf("pose:null"));
+            game.smokeTestSurf("zoom:1");
+            game.smokeTestSurf("look:0:0");
+            if (ui != null) ui.style.display = UnityEngine.UIElements.DisplayStyle.Flex;
+            game.smokeHour = null;
+            game.smokeTestSurfLeave();
+            Quit(0);
+            yield break;
+        }
+
+        // -autoshot-waves: the surf's waves by themselves in the light of mid-morning (with -waves-evening, of sunset; with
+        // -waves-night, of the night), with the HUD hidden: a wall of whitewater coming, a broken wave from behind with the
+        // foam it leaves on the sea, a wave breaking along its length, a green wave coming, a ride from behind, from in front
+        // and from close by (with what a frame costs there), a hard turn with the spray off the board's rail, and the tube
+        // (`35-waves-<view>.png`), for judging their look. Then quit
+        if (Array.IndexOf(args, "-autoshot-waves") >= 0)
+        {
+            var ui = UiRoot.Root;
+            if (ui != null) ui.style.display = UnityEngine.UIElements.DisplayStyle.None;
+            game.smokeHour = Array.IndexOf(args, "-waves-evening") >= 0 ? 0.54 : Array.IndexOf(args, "-waves-night") >= 0 ? 0.78 : 0.3;
+            string Surf(string what = "") => game.smokeTestSurf(what);
+            double Num(string what) => game.smokeTestSurfNum(what);
+            float st0;
+            game.smokeTestSurfStart("fish");
+            yield return Wait(2.5f);
+            Surf("calm:600");
+            // whitewater rolling in at the rider, who faces out to sea
+            Surf("place:36:84:3.14159");
+            Surf("wave:24:1");
+            yield return Wait(1.5f);
+            yield return Shot("35-waves-whitewater-far.png");
+            yield return Wait(1.3f);
+            yield return Shot("35-waves-whitewater-near.png");
+            // a broken wave that has just gone by, rolling on toward the beach: its back, and the foam it leaves on the sea
+            // (the view swings back behind the rider when left alone, so it is turned again for each picture)
+            Surf("place:36:98:0");
+            Surf("wave:-13:1");
+            yield return Wait(2.0f);
+            Surf("look:2.8:-0.12");
+            yield return Wait(0.2f);
+            yield return Shot("35-waves-behind-1.png");
+            yield return Wait(1.6f);
+            Surf("look:2.8:-0.12");
+            yield return Wait(0.2f);
+            yield return Shot("35-waves-behind-2.png");
+            Surf("look:0:0");
+            // a big wave breaking along its length toward the rider
+            Surf("place:30:100:-1.5708");
+            Surf("wave:14:1:18:3.9");
+            yield return Wait(1.3f);
+            yield return Shot("35-waves-peel-1.png");
+            yield return Wait(0.5f);
+            yield return Shot("35-waves-peel-2.png");
+            // a clean wave coming up behind; caught and ridden, the view from behind, from in front and from close by
+            for (int ride = 0; ride < 2; ride++)
+            {
+                Surf("place:16:119:0");
+                Surf("wave:14:0:-8");
+                Surf("fwd:0");
+                Surf("turn:0");
+                Surf("auto:null");
+                Surf("zoom:1");
+                Surf("look:0:0");
+                yield return Wait(0.5f);
+                if (ride == 0) yield return Shot("35-waves-green.png");
+                Surf("fwd:1");
+                st0 = Now;
+                while (Now - st0 < 10 && !Surf().StartsWith("catch")) yield return Wait(0.05f);
+                Surf("stand");
+                Surf("fwd:null");
+                Surf("turn:null");
+                if (ride == 0)
+                {
+                    Surf("auto:4");
+                    yield return Wait(1.5f);
+                    yield return Shot("35-waves-ride.png");
+                    yield return Measure("surf ride");
+                    Surf("look:-2.2:0");
+                    yield return Wait(0.2f);
+                    yield return Shot("35-waves-ride-front.png");
+                    Surf("zoom:0.45");
+                    Surf("look:0.5:0");
+                    yield return Wait(0.2f);
+                    yield return Shot("35-waves-ride-close.png");
+                    Surf("zoom:1");
+                    Surf("look:1.3:-0.1");
+                    yield return Wait(0.3f);
+                    yield return Shot("35-waves-ride-side.png");
+                    // down the face and hard back up it, then off the top: the fan of spray off the board's rail in each turn
+                    Surf("look:0:0");
+                    Surf("zoom:0.7");
+                    double away = Num("away");
+                    string toBeach = "turn:" + (-away).ToString(System.Globalization.CultureInfo.InvariantCulture);
+                    string toWave = "turn:" + away.ToString(System.Globalization.CultureInfo.InvariantCulture);
+                    // the heading on the wave, the way of the ride taken as positive: 1.57 runs along it, less points down the face
+                    double Heading() => away * Num("alpha");
+                    bool Riding() => Surf().StartsWith("ride");
+                    // further out ahead of the curl first, where the wave runs faster
+                    Surf("auto:6");
+                    yield return Wait(1.3f);
+                    Surf("auto:null");
+                    Surf(toBeach);
+                    st0 = Now;
+                    while (Now - st0 < 0.8f && Heading() > 0.8 && Riding()) yield return null;
+                    Surf("turn:0");
+                    st0 = Now;
+                    while (Now - st0 < 0.9f && Num("up") > 0.2 && Riding()) yield return null;
+                    Surf(toWave);
+                    st0 = Now;
+                    while (Now - st0 < 1 && Heading() < 1.35 && Riding()) yield return null;
+                    Debug.Log("[AutoShot] waves, bottom turn: " + Surf());
+                    yield return Shot("35-waves-turn-1.png");
+                    st0 = Now;
+                    while (Now - st0 < 1 && Heading() < 2.05 && Riding()) yield return null;
+                    Surf("turn:0");
+                    st0 = Now;
+                    while (Now - st0 < 1 && Num("up") < 0.62 && Riding()) yield return null;
+                    Surf(toBeach);
+                    st0 = Now;
+                    while (Now - st0 < 1 && Heading() > 1.6 && Riding()) yield return null;
+                    Debug.Log("[AutoShot] waves, top turn: " + Surf());
+                    yield return Shot("35-waves-turn-2.png");
+                    Surf("turn:null");
+                    continue;
+                }
+                // deep, behind the curl: the tube
+                Surf("auto:-2.5");
+                st0 = Now;
+                while (Now - st0 < 12 && Num("tube") <= 0.3 && Surf().StartsWith("ride")) yield return null;
+                yield return Shot("35-waves-tube-1.png");
+                yield return Wait(0.3f);
+                yield return Shot("35-waves-tube-2.png");
+            }
+            Debug.Log("[AutoShot] waves: " + Surf("auto:null"));
+            if (ui != null) ui.style.display = UnityEngine.UIElements.DisplayStyle.Flex;
+            game.smokeHour = null;
+            game.smokeTestSurfLeave();
+            Quit(0);
+            yield break;
+        }
+
         // -autoshot-sky: the sun, the moon and the clouds close up at the hours they look different: the sun low in the
         // morning, high at noon and setting; the moon rising and high; the clouds by day, at sunset and at night. HUD hidden
         if (Array.IndexOf(args, "-autoshot-sky") >= 0)
@@ -3061,9 +3241,26 @@ public class AutoShot : MonoBehaviour
             UIManager.removeFirst("achievements");
         }
 
-        // -autoshot-surf: the rack, the board picker, and out on the water: whitewater, a duck dive, a wave caught and ridden
+        // -autoshot-surf: the rack, the board picker, and out on the water, seen from behind the rider: paddling out, the
+        // whitewater dived under and not, a wave paddled for, caught and stood up on, and four rides: a clean line ahead of
+        // the curl; turns up and down the face, a stall, a cutback that comes back off the whitewater and a fall; the tube;
+        // and one left alone to the end
         if (Array.IndexOf(Environment.GetCommandLineArgs(), "-autoshot-surf") >= 0)
         {
+            var inv = System.Globalization.CultureInfo.InvariantCulture;
+            string Surf(string what = "") => game.smokeTestSurf(what);
+            double Num(string what) => game.smokeTestSurfNum(what);
+            bool Riding() => game.smokeTestSurfPhase() == "ride";
+            // the view's own motion since the last time: a jolt would show as a great speed
+            void View(string stage) => Debug.Log($"[AutoShot] the view through {stage}: moved at most {Num("camMove"):0.0} m/s against the rider, turned at most {Num("camTurn"):0.00} rad/s; the rider moved at most {Num("riderMove"):0.0} m/s");
+            void Forget()
+            {
+                Num("camMove");
+                Num("camTurn");
+                Num("riderMove");
+            }
+            float st0;
+
             Debug.Log("[AutoShot] at the rack: " + game.smokeTestRack());
             yield return Wait(1.5f);
             yield return Shot("33-rack.png");
@@ -3072,120 +3269,263 @@ public class AutoShot : MonoBehaviour
             yield return Shot("33-rack-page.png");
             game.smokeTestSurfStart("fish");
             yield return Wait(2.5f);
-            Debug.Log("[AutoShot] surf start: " + game.smokeTestSurf());
+            Debug.Log("[AutoShot] surf start: " + Surf());
             yield return Shot("33-surf-start.png");
+            // from here the test sends its own waves
+            Surf("calm:60");
+            Forget();
+            // paddling out; and the rider up close, from the side
+            Surf("fwd:1");
+            yield return Wait(1.6f);
+            yield return Shot("33-surf-paddle-out.png");
+            View("paddling out");
+            Surf("zoom:0.5");
+            Surf("look:1.2:-0.05");
+            yield return Wait(0.5f);
+            yield return Shot("33-surf-paddle-close.png");
+            Surf("zoom:1");
+            Surf("look:0:0");
+            Surf("fwd:null");
+            yield return Wait(0.6f);
+            Forget();
             // a wall of whitewater rolls in: first watched coming, then dived under
-            Debug.Log("[AutoShot] whitewater: " + game.smokeTestSurf("wave:24:1"));
-            float st0 = Now;
-            while (Now - st0 < 8 && !game.smokeTestSurf().Contains("cue dive")) yield return Wait(0.1f);
+            Debug.Log("[AutoShot] whitewater: " + Surf("wave:24:1"));
+            st0 = Now;
+            while (Now - st0 < 8 && !Surf().Contains("cue dive")) yield return Wait(0.1f);
             yield return Wait(0.6f);
             yield return Shot("33-surf-whitewater.png");
-            Debug.Log("[AutoShot] dive cue: " + game.smokeTestSurf("dive:1"));
-            yield return Wait(0.5f);
+            Debug.Log("[AutoShot] dive cue: " + Surf("dive:1"));
+            yield return Wait(0.1f);
             yield return Shot("33-surf-duck.png");
             st0 = Now;
-            while (Now - st0 < 6 && !game.smokeTestSurf().Contains("ducks 1")) yield return Wait(0.1f);
-            Debug.Log("[AutoShot] after the duck dive: " + game.smokeTestSurf("dive:0"));
-            yield return Wait(1.5f);
-            // the same again without diving: knocked off
-            game.smokeTestSurf("wave:16:1");
+            while (Now - st0 < 6 && !Surf().Contains("ducks 1")) yield return Wait(0.1f);
+            Debug.Log("[AutoShot] after the duck dive: " + Surf("dive:0"));
+            yield return Wait(0.25f);
+            yield return Shot("33-surf-duck-up.png");
+            yield return Wait(1.3f);
+            View("a duck dive");
+            // the same again without diving: knocked off the board, and a moment later under the water with the fish
+            Surf("wave:16:1");
             st0 = Now;
-            while (Now - st0 < 8 && !game.smokeTestSurf().StartsWith("wipe")) yield return Wait(0.1f);
-            yield return Wait(0.4f);
+            while (Now - st0 < 8 && !Surf().StartsWith("wipe")) yield return Wait(0.05f);
+            yield return Wait(0.3f);
             yield return Shot("33-surf-wipe.png");
-            Debug.Log("[AutoShot] wiped out: " + game.smokeTestSurf());
-            // a moment later, under the water with the fish, once the churn has cleared
-            yield return Wait(1.8f);
+            Debug.Log("[AutoShot] wiped out: " + Surf());
+            yield return Wait(1.6f);
             yield return Shot("33-surf-wipe-under.png");
             st0 = Now;
-            while (Now - st0 < 6 && game.smokeTestSurf().StartsWith("wipe")) yield return Wait(0.1f);
+            while (Now - st0 < 6 && Surf().StartsWith("wipe")) yield return Wait(0.1f);
             yield return Wait(1);
-            Debug.Log("[AutoShot] back on the inside: " + game.smokeTestSurf());
-            // a big wave breaking along its length toward the rider, seen from just in front of it: the lip throwing out over
-            // the face, the barrel behind it, and the whitewater beyond
-            game.smokeTestSurf("place:30:96:-1.5708");
-            game.smokeTestSurf("wave:14:1:18:3.1");
+            Debug.Log("[AutoShot] back on the inside: " + Surf());
+            // a big wave breaking along its length toward the rider: the lip throwing out over the face, the barrel behind it,
+            // and the whitewater beyond
+            Surf("place:30:100:-1.5708");
+            Surf("wave:14:1:18:3.9");
             yield return Wait(1.3f);
-            game.smokeTestSurf("look:-0.55:0.16");
-            yield return Wait(0.05f);
-            Debug.Log("[AutoShot] the curl coming: at 9 m " + game.smokeTestSurf("profile:9") + " | at 13 m " + game.smokeTestSurf("profile:13") + " | at 16 m " + game.smokeTestSurf("profile:16"));
+            Debug.Log("[AutoShot] the curl coming: at 9 m " + Surf("profile:9") + " | at 13 m " + Surf("profile:13") + " | at 16 m " + Surf("profile:16"));
             yield return Shot("33-surf-peel.png");
             yield return Wait(0.5f);
             yield return Shot("33-surf-peel-2.png");
             st0 = Now;
-            while (Now - st0 < 8 && !game.smokeTestSurf().StartsWith("wipe")) yield return Wait(0.1f);
+            while (Now - st0 < 8 && !Surf().StartsWith("wipe")) yield return Wait(0.1f);
             st0 = Now;
-            while (Now - st0 < 6 && game.smokeTestSurf().StartsWith("wipe")) yield return Wait(0.1f);
+            while (Now - st0 < 6 && Surf().StartsWith("wipe")) yield return Wait(0.1f);
             yield return Wait(1);
             // out back, facing the beach, a clean wave coming up behind: paddle, catch it, stand and ride it along
-            for (int ride = 0; ride < 3; ride++)
+            bool shotFall = false;
+            for (int ride = 0; ride < 4; ride++)
             {
-                game.smokeTestSurf("place:" + (34 + ride * 3).ToString(System.Globalization.CultureInfo.InvariantCulture) + ":108:0");
-                game.smokeTestSurf("wave:14:0:-9");
-                game.smokeTestSurf("fwd:0");
-                game.smokeTestSurf("turn:0");
-                yield return Wait(0.3f);
+                Surf("place:16:119:0");
+                Surf("wave:14:0:-8");
+                Surf("fwd:0");
+                Surf("turn:0");
+                Surf("auto:null");
+                yield return Wait(0.5f);
+                Forget();
                 if (ride == 0)
                 {
-                    game.smokeTestSurf("look:3.1:0.05");
-                    yield return Wait(0.6f);
+                    Debug.Log("[AutoShot] a wave to paddle for: " + Surf());
                     yield return Shot("33-surf-wave-behind.png");
-                    game.smokeTestSurf("look:0:-0.05");
                 }
-                game.smokeTestSurf("fwd:1");
+                Surf("fwd:1");
                 st0 = Now;
-                while (Now - st0 < 10 && !game.smokeTestSurf().StartsWith("catch")) yield return Wait(0.05f);
-                Debug.Log($"[AutoShot] ride {ride} catch: " + game.smokeTestSurf());
-                if (ride == 0) yield return Shot("33-surf-catch.png");
-                if (ride == 2) yield return Wait(0.3f);
-                game.smokeTestSurf("stand");
-                game.smokeTestSurf("fwd:null");
-                game.smokeTestSurf("turn:null");
-                // ride as a player would: a safe line ahead of the curl on the first, high in the tube behind the curl on the
-                // second, the third left alone to settle into trim
-                game.smokeTestSurf(ride == 0 ? "auto:4" : ride == 1 ? "auto:-2.5" : "auto:null");
-                float rideT0 = Now;
-                bool shotRide = false, shotFace = false, shotCurl = false;
-                while (Now - rideT0 < 25)
+                while (Now - st0 < 10 && !Surf().StartsWith("catch")) yield return Wait(0.05f);
+                Debug.Log($"[AutoShot] ride {ride} catch: " + Surf());
+                if (ride == 0)
                 {
-                    string st = game.smokeTestSurf();
-                    if (!st.StartsWith("ride")) break;
-                    if (ride == 0 && !shotRide && Now - rideT0 > 1.5f)
-                    {
-                        shotRide = true;
-                        yield return Shot("33-surf-ride.png");
-                        // what the waves, their spray and the ride cost a frame, while riding
-                        yield return Measure("surf ride");
-                    }
-                    if (ride == 0 && !shotFace && Now - rideT0 > 3f)
-                    {
-                        shotFace = true;
-                        game.smokeTestSurf("look:-1.3:0.05");
-                        yield return Wait(0.1f);
-                        yield return Shot("33-surf-face.png");
-                        game.smokeTestSurf("look:0:-0.22");
-                    }
-                    if (ride == 1 && !shotCurl && st.Contains("tube") && !st.Contains("tube 0.0s"))
-                    {
-                        shotCurl = true;
-                        game.smokeTestSurf("look:-0.6:0.1");
-                        yield return Wait(0.05f);
-                        yield return Shot("33-surf-curl.png");
-                        game.smokeTestSurf("look:0:-0.22");
-                    }
-                    if ((int)((Now - rideT0) * 2) % 3 == 0) Debug.Log($"[AutoShot] ride {ride} at {Now - rideT0:0.0}s: " + st);
-                    yield return Wait(0.5f);
+                    yield return Wait(0.3f);
+                    yield return Shot("33-surf-catch.png");
                 }
-                game.smokeTestSurf("auto:null");
-                Debug.Log($"[AutoShot] ride {ride} ended: " + game.smokeTestSurf());
-                if (ride == 0) yield return Shot("33-surf-ride-end.png");
+                if (ride == 3) yield return Wait(0.3f);
+                Surf("stand");
+                Surf("fwd:null");
+                Surf("turn:null");
+                double away = Num("away");
+                string toBeach = "turn:" + (-away).ToString(inv), toWave = "turn:" + away.ToString(inv);
+                bool shotTube = false, shotTrim = false, shotIn = false;
+                float rideT0 = Now, nextLog = 0;
+                if (ride == 0)
+                {
+                    // a safe line ahead of the curl, as a player would ride it
+                    yield return Wait(0.16f);
+                    yield return Shot("33-surf-popup.png");
+                    Surf("auto:4");
+                    yield return Wait(1.3f);
+                    yield return Shot("33-surf-ride.png");
+                    // what the waves, their spray, the rider and the ride cost a frame, while riding
+                    yield return Measure("surf ride");
+                    Debug.Log("[AutoShot] ride 0 after the measure: " + Surf());
+                    View("the take-off and the ride");
+                    // the rider up close: from behind and beside, and from in front
+                    Surf("zoom:0.45");
+                    Surf("look:0.5:0");
+                    yield return Wait(0.15f);
+                    yield return Shot("33-surf-rider.png");
+                    Surf("look:-2.2:0");
+                    yield return Wait(0.15f);
+                    yield return Shot("33-surf-rider-front.png");
+                    Surf("zoom:1");
+                    Surf("look:0:0");
+                    yield return Wait(0.3f);
+                    Forget();
+                }
+                else if (ride == 1)
+                {
+                    // the heading on the wave, the way of the ride taken as positive: 1.57 runs along the wave, less points
+                    // down the face (0: straight at the beach), more points up it
+                    double Heading() => away * Num("alpha");
+                    Surf("auto:6");
+                    yield return Wait(1.3f);
+                    // down the face, then a bottom turn back up it
+                    Surf("auto:null");
+                    Surf(toBeach);
+                    st0 = Now;
+                    while (Now - st0 < 0.8f && Heading() > 0.8 && Riding()) yield return null;
+                    Surf("turn:0");
+                    st0 = Now;
+                    while (Now - st0 < 0.9f && Num("up") > 0.2 && Riding()) yield return null;
+                    Surf(toWave);
+                    st0 = Now;
+                    while (Now - st0 < 1 && Heading() < 1.35 && Riding()) yield return null;
+                    Debug.Log("[AutoShot] bottom turn: " + Surf());
+                    yield return Shot("33-surf-bottom-turn.png");
+                    st0 = Now;
+                    while (Now - st0 < 1 && Heading() < 2.05 && Riding()) yield return null;
+                    Surf("turn:0");
+                    st0 = Now;
+                    while (Now - st0 < 1 && Num("up") < 0.62 && Riding()) yield return null;
+                    // off the top
+                    Surf(toBeach);
+                    st0 = Now;
+                    while (Now - st0 < 1 && Heading() > 1.6 && Riding()) yield return null;
+                    Debug.Log("[AutoShot] top turn: " + Surf());
+                    yield return Shot("33-surf-top-turn.png");
+                    st0 = Now;
+                    while (Now - st0 < 1 && Heading() > 1.0 && Riding()) yield return null;
+                    Surf("turn:null");
+                    Debug.Log("[AutoShot] after the top turn: " + Surf());
+                    View("the turns");
+                    // weight back to stall
+                    Surf("fwd:-1");
+                    yield return Wait(0.35f);
+                    Debug.Log("[AutoShot] stalling: " + Surf());
+                    yield return Shot("33-surf-stall.png");
+                    Surf("fwd:null");
+                    // a cutback: turned right round toward the curl and run back at it, until the whitewater knocks the board
+                    // round and sends it out along the wave again
+                    Debug.Log("[AutoShot] before the cutback: " + Surf());
+                    Surf(toBeach);
+                    st0 = Now;
+                    while (Now - st0 < 2 && Heading() > -0.3 && Riding()) yield return null;
+                    Debug.Log("[AutoShot] cutback: " + Surf());
+                    yield return Shot("33-surf-cutback.png");
+                    st0 = Now;
+                    while (Now - st0 < 1 && Heading() > -1.3 && Riding()) yield return null;
+                    Surf("turn:0");
+                    st0 = Now;
+                    while (Now - st0 < 5 && Num("shove") <= 0 && Riding()) yield return null;
+                    Debug.Log("[AutoShot] off the foam: " + Surf());
+                    View("the run back at the curl");
+                    yield return Wait(0.12f);
+                    yield return Shot("33-surf-rebound.png");
+                    st0 = Now;
+                    while (Now - st0 < 3 && Num("shove") > 0 && Riding()) yield return null;
+                    Debug.Log("[AutoShot] after the cutback: " + Surf());
+                    View("the whitewater's shove");
+                    yield return Wait(0.5f);
+                    Debug.Log("[AutoShot] and on: " + Surf());
+                    View("riding on from it");
+                    // straight back for more: this time the whitewater has the board, and the rider is thrown
+                    Surf(toBeach);
+                    st0 = Now;
+                    while (Now - st0 < 1.5f && Heading() > -1.3 && Riding()) yield return null;
+                    Surf("turn:0");
+                    st0 = Now;
+                    while (Now - st0 < 5 && Riding()) yield return null;
+                }
+                else if (ride == 2)
+                {
+                    // deep, behind the curl: the tube
+                    Surf("auto:-2.5");
+                }
+                while (Now - rideT0 < 30)
+                {
+                    string st = Surf();
+                    if (!st.StartsWith("ride")) break;
+                    if (ride == 2 && !shotIn && Num("camTube") > 0.25)
+                    {
+                        // the view on its way in under the lip
+                        shotIn = true;
+                        Debug.Log("[AutoShot] the view going in: " + st);
+                        yield return Shot("33-surf-tube-in.png");
+                        yield return Wait(0.1f);
+                        yield return Shot("33-surf-tube-in-2.png");
+                    }
+                    if (ride == 2 && !shotTube && Num("tube") > 0.3)
+                    {
+                        shotTube = true;
+                        Debug.Log("[AutoShot] in the tube: " + st);
+                        yield return Shot("33-surf-tube.png");
+                        yield return Wait(0.25f);
+                        yield return Shot("33-surf-tube-2.png");
+                        yield return Wait(0.5f);
+                        yield return Shot("33-surf-tube-3.png");
+                    }
+                    if (ride == 3 && !shotTrim && Now - rideT0 > 2.5f)
+                    {
+                        shotTrim = true;
+                        yield return Shot("33-surf-trim.png");
+                    }
+                    if (Now - rideT0 >= nextLog)
+                    {
+                        nextLog = Now - rideT0 + 1.5f;
+                        Debug.Log($"[AutoShot] ride {ride} at {Now - rideT0:0.0}s: " + st);
+                    }
+                    // frame by frame until the tube's pictures are taken, so the view is caught on its way in
+                    if (ride == 2 && !shotTube) yield return null;
+                    else yield return Wait(0.1f);
+                }
+                Surf("auto:null");
+                Surf("fwd:null");
+                Surf("turn:null");
+                string ended = Surf();
+                Debug.Log($"[AutoShot] ride {ride} ended: " + ended);
+                View($"ride {ride}");
+                if (ended.StartsWith("wipe") && !shotFall)
+                {
+                    // thrown off the board in the middle of a ride
+                    shotFall = true;
+                    yield return Wait(0.22f);
+                    yield return Shot("33-surf-fall.png");
+                }
+                else if (ride == 0 || ride == 3) yield return Shot(ride == 0 ? "33-surf-ride-end.png" : "33-surf-trim-end.png");
                 // until the fade has taken the rider back to the inside (a wipeout spends a while under the water first)
                 st0 = Now;
-                while (Now - st0 < 6 && (game.smokeTestSurf().StartsWith("wipe") || game.smokeTestSurf().StartsWith("done"))) yield return Wait(0.1f);
+                while (Now - st0 < 6 && (Surf().StartsWith("wipe") || Surf().StartsWith("done"))) yield return Wait(0.1f);
                 yield return Wait(1);
             }
-            game.smokeTestSurf("fwd:null");
-            game.smokeTestSurf("turn:null");
+            Surf("fwd:null");
+            Surf("turn:null");
             game.smokeTestSurfLeave();
             yield return Wait(1.5f);
             Debug.Log("[AutoShot] back on the beach: " + game.smokeTestWhere());
@@ -3242,6 +3582,95 @@ public class AutoShot : MonoBehaviour
             yield return Shot("36-board-left.png");
         }
 
+        // -autoshot-volley-figure: the player's figure on the court, held in each thing it does and looked at from the side,
+        // from in front and from behind (where the game's view is): waiting to serve and through the serve's swing, ready,
+        // running and shuffling, going for a ball (low, wide, behind, over the head, a spike), and after a point; then, as
+        // the game shows it, a ball lobbed to the net and spiked
+        if (Array.IndexOf(Environment.GetCommandLineArgs(), "-autoshot-volley-figure") >= 0)
+        {
+            var (sx, sz, _) = Volleyball.playerStart;
+            game.smokeTestStandAt(sx, sz, Math.PI, 0);
+            yield return Wait(0.8f);
+            game.smokeTestVolley("own:1");
+            game.smokeTestVolley("start");
+            yield return Wait(2.0f);
+            Debug.Log("[AutoShot] figure on the court: " + game.smokeTestVolley());
+            yield return Shot("37-fig-serve-behind.png");
+            // (the view: from its left side, from in front and a little to its right, and from behind)
+            const string SIDE = "orbit:1.5708:-0.3:0.75:0", FRONT = "orbit:2.7:-0.3:0.75:0", BEHIND = "orbit:0.5:-0.3:0.75:0";
+            var poses = new (string name, string pose, string view)[]
+            {
+                ("serve-hold", "pose:4:1:0:0:1.5:-6", FRONT),
+                ("serve-hold-side", "pose:4:1:0:0:1.5:-6", SIDE),
+                ("serve-toss", "pose:4:1:0.2:0:2.2:-3", SIDE),
+                ("serve-wind", "pose:4:1:0.32:0:2.6:-2", SIDE),
+                ("serve-wind-front", "pose:4:1:0.32:0:2.6:-2", FRONT),
+                ("serve-up", "pose:4:1:0.45:0:2.6:-2", SIDE),
+                ("serve-hit", "pose:4:1:0.55:0:2.6:-2", SIDE),
+                ("serve-hit-front", "pose:4:1:0.55:0:2.6:-2", FRONT),
+                ("serve-hit-behind", "pose:4:1:0.55:0:2.6:-2", BEHIND),
+                ("serve-thru", "pose:4:1:0.8:0:1.5:-6", SIDE),
+                ("serve-done", "pose:4:1:1:0:1.5:-6", SIDE),
+                ("easy", "pose:0:0:0:0:1.4:-6:0", FRONT),
+                ("ready", "pose:0:0:0:0:1.4:-6:1", FRONT),
+                ("ready-side", "pose:0:0:0:0:3:-3:1", SIDE),
+                ("run-1", "pose:0:0:0:0:1.4:-6:1:4.4:0:0.05", SIDE),
+                ("run-2", "pose:0:0:0:0:1.4:-6:1:4.4:0:0.3", SIDE),
+                ("run-3", "pose:0:0:0:0:1.4:-6:1:4.4:0:0.55", SIDE),
+                ("run-4", "pose:0:0:0:0:1.4:-6:1:4.4:0:0.8", SIDE),
+                ("back-1", "pose:0:0:0:0:1.4:-6:1:-4.4:0:0.3", SIDE),
+                ("shuffle-1", "pose:0:0:0:0:1.4:-6:1:0:4.4:0.05", FRONT),
+                ("shuffle-2", "pose:0:0:0:0:1.4:-6:1:0:4.4:0.55", FRONT),
+                ("bump", "pose:1:1:0:0.05:0.95:-0.75", SIDE),
+                ("bump-front", "pose:1:1:0:0.05:0.95:-0.75", FRONT),
+                ("bump-thru", "pose:1:1:0.45:0.05:0.95:-0.75", SIDE),
+                ("bump-low-far", "pose:1:1:0:0.4:0.3:-1.5", SIDE),
+                ("bump-right", "pose:1:1:0:1.5:0.7:-0.4", FRONT),
+                ("bump-left", "pose:1:1:0:-1.3:0.5:-0.2", FRONT),
+                ("bump-behind", "pose:1:1:0:0.3:0.8:1.0", SIDE),
+                ("bump-feet", "pose:1:1:0:0.0:0.25:-0.25", SIDE),
+                ("wait", "pose:1:0.6:0:0.3:0.95:-0.9", FRONT),
+                ("set", "pose:2:1:0:0.0:2.0:-0.2", SIDE),
+                ("set-front", "pose:2:1:0:0.3:1.8:-0.5", FRONT),
+                ("set-jump", "pose:2:1:0:0.2:2.6:-0.6", SIDE),
+                ("spike", "pose:3:1:0:0.1:2.7:-0.6", SIDE),
+                ("spike-front", "pose:3:1:0:0.1:2.7:-0.6", FRONT),
+                ("spike-thru", "pose:3:1:0.6:0.1:2.7:-0.6", SIDE),
+                ("spike-behind", "pose:3:1:0:0.1:2.7:-0.6", BEHIND),
+                ("cheer", "pose:5:1:0.11:0:3:-3", FRONT),
+                ("cheer-down", "pose:5:1:0.0:0:3:-3", FRONT),
+                ("slump", "pose:6:1:0:0.1:0.3:-1.1", FRONT),
+                ("slump-side", "pose:6:1:0:0.1:0.3:-1.1", SIDE),
+            };
+            foreach (var (name, pose, look) in poses)
+            {
+                game.smokeTestVolley(look);
+                game.smokeTestVolley(pose);
+                yield return Wait(0.25f);
+                yield return Shot("37-fig-" + name + ".png");
+            }
+            game.smokeTestVolley("pose");
+            game.smokeTestVolley("orbit:0:0:1:0.08");
+            yield return Wait(0.5f);
+            // a spike as the game shows it: the player by the net, a lob over to them, and a hit while the ball is still high
+            game.smokeTestStandAt(Volleyball.CX + 0.3, Volleyball.CZ - 1.5, Math.PI, 0);
+            yield return Wait(0.6f);
+            game.smokeTestVolley("lob:0.4:-1.0:1.7");
+            float lob0 = Now;
+            string spiked = "";
+            while (Now - lob0 < 4 && !spiked.Contains("figure spike"))
+            {
+                spiked = game.smokeTestVolley("spike");
+                yield return null;
+            }
+            Debug.Log("[AutoShot] a spike: " + spiked);
+            for (int i = 0; i < 12; i++) yield return Shot($"37-fig-spike-live-{i}.png");
+            Debug.Log("[AutoShot] after the spike: " + game.smokeTestVolley());
+            yield return Wait(1.5f);
+            game.smokeTestVolley("leave");
+            yield return Wait(1.5f);
+        }
+
         // -autoshot-volley: the court past the nets at the east end; F there starts a game with the dog, a few rallies are
         // played (the test plays the player's side: under the ball, a hit when it is in reach, back to the dog and then into
         // the far corner), first to seven; then E, and the dog trots home
@@ -3267,6 +3696,12 @@ public class AutoShot : MonoBehaviour
             game.smokeTestStandAt(cx - Volleyball.HW - 2.2, cz - 2.2, Math.Atan2(-(cx - (cx - Volleyball.HW - 2.2)), -(cz - (cz - 2.2))), -0.12);
             yield return Wait(1);
             yield return Shot("35-volley-net.png");
+            // what a frame costs stood in the player's half, through their own eyes (to set against the game's, below)
+            var (footX, footZ, footYaw) = Volleyball.playerStart;
+            game.smokeTestStandAt(footX, footZ, footYaw, 0);
+            yield return Wait(1);
+            yield return Shot("35-volley-on-foot.png");
+            yield return Measure("court, on foot");
             // walking up to it: F offers a game
             game.smokeTestStandAt(cx - Volleyball.HW - 6, cz - 4, -Math.PI / 2, -0.1);
             yield return Wait(0.5f);
@@ -3291,11 +3726,21 @@ public class AutoShot : MonoBehaviour
             game.smokeTestVolley("auto:1");
             float vt0 = Now, lastLog = 0;
             bool shotServe = false, shotDog = false, shotRally = false, shotPoint = false, shotJump = false, shotRing = false, shotDogPoint = false;
+            bool measured = false;
+            // each thing the figure does, the first time it does it: a run of pictures a few frames apart
+            var seen = new System.Collections.Generic.HashSet<string>();
             string was = "";
             while (Now - vt0 < 320)
             {
                 string st = game.smokeTestVolley();
                 if (st.StartsWith("over")) break;
+                foreach (var kind in new[] { "catch", "serve", "bump", "set", "spike", "cheer", "slump" })
+                {
+                    if (seen.Contains(kind) || !st.Contains("figure " + kind) || st.Contains("figure serve 0.00")) continue;
+                    seen.Add(kind);
+                    Debug.Log($"[AutoShot] the figure's {kind}: " + st);
+                    for (int i = 0; i < 9; i++) yield return Shot($"35-volley-{kind}-{i}.png");
+                }
                 // the serve on its way over, the dog's nose on the ball, the ball coming back down to the player, a point
                 if (!shotServe && st.StartsWith("rally") && st.Contains("last me") && st.Contains("rally 1 "))
                 {
@@ -3336,6 +3781,12 @@ public class AutoShot : MonoBehaviour
                     yield return Shot("35-volley-dog-point.png");
                 }
                 if (st.StartsWith("dead") && !was.StartsWith("dead")) Debug.Log("[AutoShot] point: " + st);
+                // what a frame costs in the game, from behind the figure, over a few rallies
+                if (!measured && st.StartsWith("rally") && Now - vt0 > 30)
+                {
+                    measured = true;
+                    yield return Measure("volleyball rally", 8);
+                }
                 was = st;
                 if (Now - lastLog > 2.5f)
                 {

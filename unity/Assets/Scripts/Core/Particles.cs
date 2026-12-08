@@ -13,7 +13,8 @@ public class ParticleSystem
     private readonly int max;
     private readonly double gravity;
 
-    public ParticleSystem(int max, double size, double gravity, bool additive = false, bool heart = false)
+    /// <summary>`shader`: another of the particle shaders to draw this pool with (Cozy/ParticlesMist), instead of the round soft points.</summary>
+    public ParticleSystem(int max, double size, double gravity, bool additive = false, bool heart = false, string shader = null)
     {
         this.max = max;
         this.gravity = gravity;
@@ -30,13 +31,20 @@ public class ParticleSystem
         geo.setAttribute("aAlpha", new THREE.BufferAttribute(alpha, 1));
         var mat = new THREE.ShaderMaterial
         {
-            customShader = heart ? "Cozy/ParticlesHeart" : "Cozy/Particles",
+            customShader = shader ?? (heart ? "Cozy/ParticlesHeart" : "Cozy/Particles"),
             uniforms = new Dictionary<string, THREE.Uniform> { { "uSize", new THREE.Uniform(size) } },
             transparent = true,
             depthWrite = false,
             blending = additive ? THREE.Blending.AdditiveBlending : THREE.Blending.NormalBlending,
         };
         points = new THREE.Points(geo, mat) { frustumCulled = false, renderOrder = 10, visible = false };
+    }
+
+    /// <summary>A number for the pool's shader (Cozy/ParticlesMist's uPuff). Gives the pool back, to be set where it is made.</summary>
+    public ParticleSystem set(string uniform, double value)
+    {
+        ((THREE.ShaderMaterial)points.material).uniforms[uniform] = new THREE.Uniform(value);
+        return this;
     }
 
     public void emit(THREE.Vector3 p, THREE.Vector3 v, double lifetime, THREE.Color color)

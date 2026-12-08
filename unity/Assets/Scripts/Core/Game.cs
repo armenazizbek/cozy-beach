@@ -314,13 +314,18 @@ public partial class Game
     private object surfUnderBg = null;
     private (double x, double y, double z, double yaw, double pitch) surfUnderAt;
     private double surfUnderT = 0;
-    /// <summary>under there for a duck dive (just under the surface, held as long as the dive button) rather than a wipeout</summary>
-    private bool surfUnderDuck = false;
-    /// <summary>the board's heading last frame: the view turns with the board and keeps its own look on top</summary>
-    private double surfYawWas = 0;
+    /// <summary>
+    /// surfing is seen from behind the rider: how far the mouse or the right stick has turned the view round them, the
+    /// view's heading and the look up or down as they were left last frame (what has changed since is the player's own
+    /// looking), and how long the player has left the view alone
+    /// </summary>
+    private double surfLook = 0, surfYawWas = 0, surfPitchWas = 0, surfLookIdle = 0;
     /// <summary>a word over the view for a moment (a duck dive that worked, the end of a ride), and its line under it</summary>
     private string surfMsg = null, surfMsgSub = null;
     private double surfMsgT = 0;
+    // a move just made on the wave, named under the ride's seconds for a moment
+    private string surfMove = null;
+    private double surfMoveT = 0;
     private bool surfToldLineup = false;
     /// <summary>the kite from the camper shop, flying over the camp on its line once it is bought</summary>
     private Kite kite;
@@ -434,6 +439,7 @@ public partial class Game
         sky.Place(scene);
         yield return null;
         ocean = new Ocean(beach);
+        ocean.mirror(sky.domeUniforms);
         ocean.Place();
         scenery.Place();
         ecology = new Ecology(beach);
@@ -475,6 +481,7 @@ public partial class Game
         skim.splash = (at, k) => dig.particles.burst(at, (int)(4 + 10 * k), 0.6 + k, 0.9 + k * 1.4, 0.45, splashColor);
         skim.onDone = n => onStoneDone(n);
         surf.seaAt = (x, z) => ocean.heightAt(x, z);
+        surf.seaLevel = () => ocean.surfaceY;
         surf.setRipple(ocean.ripple);
         surf.sound = (name, k) =>
         {
@@ -661,6 +668,7 @@ public partial class Game
         makeBottles();
         Tracked.Place(surf.group, World.Land, surf.Moving, surf.Rewritten);
         Tracked.PlaceAll(surf.mist.points, World.Land);
+        Tracked.PlaceAll(surf.drops.points, World.Land);
         Tracked.PlaceAll(surf.rooster.points, World.Land);
         darts.groundAt = (x, z) => beach.heightAt(x, z);
         darts.sound = n => audio.darts(n);

@@ -321,6 +321,8 @@ public partial class Game
         feet.set(p.x, ground, p.z);
         camera.position.set(p.x, eyeY - sipBend + (moving && sip == null ? Math.Sin(time * 9) * 0.025 : 0), p.z);
         camera.rotation.set(p.pitch, p.yaw, 0);
+        // on the volleyball court the game is seen from behind the player's own figure
+        if (volleying) placeVolley(dt);
         view.update(dt, moving, feet, p.yaw, p.pitch);
         if (sip != null) updateSipHand(dt);
         // binoculars narrow the field of view
