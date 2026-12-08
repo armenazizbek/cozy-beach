@@ -185,6 +185,8 @@ public partial class Game
                     shopkeeper.thank();
                 }
                 shopCoins = state.data.coins;
+                // a raised camera has her pose for it, as the dog does
+                shopkeeper.cameraUp = (camView && holdingCamera && gameState == "EXPLORE") || smokePoseRosa;
                 using (NativeRender.FrameStats.Time("shopkeeper")) shopkeeper.update(dt, camera.position.x, camera.position.y, camera.position.z);
             }
             if (state.ownsAquarium && JS.Hypot(player.x - Aquarium.AT.x, player.z - CAMP_Z - Aquarium.AT.z) < 28) aquarium.update(dt, time);

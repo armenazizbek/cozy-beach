@@ -1928,6 +1928,13 @@ public partial class Game
         return "Rosa waves";
     }
 
+    /// <summary>For the -autoshot-rosa test: the camera raised at Rosa (or put down), so she poses for it.</summary>
+    internal string smokeTestRosaPose(bool up)
+    {
+        smokePoseRosa = up;
+        return up ? "camera raised at Rosa" : "camera down";
+    }
+
     internal string smokeTestDogView(double hour, double dist, double around, double pitch)
     {
         smokeHour = hour;

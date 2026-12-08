@@ -32,6 +32,9 @@ public class Shopkeeper
     private readonly THREE.Group[] shoulder = { new THREE.Group(), new THREE.Group() };
     private readonly THREE.Group[] elbow = { new THREE.Group(), new THREE.Group() };
     private readonly THREE.Group[] hand = { new THREE.Group(), new THREE.Group() };
+    /// <summary>each hand as it usually is, and shaped as half of a heart (for a photo), one shown at a time</summary>
+    private readonly THREE.Group[] relaxed = { new THREE.Group(), new THREE.Group() };
+    private readonly THREE.Group[] heartHand = { new THREE.Group(), new THREE.Group() };
 
     private const double UPPER = 0.27, FORE = 0.235;
     private static readonly double[] SIDE = { 1, -1 };
@@ -459,6 +462,35 @@ public class Shopkeeper
     }
 
     /// <summary>
+    /// Her left hand making half of a heart, in the hand's own space as handShape: seen from the palm (-z), the fingers held
+    /// together run on from the knuckles and bend over toward the thumb's side (-x) in a round arch, the top of the heart,
+    /// their tips meeting the other hand's in its dip; the thumb stands out from the palm toward the middle and back toward
+    /// the wrist, the heart's lower edge, its tip meeting the other thumb at the point. The palm is the heart's outer side.
+    /// </summary>
+    private static double heartShape(double x, double y, double z)
+    {
+        double palm = ellipsoid(x, y + 0.03, z, 0.0235, 0.04, 0.0175);
+        palm = join(palm, ellipsoid(x, y, z, 0.0228, 0.0186, 0.0186), 0.016);
+        // the four fingers, one behind another, the first nearest the palm side
+        double fingers = 1e9;
+        for (int i = 0; i < 4; i++)
+        {
+            double dz = -0.009 + i * 0.0062, r = FINGER_R[i] * (i == 3 ? 0.92 : 1);
+            double sx = 0.004 - i * 0.001;
+            double d = rod(x, y, z, sx, -0.062, dz, sx - 0.004, -0.088, dz, r, r * 0.97);
+            d = Math.Min(d, rod(x, y, z, sx - 0.004, -0.088, dz, -0.018, -0.106, dz, r * 0.97, r * 0.92));
+            d = Math.Min(d, rod(x, y, z, -0.018, -0.106, dz, -0.04, -0.104, dz, r * 0.92, r * 0.86));
+            d = Math.Min(d, rod(x, y, z, -0.04, -0.104, dz, -0.054, -0.09, dz, r * 0.86, r * 0.78));
+            fingers = Math.Min(fingers, d);
+        }
+        double hand = join(palm, fingers, 0.012);
+        // the thumb, from the ball of the thumb low on the palm, out to the middle and down
+        double thumb = Math.Min(rod(x, y, z, -0.014, -0.02, -0.006, -0.036, -0.012, -0.008, 0.0145, 0.0128),
+            rod(x, y, z, -0.036, -0.012, -0.008, -0.056, 0.006, -0.008, 0.0128, 0.0105));
+        return join(hand, thumb, 0.012);
+    }
+
+    /// <summary>
     /// A flat strap lying on her body: along a path given as heights and angles round the torso (as for loft), eased
     /// between them, `width` wide and `lift` out from the surface, as one strip (seen from both sides).
     /// </summary>
@@ -599,7 +631,13 @@ public class Shopkeeper
             handGeo[i] = s > 0
                 ? Hand.solidSurface(handShape, new THREE.Vector3(-0.065, -0.15, -0.055), new THREE.Vector3(0.05, 0.04, 0.035), 0.0042)
                 : Hand.solidSurface((x, y, z) => handShape(-x, y, z), new THREE.Vector3(-0.05, -0.15, -0.055), new THREE.Vector3(0.065, 0.04, 0.035), 0.0042);
-            hand[i].add(part(handGeo[i], skin));
+            hand[i].add(relaxed[i]);
+            relaxed[i].add(part(handGeo[i], skin));
+            hand[i].add(heartHand[i]);
+            heartHand[i].add(part(s > 0
+                ? Hand.solidSurface(heartShape, new THREE.Vector3(-0.08, -0.13, -0.035), new THREE.Vector3(0.035, 0.03, 0.035), 0.0042)
+                : Hand.solidSurface((x, y, z) => heartShape(-x, y, z), new THREE.Vector3(-0.035, -0.13, -0.035), new THREE.Vector3(0.08, 0.03, 0.035), 0.0042), skin));
+            heartHand[i].visible = false;
         }
 
         // ---- the head, made as smooth surfaces: her face (painted with her blush), her hair, and her headband
@@ -664,7 +702,8 @@ public class Shopkeeper
         for (int i = 0; i < 2; i++)
         {
             Merge.mergeStatic(shoulder[i], new HashSet<THREE.Object3D> { elbow[i] });
-            Merge.mergeStatic(hand[i]);
+            Merge.mergeStatic(relaxed[i]);
+            Merge.mergeStatic(heartHand[i]);
         }
 
         // what she hands over, each in her right palm (after the hand is welded, so they stay apart from it) and hidden
@@ -1133,6 +1172,8 @@ public class Shopkeeper
             yield return shoulder[i];
             yield return elbow[i];
             yield return hand[i];
+            yield return relaxed[i];
+            yield return heartHand[i];
         }
         foreach (var g in goods.Values) yield return g;
     }
@@ -1159,6 +1200,12 @@ public class Shopkeeper
     private double awayFor = 999;
     private bool wasNear;
     private double waveAmt;
+    /// <summary>set by the game while the player has the camera raised: in front of the hatch and near enough, she straightens
+    /// up, makes a heart with her hands in front of her chest and tilts her head for the picture</summary>
+    public bool cameraUp = false;
+    /// <summary>0..1, how far into that pose she is, and which way her head tilts this time</summary>
+    private double posed, tiltSide = 1;
+    private bool wasPosing;
 
     private THREE.Matrix4 toMe;
     private readonly THREE.Vector3 seen = new THREE.Vector3();
@@ -1469,6 +1516,23 @@ public class Shopkeeper
                 }
             }
         }
+        // a camera raised at her: after a moment's notice she straightens up for it (not while handing something over)
+        bool posing = cameraUp && watching && dist < 13 && giving == null;
+        if (posing && !wasPosing)
+        {
+            tiltSide = JS.Random() < 0.5 ? -1 : 1;
+            browUp = 1;
+            if (waveLeft > 0.4) waveLeft = 0.4;
+        }
+        wasPosing = posing;
+        posed = Math.Max(0, Math.Min(1, posed + (posing ? dt * 2.2 : -dt * 3)));
+        double poseK = posed * posed * (3 - 2 * posed);
+        if (poseK > 0)
+        {
+            wantLean += (0.03 - wantLean) * poseK;
+            wantRoll += (tiltSide * 0.05 - wantRoll) * poseK;
+            if (posing) browUp = Math.Max(browUp, 0.6);
+        }
         if (giveW > 0)
         {
             // down at her hand under the counter
@@ -1499,17 +1563,29 @@ public class Shopkeeper
         shownLean = shown;
         shownStep = step;
         // the head is carried on the leaning body, so it tips back by the lean to look where it means to
-        head.rotation.set(-pitch - shown + Math.Max(0, nod) + Math.Min(0, nod) * 0.4, yaw, roll * -0.6 + Math.Sin(time * 0.37) * 0.025);
+        // posing, the head is held tipped over to one side, the chin dropped a touch
+        head.rotation.set(-pitch - shown + Math.Max(0, nod) + Math.Min(0, nod) * 0.4 - poseK * 0.06, yaw,
+            roll * -0.6 + Math.Sin(time * 0.37) * 0.025 + tiltSide * 0.32 * poseK);
         eyes.scale.set(1, blinkLeft > 0 ? 0.12 : 1, 1);
         brows.position.y = 0.058 + Math.Min(1, browUp) * 0.008;
         mouth.visible = talkLeft > 0;
         smile.visible = !mouth.visible;
         if (mouth.visible) mouth.scale.set(1, 0.45 + 0.55 * Math.Abs(Math.Sin(time * 13)) * Math.Min(1, talkLeft * 5), 1);
+        poseAmt = poseK;
+        // the hands take the heart's shape once they are most of the way up
+        for (int i = 0; i < 2; i++)
+        {
+            heartHand[i].visible = poseK > 0.7;
+            relaxed[i].visible = !heartHand[i].visible;
+        }
         pose(drum ? time : -1);
         if (giving != null) carry();
     }
 
     // ------------------------------------------------------------------ arms
+
+    /// <summary>how far into the heart pose her hands are (0..1)</summary>
+    private double poseAmt;
 
     private readonly THREE.Vector3 target = new THREE.Vector3(), pole = new THREE.Vector3(), point = new THREE.Vector3(), back = new THREE.Vector3(), waveAt = new THREE.Vector3();
     private readonly THREE.Vector3 S = new THREE.Vector3(), E = new THREE.Vector3(), T = new THREE.Vector3(), u = new THREE.Vector3(), w = new THREE.Vector3();
@@ -1565,6 +1641,17 @@ public class Shopkeeper
                 pole.lerp(waveAt.set(-1, -0.7, -0.2), a);
                 point.lerp(waveAt.set(sw * 0.45, 1, 0.12), a);
                 back.lerp(waveAt.set(0, -0.15, -1), a);
+            }
+            if (poseAmt > 0)
+            {
+                // a heart in front of her chest, palms to the camera: each hand upright with its fingers arched over to the
+                // middle and its thumb down to the point (see heartShape), the elbows out and down
+                double a = poseAmt;
+                double bob = Math.Sin(time * 2.1) * 0.006;
+                target.lerp(waveAt.set(s * 0.052, 0.4 + bob, 0.3), a);
+                pole.lerp(waveAt.set(s, -1, -0.4), a);
+                point.lerp(waveAt.set(s * 0.04, 1, 0.08), a);
+                back.lerp(waveAt.set(0, 0.1, -1), a);
             }
             if (i == 1 && giveW > 0)
             {

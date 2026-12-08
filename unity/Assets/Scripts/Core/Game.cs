@@ -154,6 +154,8 @@ public partial class Game
     private double baseFov => smokeFov > 0 ? smokeFov : Math.Max(GameSettings.FOV_MIN, Math.Min(GameSettings.FOV_MAX, settings.fov));
     /// <summary>For autoshot close-ups only: a view angle past the settings' range; 0 leaves the setting in charge.</summary>
     internal double smokeFov;
+    /// <summary>set by the -autoshot-rosa test: Rosa poses as if the camera were raised at her</summary>
+    internal bool smokePoseRosa;
     private Waypoint waypoint = null;
     private THREE.Mesh beam;
     public Ecology ecology;

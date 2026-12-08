@@ -783,6 +783,14 @@ public class AutoShot : MonoBehaviour
             Debug.Log("[AutoShot] " + game.smokeTestRosaWave());
             yield return Wait(0.75f);
             yield return Shot("54-rosa-wave.png");
+            // the camera raised at her: she makes a heart with her hands and tilts her head
+            Debug.Log("[AutoShot] " + game.smokeTestRosaLook(0.28, 2.6, 0.1, 0, 0.58, 0.15));
+            game.smokeFov = 22;
+            yield return Wait(2f);
+            Debug.Log("[AutoShot] " + game.smokeTestRosaPose(true));
+            yield return Wait(1.5f);
+            yield return Shot("54-rosa-pose.png");
+            game.smokeTestRosaPose(false);
             game.smokeFov = 0;
             game.smokeHour = null;
             Quit(0);
