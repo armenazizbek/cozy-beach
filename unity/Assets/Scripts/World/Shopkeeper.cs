@@ -687,27 +687,32 @@ public class Shopkeeper
     // ------------------------------------------------------------------ what she hands over
 
     /// <summary>
-    /// What each purchase is handed over as, by the name the shop gives it: only small things (a key, marker flags, a bone,
-    /// the tin of fish scraps, bait, the disc, the ball, the bucket and spade, a flask, a brush, and a wrapped parcel for the
-    /// rest of the small gear). Anything bigger (detectors, the shovel, the ultrasonic bath, rods, the bow, the kite, the
-    /// tank, the golden cart and boat, the skull, decorations) is not handed over: for those she only nods.
+    /// What each purchase is handed over as, by the name the shop gives it: every tool and piece of gear (the detectors,
+    /// digging and cleaning tools, the coffee gear, rods, the reel, the net, the snorkel set, the bow, the kite), and the
+    /// small things (keys, marker flags, bones, the gull scraps, bait, the disc, the ball, the bucket, the castle moulds),
+    /// each made to look as its picture in the shop does. Decorations, the tank and its decor, the golden cart and boat and
+    /// the skull are not handed over: for those she only nods.
     /// </summary>
     private static readonly Dictionary<string, string> HANDED = new Dictionary<string, string>
     {
         ["cart_key"] = "cart_key", ["boat_key"] = "boat_key", ["flags"] = "flags", ["bone"] = "bone", ["gold_bone"] = "gold_bone",
-        ["gull_scraps"] = "tin", ["bait_shrimp"] = "shrimp", ["bait_glow"] = "glow", ["disc"] = "disc", ["volleyball"] = "ball",
-        ["bucket"] = "bucket", ["gear_2"] = "thermos", ["gear_3"] = "flask", ["cleaning_2"] = "brush",
-        ["digging_2"] = "parcel", ["dive"] = "parcel", ["net"] = "parcel", ["reel"] = "parcel", ["gold_trowel"] = "parcel",
+        ["gull_scraps"] = "scraps", ["bait_shrimp"] = "shrimp", ["bait_glow"] = "glow", ["disc"] = "disc", ["volleyball"] = "ball",
+        ["bucket"] = "bucket", ["gear_2"] = "thermos", ["gear_3"] = "flask",
+        ["detector_2"] = "detector_2", ["detector_3"] = "detector_3", ["gold_detector"] = "gold_detector",
+        ["digging_2"] = "digging_2", ["digging_3"] = "digging_3", ["gold_trowel"] = "gold_trowel",
+        ["cleaning_2"] = "brush", ["cleaning_3"] = "bath",
+        ["rod"] = "rod", ["long_rod"] = "long_rod", ["reel"] = "reel", ["net"] = "net", ["dive"] = "dive", ["bow"] = "bow", ["kite"] = "kite",
+        ["mould_square"] = "mould_square", ["mould_turret"] = "mould_turret", ["mould_pennant"] = "mould_pennant",
+        ["mould_gate"] = "mould_gate", ["mould_classic"] = "mould_classic",
     };
 
     /// <summary>the things she can hand over, by name: children of her right hand, each hidden until she has it in hand</summary>
     private readonly Dictionary<string, THREE.Group> goods = new Dictionary<string, THREE.Group>();
 
-    /// <summary>The model a purchase is handed over as (castle moulds come wrapped), or null if it is too big to hand over.</summary>
+    /// <summary>The model a purchase is handed over as, or null if it is not handed over.</summary>
     private THREE.Group handedAs(string what)
     {
         if (what == null) return null;
-        if (what.StartsWith("mould_")) return goods["parcel"];
         return HANDED.TryGetValue(what, out var name) ? goods[name] : null;
     }
 
@@ -766,8 +771,10 @@ public class Shopkeeper
     {
         var plain = new THREE.MeshStandardMaterial { color = 0xffffff, vertexColors = true, roughness = 0.6 };
         var metal = new THREE.MeshStandardMaterial { color = 0xffffff, vertexColors = true, metalness = 0.65, roughness = 0.32 };
+        var glowing = new THREE.MeshStandardMaterial { color = 0xb8ffd4, emissive = 0x4fd48a, emissiveIntensity = 0.9, roughness = 0.4 };
         const double HALF = Math.PI / 2;
-        const int BRASS = 0xd9ac45, STEEL = 0xc9ced3, CORK = 0xc89a5b, BONE = 0xf1ead8, GOLD = 0xe3b64a, WHITE = 0xf6f3ea, WOOD = 0x8a6240;
+        const int BRASS = 0xd9ab45, STEEL = 0xc9ced3, BONE = 0xf1ead8, GOLD = 0xe3b64a, WHITE = 0xf6f3ea, DARK = 0x1f2124,
+            GREY = 0x5f6771, RED = 0xe0503c, POLE = 0x6b5a3c;
         // the item being built: how much larger than given it is made, and its turn about its own up
         double size = 1, turn = 0;
         THREE.Group item(string name, double scale = 1, double turned = 0)
@@ -779,46 +786,60 @@ public class Shopkeeper
             return g;
         }
         // a part, turned (as a rotation in x, y, z order) and placed as given, then sized and turned with its item; all baked
-        // into its geometry, so the welding leaves nothing behind
-        void bit(THREE.Group g, THREE.BufferGeometry geo, int hex, double x, double y, double z, double rx = 0, double ry = 0, double rz = 0, bool shiny = false)
+        // into its geometry, so the welding leaves nothing behind. `paint`, if given, colours it face by face (in its own
+        // space, before it is turned) instead of all in `hex`; `mat`, if given, is used instead of the plain or metal one.
+        void bit(THREE.Group g, THREE.BufferGeometry geo, int hex, double x, double y, double z, double rx = 0, double ry = 0, double rz = 0,
+            bool shiny = false, Func<double, double, double, int> paint = null, THREE.Material mat = null)
         {
+            if (paint != null) geo = facets(geo, paint);
             geo.rotateZ(rz).rotateY(ry).rotateX(rx).translate(x, y, z).scale(size, size, size).rotateY(turn);
-            g.add(part(tint(geo, hex), shiny ? metal : plain));
+            g.add(part(paint != null ? geo : tint(geo, hex), mat ?? (shiny ? metal : plain)));
         }
+        // a flat piece cut to an outline (x across, y away from the wrist), lying on the palm, `thick` thick
+        THREE.BufferGeometry flat(double thick, params double[] xy)
+        {
+            var pts = new List<THREE.Vector2>();
+            for (int i = 0; i + 1 < xy.Length; i += 2) pts.Add(new THREE.Vector2(xy[i], xy[i + 1]));
+            var geo = new THREE.ExtrudeGeometry(new THREE.Shape(pts), new THREE.ExtrudeGeometryOptions { depth = thick, bevelEnabled = false });
+            geo.rotateX(-HALF);
+            return geo;
+        }
+        // a pennant: a thin triangle standing up, its short side along x at the bottom, its point up
+        THREE.BufferGeometry pennant(double r) => new THREE.CylinderGeometry(r, r, 0.003, 3).rotateX(HALF).rotateZ(Math.PI).translate(0, r / 2, 0);
 
-        // the keys: brass, on a little steel ring, with a green tag and a golf ball on it for the cart, a cork float for the boat
+        // ---- the keys, as in the shop: a dark fob with a key blade, on a steel ring with a golf ball for the cart, and a
+        // navy fob with a brass blade and an orange float striped white for the boat
         foreach (var boat in new[] { false, true })
         {
             var g = item(boat ? "boat_key" : "cart_key", 1.35, HALF);
-            bit(g, new THREE.TorusGeometry(0.014, 0.0045, 6, 14), BRASS, 0, 0.0045, -0.019, HALF, shiny: true);
-            bit(g, new THREE.BoxGeometry(0.01, 0.006, 0.046), BRASS, 0, 0.003, -0.055, shiny: true);
-            bit(g, new THREE.BoxGeometry(0.009, 0.006, 0.007), BRASS, 0.008, 0.003, -0.068, shiny: true);
-            bit(g, new THREE.BoxGeometry(0.007, 0.006, 0.006), BRASS, 0.007, 0.003, -0.055, shiny: true);
-            bit(g, new THREE.TorusGeometry(0.01, 0.0022, 5, 12), STEEL, 0, 0.003, 0.003, HALF, shiny: true);
+            int fob = boat ? 0x1f4f7a : 0x2b2f35, blade = boat ? BRASS : 0xd6dbe0;
+            bit(g, new THREE.RoundedBoxGeometry(0.032, 0.016, 0.036, 2, 0.007), fob, 0, 0.008, -0.012);
+            bit(g, new THREE.CylinderGeometry(0.006, 0.006, 0.003, 10), 0x9aa3ad, 0, 0.017, -0.012, shiny: true);
+            bit(g, new THREE.BoxGeometry(0.012, 0.005, 0.046), blade, 0, 0.006, -0.052, shiny: true);
+            bit(g, new THREE.BoxGeometry(0.007, 0.005, 0.006), blade, 0.008, 0.006, -0.058, shiny: true);
+            bit(g, new THREE.BoxGeometry(0.007, 0.005, 0.006), blade, 0.008, 0.006, -0.07, shiny: true);
+            bit(g, new THREE.TorusGeometry(0.014, 0.0025, 5, 14), 0x9aa3ad, 0, 0.003, 0.018, HALF, shiny: true);
             if (boat)
             {
-                bit(g, new THREE.CapsuleGeometry(0.013, 0.04, 3, 8), CORK, 0, 0.013, 0.047, HALF);
-                bit(g, new THREE.CylinderGeometry(0.0136, 0.0136, 0.012, 8), 0xd8453a, 0, 0.013, 0.047, HALF);
+                bit(g, new THREE.CapsuleGeometry(0.013, 0.036, 3, 8), 0xf08a2c, 0, 0.013, 0.058, HALF);
+                foreach (var bz in new[] { 0.05, 0.066 })
+                    bit(g, new THREE.CylinderGeometry(0.0137, 0.0137, 0.005, 10), 0xf4f1e8, 0, 0.013, bz, HALF);
             }
-            else
-            {
-                bit(g, new THREE.BoxGeometry(0.036, 0.009, 0.048), 0x4f9a5a, 0, 0.0045, 0.035);
-                bit(g, new THREE.SphereGeometry(0.008, 8, 6), WHITE, 0, 0.012, 0.04);
-            }
+            else bit(g, new THREE.SphereGeometry(0.0125, 10, 8), WHITE, 0, 0.0125, 0.046);
         }
-        // a bundle of three marker flags lying across her palm, their ends fanned up a little so each flag shows, in the
-        // colours of the ones on the shelf
+        // ---- a bundle of three marker flags lying across her palm, their ends fanned up a little so each flag shows: red,
+        // yellow and blue pennants on their poles
         {
             var g = item("flags", 1.2);
-            var cloth = new[] { 0xd8453a, 0xf0c64a, 0x3f78b0 };
+            var cloth = new[] { RED, 0xf2c230, 0x3e8fd6 };
             for (int i = 0; i < 3; i++)
             {
                 double tilt = 0.1 + 0.16 * i, back = (i - 1) * 0.012;
-                bit(g, new THREE.CylinderGeometry(0.0045, 0.0045, 0.19, 5).rotateZ(-HALF).translate(0, 0.005, 0).rotateZ(tilt), WOOD, 0, 0, back);
-                bit(g, new THREE.BoxGeometry(0.056, 0.038, 0.003).translate(0.062, 0.025, 0).rotateZ(tilt), cloth[i], 0, 0, back);
+                bit(g, new THREE.CylinderGeometry(0.0045, 0.0045, 0.19, 5).rotateZ(-HALF).translate(0, 0.005, 0).rotateZ(tilt), POLE, 0, 0, back);
+                bit(g, pennant(0.03).translate(0.062, 0.005, 0).rotateZ(tilt), cloth[i], 0, 0, back);
             }
         }
-        // a dog bone, and the golden one
+        // ---- a dog bone, and the golden one
         foreach (var gold in new[] { false, true })
         {
             var g = item(gold ? "gold_bone" : "bone");
@@ -828,30 +849,41 @@ public class Shopkeeper
                 foreach (var ez in new[] { -0.011, 0.011 })
                     bit(g, new THREE.SphereGeometry(0.0155, 8, 6), hex, ex, 0.015, ez, shiny: gold);
         }
-        // the tin of fish scraps, as on the shelf: blue with a label and a steel lid
+        // ---- the gull scraps: a brown paper bag with its top rolled down, a few pink scraps beside it
         {
-            var g = item("tin");
-            bit(g, new THREE.CylinderGeometry(0.038, 0.038, 0.06, 14), 0x3f78b0, 0, 0.03, 0);
-            bit(g, new THREE.CylinderGeometry(0.0388, 0.0388, 0.028, 14), BONE, 0, 0.028, 0);
-            bit(g, new THREE.CylinderGeometry(0.0395, 0.0395, 0.01, 14), STEEL, 0, 0.064, 0, shiny: true);
+            var g = item("scraps", 1.1);
+            bit(g, new THREE.BoxGeometry(0.072, 0.09, 0.048), 0xc89a62, 0, 0.045, 0);
+            bit(g, new THREE.BoxGeometry(0.076, 0.018, 0.052), 0xb0844f, 0, 0.084, 0);
+            bit(g, new THREE.BoxGeometry(0.03, 0.002, 0.0485), 0x7d5a32, 0, 0.05, 0, 0, 0, 0.15);
+            bit(g, new THREE.BoxGeometry(0.018, 0.008, 0.014), 0xe8a08c, 0.05, 0.004, -0.012, 0, 0.4);
+            bit(g, new THREE.BoxGeometry(0.014, 0.007, 0.012), 0xe8a08c, 0.047, 0.004, 0.014, 0, -0.3);
         }
-        // packets of bait standing up, face out: pink for the shrimp, green for the glow lures, each crimped along the top
-        // and labelled
-        foreach (var glow in new[] { false, true })
+        // ---- bait: a little steel tin of shrimp with a blue band, its lid off and two curled pink shrimp on top; and the
+        // glow lure, a small fish that glows green, with its hook
         {
-            var g = item(glow ? "glow" : "shrimp", 1.15);
-            bit(g, new THREE.BoxGeometry(0.062, 0.085, 0.016), glow ? 0x5fbf63 : 0xe58a96, 0, 0.0425, 0);
-            bit(g, new THREE.BoxGeometry(0.064, 0.012, 0.018), glow ? 0x3f8f45 : 0xc96a77, 0, 0.086, 0);
-            bit(g, new THREE.BoxGeometry(0.04, 0.032, 0.0176), WHITE, 0, 0.04, 0);
+            var g = item("shrimp", 1.15);
+            bit(g, new THREE.CylinderGeometry(0.04, 0.04, 0.034, 16), STEEL, 0, 0.017, 0, shiny: true);
+            bit(g, new THREE.CylinderGeometry(0.0405, 0.0405, 0.012, 16), 0x2f8fd0, 0, 0.016, 0);
+            bit(g, new THREE.CylinderGeometry(0.036, 0.036, 0.002, 16), 0x8a929b, 0, 0.0345, 0);
+            foreach (var s in SIDE)
+                bit(g, new THREE.TorusGeometry(0.011, 0.0055, 5, 10, Math.PI * 1.3), 0xf29a8a, s * 0.016, 0.044, s * 0.006, 0, s * 0.5, -0.6);
         }
-        // the flying disc: orange, with a ring round its top and a cream spot in the middle
+        {
+            var g = item("glow", 1.3);
+            bit(g, new THREE.SphereGeometry(0.022, 12, 8).scale(1.7, 0.85, 0.65), 0, 0, 0.02, 0, mat: glowing);
+            bit(g, new THREE.ConeGeometry(0.016, 0.026, 4), 0x7dffb0, 0.045, 0.02, 0, 0, 0, HALF, mat: glowing);
+            foreach (var s in SIDE) bit(g, new THREE.SphereGeometry(0.0035, 6, 4), 0x1c2a3e, -0.026, 0.024, s * 0.011);
+            bit(g, new THREE.TorusGeometry(0.004, 0.0012, 4, 8), STEEL, -0.042, 0.02, 0, shiny: true);
+            bit(g, new THREE.TorusGeometry(0.01, 0.0016, 4, 10, Math.PI * 1.2), STEEL, 0, 0.003, 0.018, HALF, shiny: true);
+        }
+        // ---- the flying disc: orange, with a white ring round its top and a little yellow sun off its middle
         {
             var g = item("disc");
             bit(g, new THREE.CylinderGeometry(0.085, 0.078, 0.016, 18), 0xf2662a, 0, 0.008, 0);
-            bit(g, new THREE.TorusGeometry(0.074, 0.004, 4, 18), 0xf7a36e, 0, 0.016, 0, HALF);
-            bit(g, new THREE.CylinderGeometry(0.03, 0.03, 0.018, 14), WHITE, 0, 0.009, 0);
+            bit(g, new THREE.TorusGeometry(0.056, 0.0035, 4, 20), 0xfaf4e6, 0, 0.016, 0, HALF);
+            bit(g, new THREE.CylinderGeometry(0.016, 0.016, 0.017, 12).scale(1.4, 1, 0.8), 0xffd23f, 0.024, 0.0085, -0.005);
         }
-        // the volleyball: three bands of panels each of three ways round, white, yellow and blue
+        // ---- the volleyball: three bands of panels each of three ways round, white, yellow and blue
         {
             var g = item("ball");
             var ball = facets(new THREE.SphereGeometry(0.062, 16, 12), (x, y, z) =>
@@ -869,44 +901,212 @@ public class Shopkeeper
             m.rotation.set(0.4, 0.5, 0);
             g.add(m);
         }
-        // the bucket and spade: a red bucket with a steel handle and a yellow spade standing in it
+        // ---- the bucket and spade: a red bucket with a pale stripe and a steel handle, and a yellow spade standing in it
         {
             var g = item("bucket");
-            bit(g, new THREE.CylinderGeometry(0.056, 0.044, 0.085, 14), 0xe0503c, 0, 0.0425, 0);
-            bit(g, new THREE.CylinderGeometry(0.05, 0.05, 0.004, 14), 0x8e2f24, 0, 0.083, 0);
+            bit(g, new THREE.CylinderGeometry(0.056, 0.044, 0.085, 14), RED, 0, 0.0425, 0);
+            bit(g, new THREE.CylinderGeometry(0.0545, 0.0545, 0.008, 14), 0xf08a76, 0, 0.068, 0);
+            bit(g, new THREE.CylinderGeometry(0.05, 0.05, 0.004, 14), 0xd9c08a, 0, 0.083, 0);
             bit(g, new THREE.TorusGeometry(0.056, 0.004, 4, 16), 0xe86a58, 0, 0.085, 0, HALF);
-            bit(g, new THREE.TorusGeometry(0.056, 0.0025, 4, 12, Math.PI), STEEL, 0, 0.085, 0, shiny: true);
-            bit(g, new THREE.CylinderGeometry(0.0045, 0.0045, 0.11, 6), 0xf0c64a, 0.018, 0.11, -0.01, 0, 0, -0.35);
-            bit(g, new THREE.BoxGeometry(0.028, 0.008, 0.008), 0xf0c64a, 0.037, 0.162, -0.01, 0, 0, -0.35);
+            bit(g, new THREE.TorusGeometry(0.056, 0.0025, 4, 12, Math.PI), 0x8a9096, 0, 0.085, 0, shiny: true);
+            bit(g, new THREE.CylinderGeometry(0.0045, 0.0045, 0.11, 6), 0xe6a91e, 0.018, 0.11, -0.01, 0, 0, -0.35);
+            bit(g, new THREE.BoxGeometry(0.028, 0.008, 0.008), 0xe6a91e, 0.037, 0.162, -0.01, 0, 0, -0.35);
         }
-        // the thermos lying across her palm (teal, with a black cup for a lid), and the brass espresso flask standing up
+
+        // ---- the coffee gear: the tall green thermos lying across her palm, banded darker, with its steel cap; and the
+        // brass espresso flask standing up
         {
             var g = item("thermos", 1, HALF);
-            bit(g, new THREE.CylinderGeometry(0.028, 0.028, 0.13, 12), 0x3e8f88, 0, 0.028, 0, HALF);
-            bit(g, new THREE.CylinderGeometry(0.03, 0.03, 0.03, 12), 0x2a2c30, 0, 0.028, -0.075, HALF);
-            bit(g, new THREE.CylinderGeometry(0.0285, 0.0285, 0.012, 12), STEEL, 0, 0.028, 0.058, HALF, shiny: true);
+            bit(g, new THREE.CylinderGeometry(0.028, 0.028, 0.13, 12), 0x3f7f5e, 0, 0.028, 0, HALF);
+            foreach (var bz in new[] { -0.042, 0.042 })
+                bit(g, new THREE.CylinderGeometry(0.0285, 0.0285, 0.01, 12), 0x2b5c43, 0, 0.028, bz, HALF);
+            bit(g, new THREE.CylinderGeometry(0.021, 0.021, 0.024, 12), STEEL, 0, 0.028, -0.076, HALF, shiny: true);
         }
         {
             var g = item("flask");
             bit(g, new THREE.RoundedBoxGeometry(0.07, 0.1, 0.026, 2, 0.01), BRASS, 0, 0.05, 0, shiny: true);
+            bit(g, new THREE.BoxGeometry(0.044, 0.03, 0.028), 0xb98a2c, 0, 0.05, 0, shiny: true);
             bit(g, new THREE.CylinderGeometry(0.009, 0.009, 0.014, 8), BRASS, 0, 0.106, 0, shiny: true);
-            bit(g, new THREE.CylinderGeometry(0.012, 0.012, 0.012, 8), 0x2a2c30, 0, 0.118, 0);
+            bit(g, new THREE.CylinderGeometry(0.012, 0.012, 0.012, 8), 0x3a2a1c, 0, 0.118, 0);
         }
-        // the horsehair and brass brush lying across her palm: a wooden handle, a brass ferrule and a tuft of dark bristles
+
+        // ---- the detectors, as in the shop and the hotbar: a dark search coil ringed in the detector's colour, a shaft,
+        // a control box with its little screen, a black grip and an arm cuff; laid across her palm
+        void detector(string name, int shaft, int box, int ring, int screen, bool gold, int inner = -1)
+        {
+            var g = item(name, 1, HALF);
+            bit(g, new THREE.CylinderGeometry(0.075, 0.075, 0.014, 20), DARK, 0, 0.007, 0.2);
+            bit(g, new THREE.TorusGeometry(0.075, 0.007, 5, 22), ring, 0, 0.01, 0.2, HALF, shiny: gold);
+            if (inner >= 0) bit(g, new THREE.TorusGeometry(0.05, 0.0035, 4, 18), inner, 0, 0.0145, 0.2, HALF, shiny: true);
+            bit(g, new THREE.CylinderGeometry(0.02, 0.02, 0.02, 10), 0x3a4048, 0, 0.016, 0.2);
+            bit(g, new THREE.CylinderGeometry(0.009, 0.009, 0.44, 8), shaft, 0, 0.026, -0.02, HALF, shiny: true);
+            bit(g, new THREE.CylinderGeometry(0.013, 0.013, 0.026, 8), ring, 0, 0.026, 0.1, HALF, shiny: gold);
+            bit(g, new THREE.RoundedBoxGeometry(0.056, 0.04, 0.076, 2, 0.008), box, 0, 0.05, -0.06, shiny: gold);
+            bit(g, new THREE.BoxGeometry(0.036, 0.004, 0.042), screen, 0, 0.0715, -0.06);
+            bit(g, new THREE.CylinderGeometry(0.014, 0.014, 0.1, 8), DARK, 0, 0.026, -0.18, HALF);
+            bit(g, new THREE.TorusGeometry(0.03, 0.007, 5, 12, Math.PI), DARK, 0, 0.058, -0.255, 0, 0, Math.PI);
+        }
+        detector("detector_2", 0x9aa3ad, 0x3a4048, 0xe6b422, 0x39ff88, false, 0xe6b422);
+        detector("detector_3", 0xc9ced4, 0x2a3340, 0x38b6e8, 0xff7a3a, false);
+        detector("gold_detector", 0xf0c24a, 0xd8a830, 0xf0c24a, 0x39ff88, true);
+
+        // ---- the digging tools: the sieve scoop (holes in a wide steel blade, a black grip), the spade (a pointed blade on
+        // a long steel shaft with a T handle), and the golden trowel with its dark wooden grip
+        {
+            var g = item("digging_2", 1.1, HALF);
+            bit(g, flat(0.006, -0.06, 0, 0.06, 0, 0.066, 0.07, 0.04, 0.125, -0.04, 0.125, -0.066, 0.07), 0xdfe4ea, 0, 0.004, -0.02, shiny: true);
+            foreach (var (hx, hz) in new[] { (-0.03, -0.05), (0.0, -0.05), (0.03, -0.05), (-0.015, -0.09), (0.015, -0.09), (-0.035, -0.12), (0.0, -0.12), (0.035, -0.12) })
+                bit(g, new THREE.CylinderGeometry(0.0075, 0.0075, 0.002, 8), GREY, hx, 0.0105, hz);
+            bit(g, new THREE.CylinderGeometry(0.007, 0.007, 0.06, 6), 0x9aa3ad, 0, 0.012, 0.01, HALF, shiny: true);
+            bit(g, new THREE.CylinderGeometry(0.016, 0.014, 0.11, 10), DARK, 0, 0.016, 0.09, HALF);
+        }
+        {
+            var g = item("digging_3", 1, HALF);
+            bit(g, flat(0.007, -0.065, 0, 0.065, 0, 0.068, 0.11, 0, 0.17, -0.068, 0.11), 0xc9cfd6, 0, 0.004, -0.04, shiny: true);
+            bit(g, new THREE.BoxGeometry(0.006, 0.006, 0.12), GREY, 0, 0.012, -0.1, shiny: true);
+            bit(g, new THREE.CylinderGeometry(0.011, 0.011, 0.3, 8), 0x9aa3ad, 0, 0.014, 0.11, HALF, shiny: true);
+            bit(g, new THREE.CylinderGeometry(0.014, 0.014, 0.06, 8), DARK, 0, 0.014, 0.28, HALF);
+            bit(g, new THREE.CylinderGeometry(0.013, 0.013, 0.1, 8), DARK, 0, 0.014, 0.318, 0, 0, HALF);
+        }
+        {
+            var g = item("gold_trowel", 1.15, HALF);
+            bit(g, flat(0.006, -0.045, 0, 0.045, 0, 0.036, 0.07, 0, 0.13, -0.036, 0.07), 0xf0c24a, 0, 0.004, -0.02, shiny: true);
+            bit(g, new THREE.BoxGeometry(0.006, 0.005, 0.1), 0xa8801e, 0, 0.0095, -0.07, shiny: true);
+            bit(g, new THREE.CylinderGeometry(0.006, 0.006, 0.05, 6), 0xa8801e, 0, 0.012, 0.025, HALF, shiny: true);
+            bit(g, new THREE.CylinderGeometry(0.016, 0.013, 0.11, 10), 0x4a2e1c, 0, 0.016, 0.1, HALF);
+        }
+
+        // ---- the cleaning tools: the wooden brush with its brass band and dark bristles, and the ultrasonic bath, a small
+        // steel tub of water with a dark panel, a green screen and a dial on its front
         {
             var g = item("brush", 1.3, HALF);
-            bit(g, new THREE.CylinderGeometry(0.008, 0.011, 0.1, 8), WOOD, 0, 0.011, 0.035, HALF);
+            bit(g, new THREE.CylinderGeometry(0.008, 0.011, 0.1, 8), 0xa86b3c, 0, 0.011, 0.035, HALF);
             bit(g, new THREE.CylinderGeometry(0.0125, 0.0125, 0.022, 10), BRASS, 0, 0.0125, -0.025, HALF, shiny: true);
-            bit(g, new THREE.BoxGeometry(0.03, 0.02, 0.04), 0x3a2820, 0, 0.0125, -0.056);
+            bit(g, new THREE.BoxGeometry(0.03, 0.02, 0.04), 0x3b2d24, 0, 0.0125, -0.056);
         }
-        // everything else small comes wrapped: a brown paper parcel tied with a red ribbon and a bow
         {
-            var g = item("parcel");
-            bit(g, new THREE.RoundedBoxGeometry(0.1, 0.07, 0.085, 2, 0.008), CORK, 0, 0.035, 0);
-            bit(g, new THREE.BoxGeometry(0.102, 0.072, 0.014), 0xd4453a, 0, 0.035, 0);
-            bit(g, new THREE.BoxGeometry(0.014, 0.072, 0.087), 0xd4453a, 0, 0.035, 0);
-            foreach (var s in SIDE) bit(g, new THREE.TorusGeometry(0.013, 0.0045, 5, 10), 0xd4453a, s * 0.012, 0.08, 0, 0, s * 0.7, 0);
-            bit(g, new THREE.SphereGeometry(0.007, 8, 6), 0xd4453a, 0, 0.073, 0);
+            var g = item("bath", 1.1);
+            bit(g, new THREE.RoundedBoxGeometry(0.16, 0.08, 0.1, 2, 0.008), STEEL, 0, 0.04, 0, shiny: true);
+            bit(g, new THREE.BoxGeometry(0.168, 0.008, 0.108), 0x9aa3ad, 0, 0.082, 0, shiny: true);
+            bit(g, new THREE.BoxGeometry(0.14, 0.004, 0.08), 0x6fb6dc, 0, 0.0845, 0);
+            bit(g, new THREE.BoxGeometry(0.05, 0.026, 0.004), 0x2b3036, -0.04, 0.04, -0.051);
+            bit(g, new THREE.BoxGeometry(0.03, 0.013, 0.004), 0x39ff88, -0.044, 0.041, -0.0525);
+            bit(g, new THREE.CylinderGeometry(0.012, 0.012, 0.006, 12), 0x3a4048, 0.045, 0.04, -0.052, HALF);
+            bit(g, new THREE.BoxGeometry(0.003, 0.01, 0.003), 0xe6b422, 0.049, 0.044, -0.056, 0, 0, -0.8);
+        }
+
+        // ---- the fishing gear: the rod (a brown rod with a black grip, a steel reel and a red and white float), the long
+        // rod (dark, with a cork grip), the bigger reel (silver, with a gold ring and a crank with a red knob), and the net
+        // (a grey hoop with its pale bag on a wooden handle)
+        int floatPaint(double x, double y, double z) => y > 0 ? RED : WHITE;
+        void rod(string name, double length, int blank, int grip)
+        {
+            var g = item(name, 1, HALF);
+            double tail = -length / 2;
+            bit(g, new THREE.CylinderGeometry(0.003, 0.0075, length - 0.12, 8), blank, 0, 0.012, tail + 0.12 + (length - 0.12) / 2, HALF);
+            bit(g, new THREE.CylinderGeometry(0.012, 0.012, 0.13, 8), grip, 0, 0.012, tail + 0.065, HALF);
+            bit(g, new THREE.CylinderGeometry(0.024, 0.024, 0.018, 14), STEEL, 0, 0.032, tail + 0.15, 0, 0, HALF, shiny: true);
+            bit(g, new THREE.CylinderGeometry(0.008, 0.008, 0.022, 8), GREY, 0, 0.032, tail + 0.15, 0, 0, HALF);
+            bit(g, new THREE.BoxGeometry(0.004, 0.022, 0.004), 0x2b2f35, 0.014, 0.04, tail + 0.15, 0, 0, 0.5);
+            foreach (var f in new[] { 0.45, 0.72 })
+                bit(g, new THREE.TorusGeometry(0.006, 0.0012, 4, 8), 0x9aa3ad, 0, 0.022, tail + length * f, shiny: true);
+            bit(g, new THREE.SphereGeometry(0.016, 10, 8), 0, 0.05, 0.016, tail + length * 0.62, paint: floatPaint);
+        }
+        rod("rod", 0.62, 0x5a3a24, 0x2b2f35);
+        rod("long_rod", 0.74, 0x2a3038, 0xc9a36a);
+        {
+            var g = item("reel", 1.15);
+            bit(g, new THREE.BoxGeometry(0.04, 0.008, 0.016), GREY, 0, 0.004, 0);
+            bit(g, new THREE.BoxGeometry(0.01, 0.012, 0.01), GREY, 0, 0.013, 0);
+            bit(g, new THREE.CylinderGeometry(0.045, 0.045, 0.03, 18), STEEL, 0, 0.064, 0, HALF, shiny: true);
+            bit(g, new THREE.TorusGeometry(0.032, 0.0045, 5, 18), 0xd9a83a, 0, 0.064, -0.0155, shiny: true);
+            bit(g, new THREE.CylinderGeometry(0.012, 0.012, 0.034, 10), GREY, 0, 0.064, 0, HALF);
+            bit(g, new THREE.BoxGeometry(0.006, 0.04, 0.006), 0x2b2f35, 0.016, 0.052, -0.02, 0, 0, 0.95);
+            bit(g, new THREE.SphereGeometry(0.008, 8, 6), RED, 0.033, 0.04, -0.024);
+        }
+        {
+            var g = item("net", 1, HALF);
+            bit(g, new THREE.TorusGeometry(0.075, 0.0075, 5, 20), 0x4f5359, 0, 0.078, -0.12, shiny: true);
+            bit(g, new THREE.CylinderGeometry(0.03, 0.07, 0.085, 10, 3), 0xe9e3d2, 0, 0.078, -0.165, -HALF,
+                paint: (x, y, z) => ((int)Math.Floor(Math.Atan2(x, z) * 1.6 + 8) + (int)Math.Floor(y * 35 + 8)) % 2 == 0 ? 0xe4dcc6 : 0xb9b2a2);
+            bit(g, new THREE.CylinderGeometry(0.008, 0.008, 0.33, 8), 0xa86b3c, 0, 0.01, 0.05, HALF);
+            bit(g, new THREE.CylinderGeometry(0.011, 0.011, 0.08, 8), 0x2b2f35, 0, 0.01, 0.19, HALF);
+        }
+
+        // ---- the snorkel set: a black mask with two pale blue windows standing on a blue fin, and the yellow snorkel with
+        // its red mouthpiece lying behind it
+        {
+            var g = item("dive");
+            bit(g, flat(0.008, -0.05, 0, 0.05, 0, 0.068, 0.2, -0.068, 0.2), 0x2f8fd0, 0, 0.004, 0.05);
+            foreach (var s in SIDE) bit(g, new THREE.BoxGeometry(0.008, 0.003, 0.16), 0x6cb8e8, s * 0.025, 0.0095, -0.06, 0, s * 0.06);
+            bit(g, new THREE.RoundedBoxGeometry(0.13, 0.056, 0.034, 2, 0.012), 0x2b2f35, 0, 0.036, 0);
+            foreach (var s in SIDE) bit(g, new THREE.BoxGeometry(0.046, 0.032, 0.004), 0x8fcbe8, s * 0.029, 0.038, -0.017);
+            bit(g, new THREE.CylinderGeometry(0.006, 0.006, 0.17, 8), 0xf2c230, 0, 0.014, 0.034, 0, 0, HALF);
+            bit(g, new THREE.BoxGeometry(0.014, 0.012, 0.012), RED, -0.09, 0.014, 0.034);
+        }
+
+        // ---- the bow, as in the shop: a brown bow standing on her palm on its pale string, its curve and black grip up
+        // for the player to see, and an arrow with a steel head and red feathers lying along the string
+        {
+            var g = item("bow", 1.1);
+            double r = 0.3, arc = 1.9, lift = r * Math.Cos(arc / 2), span = 2 * r * Math.Sin(arc / 2);
+            bit(g, new THREE.TorusGeometry(r, 0.008, 6, 26, arc).rotateZ(HALF - arc / 2).translate(0, -lift, 0), 0x7a4a26, 0, 0.008, 0);
+            bit(g, new THREE.CylinderGeometry(0.0018, 0.0018, span, 4), 0xeae4d6, 0, 0.008, 0, 0, 0, HALF);
+            bit(g, new THREE.CylinderGeometry(0.012, 0.012, 0.07, 8), 0x2b2f35, 0, r - lift + 0.008, 0, 0, 0, HALF);
+            bit(g, new THREE.CylinderGeometry(0.003, 0.003, 0.44, 6), 0xa8865a, 0.02, 0.004, -0.014, 0, 0, HALF);
+            bit(g, new THREE.ConeGeometry(0.008, 0.026, 6), 0x9aa3ad, -0.213, 0.004, -0.014, 0, 0, HALF, shiny: true);
+            foreach (var s in SIDE) bit(g, new THREE.BoxGeometry(0.03, 0.012, 0.002), 0xd94b3e, 0.225, 0.004, -0.014, s * 0.8);
+        }
+
+        // ---- the kite, as in the shop: a yellow diamond with two red quarters on its cross of sticks, standing on its
+        // lower point face to the player, and its tail of bows lying back along her palm
+        {
+            var g = item("kite");
+            double tall = 0.16 * 1.35;
+            bit(g, new THREE.CylinderGeometry(0.16, 0.16, 0.006, 4).scale(1, 1, 1.35), 0, 0, tall, 0, HALF,
+                paint: (x, y, z) => (x > 0) == (z < 0) ? RED : 0xf2c23a);
+            bit(g, new THREE.BoxGeometry(0.006, 2 * tall, 0.006), 0x6b4a2f, 0, tall, 0.006);
+            bit(g, new THREE.BoxGeometry(0.32, 0.006, 0.006), 0x6b4a2f, 0, tall, 0.006);
+            var bows = new[] { 0x2fa8a0, RED, 0x2fa8a0 };
+            for (int i = 0; i < 3; i++)
+                foreach (var s in SIDE)
+                    bit(g, new THREE.ConeGeometry(0.012, 0.022, 3), bows[i], s * 0.011, 0.006, 0.04 + i * 0.045, 0, 0, s * HALF);
+        }
+
+        // ---- the castle moulds, as in the shop: red ones for the square tower, the turret, the flags and the gate (a red
+        // block with a dark archway), and the teal classic castle
+        {
+            var g = item("mould_square", 1.1);
+            bit(g, new THREE.CylinderGeometry(0.06, 0.048, 0.075, 4), RED, 0, 0.0375, 0, 0, Math.PI / 4);
+            bit(g, new THREE.CylinderGeometry(0.0575, 0.0575, 0.01, 4), 0xf08a76, 0, 0.062, 0, 0, Math.PI / 4);
+        }
+        {
+            var g = item("mould_turret", 1.1);
+            bit(g, new THREE.ConeGeometry(0.05, 0.11, 14), RED, 0, 0.055, 0);
+            bit(g, new THREE.CylinderGeometry(0.0395, 0.0395, 0.01, 14), 0xf08a76, 0, 0.025, 0);
+        }
+        {
+            var g = item("mould_pennant", 1.5);
+            var flagCol = new[] { RED, 0x3e8fd6 };
+            for (int i = 0; i < 2; i++)
+            {
+                double px = (i - 0.5) * 0.04, h = 0.08 + i * 0.015;
+                bit(g, new THREE.CylinderGeometry(0.003, 0.003, h, 5), POLE, px, h / 2, 0);
+                bit(g, pennant(0.018).rotateZ(-HALF).translate(0.009, 0, 0), flagCol[i], px, h - 0.012, 0);
+            }
+            bit(g, new THREE.CylinderGeometry(0.035, 0.035, 0.008, 14), 0xe3c98f, 0, 0.004, 0);
+        }
+        {
+            var g = item("mould_gate", 1.1);
+            bit(g, new THREE.BoxGeometry(0.08, 0.08, 0.04), RED, 0, 0.04, 0);
+            bit(g, new THREE.BoxGeometry(0.0805, 0.01, 0.0405), 0xf08a76, 0, 0.065, 0);
+            bit(g, new THREE.BoxGeometry(0.03, 0.028, 0.004), 0x9a2f1f, 0, 0.014, -0.0205);
+            bit(g, new THREE.CylinderGeometry(0.015, 0.015, 0.004, 12), 0x9a2f1f, 0, 0.028, -0.0205, HALF);
+        }
+        {
+            var g = item("mould_classic", 1.1);
+            bit(g, new THREE.CylinderGeometry(0.06, 0.048, 0.075, 4), 0x2fa8a0, 0, 0.0375, 0, 0, Math.PI / 4);
+            bit(g, new THREE.CylinderGeometry(0.0575, 0.0575, 0.01, 4), 0x7fd3cc, 0, 0.062, 0, 0, Math.PI / 4);
         }
     }
 
@@ -990,7 +1190,7 @@ public class Shopkeeper
     }
 
     /// <summary>
-    /// Hands over what has just been bought (by the name the shop gives it), if it is small enough (see HANDED): at once,
+    /// Hands over what has just been bought (by the name the shop gives it), if it is one she hands over (see HANDED): at once,
     /// or after what she is already handing over (two more can wait their turn). Returns whether it is something she hands
     /// over; for anything else she only nods (thank).
     /// </summary>

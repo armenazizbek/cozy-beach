@@ -706,20 +706,22 @@ public class AutoShot : MonoBehaviour
             Debug.Log("[AutoShot] " + game.smokeTestShop("close"));
             yield return Wait(0.6f);
             yield return Shot("53-shop-bye.png");
-            // everything small she hands over, each as she holds it out (nothing is bought), with the HUD hidden; then a
-            // detector, too big to hand over
+            // everything she hands over, each as she holds it out (nothing is bought), with the HUD hidden; then a
+            // decoration, which she does not hand over
             if (ui != null) ui.style.display = UnityEngine.UIElements.DisplayStyle.None;
             Debug.Log("[AutoShot] " + game.smokeTestShopView(0.28, 1.5, 0.12, 0.04));
             yield return Wait(1.5f);
             foreach (var what in new[] { "cart_key", "boat_key", "flags", "bone", "gold_bone", "gull_scraps", "bait_shrimp", "bait_glow",
-                "disc", "volleyball", "bucket", "gear_2", "gear_3", "cleaning_2", "mould_star" })
+                "disc", "volleyball", "bucket", "gear_2", "gear_3", "detector_2", "detector_3", "gold_detector", "digging_2", "digging_3",
+                "gold_trowel", "cleaning_2", "cleaning_3", "rod", "long_rod", "reel", "net", "dive", "bow", "kite",
+                "mould_square", "mould_turret", "mould_pennant", "mould_gate", "mould_classic" })
             {
                 Debug.Log("[AutoShot] " + game.smokeTestGive(what));
                 yield return Wait(2.15f);
                 yield return Shot($"53-shop-gift-{what}.png");
                 yield return Wait(1.2f);
             }
-            Debug.Log("[AutoShot] " + game.smokeTestGive("detector_2"));
+            Debug.Log("[AutoShot] " + game.smokeTestGive("decor_rug"));
             // the sign over the hatch in other languages, painted again as the language changes (for this run only: the
             // player's saved language stays as it was)
             if (ui != null) ui.style.display = UnityEngine.UIElements.DisplayStyle.None;

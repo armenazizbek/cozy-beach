@@ -139,7 +139,7 @@ public partial class Game
         return Loc.F("shop.keeper.says", "<b>" + Loc.T("shop.keeper.name") + "</b>", Loc.T("shop.keeper." + part));
     }
 
-    /// <summary>Something has been bought on the camp's pages: at Rosa's hatch she hands it over, if it is small enough to.</summary>
+    /// <summary>Something has been bought on the camp's pages: at Rosa's hatch she hands it over, if it is one she hands over (tools and small things, not decorations).</summary>
     private void shopBought(string what)
     {
         if (atShop && campModal.isOpen) shopkeeper.give(what);
