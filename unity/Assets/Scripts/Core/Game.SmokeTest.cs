@@ -2300,6 +2300,32 @@ public partial class Game
         return $"gear tier {state.tier("gear")}: {TIER_INFO["gear"].names[tier - 1]}";
     }
 
+    /// <summary>
+    /// For the -autoshot-sip test: owns this Thermos & Gear tier, is cold, stands a couple of steps from the stump on the
+    /// fire's side, and starts a drink, held at its start (sipHold).
+    /// </summary>
+    internal string smokeTestSip(int tier)
+    {
+        state.data.tiers["gear"] = tier;
+        state.data.warmth = state.maxWarmth * 0.4;
+        state.emit();
+        var stump = camp.clickables.First(o => o.userData.Str("kind") == "coffee");
+        var at = stump.getWorldPosition(new THREE.Vector3());
+        var fire = camp.group.getWorldPosition(new THREE.Vector3());
+        double dx = fire.x - at.x, dz = fire.z - at.z, d = Math.Max(0.01, Math.Sqrt(dx * dx + dz * dz));
+        // on the fire's side but turned a quarter, a couple of steps away
+        player.x = at.x + (dx / d) * 1.2 + (dz / d) * 1.2;
+        player.z = at.z + (dz / d) * 1.2 - (dx / d) * 1.2;
+        player.yaw = Math.Atan2(-(at.x - player.x), -(at.z - player.z));
+        player.pitch = -0.3;
+        view.group.visible = true;
+        sipHold = 0;
+        drinkCoffee();
+        return $"sip, gear tier {state.tier("gear")}, warmth {state.data.warmth:0.0}/{state.maxWarmth:0.0}";
+    }
+
+    internal string smokeTestSipWarmth() => $"warmth {state.data.warmth:0.0}/{state.maxWarmth:0.0}, sipping {sip != null}";
+
     /// <summary>For the -autoshot-digtools test: the digging tool of a tier in hand (1 trowel, 2 scoop, 3 shovel), on open sand.</summary>
     internal string smokeTestDigTool(int tier)
     {

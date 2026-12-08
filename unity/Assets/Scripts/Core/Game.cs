@@ -600,7 +600,7 @@ public partial class Game
         ui.toolAllowed = toolAllowed;
         campModal = new CampModal(uiRoot, state, audio, new CampHooks
         {
-            onSip = () => drinkCoffee(),
+            onSip = () => sipFromCamp(),
             onClose = () => closeCamp(),
             forecast = () => forecastText(),
             onLighting = () => cycleLighting(),

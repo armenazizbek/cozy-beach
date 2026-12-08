@@ -74,7 +74,7 @@ public partial class Game
         interaction = null;
         interaction2 = null;
         ui.setPrompt2(null);
-        if (hammock != null || islands[2].lighthouse?.introActive == true)
+        if (hammock != null || sip != null || islands[2].lighthouse?.introActive == true)
         {
             ui.setPrompt(null);
             return;
@@ -441,7 +441,7 @@ public partial class Game
 
     private void updateHover(double dt)
     {
-        bool off = !started || driving || volleying || dartsOn || archeryOn || fireside || gameState == "INSPECT" || islands[2].lighthouse?.introActive == true || (campModal.isOpen && isOverPanel()) || underground;
+        bool off = !started || sip != null || driving || volleying || dartsOn || archeryOn || fireside || gameState == "INSPECT" || islands[2].lighthouse?.introActive == true || (campModal.isOpen && isOverPanel()) || underground;
         // what the pointer is over (finds, camp props) is looked up sixty times a second at most: above that the eye cannot
         // tell, and at high frame rates those raycasts were a good part of the frame. The spot on the sand the tool works
         // on is found every frame, though: looked up 60 times a second at 360 fps, the rings on the sand jumped every few

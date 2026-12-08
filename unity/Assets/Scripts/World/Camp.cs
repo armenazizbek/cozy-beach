@@ -968,7 +968,23 @@ public class Camp
     {
         int k = Math.Max(1, Math.Min(gearModels.Length, tier)) - 1;
         for (int i = 0; i < gearModels.Length; i++) gearModels[i].visible = i == k;
+        gearShown = k;
     }
+
+    private int gearShown;
+
+    /// <summary>
+    /// What the player picks up off the stump to drink from: the mug, the thermos' cup-lid (the flask stays), or the brass
+    /// flask. Its world matrix places the cup in the hand at the moment it is taken (ViewModel.poseDrink).
+    /// </summary>
+    public THREE.Object3D gearCup()
+    {
+        var g = gearModels[gearShown];
+        return g.getObjectByName("cup") ?? g;
+    }
+
+    /// <summary>Takes the cup off the stump while it is in the player's hand, and puts it back.</summary>
+    public void setGearTaken(bool taken) => gearCup().visible = !taken;
 
     /// <summary>A round vessel turned on a lathe from (radius, height) pairs: outer wall, rim, inner wall.</summary>
     private static THREE.LatheGeometry turned(params double[] rh)
@@ -1000,7 +1016,7 @@ public class Camp
     }
 
     /// <summary>Tier 1, the Tin Mug: a speckled blue enamel camping mug with a cream rim, full of coffee.</summary>
-    private static THREE.Group enamelMug()
+    internal static THREE.Group enamelMug()
     {
         var g = new THREE.Group();
         var c = new TexturePainter(128, 64);
@@ -1051,19 +1067,28 @@ public class Camp
         flask.add(body, low, high, neck, stopper);
         flask.position.set(-0.07, 0, -0.04);
         // the lid, turned up as a cup
-        var lid = new THREE.Group();
-        var cupBody = new THREE.Mesh(turned(0, 0, 0.055, 0, 0.07, 0.085, 0.064, 0.085, 0.05, 0.008, 0, 0.008), green) { castShadow = true };
-        var lip = new THREE.Mesh(new THREE.TorusGeometry(0.067, 0.004, 6, 24), steel);
-        lip.rotation.x = Math.PI / 2;
-        lip.position.y = 0.085;
-        lid.add(cupBody, lip, drink(0.064, 0.072, 0xb5753f));
+        var lid = chaiCup();
         lid.position.set(0.11, 0, 0.07);
         g.add(flask, lid);
         return g;
     }
 
+    /// <summary>The green thermos' lid turned up as a cup full of chai, the part of tier 2 that is drunk from (named "cup").</summary>
+    internal static THREE.Group chaiCup()
+    {
+        var green = new THREE.MeshStandardMaterial { color = 0x3f7f5e, roughness = 0.45 };
+        var steel = new THREE.MeshStandardMaterial { color = 0xc9ced4, roughness = 0.3, metalness = 0.6 };
+        var lid = new THREE.Group { name = "cup" };
+        var cupBody = new THREE.Mesh(turned(0, 0, 0.055, 0, 0.07, 0.085, 0.064, 0.085, 0.05, 0.008, 0, 0.008), green) { castShadow = true };
+        var lip = new THREE.Mesh(new THREE.TorusGeometry(0.067, 0.004, 6, 24), steel);
+        lip.rotation.x = Math.PI / 2;
+        lip.position.y = 0.085;
+        lid.add(cupBody, lip, drink(0.064, 0.072, 0xb5753f));
+        return lid;
+    }
+
     /// <summary>Tier 3, the Brass Espresso Flask: a polished brass hip flask with an engraved panel and a dark cap.</summary>
-    private static THREE.Group brassFlask()
+    internal static THREE.Group brassFlask()
     {
         var g = new THREE.Group();
         var brass = new THREE.MeshStandardMaterial { color = 0xd9ab45, roughness = 0.28, metalness = 0.55 };

@@ -238,7 +238,7 @@ public partial class Game
         bool binoc = tool == 5 && binocView && gameState == "EXPLORE";
         if (binoc) updateRange();
         ui.setBinoculars(binoc, binoc ? $"x{JS.ToFixed(baseFov / camera.fov, 0)}" : "", binoc ? rangeText : "");
-        if (binoc || finderOn)
+        if (binoc || finderOn || sip != null)
         {
             ui.setHint(null);
             ui.setCrosshair(false);

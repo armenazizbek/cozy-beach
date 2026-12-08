@@ -238,6 +238,169 @@ public class ViewModel
         return k < 0.2 ? ease(k / 0.2) : k > 0.8 ? 1 - ease((k - 0.8) / 0.2) : 1;
     }
 
+    // ---------------------------------------------------------------- a drink from the stump by the fire
+
+    /// <summary>
+    /// The right hand that takes the drink off its stump, brings it up to drink and puts it back where it was. The hand and
+    /// the cup in it move together (drinkHand); the hand turns about the grip so its forearm always runs back toward the
+    /// shoulder (drinkYaw), and the forearm is stretched from the wrist toward the shoulder every frame.
+    /// </summary>
+    private readonly THREE.Group drinkArm = new THREE.Group(), drinkHand = new THREE.Group(), drinkYaw = new THREE.Group();
+    private readonly THREE.Group[] drinkCups = new THREE.Group[3], drinkFists = new THREE.Group[3];
+    private readonly THREE.Vector3[] drinkWrists = new THREE.Vector3[3];
+    private THREE.Mesh drinkFore, drinkSleeve;
+
+    /// <summary>
+    /// Each drink as it is held, tier by tier, in the cup's own space: where the fingers close on it (the mug by its handle,
+    /// the chai cup and the flask round their right-hand side), how thick that is, the middle of the rim the lips go to, and
+    /// whether the hand must stay on the outside (+x) of the grip so it keeps out of the cup.
+    /// </summary>
+    private static readonly (THREE.Vector3 grip, double r, THREE.Vector3 rim, bool outside)[] DRINK_GRIPS =
+    {
+        (v(0.1275, 0.085, 0), 0.014, v(0, 0.16, 0), true),
+        (v(0.068, 0.045, 0), 0.02, v(0, 0.085, 0), true),
+        (v(0.1, 0.13, 0), 0.035, v(0, 0.33, 0), true),
+    };
+    private readonly double[] drinkScale = new double[3];
+    /// <summary>where the middle of the rim is at the lips, in the view's own space (the near plane cuts what comes closer)</summary>
+    private static readonly THREE.Vector3 DRINK_LIPS = v(0, -0.17, -0.24);
+    /// <summary>how far the cup is tipped toward the face as it reaches the lips, and at the deepest of the sip</summary>
+    private const double DRINK_TIP_IN = 1.1, DRINK_TIP_DEEP = 2.25;
+
+    /// <summary>The share of the drink (0..1) at which the cup is lifted off the stump, is at the lips, leaves them, and is set down.</summary>
+    public const double DRINK_GRAB = 0.27, DRINK_LIFT = 0.44, DRINK_DOWN = 0.7, DRINK_LET_GO = 0.86;
+
+    private static readonly THREE.Vector3 DRINK_SHOULDER = v(0.22, -0.32, 0.12), DRINK_REST = v(0.32, -0.8, -0.25);
+    /// <summary>where the forearm heads while the cup is at the lips: the elbow out to the right and down</summary>
+    private static readonly THREE.Vector3 DRINK_ELBOW_UP = v(0.55, -0.5, -0.08);
+
+    private void buildDrinkArm()
+    {
+        var cups = new[] { Camp.enamelMug(), Camp.chaiCup(), Camp.brassFlask() };
+        for (int i = 0; i < 3; i++)
+        {
+            var cup = cups[i];
+            // the cup sits in the hand with its grip on the hand's origin (the flask's own slant on the stump is left to the hand)
+            cup.rotation.set(0, 0, 0);
+            cup.position.copy(DRINK_GRIPS[i].grip).multiplyScalar(-cup.scale.x);
+            cup.traverse(o => { if (o is THREE.Mesh m) m.castShadow = false; });
+            drinkScale[i] = cup.scale.x;
+            drinkCups[i] = new THREE.Group();
+            drinkCups[i].add(cup);
+            drinkHand.add(drinkCups[i]);
+            // a fist closed round it, the thumb up; built with the forearm running back level, turned about the grip later
+            drinkFists[i] = new THREE.Group();
+            var (_, wrist) = hold(drinkFists[i], v(0, 0, 0), v(0, 1, 0), v(0, 0, 0.5), 1, DRINK_GRIPS[i].r);
+            drinkWrists[i] = wrist;
+            drinkYaw.add(drinkFists[i]);
+        }
+        drinkHand.add(drinkYaw);
+        // a unit forearm and sleeve, stretched from the wrist toward the shoulder each frame (+y toward the elbow)
+        drinkFore = new THREE.Mesh(new THREE.CylinderGeometry(ELBOW_R, WRIST_R, 1, 14), SKIN);
+        drinkSleeve = new THREE.Mesh(new THREE.CylinderGeometry(ELBOW_R + 0.007, WRIST_R + (ELBOW_R - WRIST_R) * BARE.from + 0.007, 1, 14), SLEEVE);
+        drinkArm.add(drinkHand, drinkFore, drinkSleeve);
+        drinkArm.visible = false;
+    }
+
+    /// <summary>
+    /// Poses the drink at `k` (0..1) of the way through it: the hand comes up and takes `cup` (the drink on the stump, in the
+    /// world) at DRINK_GRAB, has it at the lips from DRINK_LIFT, tips it back to drink, and sets it down where it was at
+    /// DRINK_LET_GO before going out of view. `tier` is 0..2 for the mug, the chai cup and the flask. While the cup is in the
+    /// hand the one on the stump should be hidden (Camp.setGearTaken). The camera's world matrix must be up to date, and
+    /// this runs after update. A `k` outside 0..1 puts the arm away.
+    /// </summary>
+    public void poseDrink(double k, THREE.Object3D cup, int tier)
+    {
+        drinkArm.visible = k >= 0 && k < 1 && cup != null;
+        if (!drinkArm.visible) return;
+        tier = Math.Max(0, Math.Min(2, tier));
+        static double ease(double x) { x = Math.Max(0, Math.Min(1, x)); return x * x * (3 - 2 * x); }
+        var g = DRINK_GRIPS[tier];
+        // the cup on the stump, in the view's own space: where its grip is and which way it stands
+        group.updateMatrixWorld(true);
+        var Ps = group.worldToLocal(cup.localToWorld(g.grip.clone()));
+        var Qs = group.getWorldQuaternion(new THREE.Quaternion()).invert().multiply(cup.getWorldQuaternion(new THREE.Quaternion()));
+        var Qrest = new THREE.Quaternion().setFromEuler(new THREE.Euler(-0.5, 0.3, 0));
+        // at the lips: the rim held to them, tipped toward the face, then tipped right up to drink and down again
+        var rimFromGrip = g.rim.clone().sub(g.grip).multiplyScalar(drinkScale[tier]);
+        // rolled a little to the right as well, so the hand on its right-hand side sits low and the elbow drops
+        THREE.Quaternion tipped(double a) => new THREE.Quaternion().setFromEuler(new THREE.Euler(a, 0, -0.4, "ZXY"));
+        THREE.Vector3 atLips(THREE.Quaternion q) => DRINK_LIPS.clone().sub(rimFromGrip.clone().applyQuaternion(q));
+        var Qlips = tipped(DRINK_TIP_IN);
+        var Plips = atLips(Qlips);
+        THREE.Vector3 P;
+        THREE.Quaternion Q;
+        bool held = k >= DRINK_GRAB && k < DRINK_LET_GO;
+        if (k < DRINK_GRAB)
+        {
+            double e = ease(k / DRINK_GRAB);
+            // up from below the view, then down onto the cup from just above it
+            P = DRINK_REST.clone().lerp(Ps, e).add(v(0, 0.06 * Math.Sin(e * Math.PI), 0));
+            Q = Qrest.clone().slerp(Qs, Math.Min(1, e * 1.3));
+        }
+        else if (k < DRINK_LIFT)
+        {
+            double e = ease((k - DRINK_GRAB) / (DRINK_LIFT - DRINK_GRAB));
+            P = Ps.clone().lerp(Plips, e);
+            Q = Qs.clone().slerp(Qlips, e);
+        }
+        else if (k < DRINK_DOWN)
+        {
+            // tipped up for a long sip about the rim at the lips, the bottom of the cup rising in front of the eyes
+            double s = (k - DRINK_LIFT) / (DRINK_DOWN - DRINK_LIFT);
+            double tip = Math.Sin(Math.PI * Math.Min(1, s * 1.15));
+            Q = tipped(DRINK_TIP_IN + (DRINK_TIP_DEEP - DRINK_TIP_IN) * tip);
+            P = atLips(Q);
+        }
+        else if (k < DRINK_LET_GO)
+        {
+            double e = ease((k - DRINK_DOWN) / (DRINK_LET_GO - DRINK_DOWN));
+            P = Plips.clone().lerp(Ps, e);
+            Q = Qlips.clone().slerp(Qs, e);
+        }
+        else
+        {
+            double e = ease((k - DRINK_LET_GO) / (1 - DRINK_LET_GO));
+            P = Ps.clone().lerp(DRINK_REST, e).add(v(0, 0.06 * Math.Sin(e * Math.PI), 0));
+            Q = Qs.clone().slerp(Qrest, Math.Max(0, e * 1.3 - 0.3));
+        }
+        drinkHand.position.copy(P);
+        drinkHand.quaternion.copy(Q);
+        for (int i = 0; i < 3; i++)
+        {
+            drinkCups[i].visible = held && i == tier;
+            drinkFists[i].visible = i == tier;
+        }
+        // where the forearm heads: back to the shoulder while the hand is down at the stump, out to the right with the elbow
+        // lifted while it holds the cup to the lips
+        double lips = k < DRINK_GRAB ? 0 : k < DRINK_LIFT ? ease((k - DRINK_GRAB) / (DRINK_LIFT - DRINK_GRAB)) : k < DRINK_DOWN ? 1
+            : k < DRINK_LET_GO ? 1 - ease((k - DRINK_DOWN) / (DRINK_LET_GO - DRINK_DOWN)) : 0;
+        var toward = DRINK_SHOULDER.clone().lerp(DRINK_ELBOW_UP, lips);
+        // in the cup's own space, a fist round an upright grip has its forearm level: it turns about the grip toward the
+        // elbow and tilts only a little up or down at the wrist (the cup tipped to drink tips the whole arm out sideways)
+        var qInv = Q.clone().invert();
+        var d = toward.clone().sub(P).applyQuaternion(qInv);
+        double yaw = Math.Atan2(d.x, d.z);
+        // a handle or an edge is held from outside, whatever way the elbow lies
+        if (g.outside) yaw = Math.Max(0.35, Math.Min(Math.PI - 0.35, yaw));
+        drinkYaw.rotation.set(0, yaw, 0);
+        double flat = Math.Sqrt(d.x * d.x + d.z * d.z);
+        double rise = Math.Max(-0.35, Math.Min(0.35, Math.Atan2(d.y, Math.Max(1e-6, flat))));
+        var dir = v(Math.Sin(yaw) * Math.Cos(rise), Math.Sin(rise), Math.Cos(yaw) * Math.Cos(rise)).applyQuaternion(Q).normalize();
+        var wrist = drinkWrists[tier].clone().applyQuaternion(drinkYaw.quaternion).applyQuaternion(Q).add(P);
+        // long enough to run out of the view
+        const double LEN = 0.6;
+        drinkFore.position.copy(wrist).addScaledVector(dir, LEN / 2);
+        drinkFore.scale.set(1, LEN, 1);
+        drinkFore.quaternion.setFromUnitVectors(Y, dir);
+        double from = BARE.from * LEN;
+        drinkSleeve.position.copy(wrist).addScaledVector(dir, from + (LEN - from) / 2);
+        drinkSleeve.scale.set(1, LEN - from, 1);
+        drinkSleeve.quaternion.copy(drinkFore.quaternion);
+        // whatever is in the other hand goes down out of the way while it is done
+        root.position.y -= (k < 0.12 ? ease(k / 0.12) : k > 0.9 ? 1 - ease((k - 0.9) / 0.1) : 1) * 0.55;
+    }
+
     public ViewModel()
     {
         buildDetector();
@@ -255,8 +418,9 @@ public class ViewModel
         buildDartHand();
         buildDiscHand();
         buildTossArm();
+        buildDrinkArm();
         root.add(detector, trowel, binoc, photoCam, bow, flag, bucket, rod, net, stone, paddleArms, dartTool, discTool);
-        group.add(root, petArm, tossArm);
+        group.add(root, petArm, tossArm, drinkArm);
         group.traverse(o => { if (o is THREE.Mesh m) m.frustumCulled = false; });
         buildProxy();
         setTool(1);

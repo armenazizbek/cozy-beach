@@ -32,18 +32,142 @@ public partial class Game
 {
     // ---------------------------------------------------------------- coffee
 
-    /// <summary>A warm drink from the thermos: refills Warmth. The beach itself never changes.</summary>
+    /// <summary>
+    /// A warm drink from the thermos: refills Warmth. Standing at the camp the player steps up to the stump, bends down, takes
+    /// the drink in the right hand, drinks and puts it back where it was (updateSip); Warmth comes back with the sip.
+    /// </summary>
     private void drinkCoffee()
     {
+        if (sip != null) return;
         if (state.data.warmth >= state.maxWarmth)
         {
             ui.toast(Loc.T("toast.already_warm"));
             return;
         }
+        if (!started || gameState != "EXPLORE" || transitioning || driving || fireside || hammock != null || seated || surfing || vehicle != null)
+        {
+            sipped();
+            return;
+        }
+        setBinocView(false);
+        if (drawing) cancelDraw();
+        walkTo = null;
+        var p = player;
+        var cup = camp.gearCup();
+        var c = cup.getWorldPosition(new THREE.Vector3());
+        // the drink is taken by its right-hand side (the mug by its handle), so the player steps round to that side of it
+        double from = Math.Atan2(p.x - c.x, p.z - c.z);
+        var h = cup.localToWorld(new THREE.Vector3(1, 0, 0)).sub(c);
+        double to = Math.Atan2(h.x, h.z);
+        sip = new SipState
+        {
+            t = 0, cx = c.x, cz = c.z, cy = c.y,
+            r0 = JS.Hypot(p.x - c.x, p.z - c.z), a0 = from, a1 = from + Math.Atan2(Math.Sin(to - from), Math.Cos(to - from)),
+            yaw0 = p.yaw, pitch0 = p.pitch,
+        };
+    }
+
+    /// <summary>The drink itself: Warmth back, the sound of the sip, the word on screen.</summary>
+    private void sipped()
+    {
         state.restoreWarmth();
         discover("coffee_first");
         audio.sip();
         ui.toast(Loc.T("toast.warm_again"));
+    }
+
+    /// <summary>Sipping from the camp's drink in the rest page by the fire: the page closes and the player goes and drinks.</summary>
+    private void sipFromCamp()
+    {
+        if (state.data.warmth < state.maxWarmth) closeCamp();
+        drinkCoffee();
+    }
+
+    private class SipState { public double t, cx, cy, cz, r0, a0, a1, yaw0, pitch0; public bool drunk; }
+
+    /// <summary>set while the player takes a drink from the stump (see drinkCoffee)</summary>
+    private SipState sip;
+    private const double SIP_TIME = 3.6;
+    /// <summary>for the -autoshot-sip test: holds the drink this far through (0..1); below 0 it runs</summary>
+    internal double sipHold = -1;
+    /// <summary>how far the player stands from the drink, and how far they bend down to take it</summary>
+    private const double SIP_STAND = 0.55, SIP_BEND = 0.5;
+    /// <summary>how far down the player is bent at the moment (the camera drops by this)</summary>
+    private double sipBend => sip == null ? 0 : SIP_BEND * sipNearCup(sip.t / SIP_TIME);
+
+    /// <summary>1 while the hand is down at the stump (taking the cup or setting it down), 0 while it is at the lips.</summary>
+    private static double sipNearCup(double k)
+    {
+        static double ease(double x) { x = Math.Max(0, Math.Min(1, x)); return x * x * (3 - 2 * x); }
+        if (k < ViewModel.DRINK_GRAB) return ease(k / ViewModel.DRINK_GRAB);
+        if (k < ViewModel.DRINK_LIFT) return 1 - ease((k - ViewModel.DRINK_GRAB) / (ViewModel.DRINK_LIFT - ViewModel.DRINK_GRAB));
+        if (k < ViewModel.DRINK_DOWN) return 0;
+        if (k < ViewModel.DRINK_LET_GO) return ease((k - ViewModel.DRINK_DOWN) / (ViewModel.DRINK_LET_GO - ViewModel.DRINK_DOWN));
+        return 1 - ease((k - ViewModel.DRINK_LET_GO) / (1 - ViewModel.DRINK_LET_GO));
+    }
+
+    /// <summary>
+    /// The walk and the look while drinking, in place of the player's own: a few steps round the stump to stand by the drink,
+    /// facing it, the eyes on the cup while the hand is down there and level while drinking. The mouse and the pad are
+    /// ignored until the cup is back.
+    /// </summary>
+    private void updateSipWalk(double dt)
+    {
+        var s = sip;
+        var p = player;
+        double k = s.t / SIP_TIME;
+        static double ease(double x) { x = Math.Max(0, Math.Min(1, x)); return x * x * (3 - 2 * x); }
+        double w = ease(k / (ViewModel.DRINK_GRAB * 0.9));
+        double a = s.a0 + (s.a1 - s.a0) * w;
+        double r = s.r0 + (SIP_STAND - s.r0) * w;
+        double nx = s.cx + Math.Sin(a) * r, nz = s.cz + Math.Cos(a) * r;
+        moving = JS.Hypot(nx - p.x, nz - p.z) > dt * 0.4;
+        p.x = nx;
+        p.z = nz;
+        // facing the cup: forward is (-sin yaw, -cos yaw)
+        double face = Math.Atan2(-(s.cx - p.x), -(s.cz - p.z));
+        double turn = Math.Atan2(Math.Sin(face - s.yaw0), Math.Cos(face - s.yaw0));
+        p.yaw = s.yaw0 + turn * ease(k / ViewModel.DRINK_GRAB * 1.4);
+        // eyes on the cup while the hand is at the stump, level while it is at the lips (and a little up at the end of a sip)
+        double eye = eyeY - SIP_BEND * sipNearCup(k);
+        double atCup = Math.Atan2(s.cy + 0.12 - eye, Math.Max(0.2, JS.Hypot(s.cx - p.x, s.cz - p.z)));
+        double lips = -0.02;
+        if (k >= ViewModel.DRINK_LIFT && k < ViewModel.DRINK_DOWN) lips += 0.22 * Math.Sin(Math.PI * (k - ViewModel.DRINK_LIFT) / (ViewModel.DRINK_DOWN - ViewModel.DRINK_LIFT));
+        p.pitch = k < ViewModel.DRINK_GRAB
+            ? s.pitch0 + (atCup - s.pitch0) * ease(k / ViewModel.DRINK_GRAB * 1.2)
+            : lips + (atCup - lips) * sipNearCup(k);
+    }
+
+    /// <summary>The drink in the hand, after the view is placed: the cup leaves the stump and comes back, and the sip warms.</summary>
+    private void updateSipHand(double dt)
+    {
+        var s = sip;
+        if (sipHold >= 0) s.t = sipHold * SIP_TIME;
+        else s.t += dt;
+        double k = s.t / SIP_TIME;
+        if (!s.drunk && k >= (ViewModel.DRINK_LIFT + ViewModel.DRINK_DOWN) / 2 - 0.06)
+        {
+            s.drunk = true;
+            sipped();
+        }
+        if (k >= 1)
+        {
+            endSip();
+            return;
+        }
+        camera.updateMatrixWorld(true);
+        view.poseDrink(k, camp.gearCup(), state.tier("gear") - 1);
+        camp.setGearTaken(k >= ViewModel.DRINK_GRAB && k < ViewModel.DRINK_LET_GO);
+    }
+
+    /// <summary>The cup is back on the stump and the hand is free (also when a drink is cut short).</summary>
+    private void endSip()
+    {
+        if (sip == null) return;
+        if (!sip.drunk) sipped();
+        sip = null;
+        view.poseDrink(-1, null, 0);
+        camp.setGearTaken(false);
     }
 
     // ---------------------------------------------------------------- the hammock

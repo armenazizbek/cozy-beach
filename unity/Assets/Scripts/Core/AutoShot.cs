@@ -1383,6 +1383,28 @@ public class AutoShot : MonoBehaviour
             }
         }
 
+        // -autoshot-sip: taking the drink off the stump, drinking and putting it back, for each Thermos & Gear tier
+        if (Array.IndexOf(args, "-autoshot-sip") >= 0)
+        {
+            for (int tier = 1; tier <= 3; tier++)
+            {
+                Debug.Log("[AutoShot] " + game.smokeTestSip(tier));
+                yield return Wait(0.6f);
+                yield return Shot($"29-sip-{tier}-0.png");
+                double[] ks = { 0.14, 0.27, 0.36, 0.5, 0.6, 0.78, 0.93 };
+                for (int i = 0; i < ks.Length; i++)
+                {
+                    game.sipHold = ks[i];
+                    yield return Wait(0.8f);
+                    yield return Shot($"29-sip-{tier}-{i + 1}-{(int)(ks[i] * 100)}.png");
+                }
+                game.sipHold = -1;
+                yield return Wait(1.5f);
+                Debug.Log("[AutoShot] after the sip: " + game.smokeTestSipWarmth());
+                yield return Shot($"29-sip-{tier}-done.png");
+            }
+        }
+
         // -autoshot-digtools: the three digging tools in hand, one picture each
         if (Array.IndexOf(args, "-autoshot-digtools") >= 0)
         {

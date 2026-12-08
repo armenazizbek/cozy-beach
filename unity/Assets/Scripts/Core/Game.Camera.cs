@@ -134,7 +134,8 @@ public partial class Game
             p.yaw -= dz(x, 0.15) * 2.6 * dt * zk * settings.sensitivity;
             p.pitch = Math.Min(1.45, Math.Max(-1.45, p.pitch + dz(y, 0.2) * 1.5 * dt * zk * settings.sensitivity * (settings.invertMouse ? -1 : 1)));
         }
-        if (started && gameState == "EXPLORE")
+        if (sip != null) updateSipWalk(dt);
+        else if (started && gameState == "EXPLORE")
         {
             var k = input;
             var pm = pad.move;
@@ -318,9 +319,10 @@ public partial class Game
         if (eyeY == 0) eyeY = ground + 1.65;
         eyeY += (ground + 1.65 - eyeY) * Math.Min(1, dt * 12);
         feet.set(p.x, ground, p.z);
-        camera.position.set(p.x, eyeY + (moving ? Math.Sin(time * 9) * 0.025 : 0), p.z);
+        camera.position.set(p.x, eyeY - sipBend + (moving && sip == null ? Math.Sin(time * 9) * 0.025 : 0), p.z);
         camera.rotation.set(p.pitch, p.yaw, 0);
         view.update(dt, moving, feet, p.yaw, p.pitch);
+        if (sip != null) updateSipHand(dt);
         // binoculars narrow the field of view
         applyToolFov(dt);
         if (standPetAge >= 0 || petReach > 0)

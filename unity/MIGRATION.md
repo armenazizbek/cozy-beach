@@ -85,6 +85,8 @@ Add `-autoshot-birds` to photograph the line of keys shown while swimming (with 
 which must stay clear of the tool in the corner. It no longer shoots at gulls: nothing in the game does.
 
 Add `-autoshot-shadow` to photograph the player's own shadow on the island's grass and thrown onto its big rocks.
+Add `-autoshot-sip` to photograph a drink from the stump by the fire for each Thermos & Gear tier: the hand taking the
+cup, drinking and setting it back (`29-sip-*.png`), with the Warmth before and after in the log.
 
 Add `-autoshot-island` to photograph the island from its beach, its slope and its west side.
 
