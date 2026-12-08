@@ -34,14 +34,10 @@ public partial class Game
     private void updateScore()
     {
         updateVolleyBoard();
+        updateArcheryBoard();
         if (dartsOn && gameState == "EXPLORE")
         {
             ui.setScore(dartsScore(out string dsub), dsub);
-            return;
-        }
-        if (archeryOn && gameState == "EXPLORE")
-        {
-            ui.setScore(archeryScore(out string asub), asub);
             return;
         }
         if (surfing && gameState == "EXPLORE")

@@ -67,6 +67,27 @@ public class Archery
     /// <summary>arrows that can stay stuck in one target</summary>
     private const int STUCK_MAX = 12;
 
+    /// <summary>
+    /// The scoreboard: big, on two tall posts at the far end of the range, behind the targets and off to the right as seen
+    /// from the line, turned to face the middle of the line, so it is in view behind the targets while shooting.
+    /// </summary>
+    public const double BOARD_X = LINE_X + 31, BOARD_Z = LINE_Z + 11;
+    /// <summary>how the board is turned: its face looks at the middle of the line</summary>
+    public static readonly double BOARD_YAW = Math.Atan2(LINE_X - BOARD_X, LINE_Z - BOARD_Z);
+    /// <summary>the board's face, and how high its lower edge is off the sand</summary>
+    private const double BOARD_W = 6.0, BOARD_H = 3.6, BOARD_LOW = 1.2;
+    /// <summary>the painted face of the scoreboard, and what is on it now</summary>
+    private THREE.MeshStandardMaterial boardMat;
+    private string boardKey;
+
+    /// <summary>The scoreboard's two posts (world x, z).</summary>
+    private static IEnumerable<(double x, double z)> boardPosts()
+    {
+        double ax = Math.Cos(BOARD_YAW), az = -Math.Sin(BOARD_YAW), h = BOARD_W / 2 - 0.14;
+        yield return (BOARD_X - ax * h, BOARD_Z - az * h);
+        yield return (BOARD_X + ax * h, BOARD_Z + az * h);
+    }
+
     public readonly THREE.Group group = new THREE.Group { name = "Archery" };
 
     /// <summary>A target: its group (boss, face and stand, moved as one; the face looks back up the range, toward -x) and the arrows stuck in it.</summary>
@@ -142,18 +163,19 @@ public class Archery
             yield return (hx + 0.75, hz);
         }
         yield return (LINE_X + 0.6, LINE_Z - LINE_HALF - 0.9);
+        foreach (var p in boardPosts()) yield return p;
     }
 
-    /// <summary>True on the range: from a little behind the line to past the far target, and across all three lanes.</summary>
+    /// <summary>True on the range: from a little behind the line to the scoreboard past the far target, and across all three lanes.</summary>
     public static bool onRange(double x, double z, double margin = 0) =>
-        x > LINE_X - 3 - margin && x < LINE_X + 38 + margin && z > LINE_Z - 7 - margin && z < LINE_Z + 9.5 + margin;
+        x > LINE_X - 3 - margin && x < LINE_X + 43 + margin && z > LINE_Z - 7 - margin && z < LINE_Z + 15 + margin;
 
     /// <summary>A palm that would stand on the range (or right beside it) moves just outside, as off the volleyball court.</summary>
     public static (double x, double z) clearOfRange(double x, double z)
     {
         const double M = 2.5;
         if (!onRange(x, z, M)) return (x, z);
-        double x0 = LINE_X - 3 - M, x1 = LINE_X + 38 + M, z0 = LINE_Z - 7 - M, z1 = LINE_Z + 9.5 + M;
+        double x0 = LINE_X - 3 - M, x1 = LINE_X + 43 + M, z0 = LINE_Z - 7 - M, z1 = LINE_Z + 15 + M;
         // out through the nearest side
         double dl = x - x0, dr = x1 - x, db = z - z0, df = z1 - z;
         double m = Math.Min(Math.Min(dl, dr), Math.Min(db, df));
@@ -240,6 +262,106 @@ public class Archery
         }
         add(wood, new THREE.MeshStandardMaterial { vertexColors = true, roughness = 1 });
         add(rope, new THREE.MeshStandardMaterial { color = 0xf1ede2, roughness = 0.9 });
+        buildBoard();
+    }
+
+    /// <summary>The scoreboard: a slate in a wooden frame on two posts, as by the volleyball court, its face chalked by showBoard.</summary>
+    private void buildBoard()
+    {
+        var wood = new List<THREE.BufferGeometry>();
+        double gy = ground(BOARD_X, BOARD_Z);
+        double nx = Math.Sin(BOARD_YAW), nz = Math.Cos(BOARD_YAW);
+        foreach (var (x, z) in boardPosts())
+        {
+            double h = BOARD_LOW + BOARD_H + 0.12;
+            var post = new THREE.BoxGeometry(0.22, h + 0.35, 0.22);
+            post.rotateY(BOARD_YAW);
+            post.translate(x - nx * 0.12, ground(x, z) + h / 2 - 0.175, z - nz * 0.12);
+            wood.Add(Ecology.paint(post, 0x9c8264));
+        }
+        double cy = gy + BOARD_LOW + BOARD_H / 2;
+        var frame = new THREE.BoxGeometry(BOARD_W + 0.3, BOARD_H + 0.3, 0.1);
+        frame.rotateY(BOARD_YAW);
+        frame.translate(BOARD_X - nx * 0.02, cy, BOARD_Z - nz * 0.02);
+        wood.Add(Ecology.paint(frame, 0x8a6a48));
+        var ledge = new THREE.BoxGeometry(BOARD_W + 0.2, 0.08, 0.16);
+        ledge.rotateY(BOARD_YAW);
+        ledge.translate(BOARD_X + nx * 0.05, cy - BOARD_H / 2 - 0.06, BOARD_Z + nz * 0.05);
+        wood.Add(Ecology.paint(ledge, 0x8a6a48));
+        add(wood, new THREE.MeshStandardMaterial { vertexColors = true, roughness = 1 });
+        boardMat = new THREE.MeshStandardMaterial { color = 0xffffff, roughness = 0.95 };
+        var face = new THREE.Mesh(new THREE.PlaneGeometry(BOARD_W, BOARD_H), boardMat);
+        face.position.set(BOARD_X + nx * 0.045, cy, BOARD_Z + nz * 0.045);
+        face.rotation.y = BOARD_YAW;
+        face.receiveShadow = true;
+        group.add(face);
+        showBoard("Level 1 of " + LEVELS.Length, 0, LEVELS[0].goal, "Arrows left: " + LEVELS[0].arrows, "Best: -", "");
+    }
+
+    /// <summary>
+    /// Chalks the board: the level along the top, the points against the score to reach in big figures (yellow once it is
+    /// reached), the arrows left and the best ever on this level side by side, and a line at the foot (what the last arrow
+    /// did, the level cleared, out of arrows, or which target it is). Painted again only when something on it changes.
+    /// </summary>
+    public void showBoard(string levelLine, int points, int goal, string arrowsLine, string bestLine, string foot)
+    {
+        string key = levelLine + "|" + points + "|" + goal + "|" + arrowsLine + "|" + bestLine + "|" + foot;
+        if (key == boardKey) return;
+        boardKey = key;
+        const int W = 1024, H = 614;
+        const string FONT = "px \"Trebuchet MS\", sans-serif";
+        var cv = new TexturePainter(W, H);
+        var c = cv.getContext("2d");
+        var bg = c.createLinearGradient(0, 0, 0, H);
+        bg.addColorStop(0, "#2c3d37");
+        bg.addColorStop(1, "#22312c");
+        c.fillStyle = bg;
+        c.fillRect(0, 0, W, H);
+        // old chalk, wiped off
+        c.fillStyle = "rgba(240,236,220,0.05)";
+        c.beginPath();
+        c.ellipse(320, 300, 260, 90, -0.2, 0, Math.PI * 2);
+        c.fill();
+        c.beginPath();
+        c.ellipse(740, 420, 220, 70, 0.3, 0, Math.PI * 2);
+        c.fill();
+        c.textAlign = "center";
+        c.textBaseline = "middle";
+        void fit(string text, double x, double y, int size, int maxW, string weight)
+        {
+            c.font = weight + " " + size + FONT;
+            while (c.measureText(text).width > maxW && size > 22)
+            {
+                size -= 3;
+                c.font = weight + " " + size + FONT;
+            }
+            c.fillText(text, x, y, maxW);
+        }
+        c.fillStyle = "#efe6cf";
+        fit(levelLine, W / 2.0, 72, 66, 920, "bold");
+        c.strokeStyle = "rgba(239,230,207,0.55)";
+        c.lineWidth = 6;
+        c.lineCap = "round";
+        c.beginPath();
+        c.moveTo(70, 124);
+        c.lineTo(W - 70, 128);
+        c.moveTo(W / 2.0, 382);
+        c.lineTo(W / 2.0 + 3, 466);
+        c.moveTo(60, 488);
+        c.lineTo(W - 60, 484);
+        c.stroke();
+        c.fillStyle = points >= goal ? "#ffd45c" : "#f6f1e2";
+        fit(points + " / " + goal, W / 2.0, 250, 190, 900, "bold");
+        c.fillStyle = "#efe6cf";
+        fit(arrowsLine, W * 0.25, 424, 52, 440, "600");
+        c.fillStyle = "#ffd45c";
+        fit(bestLine, W * 0.75, 424, 52, 440, "600");
+        c.fillStyle = "#cfe2d8";
+        fit(foot, W / 2.0, 550, 54, 940, "600");
+        var tex = new THREE.CanvasTexture(cv) { colorSpace = THREE.ColorSpace.SRGBColorSpace, anisotropy = 8 };
+        boardMat.map?.dispose();
+        boardMat.map = tex;
+        boardMat.needsUpdate = true;
     }
 
     /// <summary>

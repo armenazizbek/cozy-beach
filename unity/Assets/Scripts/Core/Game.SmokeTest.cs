@@ -705,7 +705,7 @@ public partial class Game
                 break;
             case "leave": leaveArchery(); break;
         }
-        return $"{archery.describe()}; level saved {state.data.archeryLevel}, cleared {state.data.archeryCleared}, shots {state.data.archeryShots}, golds {state.data.archeryGolds}; counter '{ui.ScoreNow}'; hint '{ui.HintNow}'; prompt '{interaction?.label ?? "none"}'; ARCHERY={achievements.has("ARCHERY")}";
+        return $"{archery.describe()}; level saved {state.data.archeryLevel}, cleared {state.data.archeryCleared}, shots {state.data.archeryShots}, golds {state.data.archeryGolds}, best {string.Join("/", state.data.archeryBest ?? new int[0])}; counter '{ui.ScoreNow}'; hint '{ui.HintNow}'; prompt '{interaction?.label ?? "none"}'; ARCHERY={achievements.has("ARCHERY")}";
     }
 
     /// <summary>For the -autoshot-archery test: the level on (0-based), its phase, whether its target slides, and how often the range has been cleared.</summary>

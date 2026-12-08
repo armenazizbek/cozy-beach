@@ -31,7 +31,8 @@ public partial class Game
             if (drawing) cancelDraw();
             stopStandPet();
             walkTo = null;
-            archery.start(Math.Max(0, state.data.archeryLevel - 1));
+            // every visit starts at the first level
+            archery.start(0);
             archeryX = Archery.LINE_X;
             // the middle of the line: each level's target is set straight ahead of it
             archeryZ = Archery.LINE_Z;
@@ -61,12 +62,17 @@ public partial class Game
         ui.toast("🎯 " + Loc.F("toast.archery_level", archery.level + 1, Loc.T("archery.target." + (archery.level + 1)), l.goal, l.arrows));
     }
 
-    /// <summary>E at the line: the bow is put away, and the tool comes back into the hands. The arrows stay in the targets.</summary>
+    /// <summary>
+    /// E at the line: the bow is put away, and the tool comes back into the hands. The arrows stay in the targets. The level
+    /// is not kept: the next visit starts again from the first (the best on each level is still kept).
+    /// </summary>
     private void leaveArchery()
     {
         if (!archeryOn || transitioning) return;
         if (drawing) cancelDraw();
         archery.stop();
+        state.data.archeryLevel = 1;
+        state.emit();
         view.setTool(tool);
         ui.setTool(tool);
         detector.setActive(tool == 1);
@@ -152,6 +158,15 @@ public partial class Game
     /// <summary>An arrow in the current target: a gold rings the coin chime and is counted.</summary>
     private void onArcheryHit(int points, int ring)
     {
+        // the best ever on this level, for the board (an old save, or one from before there were ten levels, has room made)
+        var d = state.data;
+        if (d.archeryBest == null || d.archeryBest.Length < Archery.LEVELS.Length)
+        {
+            var a = new int[Archery.LEVELS.Length];
+            if (d.archeryBest != null) Array.Copy(d.archeryBest, a, Math.Min(d.archeryBest.Length, a.Length));
+            d.archeryBest = a;
+        }
+        if (archery.score > d.archeryBest[archery.level]) d.archeryBest[archery.level] = archery.score;
         if (ring == 0)
         {
             state.data.archeryGolds++;
@@ -160,8 +175,8 @@ public partial class Game
     }
 
     /// <summary>
-    /// A level cleared (the next is the one to start at from now on), the last one cleared, or the arrows gone. One toast
-    /// each: the counter already shows the next level's points and arrows, and a second toast stacked under the first
+    /// A level cleared (the next one comes up straight away), the last one cleared, or the arrows gone. One toast
+    /// each: the scoreboard already shows the next level's points and arrows, and a second toast stacked under the first
     /// covered it (the full level toast is shown on stepping up to the line).
     /// </summary>
     private void onArcheryEvent(string e)
@@ -188,16 +203,28 @@ public partial class Game
         state.emit();
     }
 
-    /// <summary>What the last arrow did, for the counter: "Gold! +5", "The straw · 0", "Missed the target".</summary>
-    private static string archeryHitName(int ring) => ring >= 0 ? Loc.T("archery.hit." + ring) : ring == -1 ? Loc.T("archery.hit.straw") : Loc.T("archery.hit.miss");
-
-    /// <summary>The counter over the view at the line: what the last arrow did (for a moment) or the points so far; the level and the arrows left beneath.</summary>
-    private string archeryScore(out string sub)
+    /// <summary>
+    /// The scoreboard at the side of the range (there is no counter over the view for archery): the level, the points against
+    /// the score to reach, the arrows left, the best ever on the level, and what the last arrow did. While nobody shoots it
+    /// shows the first level, where every visit starts. Painted again only when something on it changes.
+    /// </summary>
+    private void updateArcheryBoard()
     {
-        sub = Loc.F("score.archery_sub", archery.level + 1, Archery.LEVELS.Length, archery.arrowsLeft);
-        if (archery.phase == "clear") return Loc.T("archery.cleared");
-        if (archery.phase == "again") return Loc.T("archery.again");
-        if (archery.sinceLanded < 1.4) return archeryHitName(archery.lastRing);
-        return Loc.F("score.archery_points", archery.score, archery.Current.goal);
+        bool on = archeryOn;
+        int lv = on ? archery.level : Math.Max(0, Math.Min(Archery.LEVELS.Length - 1, state.data.archeryLevel - 1));
+        var l = Archery.LEVELS[lv];
+        var bestAt = state.data.archeryBest;
+        int best = bestAt != null && lv < bestAt.Length ? bestAt[lv] : 0;
+        string foot;
+        if (!on) foot = Loc.T("archery.target." + (lv + 1));
+        else if (archery.phase == "clear") foot = Loc.T("archery.cleared");
+        else if (archery.phase == "again") foot = Loc.T("archery.again");
+        else if (archery.sinceLanded < 2.5) foot = archeryHitName(archery.lastRing);
+        else foot = Loc.T("archery.target." + (lv + 1));
+        archery.showBoard(Loc.F("archery.board.level", lv + 1, Archery.LEVELS.Length), on ? archery.score : 0, l.goal,
+            Loc.F("archery.board.arrows", on ? archery.arrowsLeft : l.arrows), Loc.F("score.best", best > 0 ? best.ToString() : "–"), foot);
     }
+
+    /// <summary>What the last arrow did, for the board: "Gold! +5", "The straw · 0", "Missed the target".</summary>
+    private static string archeryHitName(int ring) => ring >= 0 ? Loc.T("archery.hit." + ring) : ring == -1 ? Loc.T("archery.hit.straw") : Loc.T("archery.hit.miss");
 }

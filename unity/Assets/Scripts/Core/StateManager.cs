@@ -211,6 +211,8 @@ public class GameData
     /// and golds hit
     /// </summary>
     public int archeryLevel = 1, archeryCleared = 0, archeryShots = 0, archeryGolds = 0;
+    /// <summary>the most points ever scored in one go at each archery level (0 until it has been shot)</summary>
+    public int[] archeryBest = new int[10];
     /// <summary>
     /// the palms that have come up on the beach since the game began, and the clock they grow by: in-game days, running
     /// whether or not the time of day is held still at the lantern (faster in the hammock), and when the next one comes up
