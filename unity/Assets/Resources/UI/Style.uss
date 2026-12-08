@@ -1761,6 +1761,20 @@
   align-items: flex-start;
 }
 
+/* an antique's row on the workbench page and its note on the Trophy Shelf page: its picture, a little larger, with the
+   pieces found so far, and the words beside it */
+.shard-row.pictured,
+.note.pictured {
+  flex-direction: row;
+  align-items: center;
+}
+
+.ucell-pic.antique {
+  width: 92px;
+  height: 92px;
+  margin: 0 14px 0 0;
+}
+
 .ucell-pic {
   width: 68px;
   height: 68px;

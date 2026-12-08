@@ -1957,12 +1957,19 @@ public class Camp
         }
         else
         {
-            var disc = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.3, 0.05, 28), gold);
-            disc.rotation.x = Math.PI / 2;
-            var sk = new THREE.Mesh(new THREE.SphereGeometry(0.1, 12, 10), new THREE.MeshStandardMaterial { color = 0xf0e8d0, roughness = 0.7 });
-            sk.position.z = 0.04;
-            t.add(disc, sk);
-            t.position.set(0.55, 0.3, 0);
+            // the whole medallion, the three pieces put together, standing on edge in a small wooden cradle
+            const double size = 0.27;
+            var medal = Medallion.whole();
+            medal.scale.setScalar(size / Medallion.R);
+            // upright with its face to the front: the shelf is above eye height, so leaning it back would turn the face away
+            medal.rotation.x = Math.PI / 2;
+            medal.position.set(0, 0.03 + size, 0.005);
+            t.add(medal);
+            var dark = wood(0x5e4128);
+            t.add(box(0.34, 0.04, 0.15, dark, 0, 0.02, 0));
+            // a low rail in front and a taller one behind hold it
+            t.add(box(0.3, 0.03, 0.026, dark, 0, 0.055, 0.045), box(0.3, 0.07, 0.026, dark, 0, 0.075, -0.045));
+            t.position.set(0.55, 0, 0);
         }
         trophies[setId] = t;
         shelf.add(t);

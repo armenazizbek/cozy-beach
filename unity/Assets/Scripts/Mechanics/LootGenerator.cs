@@ -258,13 +258,8 @@ public static class LootGenerator
         }
         else
         {
-            var bronze = metal(0xd2a24a, 0.28);
-            var wedge = add(g, new THREE.CylinderGeometry(0.5, 0.5, 0.07, 32, 1, false, start, arc), bronze);
-            ((THREE.MeshStandardMaterial)wedge.material).side = THREE.Side.DoubleSide;
-            var rim = add(g, torusFlat(0.47, 0.022, arc), bronze, 0, 0.04, 0);
-            rim.rotation.y = -start;
-            double mid = start + arc / 2;
-            add(g, new THREE.SphereGeometry(0.06, 10, 8), new THREE.MeshStandardMaterial { color = 0xf0e4c4, roughness = 0.6 }, Math.Cos(mid) * 0.28, 0.06, -Math.Sin(mid) * 0.28);
+            // one piece of the pirate medallion: all three are cut from the same model, so they fit each other
+            g.add(Medallion.piece(idx));
         }
     }
 

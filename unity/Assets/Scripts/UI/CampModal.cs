@@ -337,11 +337,15 @@ public class CampModal
             var done = this.state.data.assembled.Contains(setId);
             var row = new UiNode("div");
             row.ClassName = "shard-row";
-            var pips = string.Join(" ", new[] { 0, 1, 2 }.Select(i => owned.Contains(i) || done ? "◆" : "◇"));
-            row.Add(this.p($"{setName}   {pips}   {(done ? Loc.T("camp.sell.assembled") : $"{owned.Count}/3")}"));
+            // a picture of the antique says which pieces are here: those are drawn in full, the missing ones as empty outlines
+            int have = done ? 7 : new[] { 0, 1, 2 }.Where(i => owned.Contains(i)).Sum(i => 1 << i);
+            var text = this.antiquePicture(row, setId, have);
+            string pips = "";
+            if (text == row) pips = string.Join(" ", new[] { 0, 1, 2 }.Select(i => owned.Contains(i) || done ? "◆" : "◇")) + "   ";
+            text.Add(this.p($"{setName}   {pips}{(done ? Loc.T("camp.sell.assembled") : $"{owned.Count}/3")}"));
             if (!done)
             {
-                row.Add(this.btn("🔧 " + Loc.F("camp.sell.assemble_btn", set.payout), () =>
+                text.Add(this.btn("🔧 " + Loc.F("camp.sell.assemble_btn", set.payout), () =>
                 {
                     var pay = this.state.assemble(setId);
                     if (pay > 0)
@@ -714,6 +718,24 @@ public class CampModal
             grid.Add(card);
         }
         this.body.Add(grid);
+    }
+
+    /// <summary>
+    /// Puts the picture of an antique at the left of a row, with the pieces in `have` (bit i for piece i) drawn in full, and
+    /// returns the element beside it that takes the row's words. An antique with no picture gets none: the row itself comes back.
+    /// </summary>
+    private UiNode antiquePicture(UiNode row, string setId, int have)
+    {
+        var art = ShopArt.Antique(setId, have);
+        if (art == null) return row;
+        var pic = new UiNode("div");
+        pic.ClassName = "ucell-pic antique";
+        pic.Svg(art);
+        var text = new UiNode("div");
+        text.ClassName = "ucell-text";
+        row.Add(pic, text);
+        row.AddClass("pictured");
+        return text;
     }
 
     /// <summary>Puts the picture of what a shop cell sells at its left, with its name, words and button beside it.</summary>
@@ -1234,7 +1256,9 @@ public class CampModal
             {
                 var n = new UiNode("div");
                 n.ClassName = "note";
-                n.Add(this.p($"🏺 {Loc.ShardSetName(set.id, set.name)}"), this.p(Loc.ShardSetLore(set.id, set.lore), "faint"));
+                // the antique's own picture stands beside its name; one without a picture keeps the little vase
+                var text = this.antiquePicture(n, set.id, 7);
+                text.Add(this.p($"{(text == n ? "🏺 " : "")}{Loc.ShardSetName(set.id, set.name)}"), this.p(Loc.ShardSetLore(set.id, set.lore), "faint"));
                 this.body.Add(n);
             }
         }

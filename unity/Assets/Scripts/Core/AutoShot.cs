@@ -2098,6 +2098,138 @@ public class AutoShot : MonoBehaviour
             }
         }
 
+        // -autoshot-medallion: the pirate medallion everywhere it shows (`62-medallion-*.png`), with the HUD hidden except
+        // where a page is the point: 1 its pieces lying sand-caked in their holes (all three, then each close up); 2 held
+        // up clean, side by side, laid out as they go together, from behind, and the whole medallion (the astrolabe's
+        // pieces too, to compare); 3 each in the cleaning close-up, caked and then clean, and the card that follows; 4 the
+        // workbench's page with none, one, two and three pieces and once they are put together, and the Trophy Shelf page;
+        // 5 the whole medallion on the shelf over the workbench; 6 the great door's lock without it, with the noon sun on
+        // it, and the medallion in the lock as the door opens and once it stands open. `-autoshot-medallion-part N` runs
+        // only part N. Then quit
+        if (Array.IndexOf(Environment.GetCommandLineArgs(), "-autoshot-medallion") >= 0)
+        {
+            var ui = UiRoot.Root;
+            void Hud(bool on)
+            {
+                if (ui != null) ui.style.display = on ? UnityEngine.UIElements.DisplayStyle.Flex : UnityEngine.UIElements.DisplayStyle.None;
+            }
+            IEnumerator Step(string what, float wait, string shot = null)
+            {
+                Debug.Log($"[AutoShot] medallion {what}: " + game.smokeTestMedallion(what));
+                yield return Wait(wait);
+                if (shot != null) yield return Shot($"62-medallion-{shot}.png");
+            }
+            var cmd = Environment.GetCommandLineArgs();
+            int only = Array.IndexOf(cmd, "-autoshot-medallion-part");
+            int part = only >= 0 && only + 1 < cmd.Length && int.TryParse(cmd[only + 1], out var pn) ? pn : 0;
+            bool Part(int n) => part == 0 || part == n;
+            Hud(false);
+            // in the sand, as they are dug up
+            yield return Step("holes", 1.5f, Part(1) ? "1-holes" : null);
+            if (Part(1))
+                for (int i = 1; i <= 3; i++) yield return Step($"holes:{i}", 1.0f, $"1-hole-{i}");
+            if (Part(2))
+            {
+                // clean, held up
+                yield return Step("holes", 0.3f);
+                game.smokeTestLook(Math.PI, 0);
+                yield return Wait(0.5f);
+                yield return Step("row", 1.0f, "2-row");
+                yield return Step("fit", 1.0f, "2-fit");
+                yield return Step("whole", 1.0f, "2-whole");
+                yield return Step("row:back", 1.0f, "2-row-back");
+                yield return Step("whole:back", 1.0f, "2-whole-back");
+                yield return Step("row:astrolabe", 1.0f, "2-row-astrolabe");
+                yield return Step("fit:astrolabe", 1.0f, "2-fit-astrolabe");
+                yield return Step("none", 0.3f);
+            }
+            if (Part(3))
+            {
+                // cleaned: caked, clean, and the card
+                for (int i = 1; i <= 3; i++)
+                {
+                    yield return Step($"crust:{i}", 1.6f, $"3-crust-{i}");
+                    yield return Step("clean", 1.6f);
+                    yield return Shot($"62-medallion-3-clean-{i}.png");
+                    if (i == 1)
+                    {
+                        Hud(true);
+                        yield return Wait(0.3f);
+                        yield return Shot("62-medallion-3-card.png");
+                        Hud(false);
+                    }
+                    yield return Step("back", 1.0f);
+                }
+            }
+            if (Part(4))
+            {
+                // the workbench's page
+                Hud(true);
+                for (int n = 0; n <= 3; n++)
+                {
+                    yield return Step($"own:{n}", 0.1f);
+                    game.smokeTestOpen("camp:sell");
+                    yield return Wait(0.8f);
+                    game.smokeTestCampScroll(4000);
+                    yield return Wait(0.4f);
+                    yield return Shot($"62-medallion-4-bench-{n}.png");
+                    if (n == 3)
+                    {
+                        yield return Step("assemble", 0.6f);
+                        game.smokeTestCampScroll(4000);
+                        yield return Wait(0.4f);
+                        yield return Shot("62-medallion-4-bench-assembled.png");
+                        game.smokeTestClose("camp:sell");
+                        game.smokeTestOpen("camp:shelf");
+                        yield return Wait(0.8f);
+                        yield return Shot("62-medallion-4-shelf-page.png");
+                        game.smokeTestClose("camp:shelf");
+                    }
+                    else game.smokeTestClose("camp:sell");
+                    yield return Wait(0.4f);
+                }
+                Hud(false);
+            }
+            if (Part(5))
+            {
+                // on the shelf over the workbench
+                yield return Step("own:3", 0.1f);
+                yield return Step("assemble", 0.3f);
+                yield return Step("shelf", 1.5f);
+                yield return Step("shelf", 0.4f, "5-shelf");
+                yield return Step("shelf:near", 0.8f);
+                yield return Step("shelf:near", 0.4f, "5-shelf-near");
+                yield return Step("shelf:side", 0.8f, "5-shelf-side");
+                yield return Step("none", 0.2f);
+            }
+            if (Part(6))
+            {
+                // the great door
+                yield return Step("door", 2.5f);
+                yield return Step("door", 1.5f, "6-door");
+                yield return Step("door:near", 1.0f, "6-lock");
+                yield return Step("door:side", 1.0f, "6-lock-side");
+                yield return Step("door:noon", 1.5f, "6-lock-noon");
+                yield return Step("door:near", 0.3f);
+                yield return Step("open", 0.5f, "7-opening-1");
+                yield return Wait(0.7f);
+                yield return Shot("62-medallion-7-opening-2.png");
+                yield return Step("door", 0.9f, "7-opening-3");
+                yield return Wait(1.0f);
+                yield return Shot("62-medallion-7-opening-4.png");
+                yield return Wait(3.0f);
+                yield return Step("door", 0.6f, "7-open");
+                yield return Step("open:leaf", 1.5f, "7-open-leaf");
+                yield return Step("open:wide", 0.8f, "7-open-leaf-wide");
+                yield return Step("open:pass", 0.8f, "7-open-passing");
+                yield return Step("none", 0.1f);
+            }
+            Hud(true);
+            game.smokeHour = null;
+            Quit(0);
+            yield break;
+        }
+
         // -autoshot-saves: three autosaves in one game, then a new game and two more; each game must keep its own two
         if (Array.IndexOf(Environment.GetCommandLineArgs(), "-autoshot-saves") >= 0)
         {

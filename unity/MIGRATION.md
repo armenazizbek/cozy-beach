@@ -166,6 +166,14 @@ of the game's frame in milliseconds (`THREE.Bridge.BridgeStats`; the `using (Bri
 Add `-autoshot-load <save id>` to load that save the way Load Game does and photograph it. Copy the saves to test into the
 shot folder's `saves` folder first; the ids are in `cozy-treasure-hunter-saves-v3.json`.
 
+Add `-autoshot-medallion` to photograph the pirate medallion everywhere it shows (`62-medallion-*`), with the HUD hidden
+except on the camp's pages: 1 its three pieces lying sand-caked in their holes; 2 held up clean (side by side, laid out as
+they fit, from behind, and the whole medallion; the astrolabe's pieces too); 3 each piece in the cleaning close-up, caked
+and clean, and the card; 4 the workbench page with none, one, two and three pieces and once put together, and the Trophy
+Shelf page; 5 the whole medallion on the shelf over the workbench; 6 the great door: its empty lock, the lock with the noon
+sun on it, the medallion turning in it as the door opens, and the lock on the open leaf. `-autoshot-medallion-part N` runs
+only part N.
+
 ## How the port is laid out
 
 The TypeScript was written against Three.js, and nearly every model, texture and sound is made in code. Rather than redesign it,

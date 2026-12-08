@@ -2556,4 +2556,212 @@ public partial class Game
         return $"{what} at x {tx:0.0}, z {tz:0.0}";
     }
 
+    // ---------------------------------------------------------------- the medallion (-autoshot-medallion)
+
+    /// <summary>what the medallion test is holding up in front of the viewer</summary>
+    private readonly List<Tracked> smokeHeld = new List<Tracked>();
+    private double[] smokeMedalSpot;
+
+    /// <summary>
+    /// For the -autoshot-medallion test: the medallion's three pieces everywhere they show.
+    /// "holes" digs three holes side by side on open sand and lays a sand-caked piece in each, seen from where the player
+    /// stands; "holes:N" looks closely at piece N (1..3). "row" holds the three clean pieces up side by side, "fit" holds
+    /// them up laid out as they go together, a finger apart, "whole" holds up the whole medallion, and "none" takes them
+    /// away again ("row:astrolabe" and "fit:astrolabe" do the same for the other antique; a last ":back" turns what is
+    /// held up to show its back). "crust:N" takes piece N to be cleaned, "clean" brushes it clean
+    /// at once (the card comes up), "back" leaves the close-up. "own:N" puts the first N pieces in the tray, "assemble"
+    /// puts them together as the workbench does, "shelf" stands at the workbench looking at the shelf ("shelf:near" from
+    /// close by, "shelf:side" from beside it). "door" goes down to the great door and looks at its lock ("door:near" from
+    /// close by, "door:side" from one side, "door:noon" with the sun on it), "open" opens it, "open:leaf" and "open:wide"
+    /// look at the lock on the leaf that carries it once it stands open, "open:pass" looks down the stair from the doorway.
+    /// </summary>
+    internal string smokeTestMedallion(string what)
+    {
+        var a = what.Split(':');
+        string arg = a.Length > 1 ? a[1] : "";
+        void drop()
+        {
+            foreach (var t in smokeHeld) t.Remove();
+            smokeHeld.Clear();
+        }
+        // nothing in the hands, so no tool stands between the viewer and what is shown
+        view.group.visible = false;
+        switch (a[0])
+        {
+            case "holes":
+            {
+                smokeHour = 0.3;
+                smokeFov = 0;
+                if (smokeMedalSpot == null)
+                {
+                    // open sand with nothing else buried under the three holes
+                    double sx = 8, sz = -28;
+                    for (double x = -30; x <= 30 && smokeMedalSpot == null; x += 3)
+                        for (double z = -34; z <= 10; z += 3)
+                        {
+                            double cx = x, cz = z + 1.25;
+                            if (!beach.canDig(cx - 1.6, cz) || !beach.canDig(cx + 1.6, cz)) continue;
+                            if (spawner.items.Any(i => !i.collected && JS.Hypot(i.x - cx, i.z - cz) < 3.2)) continue;
+                            sx = x;
+                            sz = z;
+                            smokeMedalSpot = new[] { sx, sz };
+                            break;
+                        }
+                    smokeMedalSpot ??= new[] { sx, sz };
+                    for (int i = 0; i < 3; i++)
+                    {
+                        double hx = smokeMedalSpot[0] + (i - 1) * 1.1, hz = smokeMedalSpot[1] + 1.25;
+                        for (int k = 0; k < 4; k++) beach.digAt(hx, hz, DIG_RADIUS[0], DIG_STEP[0]);
+                        holes.Add(new[] { hx, hz });
+                        spawner.addBuried(DEF_BY_ID[$"medallion_{i + 1}"], hx, hz, 0.1);
+                    }
+                    foreach (var it in spawner.checkReveals())
+                        if (it.mesh != null) it.mesh.rotation.y = 0.5;
+                }
+                int n = int.TryParse(arg, out var pn) ? pn : 0;
+                double px = smokeMedalSpot[0] + (n > 0 ? (n - 2) * 1.1 : 0);
+                smokeTestStandAt(px, smokeMedalSpot[1], Math.PI, n > 0 ? -1.0 : -0.9);
+                if (n > 0) smokeFov = 22;
+                return $"three holes at {smokeMedalSpot[0]:0.0}, {smokeMedalSpot[1] + 1.25:0.0}; looking at {(n > 0 ? "piece " + n : "all three")}";
+            }
+            case "row":
+            case "fit":
+            case "whole":
+            {
+                drop();
+                smokeFov = 0;
+                bool back = a[a.Length - 1] == "back";
+                string set = arg == "" || arg == "back" ? "medallion" : arg;
+                player.pitch = 0;
+                double fx = -Math.Sin(player.yaw), fz = -Math.Cos(player.yaw), rx = Math.Cos(player.yaw), rz = -Math.Sin(player.yaw);
+                var holder = new THREE.Group();
+                holder.rotation.order = "YXZ";
+                holder.rotation.y = player.yaw;
+                // tipped up toward the viewer, so the face of each piece shows and a little of its edge
+                holder.rotation.x = 1.05;
+                if (back) holder.rotation.z = Math.PI;
+                double dist = a[0] == "row" ? 1.5 : 1.1;
+                holder.position.set(camera.position.x + fx * dist, camera.position.y - 0.03, camera.position.z + fz * dist);
+                int tris = 0;
+                if (a[0] == "whole") holder.add(Medallion.whole());
+                else for (int i = 0; i < 3; i++)
+                {
+                    var m = LootGenerator.buildItem($"{set}_{i + 1}");
+                    // each piece is centred on its own box: the middle of the whole it belongs to is where its inside group begins
+                    var c = m.children[0].position.clone().multiplyScalar(-1);
+                    if (a[0] == "row") m.position.set((i - 1) * 0.62, 0, 0);
+                    else m.position.copy(c).addScaledVector(c.clone().setY(0).normalize(), 0.05);
+                    holder.add(m);
+                }
+                holder.scale.setScalar(a[0] == "row" ? 0.62 : 0.7);
+                holder.traverse(o =>
+                {
+                    if (o is THREE.Mesh mesh && mesh.geometry != null) tris += (mesh.geometry.index != null ? mesh.geometry.index.count : mesh.geometry.attributes.position.count) / 3;
+                });
+                smokeHeld.Add(Tracked.PlaceAll(holder, underground ? World.Root : World.Land));
+                return $"{set}: {(a[0] == "whole" ? "the whole one" : "three pieces")} held up, {(a[0] == "row" ? "side by side" : a[0] == "fit" ? "laid out as they go together" : "put together")}{(back ? ", from behind" : "")}; {tris} triangles";
+            }
+            case "none":
+                drop();
+                smokeFov = 0;
+                return "nothing held up";
+            case "crust":
+                smokeFov = 0;
+                // cleaned over a hole of its own, a few steps along from the three
+                if (smokeMedalSpot != null && crustHole == null) smokeTestStandAt(smokeMedalSpot[0] + 5, smokeMedalSpot[1], Math.PI, -0.4);
+                smokeTestCrust($"medallion_{arg}");
+                return $"piece {arg} at the cleaning close-up";
+            case "clean":
+            {
+                var cv = inspectItem?.crustCanvas;
+                if (cv == null) return "nothing is being cleaned";
+                var ctx = cv.getContext("2d");
+                ctx.fillStyle = "#000";
+                ctx.fillRect(0, 0, cv.width, cv.height);
+                return "brushed clean";
+            }
+            case "back":
+                exitInspect();
+                return "left the close-up";
+            case "own":
+            {
+                int n = int.TryParse(arg, out var cnt) ? cnt : 0;
+                state.data.assembled.Remove("medallion");
+                state.data.shards["medallion"] = Enumerable.Range(0, n).ToList();
+                state.emit();
+                return $"{n} piece(s) in the tray";
+            }
+            case "assemble":
+            {
+                double pay = state.assemble("medallion");
+                if (pay > 0) camp.showTrophy("medallion");
+                return $"assembled: paid {pay}, on the shelf {state.data.assembled.Contains("medallion")}";
+            }
+            case "shelf":
+            {
+                smokeHour = 0.3;
+                var bench = camp.clickables.First(o => o.userData.Str("kind") == "bench");
+                bench.updateWorldMatrix(true, false);
+                var at = bench.localToWorld(new THREE.Vector3(0.55, 2.34, -0.4));
+                var eye = bench.localToWorld(arg == "side" ? new THREE.Vector3(1.75, 0, 0.55) : new THREE.Vector3(0.45, 0, arg == "near" ? 1.15 : 1.9));
+                player.x = eye.x;
+                player.z = eye.z;
+                eyeY = 0;
+                player.yaw = Math.Atan2(-(at.x - eye.x), -(at.z - eye.z));
+                player.pitch = Math.Atan2(at.y - camera.position.y, JS.Hypot(at.x - eye.x, at.z - eye.z));
+                smokeFov = arg == "near" || arg == "side" ? 26 : 0;
+                return $"at the workbench, looking at the shelf ({at.x:0.0}, {at.y:0.0}, {at.z:0.0}) from {eye.x:0.0}, {eye.z:0.0}";
+            }
+            case "door":
+            {
+                if (!underground)
+                {
+                    enterUnderground();
+                    return "going down";
+                }
+                smokeHour = arg == "noon" ? 0.27 : 0.45;
+                // the lock's face is at x 7.74, 1.5 above the floor, in the middle of the door (z 0.5)
+                bool close = arg == "near" || arg == "noon";
+                player.x = close ? 6.35 : arg == "side" ? 6.95 : 5.6;
+                player.z = arg == "side" ? -0.25 : 0.5;
+                player.yaw = Math.Atan2(-(7.74 - player.x), -(0.5 - player.z));
+                player.pitch = arg == "" ? -0.02 : Math.Atan2(1.5 - 1.65, JS.Hypot(7.74 - player.x, 0.5 - player.z));
+                smokeFov = arg == "" ? 0 : 30;
+                return $"at the great door ({arg}), prompt '{interaction?.label ?? "none"}'";
+            }
+            case "open":
+            {
+                if (arg == "")
+                {
+                    foreach (var id in new[] { "medallion", "astrolabe" })
+                        if (!state.data.assembled.Contains(id)) state.data.assembled.Add(id);
+                    // noon, when the sun reaches the lock
+                    smokeHour = 0.27;
+                    dayTime = 0.27;
+                    tryGreatDoor();
+                    return $"door open: {cellar.isDoorOpen}";
+                }
+                smokeHour = 0.45;
+                if (arg == "pass")
+                {
+                    // standing in the doorway, looking down the stair between the open leaves
+                    player.x = 7.95;
+                    player.z = 0.5;
+                    player.yaw = -Math.PI / 2;
+                    player.pitch = -0.22;
+                    smokeFov = 0;
+                    return "in the doorway, looking down the stair";
+                }
+                // the leaf that carries the lock stands against the north wall of the stair: its lock is at 9.07, -0.5
+                player.x = 8.2;
+                player.z = 0.75;
+                player.yaw = Math.Atan2(-(9.07 - player.x), -(-0.5 - player.z));
+                player.pitch = Math.Atan2(1.5 - 1.65, JS.Hypot(9.07 - player.x, -0.5 - player.z));
+                smokeFov = arg == "leaf" ? 34 : 0;
+                return $"in the doorway, looking at the open leaf; at {player.x:0.0}, {player.z:0.0}";
+            }
+        }
+        return "?";
+    }
+
 }

@@ -32,6 +32,19 @@ public class Underground
     private const double TILE = 2.5;
     /// <summary>where the great door stands in the east wall</summary>
     private const double DOOR_Z = 0.5;
+    /// <summary>the door's lock sits on the seam between the leaves, on the middle iron band, this high</summary>
+    private const double LOCK_Y = 1.5;
+    /// <summary>the lock's socket takes a medallion this big, from its middle to its rim</summary>
+    private const double SEAL_R = 0.165;
+    /// <summary>the lock's iron housing, from its middle to its edge</summary>
+    private const double LOCK_R = 0.27;
+    /// <summary>how far the leaves swing: just short of square, so they stand against the passage's walls and not in them</summary>
+    private const double OPEN = 1.5;
+    /// <summary>
+    /// The opening, in seconds: the medallion turns in the lock, then the right leaf swings away, and the left one, which
+    /// carries the lock across the seam, follows once the right one is clear of it.
+    /// </summary>
+    private const double TURN_T = 0.9, LEAF_T = 1.8, RIGHT_AT = 0.7, LEFT_AT = 1.6, OPEN_T = LEFT_AT + LEAF_T;
     /// <summary>a shaft in the ceiling, open to the sky, that lets the noon sun reach the lock of the great door</summary>
     private static readonly (double x0, double x1, double z0, double z1, double h) SUN_SHAFT = (5, 6.7, -0.15, 1.15, 1.6);
     /// <summary>behind the door a stone stair goes down to the sea cave</summary>
@@ -367,7 +380,7 @@ public class Underground
         colliders.AddRange(cave.colliders);
         // the beam of noon sun: it comes down the shaft in the ceiling and narrows to the lock
         var from = new THREE.Vector3(5.3, ROOM.h + 0.5 + SUN_SHAFT.h, DOOR_Z);
-        var to = new THREE.Vector3(ROOM.x1 - 0.08, 1.35, DOOR_Z);
+        var to = new THREE.Vector3(ROOM.x1 - 0.08, LOCK_Y, DOOR_Z);
         var dir = to.clone().sub(from);
         // it fades in from nothing at the top, so it has no hard end up in the stairwell
         var fade = new TexturePainter(4, 64);
@@ -379,7 +392,7 @@ public class Underground
         c.fillStyle = grad;
         c.fillRect(0, 0, 4, 64);
         beam = new THREE.Mesh(
-            new THREE.CylinderGeometry(0.42, 0.1, dir.length(), 18, 1, true),
+            new THREE.CylinderGeometry(0.42, 0.15, dir.length(), 18, 1, true),
             new THREE.MeshBasicMaterial { color = 0xffe9b0, alphaMap = new THREE.CanvasTexture(fade), transparent = true, opacity = 0.32, blending = THREE.Blending.AdditiveBlending, depthWrite = false, side = THREE.Side.DoubleSide, fog = false }
         );
         beam.position.copy(from).add(to).multiplyScalar(0.5);
@@ -435,20 +448,27 @@ public class Underground
         beam.visible = false;
         if (sigil != null) sigil.emissiveIntensity = 2.2;
         seal.visible = true;
-        if (instant)
-        {
-            swing = 1;
-            poseDoor();
-        }
+        if (instant) swing = 1;
+        poseDoor();
     }
 
     public bool isDoorOpen => doorOpen;
 
     private void poseDoor()
     {
-        double k = swing * swing * (3 - 2 * swing);
-        foreach (var l in leaves) l.pivot.rotation.y = -l.side * 1.8 * k;
+        double t = swing * OPEN_T;
+        double ease(double k)
+        {
+            k = Math.Min(1, Math.Max(0, k));
+            return k * k * (3 - 2 * k);
+        }
+        // the medallion goes in turned to one side, and turns upright as the lock gives
+        seal.rotation.z = -2.1 * (1 - ease(t / TURN_T));
+        foreach (var l in leaves) l.pivot.rotation.y = -l.side * OPEN * ease((t - (l.side > 0 ? RIGHT_AT : LEFT_AT)) / LEAF_T);
     }
+
+    /// <summary>True once the leaves have swung far enough to walk between them.</summary>
+    private bool wayOpen => doorOpen && swing > 0.9;
 
     /// <summary>True when close enough to reach the gold.</summary>
     public bool nearGold(double x, double z)
@@ -476,11 +496,19 @@ public class Underground
     /// <summary>Keeps a walker inside the walls.</summary>
     public (double x, double z) clamp(double x, double z)
     {
-        if (doorOpen)
+        if (wayOpen)
         {
             if (x > PASSAGE.x1 + 0.6) return cave.clamp(x, z);
+            // past the door's line the open leaves stand against the walls for their own length (the left one with the
+            // lock on it), so the way is narrower beside them and widens again where they end
+            double doorX = ROOM.x1 - 0.12;
+            if (x > doorX)
+            {
+                double beside = Math.Min(1, Math.Max(0, (x - doorX) / 0.2)) * Math.Min(1, Math.Max(0, (doorX + 1.75 - x) / 0.35));
+                double half = PASSAGE.halfWidth - 0.05 - 0.24 * beside;
+                return (x, Math.Min(DOOR_Z + half, Math.Max(DOOR_Z - half, z)));
+            }
             if (x > ROOM.x1 - 1 && Math.Abs(z - DOOR_Z) < PASSAGE.halfWidth) return (x, z);
-            if (x > ROOM.x1) return (x, Math.Min(DOOR_Z + PASSAGE.halfWidth - 0.05, Math.Max(DOOR_Z - PASSAGE.halfWidth + 0.05, z)));
         }
         return (Math.Min(STAIRS.landingX1 - 0.45, Math.Max(ROOM.x0 + 0.4, x)), Math.Min(ROOM.z1 - 0.4, Math.Max(ROOM.z0 + 0.3, z)));
     }
@@ -520,7 +548,7 @@ public class Underground
         cave.update(t, dt);
         if (doorOpen && swing < 1)
         {
-            swing = Math.Min(1, swing + 0.008);
+            swing = Math.Min(1, swing + dt / OPEN_T);
             poseDoor();
         }
     }
@@ -618,23 +646,20 @@ public class Underground
                 return m;
             }
             part(new THREE.Mesh(new THREE.BoxGeometry(W / 2 - 0.03, H - 0.1, 0.16), leaf), sx * (W / 4), H / 2 + 0.05, 0);
-            foreach (var y in new[] { 0.55, 1.5, 2.45 })
+            foreach (var y in new[] { 0.55, LOCK_Y, 2.45 })
             {
-                part(new THREE.Mesh(new THREE.BoxGeometry(W / 2 - 0.06, 0.16, 0.04), iron), sx * (W / 4), y, 0.1);
-                for (int i = 0; i < 4; i++) part(new THREE.Mesh(new THREE.SphereGeometry(0.035, 6, 5), iron), sx * (W / 4) + (i - 1.5) * 0.26, y, 0.13);
+                // the middle band stops short of the seam: the lock sits there
+                double clear = y == LOCK_Y ? LOCK_R - 0.06 : 0;
+                part(new THREE.Mesh(new THREE.BoxGeometry(W / 2 - 0.06 - clear, 0.16, 0.04), iron), sx * (W / 4 + clear / 2), y, 0.1);
+                for (int i = 0; i < 4; i++)
+                {
+                    double x = W / 4 + (i - 1.5) * 0.26;
+                    if (x > clear + 0.06) part(new THREE.Mesh(new THREE.SphereGeometry(0.035, 6, 5), iron), sx * x, y, 0.13);
+                }
             }
-            part(new THREE.Mesh(new THREE.TorusGeometry(0.15, 0.025, 8, 18), iron), sx * 0.2, 1.3, 0.11);
-            // half a lock plate on each leaf: it parts down the middle as the door opens
-            part(new THREE.Mesh(new THREE.BoxGeometry(0.13, 0.4, 0.05), iron), sx * 0.066, 1.35, 0.12);
-            if (sx < 0) part(new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.1, 0.02, 20), new THREE.MeshBasicMaterial { color = 0x050403 }), -0.066, 1.35, 0.15).rotation.x = Math.PI / 2;
+            part(new THREE.Mesh(new THREE.TorusGeometry(0.15, 0.025, 8, 18), iron), sx * 0.52, 1.3, 0.11);
         }
-        // the medallion, sitting in the lock once the door has taken it
-        var coin = new THREE.Mesh(new THREE.CylinderGeometry(0.095, 0.095, 0.03, 24), new THREE.MeshStandardMaterial { color = 0xd8ac4a, metalness = 0.75, roughness = 0.3 });
-        coin.rotation.x = Math.PI / 2;
-        seal.add(coin);
-        seal.position.set(W / 2 - 0.066, 1.35, 0.17);
-        seal.visible = false;
-        leaves[0].pivot.add(seal);
+        buildLock(leaves[0].pivot, W / 2, iron);
         // a sigil above the door: a ring and a ring of small lights, glowing faintly teal
         var glow = new THREE.MeshStandardMaterial { color = 0x1f6f7a, emissive = 0x3fd0e0, emissiveIntensity = 0.9, roughness = 0.4 };
         sigil = glow;
@@ -655,6 +680,73 @@ public class Underground
         g.rotation.y = -Math.PI / 2;
         group.add(g);
         _ = darkWood;
+    }
+
+    /// <summary>
+    /// The lock: a round iron housing fixed to the left leaf and lying over the seam, so it holds both leaves shut. In its
+    /// middle is a round, flat socket the size of a large medallion, and round that are rings and a scale cut like those of
+    /// a navigator's astrolabe. Once the door has taken the medallion it sits in the socket (seal), the same medallion as
+    /// on the camp's shelf, and it turns there as the door opens.
+    /// </summary>
+    private void buildLock(THREE.Group leaf, double x, THREE.Material iron)
+    {
+        const double deep = 0.056, floor = 0.012;
+        var lockG = new THREE.Group();
+        // on the face of the leaf (which is 0.16 thick), looking into the room
+        lockG.position.set(x, LOCK_Y, 0.08);
+        leaf.add(lockG);
+        THREE.Mesh fit(THREE.BufferGeometry geo, THREE.Material mat)
+        {
+            var m = new THREE.Mesh(geo, mat) { castShadow = true, receiveShadow = true };
+            lockG.add(m);
+            return m;
+        }
+        List<THREE.Vector2> circle(double r, int n = 56)
+        {
+            var pts = new List<THREE.Vector2>();
+            for (int i = 0; i < n; i++) pts.Add(new THREE.Vector2(Math.Cos(i * Math.PI * 2 / n) * r, Math.Sin(i * Math.PI * 2 / n) * r));
+            return pts;
+        }
+        // the housing: a thick ring with rounded edges round the socket
+        const double bevel = 0.006;
+        var ringShape = new THREE.Shape(circle(LOCK_R - bevel));
+        ringShape.holes.Add(new THREE.Path(circle(SEAL_R + 0.008 + bevel)));
+        var housing = new THREE.ExtrudeGeometry(ringShape, new THREE.ExtrudeGeometryOptions { depth = deep - bevel * 2, bevelEnabled = true, bevelSize = bevel, bevelThickness = bevel, bevelSegments = 2, curveSegments = 12 });
+        housing.translate(0, 0, bevel);
+        fit(housing, iron);
+        // the socket's floor, where the medallion's back rests
+        var bed = new THREE.CylinderGeometry(SEAL_R + 0.02, SEAL_R + 0.02, floor, 40);
+        bed.rotateX(Math.PI / 2);
+        bed.translate(0, 0, floor / 2);
+        fit(bed, new THREE.MeshStandardMaterial { color = 0x0e0d0c, roughness = 0.85, metalness = 0.3 });
+        // the astrolabe's rings and scale, in dull brass, let into the housing's face
+        var brass = new THREE.MeshStandardMaterial { color = 0xb48c3a, metalness = 0.8, roughness = 0.4 };
+        var fittings = new List<THREE.BufferGeometry>();
+        foreach (double r in new[] { 0.2, 0.248 })
+        {
+            var band = new THREE.TorusGeometry(r, 0.006, 6, 56);
+            band.translate(0, 0, deep);
+            fittings.Add(band);
+        }
+        for (int i = 0; i < 36; i++)
+        {
+            double a = i * Math.PI * 2 / 36;
+            // every third mark is longer, as on a scale of degrees
+            double len = i % 3 == 0 ? 0.036 : 0.02;
+            var mark = new THREE.BoxGeometry(len, 0.006, 0.008);
+            mark.translate(0.243 - len / 2, 0, deep);
+            mark.rotateZ(a);
+            fittings.Add(mark);
+        }
+        fit(THREE.BufferGeometryUtils.mergeGeometries(fittings, false), brass);
+        // the medallion, sitting in the socket once the door has taken it
+        var coin = Medallion.whole();
+        coin.scale.setScalar(SEAL_R / Medallion.R);
+        coin.rotation.x = Math.PI / 2;
+        seal.add(coin);
+        seal.position.set(x, LOCK_Y, 0.08 + floor + Medallion.BACK * SEAL_R / Medallion.R);
+        seal.visible = false;
+        leaf.add(seal);
     }
 
     // ---------------------------------------------------------------- furnishings
