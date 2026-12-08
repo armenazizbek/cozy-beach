@@ -69,15 +69,15 @@ public class Ecology
     // palm and the moving finger of the pincer (17..22, left then right), and the two eye stalks (23, 24). Every part is
     // rigid on its bone, as a crab's shell is. The geometry is built once per shell colour and shared.
 
-    private const int BODY = 0, ARM = 17, EYE = 23, CRAB_BONE_COUNT = 25;
-    private static int hipBone(int side, int i) => 1 + ((side < 0 ? 0 : 4) + i) * 2;
-    private static int clawBone(int side) => ARM + (side < 0 ? 0 : 3);
+    internal const int BODY = 0, ARM = 17, EYE = 23, CRAB_BONE_COUNT = 25;
+    internal static int hipBone(int side, int i) => 1 + ((side < 0 ? 0 : 4) + i) * 2;
+    internal static int clawBone(int side) => ARM + (side < 0 ? 0 : 3);
 
     /// <summary>where the legs leave the shell, front to back, and how far each one reaches forward or back</summary>
     private static readonly double[] LEG_Z = { 0.07, 0.025, -0.025, -0.075 }, LEG_REACH = { 0.07, 0.025, -0.025, -0.08 };
 
     /// <summary>Each bone's place in the crab at rest, and its parent bone (-1: the crab itself).</summary>
-    private static readonly (THREE.Vector3 at, int parent)[] CRAB_BONES = crabBones();
+    internal static readonly (THREE.Vector3 at, int parent)[] CRAB_BONES = crabBones();
 
     private static (THREE.Vector3, int)[] crabBones()
     {
@@ -101,7 +101,7 @@ public class Ecology
         return b;
     }
 
-    private static THREE.BufferGeometry crabGeometry(int shell, int light, int leg)
+    internal static THREE.BufferGeometry crabGeometry(int shell, int light, int leg)
     {
         var parts = new List<THREE.BufferGeometry>();
         THREE.Vector3 v(double x, double y, double z) => new THREE.Vector3(x, y, z);

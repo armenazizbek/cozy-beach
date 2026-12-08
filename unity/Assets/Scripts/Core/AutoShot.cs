@@ -2132,6 +2132,129 @@ public class AutoShot : MonoBehaviour
             yield return Shot("27-telescope-after.png");
         }
 
+        // -autoshot-creatures: every creature of the sea close up, with the HUD hidden (`70-*.png`): under the sea, each
+        // animal of the sea floor side on and three-quarters on (the octopus also as it jets away), one of every kind of
+        // fish in rows, a jellyfish and a shoal; then, from the pier, a shark at the top of its leap, a cruising one and
+        // the fish at the surface; then the aquarium with one of everything, from the front and through a narrow lens
+        if (Array.IndexOf(Environment.GetCommandLineArgs(), "-autoshot-creatures") >= 0)
+        {
+            var ui = UiRoot.Root;
+            if (ui != null) ui.style.display = UnityEngine.UIElements.DisplayStyle.None;
+            game.smokeTestTower("day");
+            game.smokeTestGo("dive");
+            yield return Wait(3);
+            // (kind, how far off, how far below the eye, the lens, how far down the diver looks)
+            var kinds = new (string kind, double dist, double drop, double fov, double pitch)[]
+            {
+                ("octopus", 3.1, 0.45, 40, -0.17), ("seahorse", 2.0, 0.1, 36, -0.02), ("snake", 2.6, 0.1, 44, -0.05), ("turtle", 3.0, 0.1, 44, -0.05),
+                ("crab", 1.5, 0, 30, -0.64),
+            };
+            foreach (var (kind, dist, drop, fov, pitch) in kinds)
+            {
+                bool floor = kind == "crab" || kind == "octopus";
+                Debug.Log("[AutoShot] " + game.smokeTestDiveAt(4, 38, floor ? 0.95 : 4, 0, pitch));
+                game.smokeFov = fov;
+                foreach (var (view, turn) in new[] { ("side", Math.PI / 2), ("front", Math.PI / 5), ("back", Math.PI * 0.8) })
+                {
+                    Debug.Log("[AutoShot] " + game.smokeTestCreature(kind, dist, turn, floor ? 0.95 - (kind == "crab" ? 0 : 0.15) : drop));
+                    yield return Wait(1.6f);
+                    yield return Shot($"70-{kind}-{view}.png");
+                }
+                if (kind == "octopus")
+                {
+                    game.smokeTestLook(0, 0.02);
+                    Debug.Log("[AutoShot] " + game.smokeTestCreature(kind, dist, Math.PI / 2, 0.45, true));
+                    yield return Wait(1.6f);
+                    yield return Shot("70-octopus-fleeing.png");
+                }
+            }
+            Debug.Log("[AutoShot] " + game.smokeTestDiveAt(4, 38, 4, 0, -0.02));
+            game.smokeFov = 0;
+            Debug.Log("[AutoShot] " + game.smokeTestCreature("fish", 3.1, 0, -0.05));
+            yield return Wait(1.5f);
+            yield return Shot("70-fish-all.png");
+            game.smokeFov = 34;
+            yield return Wait(0.4f);
+            yield return Shot("70-fish-middle.png");
+            foreach (var (name, yawOff) in new[] { ("left", 0.36), ("right", -0.36) })
+            {
+                game.smokeTestLook(yawOff, -0.02);
+                yield return Wait(0.4f);
+                yield return Shot($"70-fish-{name}.png");
+            }
+            game.smokeTestLook(0, -0.02);
+            game.smokeFov = 40;
+            Debug.Log("[AutoShot] " + game.smokeTestCreature("jelly", 3.6, 0, -0.7));
+            yield return Wait(1.5f);
+            yield return Shot("70-jellyfish.png");
+            game.smokeFov = 0;
+            Debug.Log("[AutoShot] " + game.smokeTestCreature("shoal", 4.5, Math.PI / 2, 0.2));
+            yield return Wait(1.5f);
+            yield return Shot("70-shoal.png");
+            yield return Measure("creatures under the sea");
+            game.smokeTestCreature("none");
+            game.smokeTestGo("out");
+            yield return Wait(3);
+            // from the pier: the sharks and the fish at the surface
+            game.smokeTestHands(false);
+            game.smokeTestSeaLife(0, 0.05, 9);
+            yield return Wait(2.5f);
+            game.smokeTestHands(false);
+            yield return Shot("70-sea-wide.png");
+            game.smokeTestSeaLife(0.12, -0.02, 6);
+            game.smokeFov = 36;
+            yield return Wait(1.5f);
+            game.smokeTestHands(false);
+            yield return Shot("70-shark-leaping.png");
+            // each of the other kinds of shark in its turn
+            for (int k = 1; k < 4; k++)
+            {
+                game.smokeTestSeaLife(0.12, -0.02, 6, k);
+                yield return Wait(1);
+                game.smokeTestHands(false);
+                yield return Shot($"70-shark-leaping-{k}.png");
+            }
+            game.smokeTestSeaLife(0.12, -0.02, 6);
+            game.smokeTestSeaLife(-0.28, -0.12, 6);
+            yield return Wait(1.5f);
+            game.smokeTestHands(false);
+            yield return Shot("70-shark-cruising.png");
+            game.smokeTestSeaLife(-0.42, -0.28, 6);
+            game.smokeFov = 24;
+            yield return Wait(1.5f);
+            game.smokeTestHands(false);
+            yield return Shot("70-fish-at-surface.png");
+            game.smokeFov = 0;
+            game.smokeTestSeaLife(0, -0.5, 6);
+            yield return Wait(1.5f);
+            game.smokeTestHands(false);
+            yield return Shot("70-schools.png");
+            game.smokeFov = 30;
+            game.smokeTestSeaLife(0.05, -0.62, 6);
+            yield return Wait(1);
+            game.smokeTestHands(false);
+            yield return Shot("70-school-close.png");
+            game.smokeFov = 0;
+            // the aquarium with one of everything in a fully bought tank
+            Debug.Log("[AutoShot] " + game.smokeTestBuyAquarium());
+            game.smokeTestAquarium(true);
+            yield return Wait(3);
+            game.smokeTestAquariumClose(1.45);
+            yield return Wait(1);
+            yield return Shot("70-aquarium.png");
+            game.smokeFov = 26;
+            foreach (var (name, yawOff) in new[] { ("left", 0.4), ("middle", 0.0), ("right", -0.4) })
+            {
+                game.smokeTestLook(Aquarium.AT.rot + yawOff, -0.3);
+                yield return Wait(0.8f);
+                yield return Shot($"70-aquarium-{name}.png");
+            }
+            game.smokeFov = 0;
+            game.smokeTestAquariumClose(null);
+            game.smokeTestHands(true);
+            if (ui != null) ui.style.display = UnityEngine.UIElements.DisplayStyle.Flex;
+        }
+
         // -autoshot-dolphins: a run across open water with the pod called up: arriving, alongside, and left behind when the boat stops
         if (Array.IndexOf(Environment.GetCommandLineArgs(), "-autoshot-dolphins") >= 0)
         {

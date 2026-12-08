@@ -136,6 +136,153 @@ public static class SeaModels
         return g;
     }
 
+    /// <summary>A smoothly shaded shape from loose lists: positions, a colour for each and the corners of its triangles.</summary>
+    public static THREE.BufferGeometry mesh(List<double> pos, List<double> col, List<int> idx)
+    {
+        var g = new THREE.BufferGeometry();
+        g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+        g.setAttribute("color", new THREE.Float32BufferAttribute(col, 3));
+        g.setIndex(idx);
+        g.computeVertexNormals();
+        return g;
+    }
+
+    /// <summary>Paints a whole piece one colour, so differently coloured pieces can be merged into a single mesh.</summary>
+    public static THREE.BufferGeometry paint(THREE.BufferGeometry g, THREE.Color c)
+    {
+        g.deleteAttribute("uv");
+        int n = g.attributes.position.count;
+        var col = new float[n * 3];
+        for (int i = 0; i < n; i++)
+        {
+            col[i * 3] = (float)c.r;
+            col[i * 3 + 1] = (float)c.g;
+            col[i * 3 + 2] = (float)c.b;
+        }
+        g.setAttribute("color", new THREE.BufferAttribute(col, 3));
+        return g;
+    }
+
+    /// <summary>
+    /// A skin lofted along a path (a limb, a snake, a tail): one ring of `around` points at each point of the path. `side` is
+    /// a direction across the path that stays the same all along it (the path lies in the plane it is square to); a ring's
+    /// own "up" is `side` crossed with the way the path runs, so with `side` +x a path running toward -z has +y for up.
+    /// `section(t, phi)` gives a point of the ring at `t` along the path (0..1) and `phi` round it (0 on the `side` side, a
+    /// quarter turn at the top), as its reach along `side` and along up; `colour(t, phi, c)` fills in its colour. With
+    /// `bones`, every point is skinned between the two bones it names (the second one's share is `w`).
+    /// </summary>
+    public static THREE.BufferGeometry loft(IList<THREE.Vector3> path, THREE.Vector3 side, int around,
+        Func<double, double, (double x, double y)> section, Action<double, double, THREE.Color> colour,
+        Func<double, (int a, int b, double w)> bones = null)
+    {
+        int n = path.Count;
+        var pos = new List<double>();
+        var col = new List<double>();
+        var idx = new List<int>();
+        var si = new List<int>();
+        var sw = new List<double>();
+        var c = new THREE.Color();
+        THREE.Vector3 T = new THREE.Vector3(), U = new THREE.Vector3(), N = new THREE.Vector3();
+        for (int i = 0; i < n; i++)
+        {
+            double t = (double)i / (n - 1);
+            T.subVectors(path[Math.Min(n - 1, i + 1)], path[Math.Max(0, i - 1)]).normalize();
+            U.crossVectors(side, T).normalize();
+            N.crossVectors(T, U).normalize();
+            var p = path[i];
+            for (int j = 0; j < around; j++)
+            {
+                double phi = (double)j / around * Math.PI * 2;
+                var (sx, sy) = section(t, phi);
+                pos.Add(p.x + N.x * sx + U.x * sy);
+                pos.Add(p.y + N.y * sx + U.y * sy);
+                pos.Add(p.z + N.z * sx + U.z * sy);
+                colour(t, phi, c);
+                col.Add(c.r);
+                col.Add(c.g);
+                col.Add(c.b);
+                if (bones == null) continue;
+                var (ba, bb, w) = bones(t);
+                si.Add(ba); si.Add(bb); si.Add(0); si.Add(0);
+                sw.Add(1 - w); sw.Add(w); sw.Add(0); sw.Add(0);
+            }
+        }
+        for (int i = 0; i < n - 1; i++)
+        {
+            for (int j = 0; j < around; j++)
+            {
+                int a = i * around + j, b = i * around + (j + 1) % around;
+                idx.Add(a);
+                idx.Add(a + around);
+                idx.Add(b);
+                idx.Add(b);
+                idx.Add(a + around);
+                idx.Add(b + around);
+            }
+        }
+        var g = mesh(pos, col, idx);
+        if (bones != null)
+        {
+            g.setAttribute("skinIndex", new THREE.Uint16BufferAttribute(si, 4));
+            g.setAttribute("skinWeight", new THREE.Float32BufferAttribute(sw, 4));
+        }
+        return g;
+    }
+
+    /// <summary>
+    /// Which bones a point of a lofted skin follows, for <see cref="loft"/>: the skin is cut into stretches at `bounds`
+    /// (along the path, 0..1, rising) and `owner` names the bone of each stretch (one more than there are bounds). The
+    /// middle of a stretch follows its bone wholly; toward a bound it shares more with the bone of the stretch beyond, half
+    /// and half at the bound itself, so the skin bends smoothly at every joint.
+    /// </summary>
+    public static Func<double, (int a, int b, double w)> owners(double[] bounds, int[] owner) => t =>
+    {
+        int j = 0;
+        while (j < bounds.Length && t >= bounds[j]) j++;
+        double lo = j > 0 ? bounds[j - 1] : 0, hi = j < bounds.Length ? bounds[j] : 1, mid = (lo + hi) / 2;
+        if (t < mid && j > 0) return (owner[j - 1], owner[j], 0.5 + 0.5 * (t - lo) / Math.Max(1e-9, mid - lo));
+        if (t >= mid && j < bounds.Length) return (owner[j], owner[j + 1], 0.5 * (t - mid) / Math.Max(1e-9, hi - mid));
+        return (owner[j], owner[j], 0);
+    };
+
+    /// <summary>Skins a whole piece to one bone, so it rides on it rigidly.</summary>
+    public static THREE.BufferGeometry rigid(THREE.BufferGeometry g, int bone)
+    {
+        int n = g.attributes.position.count;
+        var idx = new int[n * 4];
+        var w = new double[n * 4];
+        for (int i = 0; i < n; i++)
+        {
+            idx[i * 4] = bone;
+            w[i * 4] = 1;
+        }
+        g.setAttribute("skinIndex", new THREE.Uint16BufferAttribute(new List<int>(idx), 4));
+        g.setAttribute("skinWeight", new THREE.Float32BufferAttribute(new List<double>(w), 4));
+        return g;
+    }
+
+    /// <summary>Bones from where each one is at rest and which one it hangs from (-1: none), each placed against its parent.</summary>
+    public static THREE.Bone[] bones(IList<(THREE.Vector3 at, int parent)> rest)
+    {
+        var b = new THREE.Bone[rest.Count];
+        for (int i = 0; i < rest.Count; i++)
+        {
+            b[i] = new THREE.Bone();
+            var (at, parent) = rest[i];
+            var from = parent < 0 ? new THREE.Vector3() : rest[parent].at;
+            b[i].position.set(at.x - from.x, at.y - from.y, at.z - from.z);
+            if (parent >= 0) b[parent].add(b[i]);
+        }
+        return b;
+    }
+
+    /// <summary>0 below `a`, 1 above `b`, and a smooth rise between.</summary>
+    public static double smooth(double a, double b, double x)
+    {
+        double t = Math.Min(1, Math.Max(0, (x - a) / (b - a)));
+        return t * t * (3 - 2 * t);
+    }
+
     /// <summary>Colours a shape by which way its surface faces: `top` where it faces up, `belly` where it faces down, blended in between.</summary>
     public static THREE.BufferGeometry countershade(THREE.BufferGeometry g, int top, int belly, double line = -0.1, double soft = 0.45)
     {

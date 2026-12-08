@@ -14,6 +14,8 @@ public class SeaSpecies
     public string hint;
     /// <summary>a fish's colours and pattern (see Underwater.fishModel)</summary>
     public int top, belly, accent, pattern;
+    /// <summary>a fish's build (see FishModels.BUILDS); null is the plain one</summary>
+    public string shape;
     /// <summary>coins paid for an average one caught with the rod (a small one pays less, a big one more; see Catches.price)</summary>
     public double value;
     /// <summary>how often the rod brings it up, compared with the others; 0 for net creatures</summary>
@@ -49,24 +51,24 @@ public static class Catches
     /// <summary>The fish of the reef, in the order Underwater builds them.</summary>
     public static readonly SeaSpecies[] REEF =
     {
-        new SeaSpecies { id = "clownfish", name = "Clownfish", how = "net", top = 0xf28a1e, belly = 0xffc880, accent = 0xf28a1e, pattern = 1, hint = "Orange with white bands. Lives on the reef." },
-        new SeaSpecies { id = "bluetang", name = "Blue Tang", how = "net", top = 0x2f6fd0, belly = 0x9cc4f2, accent = 0xf2d03a, pattern = 3, hint = "Blue with a yellow tail. Lives on the reef." },
-        new SeaSpecies { id = "snapper", name = "Red Snapper", how = "net", top = 0xd8484f, belly = 0xf6b8b0, accent = 0xc23a40, pattern = 0, hint = "A red fish of the reef." },
-        new SeaSpecies { id = "wrasse", name = "Striped Wrasse", how = "net", top = 0x4fa862, belly = 0xe6e48a, accent = 0xf0c63a, pattern = 2, hint = "Green with stripes. Lives on the reef." },
-        new SeaSpecies { id = "silverfish", name = "Silver Bream", how = "net", top = 0x8c98a6, belly = 0xf2f4f6, accent = 0x6c7886, pattern = 0, hint = "A plain silver fish of the reef." },
+        new SeaSpecies { id = "clownfish", shape = "clown", name = "Clownfish", how = "net", top = 0xf28a1e, belly = 0xffc880, accent = 0xf28a1e, pattern = 1, hint = "Orange with white bands. Lives on the reef." },
+        new SeaSpecies { id = "bluetang", shape = "tang", name = "Blue Tang", how = "net", top = 0x2f6fd0, belly = 0x9cc4f2, accent = 0xf2d03a, pattern = 3, hint = "Blue with a yellow tail. Lives on the reef." },
+        new SeaSpecies { id = "snapper", shape = "snapper", name = "Red Snapper", how = "net", top = 0xd8484f, belly = 0xf6b8b0, accent = 0xc23a40, pattern = 0, hint = "A red fish of the reef." },
+        new SeaSpecies { id = "wrasse", shape = "wrasse", name = "Striped Wrasse", how = "net", top = 0x4fa862, belly = 0xe6e48a, accent = 0xf0c63a, pattern = 2, hint = "Green with stripes. Lives on the reef." },
+        new SeaSpecies { id = "silverfish", shape = "deep", name = "Silver Bream", how = "net", top = 0x8c98a6, belly = 0xf2f4f6, accent = 0x6c7886, pattern = 0, hint = "A plain silver fish of the reef." },
     };
 
     /// <summary>The fish the rod brings up from the pier.</summary>
     public static readonly SeaSpecies[] ROD =
     {
-        new SeaSpecies { id = "sardine", name = "Blue Sardine", how = "rod", top = 0x5f93c4, belly = 0xe8f0f6, accent = 0x3f6fa0, pattern = 0, value = 3, weight = 40, minCm = 14, maxCm = 22, runs = 0, sign = "rings", hint = "Bites at any time, from the pier." },
-        new SeaSpecies { id = "mackerel", name = "Green Mackerel", how = "rod", top = 0x2f8f7a, belly = 0xdfeee0, accent = 0x1f5f58, pattern = 2, value = 4, weight = 30, minCm = 24, maxCm = 38, runs = 1, pull = 0.8, sign = "rings", hint = "Bites at any time, from the pier." },
-        new SeaSpecies { id = "sunbream", name = "Sun Bream", how = "rod", top = 0xf2c230, belly = 0xfff0b0, accent = 0xe88a1e, pattern = 0, value = 6, weight = 16, when = "day", minCm = 20, maxCm = 34, runs = 1, sign = "fin", nibble = "heavy", hint = "Only bites in daylight, from the pier. Look for a fin." },
-        new SeaSpecies { id = "roseperch", name = "Rose Perch", how = "rod", top = 0xe07a9a, belly = 0xfde0e6, accent = 0xb04a70, pattern = 3, value = 9, weight = 9, minCm = 18, maxCm = 30, runs = 2, pull = 0.9, sign = "bubbles", hint = "A shy one. Look for bubbles rising, from the pier." },
-        new SeaSpecies { id = "moonfish", name = "Moonfish", how = "rod", top = 0x7a6fd0, belly = 0xe6e0ff, accent = 0xc8c0ff, pattern = 0, value = 10, weight = 22, when = "night", minCm = 30, maxCm = 50, runs = 2, pull = 1.1, sign = "fin", nibble = "heavy", hint = "Only bites after dark, from the pier." },
-        new SeaSpecies { id = "raindarter", name = "Rain Darter", how = "rod", top = 0x3fb8c8, belly = 0xdff6f8, accent = 0x1f7f90, pattern = 2, value = 8, weight = 30, when = "rain", minCm = 22, maxCm = 36, runs = 1, pull = 1.1, sign = "rings", hint = "Only bites while it rains, from the pier." },
-        new SeaSpecies { id = "sunsetsnapper", name = "Sunset Snapper", how = "rod", top = 0xf07a3a, belly = 0xffd6b0, accent = 0xc8402a, pattern = 3, value = 12, weight = 24, when = "sunset", minCm = 35, maxCm = 60, runs = 2, pull = 1.2, sign = "fin", nibble = "heavy", hint = "Only bites at sunset, from the pier." },
-        new SeaSpecies { id = "dawnmullet", name = "Dawn Mullet", how = "rod", top = 0x9aa6b8, belly = 0xf4ecf8, accent = 0xe8a6c0, pattern = 2, value = 9, weight = 24, when = "dawn", minCm = 28, maxCm = 45, runs = 1, pull = 1.1, sign = "fin", nibble = "heavy", hint = "Only bites at first light, from the pier." },
+        new SeaSpecies { id = "sardine", shape = "slim", name = "Blue Sardine", how = "rod", top = 0x5f93c4, belly = 0xe8f0f6, accent = 0x3f6fa0, pattern = 0, value = 3, weight = 40, minCm = 14, maxCm = 22, runs = 0, sign = "rings", hint = "Bites at any time, from the pier." },
+        new SeaSpecies { id = "mackerel", shape = "torpedo", name = "Green Mackerel", how = "rod", top = 0x2f8f7a, belly = 0xdfeee0, accent = 0x1f5f58, pattern = 2, value = 4, weight = 30, minCm = 24, maxCm = 38, runs = 1, pull = 0.8, sign = "rings", hint = "Bites at any time, from the pier." },
+        new SeaSpecies { id = "sunbream", shape = "deep", name = "Sun Bream", how = "rod", top = 0xf2c230, belly = 0xfff0b0, accent = 0xe88a1e, pattern = 0, value = 6, weight = 16, when = "day", minCm = 20, maxCm = 34, runs = 1, sign = "fin", nibble = "heavy", hint = "Only bites in daylight, from the pier. Look for a fin." },
+        new SeaSpecies { id = "roseperch", shape = "perch", name = "Rose Perch", how = "rod", top = 0xe07a9a, belly = 0xfde0e6, accent = 0xb04a70, pattern = 3, value = 9, weight = 9, minCm = 18, maxCm = 30, runs = 2, pull = 0.9, sign = "bubbles", hint = "A shy one. Look for bubbles rising, from the pier." },
+        new SeaSpecies { id = "moonfish", shape = "disc", name = "Moonfish", how = "rod", top = 0x7a6fd0, belly = 0xe6e0ff, accent = 0xc8c0ff, pattern = 0, value = 10, weight = 22, when = "night", minCm = 30, maxCm = 50, runs = 2, pull = 1.1, sign = "fin", nibble = "heavy", hint = "Only bites after dark, from the pier." },
+        new SeaSpecies { id = "raindarter", shape = "dart", name = "Rain Darter", how = "rod", top = 0x3fb8c8, belly = 0xdff6f8, accent = 0x1f7f90, pattern = 2, value = 8, weight = 30, when = "rain", minCm = 22, maxCm = 36, runs = 1, pull = 1.1, sign = "rings", hint = "Only bites while it rains, from the pier." },
+        new SeaSpecies { id = "sunsetsnapper", shape = "snapper", name = "Sunset Snapper", how = "rod", top = 0xf07a3a, belly = 0xffd6b0, accent = 0xc8402a, pattern = 3, value = 12, weight = 24, when = "sunset", minCm = 35, maxCm = 60, runs = 2, pull = 1.2, sign = "fin", nibble = "heavy", hint = "Only bites at sunset, from the pier." },
+        new SeaSpecies { id = "dawnmullet", shape = "mullet", name = "Dawn Mullet", how = "rod", top = 0x9aa6b8, belly = 0xf4ecf8, accent = 0xe8a6c0, pattern = 2, value = 9, weight = 24, when = "dawn", minCm = 28, maxCm = 45, runs = 1, pull = 1.1, sign = "fin", nibble = "heavy", hint = "Only bites at first light, from the pier." },
     };
 
     /// <summary>
@@ -75,7 +77,7 @@ public static class Catches
     /// </summary>
     public static readonly SeaSpecies OLD_ONE = new SeaSpecies
     {
-        id = "oldone", name = "The Old One of the Pier", how = "rod", top = 0x4a5a52, belly = 0xc8cbb4, accent = 0x2f3a34, pattern = 2,
+        id = "oldone", shape = "grouper", name = "The Old One of the Pier", how = "rod", top = 0x4a5a52, belly = 0xc8cbb4, accent = 0x2f3a34, pattern = 2,
         value = 150, minCm = 138, maxCm = 162, runs = 5, pull = 1.35, sign = "fin", nibble = "heavy",
     };
 
@@ -103,7 +105,7 @@ public static class Catches
     /// <summary>The one golden fish. There is a single one in the whole sea, and it is very fast: the net's hardest catch.</summary>
     public static readonly SeaSpecies GOLD = new SeaSpecies
     {
-        id = "goldfish", name = "Golden Fish", how = "net", top = 0xf5b82e, belly = 0xffe9a0, accent = 0xff8a1e, pattern = 0,
+        id = "goldfish", shape = "fancy", name = "Golden Fish", how = "net", top = 0xf5b82e, belly = 0xffe9a0, accent = 0xff8a1e, pattern = 0,
         hint = "Only one in the whole sea, and very, very fast.",
     };
 

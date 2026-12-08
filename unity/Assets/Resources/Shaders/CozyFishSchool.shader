@@ -1,6 +1,6 @@
 // A school of fish at the surface (World/SeaLife.cs): Cozy/Standard, every fish of the school one part of a single mesh. The
 // vertex shader does what each fish's objects used to do on the CPU every frame: the tail wags about its root, the fish turns
-// its head from side to side, drifts about its place in the school and bobs. The school's object carries where the school is
+// its head from side to side, drifts about its place in the school and bobs, and now and then rolls to show its flank. The school's object carries where the school is
 // and which way it heads. aFish (TEXCOORD2): the fish's place in the school (x, z), its phase and its size (0 once it has been
 // caught); aKind (TEXCOORD3).x is 1 on the tail. Positions are in the fish model's own space, in Three's axes.
 Shader "Cozy/FishSchool"
@@ -48,13 +48,18 @@ Shader "Cozy/FishSchool"
                 p = float3(p.x * c + p.z * s, p.y, -p.x * s + p.z * c - 0.42); \
                 n = float3(n.x * c + n.z * s, n.y, -n.x * s + n.z * c); \
             } \
+            /* now and then a fish rolls on its side for a moment, and its flank flashes in the light */ \
+            float ra = pow(max(0.0, sin(uTime * 0.55 + ph * 4.1)), 10.0) * 0.9 * sin(ph * 7.0); \
+            float cr = cos(ra), sr = sin(ra); \
+            p = float3(p.x * cr - p.y * sr, p.x * sr + p.y * cr, p.z); \
+            n = float3(n.x * cr - n.y * sr, n.x * sr + n.y * cr, n.z); \
             p = float3(-p.x, p.y, -p.z) * size; \
             n = float3(-n.x, n.y, -n.z); \
             float wa = sin(uTime * 6.0 + ph) * 0.12; \
             float cw = cos(wa), sw = sin(wa); \
             p = float3(p.x * cw + p.z * sw, p.y, -p.x * sw + p.z * cw); \
             n = float3(n.x * cw + n.z * sw, n.y, -n.x * sw + n.z * cw); \
-            p += float3(input.extra0.x + sin(uTime * 1.3 + ph) * 0.35, 0.02 + sin(uTime * 5.0 + ph) * 0.02, input.extra0.y + cos(uTime * 1.1 + ph) * 0.35); \
+            p += float3(input.extra0.x + sin(uTime * 1.3 + ph) * 0.14, 0.05 + sin(uTime * 5.0 + ph) * 0.02, input.extra0.y + cos(uTime * 1.1 + ph) * 0.2); \
             positionOS = float3(p.x, p.y, _CozyThreeZ * p.z); \
             normalOS = float3(n.x, n.y, _CozyThreeZ * n.z); \
         }

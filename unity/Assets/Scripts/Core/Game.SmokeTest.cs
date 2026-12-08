@@ -1052,9 +1052,10 @@ public partial class Game
     }
 
     /// <summary>For the -autoshot-sealife test: holds a leaping shark, a cruising one and a jumping fish in front of the pier, and looks at them.</summary>
-    internal void smokeTestSeaLife(double yawOff, double pitch, double dist)
+    internal void smokeTestSeaLife(double yawOff, double pitch, double dist, int leaper = 0)
     {
         sea.smokeHold = (Pier.X + 0.5, Pier.Z1 + dist);
+        sea.smokeLeaper = leaper;
         player.x = Pier.X;
         player.z = Pier.Z1 - 1.5;
         player.yaw = Math.PI + yawOff;
@@ -2179,6 +2180,29 @@ public partial class Game
         player.pitch = pitch;
         return $"diver at {lx:0}, {lz:0}: floor {under.floorAt(player.x, player.z):0.0}, eye {diveY:0.0}";
     }
+
+    /// <summary>
+    /// For the -autoshot-creatures test: holds something of the sea floor `dist` metres in front of the diver and `drop`
+    /// below the eye, turned `turn` from facing the diver (a quarter turn is side on). `what` is an animal's kind, "fish"
+    /// (one of every kind of fish, in rows), "jelly", "shoal", or "none" to let everything go. The hands are hidden.
+    /// </summary>
+    internal string smokeTestCreature(string what, double dist = 2, double turn = Math.PI / 2, double drop = 0, bool flee = false)
+    {
+        view.group.visible = what == "none";
+        double fx = -Math.Sin(player.yaw), fz = -Math.Cos(player.yaw);
+        var at = new THREE.Vector3(player.x + fx * dist, diveY - drop, player.z + fz * dist);
+        under.creatures.smokeHold(null);
+        under.smokeLineUp(null);
+        under.smokeDecor(null, null, 0);
+        if (what == "none") return "nothing held";
+        if (what == "fish") under.smokeLineUp(at, player.yaw);
+        else if (what == "jelly" || what == "shoal") under.smokeDecor(what, at, player.yaw + turn);
+        else if (!under.creatures.smokeHold(what, at.x, at.y, at.z, player.yaw + turn, flee)) return $"no {what} to hold";
+        return $"{what} held {dist:0.0} m ahead at {at.x - UW.x:0.0}, {at.y:0.0}, {at.z - UW.z:0.0}";
+    }
+
+    /// <summary>For the -autoshot-creatures test: the hands and what they hold, shown or out of the picture.</summary>
+    internal void smokeTestHands(bool show) => view.group.visible = show;
 
     /// <summary>For the -autoshot-dolphins test: takes the wheel out on open water, calls the pod and looks to one side.</summary>
     internal string smokeTestDolphins(double look)

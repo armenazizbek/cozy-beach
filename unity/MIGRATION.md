@@ -110,6 +110,11 @@ and measure the frame rate down there (`22-*`).
 Add `-autoshot-dolphins` to take the boat across open water with the dolphin pod called up: arriving, alongside (ahead and
 to each side) and after the boat has stopped (`21-*`). The log says whether the pod is with the boat.
 
+Add `-autoshot-creatures` to photograph every creature of the sea close up with the HUD hidden (`70-*`): under the sea,
+each animal of the sea floor from the side, the front and behind (the octopus also as it jets away), one of every kind of
+fish in rows, a jellyfish and a shoal; from the pier, each of the four kinds of shark at the top of its leap, the cruising
+ones, and the schools at the surface; and the aquarium with one of everything.
+
 Add `-autoshot-bath` to press Instant Clean at the top cleaning tier and photograph the find going through the camp's
 ultrasonic bath (`11-bath-*.png`): the bath comes up, the find goes in, the bath hums and fizzes, and the find comes out clean.
 

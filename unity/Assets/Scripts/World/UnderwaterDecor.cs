@@ -31,7 +31,7 @@ public class UnderwaterDecor
         public double x, y, z, heading, turn, ty, speed;
     }
     private readonly List<Shoal> shoals = new List<Shoal>();
-    private class Jelly { public THREE.Group root; public double x, y, z, phase, drift, baseY; }
+    private class Jelly { public THREE.Group root; public THREE.Mesh trail; public double x, y, z, phase, drift, baseY; public bool held; }
     private readonly List<Jelly> jellies = new List<Jelly>();
 
     /// <summary>
@@ -45,7 +45,11 @@ public class UnderwaterDecor
         foreach (var r in rays) yield return r.mesh;
         foreach (var s in shoals)
             foreach (var (mesh, _, _, _, _) in s.fish) yield return mesh;
-        foreach (var j in jellies) yield return j.root;
+        foreach (var j in jellies)
+        {
+            yield return j.root;
+            yield return j.trail;
+        }
     }
 
     public UnderwaterDecor(THREE.Group group, Func<double, double, double> floorAt, (double x, double z) wreck, Action<THREE.Object3D, double, double> sway)
@@ -447,7 +451,7 @@ public class UnderwaterDecor
         for (int s = 0; s < 4; s++)
         {
             var look = looks[s % looks.Length];
-            var model = Underwater.fishModel(look.Item1, look.Item2, look.Item3, 0);
+            var model = Underwater.fishModel(look.Item1, look.Item2, look.Item3, 0, "slim", false);
             var tail = model.tail.clone();
             tail.translate(0, 0, -0.42);
             var geo = THREE.BufferGeometryUtils.mergeGeometries(new List<THREE.BufferGeometry> { model.body, tail }, false);
@@ -468,39 +472,124 @@ public class UnderwaterDecor
         }
     }
 
-    /// <summary>Jellyfish: a clear bell that pulses, with a few trailing threads, rising and sinking slowly in mid-water.</summary>
+    /// <summary>A jellyfish's bell: a dome whose rim tucks under a little and is drawn into eight lobes.</summary>
+    private static THREE.BufferGeometry jellyBell(double radius, double height, double lobes)
+    {
+        const int RINGS = 12, AROUND = 32;
+        var pos = new List<double>();
+        var idx = new List<int>();
+        for (int i = 0; i <= RINGS; i++)
+        {
+            double u = (double)i / RINGS, a = u * Math.PI * 0.57, rim = Math.Pow(u, 4);
+            for (int j = 0; j < AROUND; j++)
+            {
+                double th = (double)j / AROUND * Math.PI * 2, lobe = lobes * rim * Math.Cos(th * 8);
+                double r = Math.Sin(a) * radius * (1 + lobe);
+                pos.Add(Math.Cos(th) * r);
+                pos.Add(Math.Cos(a) * height + lobe * radius * 0.5);
+                pos.Add(Math.Sin(th) * r);
+                if (i == RINGS) continue;
+                int p = i * AROUND + j, q = i * AROUND + (j + 1) % AROUND;
+                idx.AddRange(new[] { p, q, p + AROUND, q, q + AROUND, p + AROUND });
+            }
+        }
+        var g = new THREE.BufferGeometry();
+        g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+        g.setIndex(idx);
+        g.computeVertexNormals();
+        return g;
+    }
+
+    /// <summary>The four rings that show through the top of a bell, like a clover.</summary>
+    private static THREE.BufferGeometry jellyRings()
+    {
+        var parts = new List<THREE.BufferGeometry>();
+        for (int k = 0; k < 4; k++)
+        {
+            var ring = new THREE.TorusGeometry(0.05, 0.014, 6, 14);
+            ring.rotateX(Math.PI / 2);
+            ring.translate(Math.Cos(k * Math.PI / 2 + 0.78) * 0.085, 0.2, Math.Sin(k * Math.PI / 2 + 0.78) * 0.085);
+            parts.Add(SeaModels.paint(ring, 0xffffff));
+        }
+        return THREE.BufferGeometryUtils.mergeGeometries(parts, false);
+    }
+
+    /// <summary>
+    /// What hangs under a bell: four frilled arms round the mouth, which twist as they hang, and a ring of long threads
+    /// from the rim, each waved a little. `variant` picks the lengths and the waves.
+    /// </summary>
+    private static THREE.BufferGeometry jellyTrail(int variant)
+    {
+        double hash(int a, int b)
+        {
+            double v = Math.Sin(a * 127.1 + b * 311.7 + variant * 74.7) * 43758.5453;
+            return v - Math.Floor(v);
+        }
+        var white = new THREE.Color(0xffffff);
+        var parts = new List<THREE.BufferGeometry>();
+        for (int k = 0; k < 4; k++)
+        {
+            const int N = 14;
+            double a0 = k * Math.PI / 2 + 0.4, len = 0.42 + 0.25 * hash(k, 1);
+            var pos = new List<double>();
+            var col = new List<double>();
+            var idx = new List<int>();
+            for (int i = 0; i <= N; i++)
+            {
+                double s = (double)i / N, reach = 0.05 + 0.04 * Math.Sin(s * 4 + k), turn = a0 + s * 4.6;
+                double w = 0.042 * (1 - 0.65 * s) + 0.006;
+                foreach (var e in new[] { -1, 1 })
+                {
+                    pos.Add(Math.Cos(a0) * reach + Math.Cos(turn) * w * e);
+                    pos.Add(0.02 - s * len + Math.Sin(s * 26) * 0.02 * e);
+                    pos.Add(Math.Sin(a0) * reach + Math.Sin(turn) * w * e);
+                    col.Add(1); col.Add(1); col.Add(1);
+                }
+                if (i < N) idx.AddRange(new[] { i * 2, i * 2 + 1, i * 2 + 2, i * 2 + 1, i * 2 + 3, i * 2 + 2 });
+            }
+            parts.Add(SeaModels.mesh(pos, col, idx));
+        }
+        const int THREADS = 14;
+        for (int k = 0; k < THREADS; k++)
+        {
+            double a = (k + 0.5 * hash(k, 2)) / THREADS * Math.PI * 2, len = 0.5 + 0.65 * hash(k, 3), wob = hash(k, 4) * 6;
+            var path = new List<THREE.Vector3>();
+            for (int i = 0; i <= 12; i++)
+            {
+                double s = i / 12.0, sway = Math.Sin(s * 7 + wob) * 0.05 * s, r = 0.29 - 0.05 * s;
+                path.Add(new THREE.Vector3(Math.Cos(a) * r + Math.Cos(a + 1.6) * sway, -0.03 - s * len, Math.Sin(a) * r + Math.Sin(a + 1.6) * sway));
+            }
+            parts.Add(SeaModels.loft(path, new THREE.Vector3(Math.Cos(a), 0, Math.Sin(a)), 4,
+                (t, phi) => (Math.Cos(phi) * (0.007 - 0.005 * t), Math.Sin(phi) * (0.007 - 0.005 * t)), (t, phi, c) => c.copy(white)));
+        }
+        return THREE.BufferGeometryUtils.mergeGeometries(parts, false);
+    }
+
+    /// <summary>
+    /// Jellyfish: a clear, lobed bell that pulses, a second one inside it and four rings showing through the top; frilled
+    /// arms and long threads trail under it. They rise and sink slowly in mid-water.
+    /// </summary>
     private void buildJellies()
     {
-        var bell = new THREE.SphereGeometry(0.34, 18, 10, 0, Math.PI * 2, 0, Math.PI / 2);
-        var skirt = new THREE.CylinderGeometry(0.33, 0.27, 0.1, 18, 1, true);
-        var thread = new THREE.CylinderGeometry(0.012, 0.003, 1, 5);
-        thread.translate(0, -0.5, 0);
+        var bell = jellyBell(0.34, 0.3, 0.07);
+        var inner = jellyBell(0.25, 0.2, 0);
+        var rings = jellyRings();
+        var trails = new[] { jellyTrail(0), jellyTrail(1), jellyTrail(2) };
         var tints = new[] { (0xf3b6d8, 0x8a2f66), (0xb9d8ff, 0x2a4f9a), (0xe9d2ff, 0x5a2f9a) };
         for (int i = 0; i < 12; i++)
         {
             var (tint, glow) = tints[i % tints.Length];
-            var clear = new THREE.MeshStandardMaterial { color = tint, emissive = glow, emissiveIntensity = 0.5, roughness = 0.2, transparent = true, opacity = 0.5, side = THREE.Side.DoubleSide, depthWrite = false };
-            var core = new THREE.MeshStandardMaterial { color = tint, emissive = glow, emissiveIntensity = 0.9, roughness = 0.4, transparent = true, opacity = 0.8 };
+            var clear = new THREE.MeshStandardMaterial { color = tint, emissive = glow, emissiveIntensity = 0.5, roughness = 0.2, transparent = true, opacity = 0.45, side = THREE.Side.DoubleSide, depthWrite = false };
+            var core = new THREE.MeshStandardMaterial { color = tint, emissive = glow, emissiveIntensity = 0.9, roughness = 0.4, transparent = true, opacity = 0.8, side = THREE.Side.DoubleSide };
             var root = new THREE.Group();
             root.add(new THREE.Mesh(bell, clear));
-            var rim = new THREE.Mesh(skirt, clear);
-            rim.position.y = -0.04;
-            root.add(rim);
-            var heart = new THREE.Mesh(new THREE.SphereGeometry(0.13, 10, 8), core);
-            heart.position.y = 0.08;
-            heart.scale.y = 0.7;
-            root.add(heart);
-            for (int k = 0; k < 7; k++)
-            {
-                var t = new THREE.Mesh(thread, core);
-                double a = k / 7.0 * Math.PI * 2;
-                t.position.set(Math.Cos(a) * 0.2, -0.05, Math.Sin(a) * 0.2);
-                t.scale.y = 0.7 + rand() * 0.9;
-                root.add(t);
-            }
+            root.add(new THREE.Mesh(inner, clear));
+            root.add(new THREE.Mesh(rings, core));
+            var trail = new THREE.Mesh(trails[(i / tints.Length) % trails.Length], core);
+            root.add(trail);
             root.scale.setScalar(0.8 + rand() * 0.9);
             group.add(root);
-            var j = new Jelly { root = root, phase = rand() * 6, drift = rand() * 6 };
+            var j = new Jelly { root = root, trail = trail, phase = rand() * 6, drift = rand() * 6 };
             j.x = UW.x + (rand() - 0.5) * UW.half * 1.7;
             j.z = UW.z + (rand() - 0.5) * UW.half * 1.7;
             double floor = floorAt(j.x, j.z);
@@ -508,6 +597,35 @@ public class UnderwaterDecor
             j.y = j.baseY;
             jellies.Add(j);
         }
+    }
+
+    private THREE.Vector3 smokeShoalAt;
+    private double smokeShoalHeading;
+
+    /// <summary>For the -autoshot-creatures test: the first jellyfish, at this point (it still rises and sinks a little there).</summary>
+    internal void smokeJelly(THREE.Vector3 at)
+    {
+        if (jellies.Count == 0) return;
+        var j = jellies[0];
+        if (at == null)
+        {
+            // let go: far off, out of the next picture
+            if (j.held) j.x += 60;
+            j.held = false;
+            return;
+        }
+        j.held = true;
+        j.x = at.x;
+        j.z = at.z;
+        j.baseY = at.y;
+        j.phase = 0;
+    }
+
+    /// <summary>For the -autoshot-creatures test: the first shoal kept at this point, heading this way (null lets it go).</summary>
+    internal void smokeShoal(THREE.Vector3 at, double heading)
+    {
+        smokeShoalAt = at;
+        smokeShoalHeading = heading;
     }
 
     // ---------------------------------------------------------------- every frame
@@ -552,7 +670,16 @@ public class UnderwaterDecor
             double speed = s.speed;
             double dx = cam.x - s.x, dz = cam.z - s.z;
             double near = JS.Hypot(dx, dz, cam.y - s.y);
-            if (near < 5.5)
+            if (smokeShoalAt != null && s == shoals[0])
+            {
+                // kept where the test wants it
+                s.x = smokeShoalAt.x;
+                s.y = s.ty = smokeShoalAt.y;
+                s.z = smokeShoalAt.z;
+                s.heading = smokeShoalHeading;
+                speed = 0;
+            }
+            else if (near < 5.5)
             {
                 double away = Math.Atan2(-dx, -dz) - s.heading;
                 s.heading += Math.Atan2(Math.Sin(away), Math.Cos(away)) * Math.Min(1, dt * 2.5);
@@ -590,9 +717,12 @@ public class UnderwaterDecor
             j.root.scale.x = j.root.scale.z = j.root.scale.y * (1 + beat * 0.1) / (1 - beat * 0.02);
             j.x += Math.Sin(t * 0.07 + j.drift) * 0.12 * dt;
             j.z += Math.Cos(t * 0.06 + j.drift) * 0.12 * dt;
-            j.y = j.baseY + Math.Sin(t * 0.22 + j.phase) * 0.9;
+            j.y = j.baseY + (j.held ? 0 : Math.Sin(t * 0.22 + j.phase) * 0.9);
             j.root.position.set(j.x, j.y, j.z);
             j.root.rotation.z = Math.Sin(t * 0.4 + j.phase) * 0.12;
+            // what trails under it draws out as the bell closes, and sways a little behind it
+            j.trail.scale.y = 1 - beat * 0.1;
+            j.trail.rotation.x = Math.Sin(t * 0.5 + j.phase * 1.3) * 0.06;
         }
     }
 

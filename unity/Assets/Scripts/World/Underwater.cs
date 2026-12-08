@@ -413,119 +413,14 @@ public class Underwater
 
     // ---------------------------------------------------------------- fish
 
-    /// <summary>One species of fish: a smooth body with a pale belly and markings, fins, eyes, and a forked tail that is its own piece so it can wag.</summary>
-    internal static (THREE.BufferGeometry body, THREE.BufferGeometry tail) fishModel(int top, int belly, int accent, int pattern)
-    {
-        var cTop = new THREE.Color(top);
-        var cBelly = new THREE.Color(belly);
-        var cAcc = new THREE.Color(accent);
-        THREE.BufferGeometry solid(THREE.BufferGeometry g, THREE.Color col0)
-        {
-            g.deleteAttribute("uv");
-            int n = g.attributes.position.count;
-            var colArr = new float[n * 3];
-            for (int i = 0; i < n; i++)
-            {
-                colArr[i * 3] = (float)col0.r;
-                colArr[i * 3 + 1] = (float)col0.g;
-                colArr[i * 3 + 2] = (float)col0.b;
-            }
-            g.setAttribute("color", new THREE.BufferAttribute(colArr, 3));
-            return g;
-        }
-        // the body: a loft along z, nose at +z, from a rounded profile
-        var prof = new THREE.SplineCurve(new (double u, double r)[]
-        {
-            (0, 0), (0.05, 0.42), (0.18, 0.82), (0.4, 1), (0.6, 0.86), (0.78, 0.5), (0.9, 0.24), (1, 0.16),
-        }.Select(pt => new THREE.Vector2(pt.u, pt.r)).ToList());
-        const int along = 28;
-        const int around = 16;
-        var pos = new List<double>();
-        var col = new List<double>();
-        var idx = new List<int>();
-        var c = new THREE.Color();
-        for (int i = 0; i <= along; i++)
-        {
-            double u = (double)i / along;
-            double r = Math.Max(0, prof.getPoint(u).y);
-            double z = 0.5 - u * 0.92;
-            for (int j = 0; j < around; j++)
-            {
-                double phi = (double)j / around * Math.PI * 2;
-                double sy = Math.Sin(phi);
-                double h = 0.2 * r * (sy > 0 ? 1.05 : 0.85);
-                double w = 0.085 * r;
-                pos.Add(Math.Cos(phi) * w);
-                pos.Add(sy * h);
-                pos.Add(z);
-                double back = Math.Min(1, Math.Max(0, (sy + 0.35) / 0.9));
-                c.copy(cBelly).lerp(cTop, back * back * (3 - 2 * back));
-                // markings: pale bands (clown fish), a stripe along the flank, or a darker back
-                if (pattern == 1 && ((u > 0.2 && u < 0.3) || (u > 0.5 && u < 0.6))) c.set(0xf6f6f2);
-                else if (pattern == 2 && Math.Abs(sy + 0.05) < 0.2) c.lerp(cAcc, 0.8);
-                else if (pattern == 3 && u > 0.7) c.copy(cAcc);
-                col.Add(c.r);
-                col.Add(c.g);
-                col.Add(c.b);
-            }
-        }
-        for (int i = 0; i < along; i++)
-        {
-            for (int j = 0; j < around; j++)
-            {
-                int a = i * around + j;
-                int b = i * around + ((j + 1) % around);
-                idx.Add(a);
-                idx.Add(a + around);
-                idx.Add(b);
-                idx.Add(b);
-                idx.Add(a + around);
-                idx.Add(b + around);
-            }
-        }
-        var body = new THREE.BufferGeometry();
-        body.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
-        body.setAttribute("color", new THREE.Float32BufferAttribute(col, 3));
-        body.setIndex(idx);
-        body.computeVertexNormals();
-        var parts = new List<THREE.BufferGeometry> { body };
-        // a flat fin from a shape in (z, y), thin
-        THREE.BufferGeometry fin((double z, double y)[] pts, THREE.Color colour)
-        {
-            var sh = new THREE.Shape();
-            for (int i = 0; i < pts.Length; i++)
-            {
-                if (i != 0) sh.lineTo(pts[i].z, pts[i].y);
-                else sh.moveTo(pts[i].z, pts[i].y);
-            }
-            var g = new THREE.ShapeGeometry(sh);
-            g.rotateY(-Math.PI / 2); // the shape's x becomes z
-            return solid(g, colour);
-        }
-        parts.Add(fin(new[] { (0.2, 0.17), (0.1, 0.25), (-0.02, 0.26), (-0.2, 0.15) }, cAcc));
-        parts.Add(fin(new[] { (-0.08, -0.13), (-0.2, -0.2), (-0.24, -0.12) }, cAcc));
-        foreach (var side in new[] { -1, 1 })
-        {
-            var pf = solid(new THREE.ShapeGeometry(new THREE.Shape(new[] { new THREE.Vector2(0, 0), new THREE.Vector2(0.1, 0.05), new THREE.Vector2(0.17, -0.04), new THREE.Vector2(0.03, -0.04) })), cAcc);
-            pf.rotateX(Math.PI / 2);
-            pf.rotateZ(side * 0.7);
-            pf.translate(side * 0.065, -0.03, 0.12);
-            parts.Add(pf);
-            var eye = solid(new THREE.SphereGeometry(0.03, 8, 6), new THREE.Color(0xfafafa));
-            eye.translate(side * 0.066, 0.05, 0.37);
-            parts.Add(eye);
-            var pupil = solid(new THREE.SphereGeometry(0.017, 6, 5), new THREE.Color(0x101820));
-            pupil.translate(side * 0.083, 0.05, 0.375);
-            parts.Add(pupil);
-        }
-        var tailGeo = fin(new[] { (0.0, 0.02), (-0.18, 0.17), (-0.13, 0.0), (-0.18, -0.17), (0.0, -0.02) }, cAcc);
-        return (THREE.BufferGeometryUtils.mergeGeometries(parts, false), tailGeo);
-    }
+    /// <summary>One kind of fish, its body and its tail (see FishModels.build).</summary>
+    internal static (THREE.BufferGeometry body, THREE.BufferGeometry tail) fishModel(int top, int belly, int accent, int pattern, string shape = null, bool detail = true) =>
+        FishModels.build(top, belly, accent, pattern, shape, detail);
 
     private void buildFish()
     {
         // the reef's fish are the ones the net can bring home (see Catches.REEF)
-        var species = Catches.REEF.Select(s => fishModel(s.top, s.belly, s.accent, s.pattern)).ToArray();
+        var species = Catches.REEF.Select(s => fishModel(s.top, s.belly, s.accent, s.pattern, s.shape)).ToArray();
         var mat = fishMat;
         var rand = fishRand;
         for (int i = 0; i < 30; i++)
@@ -634,13 +529,47 @@ public class Underwater
     /// <summary>A fish of one species to show somewhere else (the aquarium, the end of a fishing line): its body, and the tail that wags.</summary>
     public (THREE.Group root, THREE.Mesh tail) makeFish(SeaSpecies s)
     {
-        var m = fishModel(s.top, s.belly, s.accent, s.pattern);
+        var m = fishModel(s.top, s.belly, s.accent, s.pattern, s.shape);
         var root = new THREE.Group();
         root.add(new THREE.Mesh(m.body, fishMat));
         var tail = new THREE.Mesh(m.tail, fishMat);
         tail.position.z = -0.42;
         root.add(tail);
         return (root, tail);
+    }
+
+    private THREE.Group smokeRow;
+
+    /// <summary>
+    /// For the -autoshot-creatures test: one of every kind of fish (the pier's, the reef's, the Golden Fish and the Old
+    /// One), in rows of five round this point, side on to someone looking along `yaw`. A null point takes them away.
+    /// </summary>
+    internal void smokeLineUp(THREE.Vector3 at, double yaw = 0)
+    {
+        if (smokeRow != null) group.remove(smokeRow);
+        smokeRow = null;
+        decor.smokeJelly(null);
+        decor.smokeShoal(null, 0);
+        if (at == null) return;
+        var all = Catches.ROD.Concat(Catches.REEF).Concat(new[] { Catches.GOLD, Catches.OLD_ONE }).ToArray();
+        smokeRow = new THREE.Group();
+        for (int i = 0; i < all.Length; i++)
+        {
+            var (root, _) = makeFish(all[i]);
+            root.scale.setScalar(0.8);
+            root.position.set(0, (1 - i / 5) * 0.62, (i % 5 - 2) * 1.02);
+            smokeRow.add(root);
+        }
+        smokeRow.position.copy(at);
+        smokeRow.rotation.y = yaw + Math.PI / 2;
+        group.add(smokeRow);
+    }
+
+    /// <summary>For the -autoshot-creatures test: a jellyfish, or the first shoal, kept at a point.</summary>
+    internal void smokeDecor(string what, THREE.Vector3 at, double heading)
+    {
+        decor.smokeJelly(what == "jelly" ? at : null);
+        decor.smokeShoal(what == "shoal" ? at : null, heading);
     }
 
     /// <summary>

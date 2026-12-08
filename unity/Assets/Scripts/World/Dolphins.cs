@@ -92,9 +92,15 @@ public class Dolphins
     /// </summary>
     private static (THREE.BufferGeometry body, THREE.BufferGeometry flukes) buildShapes()
     {
-        const int TOP = 0x54697f, BELLY = 0xe9eef1;
+        const int TOP = 0x46586c;
         THREE.BufferGeometry dark(THREE.BufferGeometry g) => SeaModels.countershade(g, TOP, TOP);
-        var parts = new List<THREE.BufferGeometry> { SeaModels.countershade(SeaModels.body(LEN, W, H, 48, 24), TOP, BELLY, -0.22, 0.5) };
+        var parts = new List<THREE.BufferGeometry> { bodyColours(SeaModels.body(LEN, W, H, 48, 24), TOP) };
+        // the blowhole, on top of the head
+        var blow = new THREE.SphereGeometry(0.024, 8, 5);
+        blow.deleteAttribute("uv");
+        blow.scale(1, 0.3, 1.5);
+        blow.translate(0, H(0.21) * 0.985, zAt(0.21));
+        parts.Add(SeaModels.countershade(blow, 0x232c36, 0x232c36));
         var dorsal = SeaModels.fin(0.3, zAt(0.43), zAt(0.57), zAt(0.615), 0.05, 1.7, 0.4, 10, 8);
         dorsal.translate(0, H(0.5) * 0.93, 0);
         parts.Add(dark(dorsal));
@@ -116,6 +122,33 @@ public class Dolphins
         }
         var flukes = dark(THREE.BufferGeometryUtils.mergeGeometries(blades, false));
         return (body, flukes);
+    }
+
+    /// <summary>
+    /// The colours of the body, as a bottlenose has them: a dark cape over the back, which dips down the flank under the
+    /// dorsal fin; lighter grey flanks; a pale belly and throat; and a dark line for the mouth along the beak.
+    /// </summary>
+    private static THREE.BufferGeometry bodyColours(THREE.BufferGeometry g, int capeHex)
+    {
+        g.computeVertexNormals();
+        var pos = g.attributes.position;
+        var nrm = g.attributes.normal;
+        int n = pos.count;
+        var col = new float[n * 3];
+        THREE.Color cape = new THREE.Color(capeHex), flank = new THREE.Color(0x8297aa), belly = new THREE.Color(0xeef1f2), mouth = new THREE.Color(0x2c3742), c = new THREE.Color();
+        for (int i = 0; i < n; i++)
+        {
+            double u = (pos.getZ(i) + LEN / 2) / LEN, ny = nrm.getY(i);
+            double capeLine = 0.5 - 0.42 * Math.Exp(-Math.Pow((u - 0.47) / 0.17, 2)) - 0.25 * SeaModels.smooth(0.2, 0.05, u);
+            c.copy(belly).lerp(flank, SeaModels.smooth(-0.55, -0.15, ny));
+            c.lerp(cape, SeaModels.smooth(capeLine - 0.14, capeLine + 0.14, ny));
+            if (u > 0.012 && u < 0.115 && Math.Abs(ny) < 0.3) c.lerp(mouth, 0.7);
+            col[i * 3] = (float)c.r;
+            col[i * 3 + 1] = (float)c.g;
+            col[i * 3 + 2] = (float)c.b;
+        }
+        g.setAttribute("color", new THREE.BufferAttribute(col, 3));
+        return g;
     }
 
     // ---------------------------------------------------------------- behaviour

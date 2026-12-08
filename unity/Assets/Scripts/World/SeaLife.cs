@@ -141,6 +141,8 @@ public class SeaLife
         }
 
         public List<Fish> fish;
+        /// <summary>which kind of fish it is a school of</summary>
+        public int kind;
         /// <summary>the school's object (its mesh and the fish's hit spheres), and the fish's data on the mesh's vertices</summary>
         public THREE.Group root;
         public THREE.BufferAttribute fishAttr;
@@ -173,12 +175,14 @@ public class SeaLife
     private double jumpTimer = 3;
     private readonly THREE.Color white = new THREE.Color(0xeaf7ff);
     /// <summary>the shark's body with its fins grown on (they bend with it as it swims), and its tail fin</summary>
-    private readonly THREE.BufferGeometry sharkBody;
-    private readonly THREE.BufferGeometry caudal;
+    private readonly THREE.BufferGeometry[] sharkBodies;
+    private readonly THREE.BufferGeometry[] caudals;
     /// <summary>the shark's half width and half height along it, 0 at the nose and 1 at the tail</summary>
     private readonly Func<double, double> sharkW, sharkH;
     /// <summary>the fish of the open sea: the same kinds as bite at the pier, a body and a tail that wags for each</summary>
     private readonly List<(THREE.BufferGeometry body, THREE.BufferGeometry tail)> fishKinds = new List<(THREE.BufferGeometry, THREE.BufferGeometry)>();
+    /// <summary>the same kinds in full detail, for the fish that leap</summary>
+    private readonly List<(THREE.BufferGeometry body, THREE.BufferGeometry tail)> leapKinds = new List<(THREE.BufferGeometry, THREE.BufferGeometry)>();
     private readonly THREE.MeshStandardMaterial fishMat = new THREE.MeshStandardMaterial { vertexColors = true, roughness = 0.38, metalness = 0.18, side = THREE.Side.DoubleSide };
     /// <summary>the schools' material: the same look, swimming in its shader by this clock</summary>
     private readonly THREE.MeshStandardMaterial schoolMat = new THREE.MeshStandardMaterial { vertexColors = true, roughness = 0.38, metalness = 0.18, side = THREE.Side.DoubleSide, customShader = "Cozy/FishSchool" };
@@ -198,56 +202,100 @@ public class SeaLife
             (0.72, 0.265), (0.82, 0.17), (0.9, 0.105), (0.95, 0.078), (1.0, 0.068),
         });
         schoolMat.customUniforms["uTime"] = schoolTime;
-        sharkBody = buildSharkBody();
-        caudal = buildCaudal();
-        foreach (var k in Catches.ROD) fishKinds.Add(Underwater.fishModel(k.top, k.belly, k.accent, k.pattern));
+        sharkBodies = SHARK_LOOKS.Select(buildSharkBody).ToArray();
+        caudals = SHARK_LOOKS.Select(buildCaudal).ToArray();
+        foreach (var k in Catches.ROD)
+        {
+            // the schools' fish are many and small on the screen: the plainer model; the one that leaps is seen close: the full one
+            var plain = Underwater.fishModel(k.top, k.belly, k.accent, k.pattern, k.shape, false);
+            fishKinds.Add((richer(plain.body, true), richer(plain.tail, true)));
+            var full = Underwater.fishModel(k.top, k.belly, k.accent, k.pattern, k.shape, true);
+            leapKinds.Add((richer(full.body), richer(full.tail)));
+        }
         // a bigger sea, so a few more of everything
         // the sea is wide: enough of them that some are always in sight
-        for (int i = 0; i < 4; i++) sharks.Add(makeShark());
+        for (int i = 0; i < 4; i++) sharks.Add(makeShark(i));
         for (int i = 0; i < 22; i++) schools.Add(makeSchool());
-        for (int i = 0; i < 6; i++) jumpers.Add(makeJumper(i));
+        // one fish ready to leap for every kind, so the one that leaps from a school is one of its own
+        for (int i = 0; i < fishKinds.Count; i++) jumpers.Add(makeJumper(i));
         group.add(splashes.points, wakeParticles.points);
     }
 
-    private const int SHARK_TOP = 0x5a6d7e, SHARK_BELLY = 0xeef2f3;
+    /// <summary>
+    /// What a shark looks like. The four of the sea are four kinds, all on the one body: its colours (the spine, the back,
+    /// the flank, the belly), what is drawn on it, how dark its fin tips are and from how far up the fin, and its build
+    /// (how wide, deep and long it is against the plain body, and its size).
+    /// </summary>
+    private class SharkLook
+    {
+        public int spine, top, flank, belly, tip;
+        /// <summary>'ragged' (a torn line between back and belly), 'bars' (dark bars down the flanks), 'band' (a pale wedge along the flank), 'clean'</summary>
+        public string pattern;
+        public double tipFrom, tipMix, wide, deep, longer, size;
+    }
+
+    private static readonly SharkLook[] SHARK_LOOKS =
+    {
+        // the great white: slate above, white below, heavy
+        new SharkLook { spine = 0x2f3c48, top = 0x526475, flank = 0x7f8f9c, belly = 0xf2f5f5, tip = 0x27323b, pattern = "ragged", tipFrom = 0.45, tipMix = 0.75, wide = 1.06, deep = 1.04, longer = 1, size = 1.36 },
+        // the tiger shark: olive grey with dark bars, broad
+        new SharkLook { spine = 0x3c4438, top = 0x66705c, flank = 0x969a80, belly = 0xf0ecdc, tip = 0x353c32, pattern = "bars", tipFrom = 0.5, tipMix = 0.55, wide = 1.12, deep = 1.0, longer = 1.02, size = 1.3 },
+        // the blacktip: bronze, with a pale wedge along the flank and black tips to its fins; the smallest
+        new SharkLook { spine = 0x5f5342, top = 0x8a7b64, flank = 0xb0a188, belly = 0xf6f1e6, tip = 0x121416, pattern = "band", tipFrom = 0.6, tipMix = 1, wide = 0.94, deep = 0.96, longer = 1, size = 1.02 },
+        // the blue shark: deep blue above, bright white below, long and slim
+        new SharkLook { spine = 0x162a58, top = 0x2a4c90, flank = 0x4f7cc0, belly = 0xf5f8fa, tip = 0x142450, pattern = "clean", tipFrom = 0.5, tipMix = 0.6, wide = 0.84, deep = 0.88, longer = 1.1, size = 1.2 },
+    };
 
     /// <summary>z along the shark at a point along it, 0 at the nose and 1 at the tail</summary>
     private static double zAlong(double u) => -SHARK_LEN / 2 + u * SHARK_LEN;
 
     /// <summary>
     /// The shark's body: a torpedo with a rounded snout, a deep chest and a slim tail stalk, and the fins that stand on it (the tall
-    /// first dorsal, the second dorsal, the long pectorals, the pelvics and the anal fin) all part of one shape, grey on top and
-    /// white below.
+    /// first dorsal, the second dorsal, the long pectorals, the pelvics and the anal fin) all part of one shape, in the
+    /// colours of its kind.
     /// </summary>
-    private THREE.BufferGeometry buildSharkBody()
+    private THREE.BufferGeometry buildSharkBody(SharkLook look)
     {
-        // the body is grey above and white below; the fins are grey all over, except under the pectorals
-        THREE.BufferGeometry grey(THREE.BufferGeometry g) => SeaModels.countershade(g, SHARK_TOP, SHARK_TOP);
-        var parts = new List<THREE.BufferGeometry> { SeaModels.countershade(SeaModels.body(SHARK_LEN, sharkW, sharkH), SHARK_TOP, SHARK_BELLY, -0.12, 0.42) };
+        var parts = new List<THREE.BufferGeometry> { sharkSkin(SeaModels.body(SHARK_LEN, sharkW, sharkH), look) };
         // the tall, swept first dorsal, standing on the back over the middle of the body
         var dorsal = SeaModels.fin(1.0, zAlong(0.35), zAlong(0.52), zAlong(0.6), 0.1, 1.5, 0.45);
+        finSkin(dorsal, 1.0, look);
         dorsal.translate(0, sharkH(0.43) * 0.96, 0);
-        parts.Add(grey(dorsal));
+        parts.Add(dorsal);
         // the small second dorsal and the anal fin under it, near the tail
         var dorsal2 = SeaModels.fin(0.2, zAlong(0.735), zAlong(0.79), zAlong(0.81), 0.05, 1.3, 0.5);
+        finSkin(dorsal2, 0.2, look);
         dorsal2.translate(0, sharkH(0.76) * 0.95, 0);
-        parts.Add(grey(dorsal2));
+        parts.Add(dorsal2);
         var anal = SeaModels.fin(0.17, zAlong(0.77), zAlong(0.82), zAlong(0.835), 0.045, 1.3, 0.5);
+        finSkin(anal, 0.17, look, 0, true);
         anal.rotateZ(Math.PI);
         anal.translate(0, -sharkH(0.795) * 0.8, 0);
-        parts.Add(grey(anal));
+        parts.Add(anal);
         foreach (var side in new[] { -1, 1 })
         {
             // the long pectorals: low on the flanks behind the gills, reaching out, down and back
             var pec = SeaModels.fin(0.95, zAlong(0.235), zAlong(0.34), zAlong(0.46), 0.085, 1.35, 0.5);
+            finSkin(pec, 0.95, look, side);
             pec.rotateZ(-side * (Math.PI / 2 + 0.42));
             pec.translate(side * sharkW(0.28) * 0.72, -sharkH(0.28) * 0.5, 0);
-            parts.Add(SeaModels.countershade(pec, SHARK_TOP, 0xdfe6ea, -0.35, 0.3));
+            parts.Add(pec);
+            // five gill slits behind the head, short and high on the flank; they are part of the body, so they bend with it
+            // as it swims and are never swallowed by it
+            for (int i = 0; i < 5; i++)
+            {
+                double ug = 0.255 + i * 0.026;
+                var slit = new THREE.BoxGeometry(0.02, sharkH(ug) * 0.4, 0.016);
+                slit.rotateZ(side * (-0.18 + 0.02 * i));
+                slit.translate(side * (sharkW(ug) * 0.985 + 0.002), sharkH(ug) * 0.12, zAlong(ug));
+                parts.Add(SeaModels.paint(slit, 0x14181c));
+            }
             // the small pelvic fins under the belly
             var pel = SeaModels.fin(0.26, zAlong(0.6), zAlong(0.66), zAlong(0.7), 0.045, 1.3, 0.5);
+            finSkin(pel, 0.26, look, 0, true);
             pel.rotateZ(-side * (Math.PI / 2 + 0.75));
             pel.translate(side * sharkW(0.63) * 0.45, -sharkH(0.63) * 0.62, 0);
-            parts.Add(grey(pel));
+            parts.Add(pel);
         }
         var g = THREE.BufferGeometryUtils.mergeGeometries(parts, false);
         g.computeVertexNormals();
@@ -255,20 +303,115 @@ public class SeaLife
     }
 
     /// <summary>The tail fin, in its own space at the end of the tail stalk: a tall, swept upper lobe and a shorter lower one, like a crescent.</summary>
-    private THREE.BufferGeometry buildCaudal()
+    private THREE.BufferGeometry buildCaudal(SharkLook look)
     {
-        var upper = SeaModels.fin(1.15, -0.32, 0.02, 0.82, 0.07, 1.2, 0.5);
-        var lower = SeaModels.fin(0.68, -0.24, 0.02, 0.5, 0.06, 1.2, 0.5);
+        var upper = finSkin(SeaModels.fin(1.15, -0.32, 0.02, 0.82, 0.07, 1.2, 0.5), 1.15, look);
+        var lower = finSkin(SeaModels.fin(0.68, -0.24, 0.02, 0.5, 0.06, 1.2, 0.5), 0.68, look);
         lower.rotateZ(Math.PI);
-        var g = THREE.BufferGeometryUtils.mergeGeometries(new List<THREE.BufferGeometry> { upper, lower }, false);
-        return SeaModels.countershade(g, SHARK_TOP, SHARK_TOP);
+        return THREE.BufferGeometryUtils.mergeGeometries(new List<THREE.BufferGeometry> { upper, lower }, false);
+    }
+
+    /// <summary>
+    /// The colours of a shark's body: darkest along the spine, its back colour over the shoulders, a lighter flank, and the
+    /// pale belly below a line along the flank (torn for the great white, crisp for the others); then what its kind wears,
+    /// the tiger's bars or the blacktip's pale wedge. A dark snout tip and faint dapples on the back for all of them.
+    /// </summary>
+    private static THREE.BufferGeometry sharkSkin(THREE.BufferGeometry g, SharkLook look)
+    {
+        g.computeVertexNormals();
+        var pos = g.attributes.position;
+        var nrm = g.attributes.normal;
+        int n = pos.count;
+        var col = new float[n * 3];
+        THREE.Color spine = new THREE.Color(look.spine), top = new THREE.Color(look.top), flank = new THREE.Color(look.flank), belly = new THREE.Color(look.belly), c = new THREE.Color();
+        var bars = spine.clone().multiplyScalar(0.7);
+        for (int i = 0; i < n; i++)
+        {
+            double x = pos.getX(i), z = pos.getZ(i), ny = nrm.getY(i), u = (z + SHARK_LEN / 2) / SHARK_LEN;
+            bool ragged = look.pattern == "ragged";
+            double line = -0.1 + (ragged ? 0.07 * Math.Sin(z * 5.3) + 0.035 * Math.Sin(z * 13.1 + 1) : 0.015 * Math.Sin(z * 6));
+            double edge = ragged ? 0.1 : 0.07;
+            c.copy(belly).lerp(flank, SeaModels.smooth(line - edge, line + edge, ny));
+            c.lerp(top, SeaModels.smooth(0.1, 0.55, ny));
+            c.lerp(spine, 0.75 * SeaModels.smooth(0.62, 1, ny));
+            if (look.pattern == "bars")
+            {
+                // dark bars down the flanks, strongest behind the gills, fading toward the tail and the belly
+                double bar = SeaModels.smooth(-0.25, 0.45, Math.Sin(u * 62 + ny * 0.9));
+                double where = SeaModels.smooth(line, line + 0.2, ny) * SeaModels.smooth(0.17, 0.26, u) * (1 - SeaModels.smooth(0.78, 0.97, u));
+                c.lerp(bars, 0.85 * bar * where);
+            }
+            else if (look.pattern == "band")
+            {
+                // the pale wedge that runs back along the flank from behind the pectorals
+                double where = SeaModels.smooth(0.4, 0.52, u) * (1 - SeaModels.smooth(0.78, 0.9, u));
+                c.lerp(belly, 0.7 * where * SeaModels.smooth(line + 0.02, line + 0.12, ny) * (1 - SeaModels.smooth(line + 0.22, line + 0.36, ny)));
+            }
+            // light through the water, in faint patches on the back; and a darker tip to the snout
+            if (ny > 0.2) c.multiplyScalar(1 + 0.07 * Math.Sin(z * 4.1 + x * 9) * Math.Sin(z * 9.3 - x * 14 + 2));
+            c.lerp(spine, 0.5 * SeaModels.smooth(0.03, 0.0, u) * SeaModels.smooth(-0.3, 0.2, ny));
+            col[i * 3] = (float)c.r;
+            col[i * 3 + 1] = (float)c.g;
+            col[i * 3 + 2] = (float)c.b;
+        }
+        g.setAttribute("color", new THREE.BufferAttribute(col, 3));
+        return g;
+    }
+
+    /// <summary>
+    /// The colours of a fin, given while it still stands in its own space (reaching up to `span`): its kind's back colour,
+    /// darkening to its tip, with a thin pale edge along the back of it. `underSide` (-1 or 1) names the face that ends up
+    /// underneath, which is pale (the pectorals); `low` is for the fins under the body, which are the flank's colour.
+    /// </summary>
+    private static THREE.BufferGeometry finSkin(THREE.BufferGeometry g, double span, SharkLook look, int underSide = 0, bool low = false)
+    {
+        var pos = g.attributes.position;
+        var nrm = g.attributes.normal;
+        int n = pos.count;
+        var col = new float[n * 3];
+        THREE.Color top = new THREE.Color(low ? look.flank : look.top), pale = new THREE.Color(look.belly), tip = new THREE.Color(look.tip), c = new THREE.Color();
+        // the fin's own points go round each station: the trailing edge is half way round (see SeaModels.fin)
+        const int RING = 20, TRAIL = 10;
+        for (int i = 0; i < n; i++)
+        {
+            double sAlong = pos.getY(i) / span;
+            c.copy(top);
+            if (underSide != 0) c.lerp(pale, 0.85 * SeaModels.smooth(-0.2, 0.5, nrm.getX(i) * underSide));
+            if (n % RING == 0 && Math.Abs(i % RING - TRAIL) <= 1 && sAlong > 0.1) c.lerp(pale, 0.35 * (1 - SeaModels.smooth(look.tipFrom - 0.1, look.tipFrom + 0.1, sAlong)));
+            c.lerp(tip, look.tipMix * SeaModels.smooth(look.tipFrom, Math.Min(1, look.tipFrom + (look.tipMix >= 1 ? 0.16 : 0.5)), sAlong));
+            col[i * 3] = (float)c.r;
+            col[i * 3 + 1] = (float)c.g;
+            col[i * 3 + 2] = (float)c.b;
+        }
+        g.setAttribute("color", new THREE.BufferAttribute(col, 3));
+        return g;
+    }
+
+    /// <summary>
+    /// The fish of the open sea are seen from above in full sun, which bleaches them: this gives a fish's colours more
+    /// depth (stronger, and a little darker), so a school reads as blue, green or gold from the pier and the boat.
+    /// </summary>
+    private static THREE.BufferGeometry richer(THREE.BufferGeometry g, bool darkBack = false)
+    {
+        var col = g.attributes.color;
+        var nrm = g.attributes.normal;
+        for (int i = 0; i < col.count; i++)
+        {
+            double r = col.getX(i), gr = col.getY(i), b = col.getZ(i), l = 0.3 * r + 0.59 * gr + 0.11 * b;
+            double k = 0.9 - 0.14 * l;
+            // a school is seen through a skin of water, which pales it: its fish are darker along the back, as fish are from above
+            if (darkBack) k *= 1 - 0.38 * SeaModels.smooth(0.15, 0.85, nrm.getY(i));
+            col.setXYZ(i, Math.Max(0, Math.Min(1, (l + (r - l) * 1.5) * k)), Math.Max(0, Math.Min(1, (l + (gr - l) * 1.5) * k)), Math.Max(0, Math.Min(1, (l + (b - l) * 1.5) * k)));
+        }
+        return g;
     }
 
     /// <summary>Half the body's width and height (in model units) at a point along it, 0 at the nose and 1 at the tail.</summary>
     private (double w, double h) halfSize(double u) => (sharkW(u), sharkH(u));
 
-    private Shark makeShark()
+    private Shark makeShark(int kind)
     {
+        var look = SHARK_LOOKS[kind % SHARK_LOOKS.Length];
         var root = new THREE.Group();
         var bodyMat = new THREE.MeshStandardMaterial { vertexColors = true, roughness = 0.42, metalness = 0.05 };
         // the body bends with the swimming wave in its shader (Cozy/SharkBody), so every shark shares one mesh and only two
@@ -277,12 +420,12 @@ public class SeaLife
         bendMat.customUniforms["uWave"] = new THREE.Uniform(0.0);
         bendMat.customUniforms["uAmp"] = new THREE.Uniform(0.0);
         bendMat.customUniforms["uLen"] = new THREE.Uniform(SHARK_LEN);
-        var body = new THREE.Mesh(sharkBody, bendMat);
+        var body = new THREE.Mesh(sharkBodies[kind % SHARK_LOOKS.Length], bendMat);
         body.castShadow = true;
         float[] rest = null;
 
         var caudal = new THREE.Group();
-        var lobe = new THREE.Mesh(this.caudal, bodyMat);
+        var lobe = new THREE.Mesh(caudals[kind % SHARK_LOOKS.Length], bodyMat);
         lobe.castShadow = true;
         caudal.add(lobe);
         caudal.position.set(0, 0.0, SHARK_LEN / 2 - 0.1);
@@ -308,18 +451,6 @@ public class SeaLife
             var glint = new THREE.Mesh(new THREE.SphereGeometry(0.014, 6, 5), glintMat);
             glint.position.set(side * (ex + 0.05), ey + 0.028, zAt(ue) - 0.03);
             root.add(socket, eye, glint);
-            // five curved gill slits behind the head
-            for (int i = 0; i < 5; i++)
-            {
-                double ug = 0.255 + i * 0.026;
-                var hg = halfSize(ug);
-                // short slits high on the flank, curving with the body
-                var slit = new THREE.Mesh(new THREE.BoxGeometry(0.012, hg.h * 0.4, 0.016), dark);
-                slit.position.set(side * (hg.w * 0.985 - 0.004), hg.h * 0.12, zAt(ug));
-                slit.rotation.z = side * (-0.18 + 0.02 * i);
-                slit.rotation.y = side * 0.0;
-                root.add(slit);
-            }
             // a nostril pit on the snout
             var nostril = new THREE.Mesh(new THREE.SphereGeometry(0.018, 6, 5), dark);
             const double un = 0.045;
@@ -356,9 +487,9 @@ public class SeaLife
         hit.position.set(0, 0.4, 0);
         hit.userData["hitRadius"] = 2.2;
         root.add(body, caudal, hit);
-        // the eyes, gills, nostrils, gape and 30 teeth never move against the body: one mesh per material instead of about 46 draws
+        // the eyes, nostrils, gape and 30 teeth never move against the body: one mesh per material instead of about 36 draws
         Merge.mergeStatic(root, new HashSet<THREE.Object3D> { body, caudal, hit });
-        root.scale.setScalar(1.3);
+        root.scale.set(look.size * look.wide, look.size * look.deep, look.size * look.longer);
         group.add(root);
         var s = new Shark
         {
@@ -378,7 +509,7 @@ public class SeaLife
     /// </summary>
     private (THREE.Group mesh, THREE.Mesh tail) makeFish(int kind, double size)
     {
-        var (bodyGeo, tailGeo) = fishKinds[kind % fishKinds.Count];
+        var (bodyGeo, tailGeo) = leapKinds[kind % leapKinds.Count];
         var g = new THREE.Group();
         var model = new THREE.Group();
         model.rotation.y = Math.PI;
@@ -393,10 +524,14 @@ public class SeaLife
 
     private School makeSchool()
     {
-        // one kind of fish to a school, mostly the common ones
-        int kind = JS.Random() < 0.7 ? (int)Math.Floor(JS.Random() * 2) : 2 + (int)Math.Floor(JS.Random() * (fishKinds.Count - 2));
+        // one kind of fish to a school: half of them the common ones, the rest any of the others
+        int kind = JS.Random() < 0.5 ? (int)Math.Floor(JS.Random() * 2) : 2 + (int)Math.Floor(JS.Random() * (fishKinds.Count - 2));
         var fish = new List<School.Fish>();
-        int n = 8 + (int)Math.Floor(JS.Random() * 5);
+        // small schools and big ones
+        int n = 10 + (int)Math.Floor(JS.Random() * JS.Random() * 16);
+        // a school holds together: its fish are spread evenly over a long oval that points the way it swims, close enough
+        // to read as one body of fish, and all much of a size
+        double span = Math.Sqrt(n / 20.0), big = rand(0.6, 0.8);
         // the whole school is one mesh that swims in its shader (Cozy/FishSchool); each fish's place, phase and size ride along
         // on its vertices. Only the school's own object moves on the CPU.
         var (bodyGeo, tailGeo) = fishKinds[kind % fishKinds.Count];
@@ -405,8 +540,13 @@ public class SeaLife
         int at = 0;
         for (int i = 0; i < n; i++)
         {
-            double size = rand(0.55, 0.8);
-            var f = new School.Fish { ox = rand(-1.6, 1.6), oz = rand(-1.6, 1.6), ph = JS.Random() * 6, size = size, alive = true, respawn = 0 };
+            double size = big * rand(0.85, 1.1);
+            double turn = i * 2.39996, reach = Math.Sqrt((i + 0.5) / n);
+            var f = new School.Fish
+            {
+                ox = Math.Cos(turn) * reach * 1.2 * span + rand(-0.1, 0.1), oz = Math.Sin(turn) * reach * 2.3 * span + rand(-0.12, 0.12),
+                ph = JS.Random() * 6, size = size, alive = true, respawn = 0,
+            };
             foreach (var (geo, isTail) in new[] { (bodyGeo, 0f), (tailGeo, 1f) })
             {
                 var g = geo.clone();
@@ -442,7 +582,7 @@ public class SeaLife
         group.add(root);
         var school = new School
         {
-            heading = JS.Random() * 6.28, speed = rand(1.2, 2.2), phase = JS.Random() * 6, fish = fish,
+            heading = JS.Random() * 6.28, speed = rand(1.2, 2.2), phase = JS.Random() * 6, fish = fish, kind = kind % fishKinds.Count,
             root = root, fishAttr = merged.attributes["aFish"], mesh = mesh,
         };
         var (sx0, sz0) = openWater(SHORE_Z + 6, Z_MAX - 20);
@@ -493,6 +633,8 @@ public class SeaLife
     /// fixed spots, so they can be photographed. Null in the game.
     /// </summary>
     internal (double x, double z)? smokeHold;
+    /// <summary>which of the sharks is the one held at the top of its leap</summary>
+    internal int smokeLeaper;
 
     /// <summary>For the -autoshot-leap test: shark 0 at a spot, heading this way, and either leaping now or just swimming.</summary>
     internal void smokeShark(double x, double z, double heading, bool leap)
@@ -605,15 +747,18 @@ public class SeaLife
             breachTimer = 1e9;
             jumpTimer = 1e9;
             var (hx, hz) = smokeHold.Value;
+            // one shark at the top of its leap; the others cruise in a row beyond it
+            int row = 0;
             for (int i = 0; i < sharks.Count; i++)
             {
                 var sh = sharks[i];
+                bool leaper = i == smokeLeaper;
                 sh.alive = true;
                 sh.root.visible = true;
                 sh.heading = Math.PI / 2;
-                sh.x = hx + (i == 0 ? 0 : 3);
-                sh.z = hz + (i == 0 ? 0 : 7);
-                sh.breach = i == 0 ? (BREACH_DIVE + BREACH_SECONDS * 0.5) / BREACH_TOTAL : 0;
+                sh.x = hx + (leaper ? 0 : 3);
+                sh.z = hz + (leaper ? 0 : 7 + 6 * row++);
+                sh.breach = leaper ? (BREACH_DIVE + BREACH_SECONDS * 0.5) / BREACH_TOTAL : 0;
                 sh.breachFrom.set(sh.x, sh.z);
             }
             var j0 = jumpers[0];
@@ -625,11 +770,16 @@ public class SeaLife
             j0.yaw = Math.PI / 2;
             j0.dx = 0;
             j0.dz = 0;
-            var sc0 = schools[0];
-            sc0.x = hx - 1;
-            sc0.z = hz - 4.5;
-            sc0.heading = Math.PI / 2;
-            sc0.speed = 0;
+            // three schools by the pier: one in front of it and one to each side
+            var places = new (double x, double z)[] { (-1, -4.5), (-7, -1.5), (5.5, -2.5) };
+            for (int i = 0; i < places.Length && i < schools.Count; i++)
+            {
+                var sc0 = schools[i];
+                sc0.x = hx + places[i].x;
+                sc0.z = hz + places[i].z;
+                sc0.heading = Math.PI / 2;
+                sc0.speed = 0;
+            }
             dt = 0.0001;
         }
         // now and then one of the sharks launches itself out of the water
@@ -787,8 +937,9 @@ public class SeaLife
         if (jumpTimer <= 0)
         {
             jumpTimer = rand(2.5, 6);
-            var free = jumpers.FirstOrDefault(j => !j.active);
             var school = schools.Count > 0 ? schools[(int)Math.Floor(JS.Random() * schools.Count)] : null;
+            // the fish that leaps is one of the school's own kind
+            var free = school != null && !jumpers[school.kind].active ? jumpers[school.kind] : null;
             if (free != null && school != null)
             {
                 free.active = true;
