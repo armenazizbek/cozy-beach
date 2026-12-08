@@ -1616,17 +1616,18 @@ public static class LootGenerator
         var dir = new THREE.Vector3();
         var from = new THREE.Vector3();
         var back = new THREE.Vector3();
-        var cast = new THREE.Raycaster();
+        // thousands of rays at the one find: its triangles are sorted once (RayTree), and each ray then tries only the few
+        // in its way. Trying them all, as a Raycaster does, took two and a half seconds for a find of thirteen thousand.
+        var tree = new RayTree(item);
+        var ray = new THREE.Ray();
         for (int i = 0; i < r.Length; i++)
         {
             dir.set(pos.getX(i), pos.getY(i), pos.getZ(i)).normalize();
             // the old egg-shaped crust along this direction: the new one never reaches further out than it did
             limit[i] = 1 / Math.Sqrt(Math.Pow(dir.x / egg.x, 2) + Math.Pow(dir.y / egg.y, 2) + Math.Pow(dir.z / egg.z, 2));
             from.copy(centre).addScaledVector(dir, far);
-            cast.set(from, back.copy(dir).negate());
-            cast.far = far;
-            var hits = cast.intersectObject(item, true);
-            r[i] = hits.Count > 0 ? far - hits[0].distance : double.NaN;
+            // where the ray meets nothing this is not a number, and the neighbours fill it in below
+            r[i] = far - tree.nearest(ray.set(from, back.copy(dir).negate()), 0, far);
         }
         int at(int row, int col) => row * cols + ((col % CRUST_SEG) + CRUST_SEG) % CRUST_SEG;
         // fill the misses from their neighbours, ring by ring
