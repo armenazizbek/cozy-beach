@@ -538,8 +538,9 @@ public class Scenery
                 // bumps up and down, not on the very foot (it stays under the ground)
                 if (t < 0.99) y += height * 0.05 * Math.Sin(nx * k1 + p3) * Math.Cos(nz * k2 + p4) * Math.Sin(Math.PI * t);
             }
-            // the top off to one side, the slopes leaning after it
-            double lean = Math.Pow(1 - t, 1.6) * topOff * radius;
+            // the top off to one side, the slopes leaning after it (the foot is stored as a float, so t can come out a hair
+            // over 1 there, and a negative number to the power 1.6 is NaN)
+            double lean = Math.Pow(Math.Max(0, 1 - t), 1.6) * topOff * radius;
             x += Math.Cos(topA) * lean;
             z += Math.Sin(topA) * lean;
             p.setX(i, x); p.setY(i, y); p.setZ(i, z);
