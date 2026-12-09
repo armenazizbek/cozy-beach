@@ -293,16 +293,11 @@ public class Ocean
         mat.customUniforms["uSkyGlowAmount"] = dome["uHorizonGlow"];
     }
 
-    /// <summary>A sheet of this same open sea, with the same waves and colours, for looking out at it from somewhere else.</summary>
-    public THREE.Mesh seaSheet(double width, double length)
-    {
-        var geo = new THREE.PlaneGeometry(length, width, 70, 90);
-        geo.rotateX(-Math.PI / 2);
-        var d = new float[geo.attributes.position.count];
-        for (int i = 0; i < d.Length; i++) d[i] = 30;
-        geo.setAttribute("aDepth", new THREE.BufferAttribute(d, 1));
-        return new THREE.Mesh(geo, water.material) { frustumCulled = false };
-    }
+    /// <summary>
+    /// A sheet of this same open sea, with the same waves and colours, for looking out at it from somewhere else. The grid
+    /// lies flat and brings the depth of the water under each of its points (aDepth), as the sea's own grid does.
+    /// </summary>
+    public THREE.Mesh seaSheet(THREE.BufferGeometry grid) => new THREE.Mesh(grid, water.material) { frustumCulled = false };
 
     /// <summary>The water's own blue glow would look odd at night, so it fades with the dark (0 day .. 1 night).</summary>
     public void setNight(double n)

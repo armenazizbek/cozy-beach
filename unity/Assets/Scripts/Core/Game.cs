@@ -638,7 +638,7 @@ public partial class Game
 
         ecology.setScore(state.data.ecology);
         foreach (var id in state.data.assembled) camp.showTrophy(id);
-        cellar.cave.addSea(ocean.seaSheet(900, 700));
+        cellar.cave.addSea(ocean.seaSheet(SeaCave.seaGrid()));
         cellar.cave.addClouds(sky.cloudMaterials);
         cellar.cave.addShark(sea.sharks[0].root);
         if (state.data.doorOpen) cellar.openDoor(true);

@@ -179,6 +179,21 @@ Shelf page; 5 the whole medallion on the shelf over the workbench; 6 the great d
 sun on it, the medallion turning in it as the door opens, and the lock on the open leaf. `-autoshot-medallion-part N` runs
 only part N.
 
+Add `-autoshot-antique astrolabe` to that run to photograph the astrolabe the same way (`62-astrolabe-*`, parts 1 to 5: it
+has no door). The astrolabe is one model, as the medallion is (`Mechanics/Astrolabe.cs`): its three pieces are cut from it
+along the same cracks, so they fit each other; the whole one hangs by its ring from a stand on the shelf over the
+workbench; and the pictures on the camp's pages are drawn from the same model.
+
+Add `-autoshot-underground` to photograph the room under the dunes and the sea cave behind the great door
+(`63-under-*`), with the HUD hidden and nothing in the hands. The stone room: from where the ladder comes down, from the
+door back, its stair, lectern, stores, table, a torch, the door, the stairwell, the floor, the ceiling's timbers, a
+pillar, the door close up, the chart on the wall, and the noon sun on the lock. Then, the door standing open: the stair
+down, the cave from its foot, the gold from afar and close, the sea through the cave's mouth, the water's edge, the cave
+seen from the water, the skull, the bones, a chest, the roof, the whole cave, the portal the stair comes out by (from
+afar, close, and looking back up the stair), the shore and the lagoon; the cave again in the evening, at dusk and at
+night; and with the gold taken. It ends by measuring the frame rate in the cave and in the room.
+`-autoshot-underground-only <word>` takes only the pictures whose name has that word in it (`room`, `cave`, `portal`).
+
 Add `-autoshot-surf` to photograph surfing (`33-*`), which is seen from behind the rider, not through the player's eyes:
 the rack and its page; lying on the board at the start, paddling out, and the rider up close; whitewater coming with the
 cue to dive, the duck dive going under and coming up, and a wall not dived under (knocked off, then under the water with

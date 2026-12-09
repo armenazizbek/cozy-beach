@@ -11,6 +11,32 @@ internal interface IRayStandIn
 }
 
 /// <summary>
+/// A mesh that is drawn as it is, but that rays meet as a far simpler stand-in of the same outline (the pieces of the
+/// medallion and of the astrolabe): a Raycaster tries every triangle of a mesh for each ray, and their fine nets have
+/// thousands. A piece's sand crust is shaped by rays as well (LootGenerator.shrinkToItem); those go through a RayTree,
+/// which takes the stand-in too, so the sand lies on the plain slab and not on every bead of the relief.
+/// </summary>
+internal class Slabbed : THREE.Mesh, IRayStandIn
+{
+    private readonly THREE.BufferGeometry standIn;
+
+    public THREE.BufferGeometry rayGeometry => standIn;
+
+    public Slabbed(THREE.BufferGeometry drawn, THREE.Material m, THREE.BufferGeometry standIn) : base(drawn, m)
+    {
+        this.standIn = standIn;
+    }
+
+    public override void raycast(THREE.Raycaster raycaster, List<THREE.Intersection> intersects)
+    {
+        var drawn = geometry;
+        geometry = standIn;
+        try { base.raycast(raycaster, intersects); }
+        finally { geometry = drawn; }
+    }
+}
+
+/// <summary>
 /// One object, made ready for many rays. Raycaster.intersectObject tries every triangle of every mesh for each ray, which
 /// is fine for a click and far too slow for the thousands of rays that shape a find's sand crust (LootGenerator.shrinkToItem):
 /// a find of thirteen thousand triangles took two and a half seconds to cake. Here the object's triangles are sorted once

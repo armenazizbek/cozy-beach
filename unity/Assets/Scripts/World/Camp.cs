@@ -1941,19 +1941,34 @@ public class Camp
     public void showTrophy(string setId)
     {
         if (trophies.ContainsKey(setId)) return;
-        var gold = new THREE.MeshStandardMaterial { color = 0xd4a843, metalness = 0.9, roughness = 0.28 };
         var t = new THREE.Group();
         if (setId == "astrolabe")
         {
-            for (int i = 0; i < 3; i++)
-            {
-                var ring = new THREE.Mesh(new THREE.TorusGeometry(0.28, 0.018, 8, 40), gold);
-                ring.rotation.set(i * Math.PI / 3, i * Math.PI / 5, 0);
-                ring.castShadow = true;
-                t.add(ring);
-            }
-            t.add(new THREE.Mesh(new THREE.SphereGeometry(0.07, 12, 10), new THREE.MeshStandardMaterial { color = 0x4aa3d6, metalness = 0.3, roughness = 0.2 }));
-            t.position.set(-0.55, 0.35, 0);
+            // the whole astrolabe, the three pieces put together, hanging by its ring from a small wooden stand, as a
+            // navigator held it up to the sun: upright, with its face to the front
+            const double size = 0.2, low = 0.035, rod = 0.008;
+            double s = size / Astrolabe.R;
+            var hung = Astrolabe.whole();
+            hung.scale.setScalar(s);
+            hung.rotation.x = Math.PI / 2;
+            // its foot a little clear of the stand's base
+            double mid = low + 0.03 + size;
+            hung.position.set(0, mid, 0.012);
+            t.add(hung);
+            // the top of the ring's inside rests on the rod
+            double rodY = mid + (Astrolabe.RING_AT + Astrolabe.R + Astrolabe.RING_R - Astrolabe.RING_T) * s - rod;
+            var dark = wood(0x5e4128);
+            t.add(box(0.3, low, 0.16, dark, 0, low / 2, 0));
+            t.add(box(0.034, rodY + 0.03 - low, 0.034, dark, 0, (rodY + 0.03 + low) / 2, -0.055));
+            var brass = new THREE.MeshStandardMaterial { color = 0xc9973f, metalness = 0.85, roughness = 0.32 };
+            var peg = new THREE.Mesh(new THREE.CylinderGeometry(rod, rod, 0.105, 8), brass);
+            peg.rotation.x = Math.PI / 2;
+            peg.position.set(0, rodY, -0.005);
+            var knob = new THREE.Mesh(new THREE.SphereGeometry(0.014, 8, 6), brass);
+            knob.position.set(0, rodY, 0.05);
+            foreach (var m in new[] { peg, knob }) m.castShadow = true;
+            t.add(peg, knob);
+            t.position.set(-0.55, 0, 0);
         }
         else
         {

@@ -240,27 +240,8 @@ public static class LootGenerator
 
     private static void buildShard(THREE.Group g, string setId, int idx)
     {
-        double arc = Math.PI * 2 / 3 + 0.12;
-        double start = idx * (Math.PI * 2 / 3);
-        if (setId == "astrolabe")
-        {
-            var brass = metal(0xc9973f, 0.3);
-            var mesh = add(g, torusFlat(0.5, 0.055, arc), brass);
-            mesh.rotation.y = -start;
-            var inner = add(g, torusFlat(0.36, 0.025, arc * 0.9), brass);
-            inner.rotation.y = -start - 0.1;
-            for (int i = 0; i < 3; i++)
-            {
-                double a = start + 0.25 + i * 0.55;
-                var star = add(g, new THREE.OctahedronGeometry(0.055), metal(0xffe29a, 0.2), Math.Cos(a) * 0.5, 0.055, -Math.Sin(a) * 0.5);
-                star.scale.y = 0.6;
-            }
-        }
-        else
-        {
-            // one piece of the pirate medallion: all three are cut from the same model, so they fit each other
-            g.add(Medallion.piece(idx));
-        }
+        // one piece of the astrolabe or of the pirate medallion: all three are cut from the same model, so they fit each other
+        g.add(setId == "astrolabe" ? Astrolabe.piece(idx) : Medallion.piece(idx));
     }
 
     private static void buildBottleCap(THREE.Group g)

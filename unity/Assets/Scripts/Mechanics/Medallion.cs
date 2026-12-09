@@ -613,32 +613,6 @@ public static class Medallion
     public static THREE.MeshStandardMaterial gold() =>
         new THREE.MeshStandardMaterial { vertexColors = true, metalness = 0.85, roughness = 0.3 };
 
-    /// <summary>
-    /// A mesh that is drawn as it is, but that rays meet as a far simpler stand-in of the same outline: a Raycaster tries
-    /// every triangle of a mesh for each ray, and the fine net has thousands. A piece's sand crust is shaped by rays as
-    /// well (LootGenerator.shrinkToItem); those go through a RayTree, which takes the stand-in too, so the sand lies on
-    /// the plain slab and not on every bead of the relief.
-    /// </summary>
-    private class Slabbed : THREE.Mesh, IRayStandIn
-    {
-        private readonly THREE.BufferGeometry standIn;
-
-        public THREE.BufferGeometry rayGeometry => standIn;
-
-        public Slabbed(THREE.BufferGeometry drawn, THREE.Material m, THREE.BufferGeometry standIn) : base(drawn, m)
-        {
-            this.standIn = standIn;
-        }
-
-        public override void raycast(THREE.Raycaster raycaster, List<THREE.Intersection> intersects)
-        {
-            var drawn = geometry;
-            geometry = standIn;
-            try { base.raycast(raycaster, intersects); }
-            finally { geometry = drawn; }
-        }
-    }
-
     private static THREE.BufferGeometry pieceGeometry(int p)
     {
         var parts = new List<THREE.BufferGeometry> { body(p) };

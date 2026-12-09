@@ -2408,7 +2408,8 @@ public class AutoShot : MonoBehaviour
         // workbench's page with none, one, two and three pieces and once they are put together, and the Trophy Shelf page;
         // 5 the whole medallion on the shelf over the workbench; 6 the great door's lock without it, with the noon sun on
         // it, and the medallion in the lock as the door opens and once it stands open. `-autoshot-medallion-part N` runs
-        // only part N. Then quit
+        // only part N. `-autoshot-antique astrolabe` does the same for the astrolabe (`62-astrolabe-*.png`; it has no
+        // part 6, and in part 5 it hangs at the other end of the shelf). Then quit
         if (Array.IndexOf(Environment.GetCommandLineArgs(), "-autoshot-medallion") >= 0)
         {
             var ui = UiRoot.Root;
@@ -2416,17 +2417,20 @@ public class AutoShot : MonoBehaviour
             {
                 if (ui != null) ui.style.display = on ? UnityEngine.UIElements.DisplayStyle.Flex : UnityEngine.UIElements.DisplayStyle.None;
             }
+            var cmd = Environment.GetCommandLineArgs();
+            int which = Array.IndexOf(cmd, "-autoshot-antique");
+            string set = which >= 0 && which + 1 < cmd.Length && cmd[which + 1] == "astrolabe" ? "astrolabe" : "medallion";
             IEnumerator Step(string what, float wait, string shot = null)
             {
-                Debug.Log($"[AutoShot] medallion {what}: " + game.smokeTestMedallion(what));
+                Debug.Log($"[AutoShot] {set} {what}: " + game.smokeTestMedallion(what));
                 yield return Wait(wait);
-                if (shot != null) yield return Shot($"62-medallion-{shot}.png");
+                if (shot != null) yield return Shot($"62-{set}-{shot}.png");
             }
-            var cmd = Environment.GetCommandLineArgs();
             int only = Array.IndexOf(cmd, "-autoshot-medallion-part");
             int part = only >= 0 && only + 1 < cmd.Length && int.TryParse(cmd[only + 1], out var pn) ? pn : 0;
             bool Part(int n) => part == 0 || part == n;
             Hud(false);
+            yield return Step("set:" + set, 0.1f);
             // in the sand, as they are dug up
             yield return Step("holes", 1.5f, Part(1) ? "1-holes" : null);
             if (Part(1))
@@ -2442,8 +2446,11 @@ public class AutoShot : MonoBehaviour
                 yield return Step("whole", 1.0f, "2-whole");
                 yield return Step("row:back", 1.0f, "2-row-back");
                 yield return Step("whole:back", 1.0f, "2-whole-back");
-                yield return Step("row:astrolabe", 1.0f, "2-row-astrolabe");
-                yield return Step("fit:astrolabe", 1.0f, "2-fit-astrolabe");
+                if (set == "medallion")
+                {
+                    yield return Step("row:astrolabe", 1.0f, "2-row-astrolabe");
+                    yield return Step("fit:astrolabe", 1.0f, "2-fit-astrolabe");
+                }
                 yield return Step("none", 0.3f);
             }
             if (Part(3))
@@ -2453,12 +2460,12 @@ public class AutoShot : MonoBehaviour
                 {
                     yield return Step($"crust:{i}", 1.6f, $"3-crust-{i}");
                     yield return Step("clean", 1.6f);
-                    yield return Shot($"62-medallion-3-clean-{i}.png");
+                    yield return Shot($"62-{set}-3-clean-{i}.png");
                     if (i == 1)
                     {
                         Hud(true);
                         yield return Wait(0.3f);
-                        yield return Shot("62-medallion-3-card.png");
+                        yield return Shot($"62-{set}-3-card.png");
                         Hud(false);
                     }
                     yield return Step("back", 1.0f);
@@ -2475,17 +2482,17 @@ public class AutoShot : MonoBehaviour
                     yield return Wait(0.8f);
                     game.smokeTestCampScroll(4000);
                     yield return Wait(0.4f);
-                    yield return Shot($"62-medallion-4-bench-{n}.png");
+                    yield return Shot($"62-{set}-4-bench-{n}.png");
                     if (n == 3)
                     {
                         yield return Step("assemble", 0.6f);
                         game.smokeTestCampScroll(4000);
                         yield return Wait(0.4f);
-                        yield return Shot("62-medallion-4-bench-assembled.png");
+                        yield return Shot($"62-{set}-4-bench-assembled.png");
                         game.smokeTestClose("camp:sell");
                         game.smokeTestOpen("camp:shelf");
                         yield return Wait(0.8f);
-                        yield return Shot("62-medallion-4-shelf-page.png");
+                        yield return Shot($"62-{set}-4-shelf-page.png");
                         game.smokeTestClose("camp:shelf");
                     }
                     else game.smokeTestClose("camp:sell");
@@ -2505,7 +2512,7 @@ public class AutoShot : MonoBehaviour
                 yield return Step("shelf:side", 0.8f, "5-shelf-side");
                 yield return Step("none", 0.2f);
             }
-            if (Part(6))
+            if (Part(6) && set == "medallion")
             {
                 // the great door
                 yield return Step("door", 2.5f);
@@ -2529,6 +2536,96 @@ public class AutoShot : MonoBehaviour
             }
             Hud(true);
             game.smokeHour = null;
+            Quit(0);
+            yield break;
+        }
+
+        // -autoshot-underground: the room under the dunes and the sea cave behind the great door, with the HUD hidden and
+        // nothing in the hands (`63-under-*.png`): the stone room from where the ladder comes down, from the door back, its
+        // stair, lectern, stores, table, a torch between two pillars, the door, the stairwell, the ceiling's timbers, a
+        // pillar, the chart on the wall and the noon sun on the lock; then, the door standing open, the stair down, the
+        // cave from its foot, the gold from afar and close, the sea through the cave's mouth and at the water's edge, the
+        // cave seen from the water, the skull, the bones, a chest, the roof, the whole of it, and the portal the stair
+        // comes out by; the cave again at dusk and at night, and with the gold taken. Then quit.
+        // `-autoshot-underground-only <word>` takes only the pictures whose name has that word in it
+        if (Array.IndexOf(Environment.GetCommandLineArgs(), "-autoshot-underground") >= 0)
+        {
+            var ui = UiRoot.Root;
+            if (ui != null) ui.style.display = UnityEngine.UIElements.DisplayStyle.None;
+            var cmd = Environment.GetCommandLineArgs();
+            int oi = Array.IndexOf(cmd, "-autoshot-underground-only");
+            string only = oi >= 0 && oi + 1 < cmd.Length ? cmd[oi + 1] : null;
+            Debug.Log("[AutoShot] underground: " + game.smokeTestCellar("go"));
+            yield return Wait(3);
+            IEnumerator View(string name, double x, double z, double tx, double ty, double tz, double fov = 0)
+            {
+                if (only != null && !name.Contains(only)) yield break;
+                game.smokeTestCellarLook(x, z, tx, ty, tz, fov);
+                // a second time once the floor's height there has been taken up
+                yield return Wait(0.5f);
+                Debug.Log($"[AutoShot] underground {name}: " + game.smokeTestCellarLook(x, z, tx, ty, tz, fov));
+                yield return Wait(0.7f);
+                yield return Shot($"63-under-{name}.png");
+            }
+            game.smokeTestCellar("hour:0.45");
+            yield return View("room-01-arrive", -6.5, 0.5, 8, 1.6, 0.5);
+            yield return View("room-02-back", 6.8, 2.0, -8, 1.4, -1);
+            yield return View("room-03-stair", -6.5, 2.5, 2, 2.5, -4);
+            yield return View("room-04-lectern", -2.6, 0.9, 0, 1.2, -0.3, 40);
+            yield return View("room-05-stores", -4.0, 1.6, -6.4, 0.6, 3.8);
+            yield return View("room-06-table", -4.2, -0.6, -6.3, 0.9, -1.5);
+            yield return View("room-07-torch", -1, 0.5, 0, 2.4, 5);
+            yield return View("room-08-door", 4.6, 0.5, 8, 1.9, 0.5);
+            yield return View("room-09-stairwell", 3, -4, 7.4, 6.5, -4);
+            yield return View("room-10-floor", -4.5, 0.2, -1.5, 0, 0.2);
+            yield return View("room-13-ceiling", -5.5, 1.0, 1.5, 4.4, 0.6);
+            yield return View("room-14-pillar", -0.6, 0.9, -3.0, 1.9, 2.6);
+            yield return View("room-15-door-close", 6.0, 1.2, 8, 2.0, 0.5);
+            yield return View("room-16-chart", -5.0, -1.5, -8, 2.1, -1.5);
+            game.smokeTestCellar("hour:0.27");
+            yield return View("room-11-noon", 2.5, 2.8, 7.5, 2.2, 0.5);
+            yield return View("room-12-noon-door", 5.2, -1.2, 7.9, 1.6, 0.5);
+
+            Debug.Log("[AutoShot] underground: " + game.smokeTestCellar("open"));
+            game.smokeTestCellar("hour:0.3");
+            yield return Wait(0.5f);
+            yield return View("cave-01-stair", 9.5, 0.5, 25, -1.2, 1.5);
+            yield return View("cave-02-enter", 14.2, 0.5, 30, -1.4, 0.5);
+            yield return View("cave-03-gold", 20.3, 0.2, 25, -1.4, 1.5);
+            yield return View("cave-04-gold-close", 22.0, 3.6, 25.5, -1.6, 1.8, 35);
+            yield return View("cave-05-sea", 29.8, -1.5, 60, -2.4, 0.5);
+            yield return View("cave-06-water-edge", 30.4, 0.5, 40, -3.0, 2);
+            yield return View("cave-07-from-water", 30.2, 3.5, 20, -1.2, 0);
+            yield return View("cave-08-skull", 18.6, -0.6, 15.9, -1.4, -2.9);
+            yield return View("cave-09-bones", 23, -1.5, 24, 0.2, -6);
+            yield return View("cave-10-chest", 25.6, 6.2, 27.6, -2.0, 5.0, 40);
+            yield return View("cave-11-roof", 22, 0.5, 25, 5, 0.5);
+            yield return View("cave-12-wide", 16.5, 3.5, 27, -1.0, 0, 62);
+            yield return View("cave-13-portal", 19, 0.5, 13.2, -1.0, 0.5);
+            yield return View("cave-25-portal-close", 16.4, 2.2, 13.4, -1.0, 0.5);
+            yield return View("cave-26-stair-up", 14.6, 0.5, 8.5, 0.4, 0.5);
+            yield return View("cave-21-shore", 28.4, -5.0, 31.2, -3.2, 2.5);
+            yield return View("cave-22-lagoon", 29.6, 5.5, 36, -3.2, -1);
+            game.smokeTestCellar("hour:0.5");
+            yield return View("cave-23-evening-wide", 16.5, 3.5, 27, -1.0, 0, 62);
+            yield return View("cave-24-evening-gold", 21.5, -2.2, 25.5, -1.3, 1.5);
+            game.smokeTestCellar("hour:0.55");
+            yield return View("cave-14-dusk-sea", 29.8, -1.5, 60, -2.4, 0.5);
+            yield return View("cave-15-dusk-gold", 20.3, 0.2, 25, -1.4, 1.5);
+            game.smokeTestCellar("hour:0.8");
+            yield return View("cave-16-night-enter", 14.2, 0.5, 30, -1.4, 0.5);
+            yield return View("cave-17-night-sea", 29.8, -1.5, 60, -2.4, 0.5);
+            yield return View("cave-18-night-gold", 20.3, 0.2, 25, -1.4, 1.5);
+            game.smokeTestCellar("hour:0.3");
+            Debug.Log("[AutoShot] underground: " + game.smokeTestCellar("taken:1"));
+            yield return View("cave-19-taken", 20.3, 0.2, 25, -1.4, 1.5);
+            yield return View("cave-20-taken-close", 22.0, 3.6, 25.5, -1.6, 1.8, 35);
+            yield return Measure("underground cave");
+            game.smokeTestCellar("taken:0");
+            yield return View("perf-room", -6.5, 0.5, 8, 1.6, 0.5);
+            yield return Measure("underground room");
+            if (ui != null) ui.style.display = UnityEngine.UIElements.DisplayStyle.Flex;
+            game.smokeTestCellar("hour:");
             Quit(0);
             yield break;
         }

@@ -152,12 +152,15 @@ Shader "Cozy/Ocean"
             half4 frag(Varyings i) : SV_Target
             {
                 float2 seaP = i.sea.xz;
+                // The sea seen from the cave under the dunes (SeaCave) is a sheet of this same water, sixty metres below
+                // the real one (UG.y): the beach is nowhere near it, and it has a shore of its own to wash.
+                bool caveSea = i.positionWS.y < -30.0;
                 // No water in a hole. The sea's surface runs on under the beach, hidden by the sand; a hole dug below the water
                 // line opened a window onto it. So the sea is not drawn anywhere the beach's own sand, as it lay before any
                 // digging, stands above it. Out to z = 38 (as far as the trowel reaches, Beach.canDig) even a finger of water
                 // over the sand is left out, so the highest tide cannot fill a hole either; past that the margin fades away
                 // and the real waterline is untouched.
-                if (abs(seaP.x) < 70.0 && seaP.y > -70.0 && seaP.y < 40.5)
+                if (!caveSea && abs(seaP.x) < 70.0 && seaP.y > -70.0 && seaP.y < 40.5)
                 {
                     float margin = 0.07 * (1.0 - beachSmooth(38.0, 40.0, seaP.y));
                     if (i.positionWS.y < beachSand(seaP.x, seaP.y) + margin) discard;
@@ -177,9 +180,21 @@ Shader "Cozy/Ocean"
                 seaLace *= (1.0 - smoothstep(30.0, 90.0, i.fogDepth)) * 0.45;
                 float seaFoam = smoothstep(0.74, 0.84, seaMid.z * 0.62 + seaFine.z * 0.32 + i.sea.y * 0.5 + 0.04) * 0.3;
                 seaFoam = max(seaFoam, seaLace) * smoothstep(0.3, 0.9, seaD);
-                float3 albedo = lerp(seaColor, float3(0.92, 0.96, 0.98), seaFoam);
                 // clear at the very edge, where the sand shows through it
                 float alpha = lerp(0.68, 0.96, smoothstep(0.0, 0.5, seaD));
+                if (caveSea)
+                {
+                    // no foam strip follows the cave's shore (Cozy/OceanFoam is the beach's), so its wash is drawn here: a
+                    // lace of foam that slides a little way up the sand and back, thickest right at the edge
+                    float wash = 0.5 + 0.5 * sin(uTime * 0.7 + seaP.y * 0.23 + seaWide.z * 4.0);
+                    float reach = 0.03 + 0.06 * wash;
+                    float band = 1.0 - smoothstep(reach * 0.35, reach, seaD);
+                    float lace = smoothstep(0.42, 0.7, seaFine.z * 0.5 + seaMid.z * 0.5 + band * 0.3);
+                    float shore = band * (0.35 + 0.65 * lace);
+                    seaFoam = max(seaFoam, shore * 0.9);
+                    alpha = max(alpha, shore * 0.92);
+                }
+                float3 albedo = lerp(seaColor, float3(0.92, 0.96, 0.98), seaFoam);
 
                 float3 V = GetWorldSpaceNormalizeViewDir(i.positionWS);
                 float3 flatN = float3(0, 1, 0);

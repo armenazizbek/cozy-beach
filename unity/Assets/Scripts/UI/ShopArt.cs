@@ -513,54 +513,8 @@ public static class ShopArt
     {
         have &= 7;
         if (setId == "medallion") return OPEN_ANTIQUE + Medallion.picture(have) + "</svg>";
-        if (setId == "astrolabe") return OPEN_ANTIQUE + astrolabe(have) + "</svg>";
+        if (setId == "astrolabe") return OPEN_ANTIQUE + Astrolabe.picture(have) + "</svg>";
         return null;
-    }
-
-    /// <summary>The astrolabe's three pieces: each a third of the outer ring, with its studs, and of the fine ring inside it.</summary>
-    private static string astrolabe(int have)
-    {
-        const string brass = "#d0a045", light = "#e9c873", edge = "#7d590e", stud = "#ffe29a", faint = "#b39c72";
-        string F(double v) => v.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture);
-        // a band between two circles, from one angle to another (degrees, counted against the clock from the right)
-        string band(double r0, double r1, double a0, double a1)
-        {
-            var d = new System.Text.StringBuilder();
-            int n = (int)Math.Ceiling((a1 - a0) / 6);
-            for (int i = 0; i <= n; i++)
-            {
-                double a = (a0 + (a1 - a0) * i / n) * Math.PI / 180;
-                d.Append(i == 0 ? "M" : "L").Append(F(32 + r1 * Math.Cos(a))).Append(' ').Append(F(32 - r1 * Math.Sin(a)));
-            }
-            for (int i = n; i >= 0; i--)
-            {
-                double a = (a0 + (a1 - a0) * i / n) * Math.PI / 180;
-                d.Append('L').Append(F(32 + r0 * Math.Cos(a))).Append(' ').Append(F(32 - r0 * Math.Sin(a)));
-            }
-            return d.Append('Z').ToString();
-        }
-        var sb = new System.Text.StringBuilder();
-        for (int i = 0; i < 3; i++)
-        {
-            double start = i * 120;
-            string outer = band(22.6, 28, start + 2, start + 118), inner = band(17, 19.4, start + 8, start + 117);
-            if ((have & (1 << i)) == 0)
-            {
-                // a place still empty
-                foreach (var d in new[] { inner, outer })
-                    sb.Append($"<path d='{d}' fill='{faint}' opacity='0.2'/><path d='{d}' fill='none' stroke='{faint}' stroke-width='1.1' stroke-linejoin='round'/>");
-                continue;
-            }
-            sb.Append($"<path d='{inner}' fill='{brass}' stroke='{edge}' stroke-width='0.9' stroke-linejoin='round'/>");
-            sb.Append($"<path d='{outer}' fill='{brass}' stroke='{edge}' stroke-width='1.2' stroke-linejoin='round'/>");
-            sb.Append($"<path d='{band(25.7, 26.7, start + 5, start + 115)}' fill='{light}'/>");
-            for (int k = 0; k < 3; k++)
-            {
-                double a = (start + 14.3 + k * 31.5) * Math.PI / 180, x = 32 + 25.3 * Math.Cos(a), y = 32 - 25.3 * Math.Sin(a);
-                sb.Append($"<path d='M{F(x)} {F(y - 2.7)}L{F(x + 2.7)} {F(y)}L{F(x)} {F(y + 2.7)}L{F(x - 2.7)} {F(y)}Z' fill='{stud}' stroke='{edge}' stroke-width='0.7' stroke-linejoin='round'/>");
-            }
-        }
-        return sb.ToString();
     }
 
     /// <summary>Five stars in a row, `n` of them filled, drawn (the fonts have no star); baked with the rest.</summary>
