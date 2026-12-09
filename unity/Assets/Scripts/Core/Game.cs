@@ -409,7 +409,8 @@ public partial class Game
 
     /// <summary>
     /// Builds the world. It pauses between stages so the loading screen keeps moving while the world is made
-    /// (GameHost runs it as a coroutine, straight after the constructor).
+    /// (GameHost runs it as a coroutine, a frame after the constructor). After each heavy step it may also stop for a frame
+    /// (LoadSlice.MayPause): it does once the frame's share of loading time is used up.
     /// </summary>
     internal IEnumerator build()
     {
@@ -419,44 +420,64 @@ public partial class Game
         AUTOSTART = takeAutostart();
         AUTOSTART_SKIP_OPENING = takeAutostartSkipOpening();
         state = new StateManager(PENDING?.data);
+        yield return LoadSlice.MayPause;
         mapView = Prebuilt.Take(() => new MapView(scenery.trunks, scenery.mountains));
+        yield return LoadSlice.MayPause;
         stones = new Stones(beach);
+        yield return LoadSlice.MayPause;
         coveNets = new CoveNets(scenery.trunks);
+        yield return LoadSlice.MayPause;
         grass = new Grass(beach);
+        yield return LoadSlice.MayPause;
         castles = new Sandcastles(beach);
+        yield return LoadSlice.MayPause;
         ghost = new CastleGhost(beach);
+        yield return LoadSlice.MayPause;
 
         renderer = new NativeRender.GameRenderer(onScreen: true);
+        yield return LoadSlice.MayPause;
         renderer.setPixelRatio(pixelRatio(true));
         renderer.shadowMap.enabled = true;
         renderer.shadowMap.type = NativeRender.ShadowMapType.PCFSoftShadowMap;
         renderer.toneMapping = NativeRender.ToneMapping.ACESFilmicToneMapping;
 
         scene.environment = new THREE.Texture { name = "RoomEnvironment" };
+        yield return LoadSlice.MayPause;
         scene.environmentIntensity = 0.3;
 
         sky = new Sky(renderer, scene);
+        yield return LoadSlice.MayPause;
         sky.Place(scene);
         yield return null;
         ocean = new Ocean(beach);
+        yield return LoadSlice.MayPause;
         ocean.mirror(sky.domeUniforms);
         ocean.Place();
+        yield return LoadSlice.MayPause;
         scenery.Place();
+        yield return LoadSlice.MayPause;
         ecology = new Ecology(beach);
+        yield return LoadSlice.MayPause;
         birds = new Birds(beach);
+        yield return LoadSlice.MayPause;
         birds.onFed = gullsFed;
         spawner = new LootSpawner(beach, state);
+        yield return LoadSlice.MayPause;
         // finds on the sea floor rest on it, not on the beach far away
         spawner.ground = (x, z) => under.contains(x, z) ? under.floorAt(x, z) : beach.heightAt(x, z);
         aquarium = new Aquarium(under);
+        yield return LoadSlice.MayPause;
         camp.addProp(aquarium.group, "aquarium", Aquarium.AT.x, Aquarium.AT.z, 1.1, 1.15);
+        yield return LoadSlice.MayPause;
         // the tank's fish and creatures move and show inside the camp: the camp keeps their GameObjects in line
         camp.follow(aquarium.Moving);
         // Rosa stands in the camper's hatch, and the camp keeps her moving too
-        shopkeeper = new Shopkeeper();
+        shopkeeper = Prebuilt.Take(() => new Shopkeeper());
+        yield return LoadSlice.MayPause;
         camp.standInHatch(shopkeeper.group);
         camp.follow(shopkeeper.Moving);
         fishing.makeFish = s => under.makeFish(s);
+        yield return LoadSlice.MayPause;
         fishing.waterAt = (x, z) => ocean.heightAt(x, z);
         fishing.pick = sign => pickCatch(sign);
         fishing.onCatch = (s, cm, big) => onFishLanded(s, cm, big);
@@ -499,12 +520,19 @@ public partial class Game
         // the surround and skirt draw random numbers: made here, where the scene list used to make them, so every later draw
         // of the sequence is the same as before
         beach.Place(createSurround(), createSkirt());
+        yield return LoadSlice.MayPause;
         spawner.Place();
+        yield return LoadSlice.MayPause;
         whitecaps.Place();
+        yield return LoadSlice.MayPause;
         dolphins.Place(scene);
+        yield return LoadSlice.MayPause;
         treasure.Place(scene);
+        yield return LoadSlice.MayPause;
         coveNets.Place();
+        yield return LoadSlice.MayPause;
         rain.buildShelter(OldHouse.X, OldHouse.Z, (x, z) => oldHouse.covers(x, z, 1.1));
+        yield return LoadSlice.MayPause;
         // the drops splash on the sand or the sea, wherever is higher, but not under the old house's roof
         rain.groundAt = (x, z) =>
         {
@@ -513,39 +541,64 @@ public partial class Game
             return w > b ? (w, true) : (b, false);
         };
         rain.Place();
+        yield return LoadSlice.MayPause;
         ecology.Place();
+        yield return LoadSlice.MayPause;
         birds.Place();
+        yield return LoadSlice.MayPause;
         castles.Place();
+        yield return LoadSlice.MayPause;
         ghost.Place();
+        yield return LoadSlice.MayPause;
         // native since unity/NATIVE_PLAN.md S22: the detector's overlays, the dig rings, the arrows and the shadow proxy hang
         // under World.Land (the dive hides them, as it hid them in the scene)
         foreach (var ov in detector.overlays) Tracked.PlaceAll(ov, World.Land);
+        yield return LoadSlice.MayPause;
         Tracked.PlaceAll(dig.ring, World.Land);
+        yield return LoadSlice.MayPause;
         Tracked.PlaceAll(dig.ringDark, World.Land);
+        yield return LoadSlice.MayPause;
         Tracked.PlaceAll(arrows.group, World.Land);
+        yield return LoadSlice.MayPause;
         Tracked.PlaceAll(view.proxy, World.Land);
+        yield return LoadSlice.MayPause;
         // particle pools, native since S24
         Tracked.PlaceAll(dig.particles.points, World.Land);
+        yield return LoadSlice.MayPause;
         Tracked.PlaceAll(hearts.points, World.Land);
+        yield return LoadSlice.MayPause;
         scene.add(camera);
         cellar.Place();
+        yield return LoadSlice.MayPause;
         sea.Place(scene);
+        yield return LoadSlice.MayPause;
         camp.Place(scene);
+        yield return LoadSlice.MayPause;
         foreach (var island in islands) island.Place();
+        yield return LoadSlice.MayPause;
         under.Place(scene);
+        yield return LoadSlice.MayPause;
         tracks = new Tracks(beach);
+        yield return LoadSlice.MayPause;
         tracks.Place();
+        yield return LoadSlice.MayPause;
         cart = new GolfCart(9, CAMP_Z + 9, Math.PI, beach);
+        yield return LoadSlice.MayPause;
         cart.Place();
+        yield return LoadSlice.MayPause;
         dog = new Dog(beach);
+        yield return LoadSlice.MayPause;
         dog.Place();
+        yield return LoadSlice.MayPause;
         placeDogHome();
+        yield return LoadSlice.MayPause;
         // out of the rain, the dog goes to the old house
         dog.shelterRoute = oldHouse.shelterRoute();
         dog.shelterHeading = OldHouse.SHELTER_HEADING;
         dog.floorAt = (x, z) => oldHouse.floorAt(x, z);
         // a new game finds the boat tied up alongside the pier
         boat = new Boat(Pier.MOORING.x, Pier.MOORING.z, Pier.MOORING.heading);
+        yield return LoadSlice.MayPause;
         boat.Place(scene);
         yield return null;
         beam = new THREE.Mesh(
@@ -563,10 +616,12 @@ public partial class Game
         );
         beam.visible = false;
         Tracked.PlaceAll(beam, World.Land);
+        yield return LoadSlice.MayPause;
         camera.add(view.group);
         // the tools in hand stay the camera's child in the description; their native tree hangs from the camera's rig
         // (NativeView), claimed so the view does not draw them twice
         Tracked.PlaceAll(view.group, World.Root, claim: true);
+        yield return LoadSlice.MayPause;
         camera.rotation.order = "YXZ";
         camera.near = 0.05;
         camera.updateProjectionMatrix();
@@ -574,6 +629,7 @@ public partial class Game
         // the keys as the player bound them (Core/Controls.cs); the smoke tests always play with the defaults
         Controls.Load(defaultsOnly: AutoShot.Active);
         input = new InputManager();
+        yield return LoadSlice.MayPause;
         input.overUI = () => Page.IsPointerOverUI();
         // a key pressed for a rebind in Settings is the new binding, not a command (Core/Controls.cs)
         input.typing = () => Page.IsTyping() || Controls.Quiet;
@@ -639,6 +695,7 @@ public partial class Game
         ecology.setScore(state.data.ecology);
         foreach (var id in state.data.assembled) camp.showTrophy(id);
         cellar.cave.addSea(ocean.seaSheet(SeaCave.seaGrid()));
+        yield return LoadSlice.MayPause;
         cellar.cave.addClouds(sky.cloudMaterials);
         cellar.cave.addShark(sea.sharks[0].root);
         if (state.data.doorOpen) cellar.openDoor(true);
@@ -647,6 +704,7 @@ public partial class Game
         islands[2].lighthouse?.setLamp(!state.data.lighthouseDark);
         islands[1].telescope?.setClean(state.data.telescopeCleaned);
         applyLuxury();
+        yield return LoadSlice.MayPause;
         void showDecor()
         {
             var d = state.data;
@@ -660,29 +718,45 @@ public partial class Game
         state.subscribe(() => camp.setGear(state.tier("gear")));
         camp.setGear(state.tier("gear"));
         showDecor();
+        yield return LoadSlice.MayPause;
         state.subscribe(refreshPhotoBoard);
+        yield return LoadSlice.MayPause;
         refreshPhotoBoard();
+        yield return LoadSlice.MayPause;
         Tracked.PlaceAll(fishing.group, World.Land);
+        yield return LoadSlice.MayPause;
         skim.lay(beach);
+        yield return LoadSlice.MayPause;
         Tracked.Place(skim.group, World.Land, skim.Moving);
+        yield return LoadSlice.MayPause;
         makeBottles();
+        yield return LoadSlice.MayPause;
         Tracked.Place(surf.group, World.Land, surf.Moving, surf.Rewritten);
+        yield return LoadSlice.MayPause;
         Tracked.PlaceAll(surf.mist.points, World.Land);
+        yield return LoadSlice.MayPause;
         Tracked.PlaceAll(surf.drops.points, World.Land);
+        yield return LoadSlice.MayPause;
         Tracked.PlaceAll(surf.rooster.points, World.Land);
+        yield return LoadSlice.MayPause;
         darts.groundAt = (x, z) => beach.heightAt(x, z);
         darts.sound = n => audio.darts(n);
         darts.onHit = (p, k, n) => onDartHit(p, k, n);
         darts.onRound = t => onDartsRound(t);
         Tracked.Place(darts.group, World.Land, darts.Moving);
+        yield return LoadSlice.MayPause;
         disc.groundAt = (x, z) => beach.heightAt(x, z);
         disc.waterAt = (x, z) => ocean.heightAt(x, z);
         disc.edgeZ = x => discEdgeZ(x);
         disc.sound = (n, k) => audio.disc(n, k);
         Tracked.Place(disc.group, World.Land, disc.Moving);
+        yield return LoadSlice.MayPause;
         state.subscribe(showDiscOnBench);
         showDiscOnBench();
-        volley = new Volleyball { dog = dog };
+        yield return LoadSlice.MayPause;
+        volley = Prebuilt.Take(() => new Volleyball());
+        volley.dog = dog;
+        yield return LoadSlice.MayPause;
         volley.groundAt = (x, z) => beach.heightAt(x, z);
         volley.sound = (name, k) =>
         {
@@ -693,6 +767,7 @@ public partial class Game
         volley.puff = (at, k) => dig.particles.burst(at, (int)(5 + 10 * k), 0.7 + k * 0.6, 0.9 + k, 0.5, dogDustColor);
         volley.onEvent = e => onVolleyEvent(e);
         Tracked.Place(volley.group, World.Land, volley.Moving);
+        yield return LoadSlice.MayPause;
         // the posts stand in everyone's way
         foreach (var (px, pz) in Volleyball.posts()) camp.obstacles.Add(new Camp.Solid { x = px, z = pz, r = 0.3 });
         foreach (var (px, pz) in Volleyball.boardPosts()) camp.obstacles.Add(new Camp.Solid { x = px, z = pz, r = 0.3 });
@@ -701,9 +776,12 @@ public partial class Game
         archery.onHit = (p, r) => onArcheryHit(p, r);
         archery.onEvent = e => onArcheryEvent(e);
         Tracked.Place(archery.group, World.Land, archery.Moving);
+        yield return LoadSlice.MayPause;
         foreach (var (px, pz) in Archery.solids()) camp.obstacles.Add(new Camp.Solid { x = px, z = pz, r = 0.3 });
         kite = new Kite(beach);
+        yield return LoadSlice.MayPause;
         Tracked.Place(kite.group, World.Land, kite.Moving);
+        yield return LoadSlice.MayPause;
         void showKite()
         {
             bool on = state.data.ownsKite;
@@ -714,17 +792,25 @@ public partial class Game
         }
         state.subscribe(showKite);
         showKite();
+        yield return LoadSlice.MayPause;
         pier.Place();
+        yield return LoadSlice.MayPause;
         // the old house past the nets on the left of the beach
         oldHouse.Place();
+        yield return LoadSlice.MayPause;
         // the chimney stands in everyone's way; the house itself only in the cart's (people walk in, see updateCamera)
         camp.obstacles.AddRange(oldHouse.solids);
         // the tank decor list is migrated before the tank is first shown, so an old save keeps its furnished tank
         migrateTankDecor();
+        yield return LoadSlice.MayPause;
         state.subscribe(refreshAquarium);
+        yield return LoadSlice.MayPause;
         refreshAquarium();
+        yield return LoadSlice.MayPause;
         state.subscribe(refreshVolleyball);
+        yield return LoadSlice.MayPause;
         refreshVolleyball();
+        yield return LoadSlice.MayPause;
         achievements.onUnlock = a =>
         {
             audio.discover();
@@ -736,9 +822,12 @@ public partial class Game
         dayTime = PENDING?.dayTime ?? 0;
         sky.setTime(dayTime);
         selectSlot(1);
+        yield return LoadSlice.MayPause;
         ui.setMode("EXPLORE");
         applySettings();
+        yield return LoadSlice.MayPause;
         applyDisplay(true);
+        yield return LoadSlice.MayPause;
         if (PENDING != null)
         {
             ui.skipIntro();
@@ -767,17 +856,26 @@ public partial class Game
 
         yield return null;
         scatterStones();
+        yield return LoadSlice.MayPause;
         ensureIslandFinds();
+        yield return LoadSlice.MayPause;
         ensureTreasureCaches();
+        yield return LoadSlice.MayPause;
         ensureCaptainChest();
+        yield return LoadSlice.MayPause;
         placeGrate();
+        yield return LoadSlice.MayPause;
         ensureDiveFinds();
+        yield return LoadSlice.MayPause;
         restoreGrownPalms();
+        yield return LoadSlice.MayPause;
         migrateMoulds();
+        yield return LoadSlice.MayPause;
         // nothing is buried under the piles of skimming stones at the water's edge
         // (on a sequence of its own, so the rest of the game's random numbers come out as they did before the piles were there)
         JS.Aside(4141, () => { foreach (var pile in skim.piles) spawner.keepClear(pile.x, pile.z, 1.6); });
         spawner.checkReveals();
+        yield return LoadSlice.MayPause;
         layBottles();
 
         yield return null;
@@ -837,6 +935,7 @@ public partial class Game
     public IEnumerator startCoroutine()
     {
         var e = prepareEverythingCoroutine();
+        LoadSlice.Begin();
         while (true)
         {
             bool more;
@@ -851,7 +950,10 @@ public partial class Game
                 break;
             }
             if (!more) break;
-            yield return e.Current;
+            // (the item photos may go on in this frame while it has time; each place to prepare is drawn in a frame of its own)
+            if (LoadSlice.GoOn(e.Current)) continue;
+            yield return LoadSlice.ForUnity(e.Current);
+            LoadSlice.Begin();
         }
         finishStart();
     }
@@ -914,7 +1016,10 @@ public partial class Game
         under.group.visible = false;
         cellar.group.visible = false;
         station.prepare(renderer, spawner.group);
-        campModal.photos = takeItemPhotos(QUEST_DEFS.Where(q => q.need.defId != null).Select(q => q.need.defId));
+        var photos = new Dictionary<string, UnityEngine.Texture>();
+        var shoot = takeItemPhotos(QUEST_DEFS.Where(q => q.need.defId != null).Select(q => q.need.defId), photos);
+        while (shoot.MoveNext()) yield return shoot.Current;
+        campModal.photos = photos;
         done(places.Length + 1);
         yield return null;
         sendEverythingToGpu();

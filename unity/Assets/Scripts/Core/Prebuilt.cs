@@ -34,6 +34,9 @@ internal static class Prebuilt
         (typeof(OldHouse), () => new OldHouse()),
         (typeof(ViewModel), () => new ViewModel()),
         (typeof(DogModel), () => new DogModel()),
+        // Rosa and the volleyball court are made by Game.build, on the main thread, if they are not here
+        (typeof(Shopkeeper), () => new Shopkeeper()),
+        (typeof(Volleyball), () => new Volleyball()),
     };
 
     /// <summary>How far the pieces are, 0..1, for the loading bar.</summary>

@@ -1,4 +1,5 @@
 using System;
+using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
 
@@ -9,28 +10,56 @@ public static class ItemPhotos
     private const int SIZE = 168;
 
     /// <summary>
-    /// Takes a little photograph of each find, for the polaroids on the Lost & Found board. It uses a renderer of its own, once, while the
-    /// game loads. Returns an image for each id; if the photos cannot be taken the map is simply empty.
+    /// Takes a little photograph of each find, for the polaroids on the Lost & Found board, into `photos`. It uses a renderer
+    /// of its own, once, while the game loads, and may stop for a frame after each photo (LoadSlice), so the loading screen
+    /// keeps moving. If the photos cannot be taken the map is simply left short: the board reads fine without pictures.
     /// </summary>
-    public static Dictionary<string, UnityEngine.Texture> takeItemPhotos(IEnumerable<string> ids)
+    public static IEnumerator takeItemPhotos(IEnumerable<string> ids, Dictionary<string, UnityEngine.Texture> photos)
     {
-        var photos = new Dictionary<string, UnityEngine.Texture>();
-        NativeRender.GameRenderer renderer = null;
-        try
+        var shoot = new Shoot();
+        if (!shoot.Ready()) yield break;
+        foreach (var id in ids.Distinct())
         {
-            renderer = new NativeRender.GameRenderer(onScreen: false);
-            renderer.setSize(SIZE, SIZE, false);
-            renderer.toneMapping = NativeRender.ToneMapping.ACESFilmicToneMapping;
-            var scene = new THREE.Scene { name = "Item photos" };
-            scene.background = new THREE.Color(0xd9c6a3);
-            var sun = new THREE.DirectionalLight(0xfff2dc, 3);
-            sun.position.set(2, 4, 3);
-            scene.add(new THREE.HemisphereLight(0xffffff, 0xb59a70, 1.6), sun);
-            var camera = new THREE.PerspectiveCamera(28, 1, 0.01, 100);
-            var box = new THREE.Box3();
-            var middle = new THREE.Vector3();
-            var size = new THREE.Vector3();
-            foreach (var id in ids.Distinct())
+            if (!shoot.Photo(id, photos)) break;
+            yield return LoadSlice.MayPause;
+        }
+        shoot.Done();
+    }
+
+    /// <summary>The photographer: its renderer, scene, light and camera, and one photo at a time.</summary>
+    private class Shoot
+    {
+        private NativeRender.GameRenderer renderer;
+        private THREE.Scene scene;
+        private THREE.PerspectiveCamera camera;
+        private readonly THREE.Box3 box = new THREE.Box3();
+        private readonly THREE.Vector3 middle = new THREE.Vector3(), size = new THREE.Vector3();
+
+        public bool Ready()
+        {
+            try
+            {
+                renderer = new NativeRender.GameRenderer(onScreen: false);
+                renderer.setSize(SIZE, SIZE, false);
+                renderer.toneMapping = NativeRender.ToneMapping.ACESFilmicToneMapping;
+                scene = new THREE.Scene { name = "Item photos" };
+                scene.background = new THREE.Color(0xd9c6a3);
+                var sun = new THREE.DirectionalLight(0xfff2dc, 3);
+                sun.position.set(2, 4, 3);
+                scene.add(new THREE.HemisphereLight(0xffffff, 0xb59a70, 1.6), sun);
+                camera = new THREE.PerspectiveCamera(28, 1, 0.01, 100);
+                return true;
+            }
+            catch (Exception e)
+            {
+                Skipped(e);
+                return false;
+            }
+        }
+
+        public bool Photo(string id, Dictionary<string, UnityEngine.Texture> photos)
+        {
+            try
             {
                 var item = LootGenerator.buildItem(id);
                 scene.add(item);
@@ -43,14 +72,22 @@ public static class ItemPhotos
                 photos[id] = renderer.Snapshot();
                 scene.remove(item);
                 item.traverse(o => { if (o is THREE.Mesh m) m.geometry.dispose(); });
+                return true;
+            }
+            catch (Exception e)
+            {
+                Skipped(e);
+                Done();
+                return false;
             }
         }
-        catch (Exception e)
+
+        public void Done()
         {
-            /* the board reads fine without pictures */
-            UnityEngine.Debug.LogWarning("Item photos skipped: " + e.Message);
+            renderer?.dispose();
+            renderer = null;
         }
-        renderer?.dispose();
-        return photos;
+
+        private static void Skipped(Exception e) => UnityEngine.Debug.LogWarning("Item photos skipped: " + e.Message);
     }
 }

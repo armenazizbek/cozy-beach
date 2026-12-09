@@ -73,25 +73,37 @@ public class GameHost : MonoBehaviour
         // -autoshot-seed: the rest of the world starts from a known point of the sequence, however many frames loading took
         if (JS.TestSeed is int seed) JS.Seed(seed + 1);
         var built = new Game(canvas, ui);
-        yield return StartCoroutine(Stepped(built.build(), 0.4, 0.7, 8));
+        // making the game's fields is a long frame of its own: the building starts on the next
+        yield return null;
+        yield return StartCoroutine(Stepped(built.build(), 0.4, 0.7, BUILD_STEPS));
         game = built;
         AutoShot.Trace("world built");
         yield return StartCoroutine(game.startCoroutine());
         AutoShot.Trace("ready to play");
     }
 
-    /// <summary>Runs one stage of the loading and moves the loading bar from one point to the next as its steps go by.</summary>
+    /// <summary>About how many times Game.build pauses (yield return), for the loading bar.</summary>
+    private const int BUILD_STEPS = 104;
+
+    /// <summary>
+    /// Runs one stage of the loading and moves the loading bar from one point to the next as its steps go by. At a
+    /// LoadSlice.MayPause the stage goes straight on while this frame still has time for it, so the loading screen keeps
+    /// moving without the loading taking frames it does not need.
+    /// </summary>
     private static IEnumerator Stepped(IEnumerator stage, double from, double to, int steps)
     {
         int n = 0;
         while (true)
         {
             float t0 = Time.realtimeSinceStartup;
-            if (!stage.MoveNext()) break;
+            LoadSlice.Begin();
+            bool more;
+            while ((more = stage.MoveNext()) && LoadSlice.GoOn(stage.Current)) n++;
+            if (!more) break;
             n++;
             AutoShot.Trace($"loading step {from:0.00}+{n}: {(Time.realtimeSinceStartup - t0) * 1000:0} ms");
             LoadingScreen.Progress(from + (to - from) * Math.Min(1.0, (double)n / steps));
-            yield return stage.Current;
+            yield return LoadSlice.ForUnity(stage.Current);
         }
     }
 
@@ -157,4 +169,30 @@ public class GameHost : MonoBehaviour
         NativeRender.GameRenderer.Teardown();
         SceneManager.LoadScene(SceneManager.GetActiveScene().buildIndex);
     }
+}
+
+/// <summary>
+/// The loading screen's share of each frame: the loading marks the points where it may stop for a frame (MayPause), and
+/// goes on past them until it has used this frame's time, so the screen keeps moving (and the steps are not one per frame,
+/// which on a 60 Hz screen would make the loading itself much longer).
+/// </summary>
+public static class LoadSlice
+{
+    /// <summary>Work done in one frame before the loading lets the frame be drawn: with the frame's own drawing it stays
+    /// within one refresh of a 60 Hz screen.</summary>
+    private const double BUDGET_MS = 12;
+
+    /// <summary>Yielded by a loading stage where it may stop for a frame; a plain null always stops.</summary>
+    public static readonly object MayPause = new object();
+
+    private static readonly System.Diagnostics.Stopwatch clock = new System.Diagnostics.Stopwatch();
+
+    /// <summary>A frame's loading work starts now.</summary>
+    public static void Begin() => clock.Restart();
+
+    /// <summary>True when a stage that yielded this may go straight on in this frame.</summary>
+    public static bool GoOn(object yielded) => ReferenceEquals(yielded, MayPause) && clock.Elapsed.TotalMilliseconds < BUDGET_MS;
+
+    /// <summary>What to hand Unity for a yield: a MayPause waits one frame, like null.</summary>
+    public static object ForUnity(object yielded) => ReferenceEquals(yielded, MayPause) ? null : yielded;
 }
