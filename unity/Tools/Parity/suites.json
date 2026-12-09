@@ -43,7 +43,8 @@
       "photo-alt": ["-autoshot-photo-alt"],
       "smash": ["-autoshot-smash"],
       "sweep": ["-autoshot-sweep"],
-      "shop": ["-autoshot-shop"]
+      "shop": ["-autoshot-shop"],
+      "finds": ["-autoshot-finds"]
     },
     "ui": {
       "ui": ["-autoshot-ui"],

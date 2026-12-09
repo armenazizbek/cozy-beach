@@ -127,6 +127,13 @@ ultrasonic bath (`11-bath-*.png`): the bath comes up, the find goes in, the bath
 Add `-autoshot-crust` to dig a hole just ahead of the player and photograph finds of different shapes being cleaned over
 it, still in their sand; the live world (the hole, its rim, the sand round it) must show behind each find.
 
+Add `-autoshot-finds` to photograph everything that lies buried in the beach (`64-find-*`), with the HUD hidden. Part 1:
+the finds sand-caked in their holes, four to a row seen from where the player stands (`64-find-row-N`), then each one
+close up (`64-find-hole-<id>`). Part 2: each find at the cleaning close-up under its crust (`-caked-`), with a band
+brushed across it (`-brushed-`), clean (`-clean-`) and clean turned over (`-turned-`). The log gives each find's
+triangles and how long it and its crust took to build. `-autoshot-finds-part N` runs only part N, and
+`-autoshot-finds-only a,b` keeps to the finds whose id has one of those words in it.
+
 Add `-autoshot-saves` to autosave three times, start a new game and autosave twice more: the log lists every save, and
 each game must keep its own two autosaves.
 

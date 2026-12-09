@@ -2593,6 +2593,61 @@ public class AutoShot : MonoBehaviour
             yield break;
         }
 
+        // -autoshot-finds: everything that lies buried in the beach (`64-find-*.png`), with the HUD hidden. Part 1: lying
+        // sand-caked in its hole, four finds to a row seen from where the player stands, then each one close up. Part 2:
+        // at the cleaning close-up, caked, with a band brushed across it, clean, and clean turned over. The log says how
+        // long each find took to cake. `-autoshot-finds-part N` runs only part N; `-autoshot-finds-only a,b` keeps to the
+        // finds whose id has one of those words in it. Then quit
+        if (Array.IndexOf(Environment.GetCommandLineArgs(), "-autoshot-finds") >= 0)
+        {
+            var ui = UiRoot.Root;
+            if (ui != null) ui.style.display = UnityEngine.UIElements.DisplayStyle.None;
+            var cmd = Environment.GetCommandLineArgs();
+            int oi = Array.IndexOf(cmd, "-autoshot-finds-only");
+            var words = oi >= 0 && oi + 1 < cmd.Length ? cmd[oi + 1].Split(',') : null;
+            var ids = Game.SMOKE_BEACH_FINDS.Where(id => words == null || words.Any(w => id.Contains(w))).ToArray();
+            int pi = Array.IndexOf(cmd, "-autoshot-finds-part");
+            int part = pi >= 0 && pi + 1 < cmd.Length && int.TryParse(cmd[pi + 1], out var pn) ? pn : 0;
+            if (part == 0 || part == 1)
+                for (int row = 0; row * Game.SMOKE_FIND_ROW < ids.Length; row++)
+                {
+                    var these = ids.Skip(row * Game.SMOKE_FIND_ROW).Take(Game.SMOKE_FIND_ROW).ToArray();
+                    Debug.Log("[AutoShot] finds: " + game.smokeTestFinds("row:" + string.Join(",", these)));
+                    yield return Wait(1.5f);
+                    yield return Shot($"64-find-row-{row + 1}.png");
+                    for (int i = 0; i < these.Length; i++)
+                    {
+                        game.smokeTestFinds($"look:{i + 1}");
+                        yield return Wait(0.6f);
+                        yield return Shot($"64-find-hole-{these[i]}.png");
+                    }
+                }
+            if (part == 0 || part == 2)
+                foreach (var id in ids)
+                {
+                    Debug.Log("[AutoShot] finds: " + game.smokeTestFinds("time:" + id));
+                    Debug.Log("[AutoShot] finds: " + game.smokeTestFinds("crust:" + id));
+                    yield return Wait(1.6f);
+                    yield return Shot($"64-find-caked-{id}.png");
+                    Debug.Log($"[AutoShot] finds: {id}: " + game.smokeTestFinds("scrub"));
+                    yield return Wait(0.5f);
+                    yield return Shot($"64-find-brushed-{id}.png");
+                    game.smokeTestFinds("clean");
+                    yield return Wait(1.6f);
+                    yield return Shot($"64-find-clean-{id}.png");
+                    game.smokeTestFinds("turn:2.6,0.5");
+                    yield return Wait(0.9f);
+                    yield return Shot($"64-find-turned-{id}.png");
+                    game.smokeTestFinds("back");
+                    yield return Wait(1.0f);
+                }
+            if (ui != null) ui.style.display = UnityEngine.UIElements.DisplayStyle.Flex;
+            game.smokeHour = null;
+            game.smokeFov = 0;
+            Quit(0);
+            yield break;
+        }
+
         // -autoshot-underground: the room under the dunes and the sea cave behind the great door, with the HUD hidden and
         // nothing in the hands (`63-under-*.png`): the stone room from where the ladder comes down, from the door back, its
         // stair, lectern, stores, table, a torch between two pillars, the door, the stairwell, the ceiling's timbers, a

@@ -2913,6 +2913,135 @@ public partial class Game
         return "?";
     }
 
+    // ---------------------------------------------------------------- the beach's finds (-autoshot-finds)
+
+    /// <summary>Everything that lies buried in the beach: the trash, the coins, the rings, the lost belongings, the antiques' pieces and the chest.</summary>
+    internal static readonly string[] SMOKE_BEACH_FINDS =
+    {
+        "pulltab", "nail", "tincan", "bottle_cap", "glass_bottle", "fishing_hook", "flip_flop", "rusty_bolt", "plastic_ring",
+        "penny", "dime", "nickel", "quarter", "silver_dollar", "real", "doubloon", "denarius", "sovereign",
+        "signet", "ruby_band", "wedding_band", "compass", "pocket_watch", "brass_key", "pearl_necklace", "sunglasses", "harmonica", "toy_boat",
+        "astrolabe_1", "astrolabe_2", "astrolabe_3", "medallion_1", "medallion_2", "medallion_3", "treasure_cache",
+    };
+
+    /// <summary>how many holes the finds test digs side by side, and how far apart</summary>
+    internal const int SMOKE_FIND_ROW = 4;
+    private const double SMOKE_FIND_GAP = 1.2;
+    private double[] smokeFindSpot;
+    private readonly List<BuriedItem> smokeFindRow = new List<BuriedItem>();
+
+    /// <summary>
+    /// For the -autoshot-finds test. "row:a,b,c,d" digs a row of holes on open sand (once) and lays these finds in them,
+    /// sand-caked as they come up, in place of the row before; "look" stands back from the row and "look:N" looks closely
+    /// at hole N (1..). "crust:id" takes a find of that kind to be cleaned, over a hole of its own; "scrub" brushes a band
+    /// across it, "clean" brushes it clean at once (the card comes up), "turn:yaw,pitch" turns it, "back" leaves the close-up.
+    /// </summary>
+    internal string smokeTestFinds(string what)
+    {
+        var a = what.Split(':');
+        string arg = a.Length > 1 ? a[1] : "";
+        view.group.visible = false;
+        switch (a[0])
+        {
+            case "row":
+            {
+                smokeHour = 0.3;
+                smokeFov = 0;
+                // the buried chest only shows for someone who holds the map
+                spawner.secretsOpen = true;
+                double half = (SMOKE_FIND_ROW - 1) / 2.0 * SMOKE_FIND_GAP;
+                if (smokeFindSpot == null)
+                {
+                    // open sand with nothing else buried under the holes
+                    for (double x = -30; x <= 30 && smokeFindSpot == null; x += 3)
+                        for (double z = -34; z <= 10; z += 3)
+                        {
+                            double cx = x, cz = z + 1.25;
+                            if (!beach.canDig(cx - half - 0.5, cz) || !beach.canDig(cx + half + 0.5, cz)) continue;
+                            if (spawner.items.Any(i => !i.collected && JS.Hypot(i.x - cx, i.z - cz) < half + 2.6)) continue;
+                            smokeFindSpot = new[] { x, z };
+                            break;
+                        }
+                    smokeFindSpot ??= new[] { 8.0, -28.0 };
+                    for (int i = 0; i < SMOKE_FIND_ROW; i++)
+                    {
+                        double hx = smokeFindSpot[0] - half + i * SMOKE_FIND_GAP, hz = smokeFindSpot[1] + 1.25;
+                        for (int k = 0; k < 4; k++) beach.digAt(hx, hz, DIG_RADIUS[0], DIG_STEP[0]);
+                        holes.Add(new[] { hx, hz });
+                    }
+                }
+                foreach (var old in smokeFindRow) spawner.markCollected(old);
+                smokeFindRow.Clear();
+                var ids = arg.Split(',').Where(s => s.Length > 0 && DEF_BY_ID.ContainsKey(s)).Take(SMOKE_FIND_ROW).ToArray();
+                int before = spawner.items.Count;
+                for (int i = 0; i < ids.Length; i++)
+                    spawner.addBuried(DEF_BY_ID[ids[i]], smokeFindSpot[0] - half + i * SMOKE_FIND_GAP, smokeFindSpot[1] + 1.25, 0.1);
+                smokeFindRow.AddRange(spawner.items.Skip(before));
+                foreach (var it in spawner.checkReveals())
+                    if (it.mesh != null) it.mesh.rotation.y = 0.5;
+                smokeTestStandAt(smokeFindSpot[0], smokeFindSpot[1], Math.PI, -0.9);
+                return $"{ids.Length} find(s) in a row at {smokeFindSpot[0]:0.0}, {smokeFindSpot[1] + 1.25:0.0}: {string.Join(", ", smokeFindRow.Select(i => $"{i.def.id}{(i.mesh != null ? "" : " (not up)")}"))}";
+            }
+            case "look":
+            {
+                if (smokeFindSpot == null) return "no row yet";
+                int n = int.TryParse(arg, out var pn) ? pn : 0;
+                double half = (SMOKE_FIND_ROW - 1) / 2.0 * SMOKE_FIND_GAP;
+                smokeTestStandAt(n > 0 ? smokeFindSpot[0] - half + (n - 1) * SMOKE_FIND_GAP : smokeFindSpot[0], smokeFindSpot[1], Math.PI, n > 0 ? -1.0 : -0.9);
+                smokeFov = n > 0 ? 22 : 0;
+                return n > 0 ? $"looking at hole {n}" : "looking at the row";
+            }
+            case "time":
+            {
+                // what taking a find to be cleaned costs: building it, and shaping the sand round it
+                if (!DEF_BY_ID.ContainsKey(arg)) return $"no find called {arg}";
+                var sw = System.Diagnostics.Stopwatch.StartNew();
+                var model = LootGenerator.buildItem(arg);
+                double built = sw.Elapsed.TotalMilliseconds;
+                var rig = LootGenerator.wrapWithCrust(model, LootGenerator.newCrustCanvas());
+                double caked = sw.Elapsed.TotalMilliseconds - built;
+                int tris = 0, parts = 0;
+                model.traverse(o =>
+                {
+                    if (!(o is THREE.Mesh m) || m.geometry?.attributes.position == null) return;
+                    parts++;
+                    tris += (m.geometry.index != null ? m.geometry.index.count : m.geometry.attributes.position.count) / 3;
+                });
+                rig.root.traverse(o => { if (o is THREE.Mesh m) m.geometry?.dispose(); });
+                return $"{arg}: {tris} triangles in {parts} part(s), built in {built:0} ms, caked in {caked:0} ms";
+            }
+            case "crust":
+                smokeFov = 0;
+                // cleaned over a hole of its own, a few steps along from the row
+                if (smokeFindSpot != null && crustHole == null) smokeTestStandAt(smokeFindSpot[0] + 6, smokeFindSpot[1], Math.PI, -0.4);
+                smokeTestCrust(arg);
+                return $"{arg} at the cleaning close-up";
+            case "scrub":
+                return $"brushed a band across it: {smokeTestScrub():0.00} clean";
+            case "clean":
+            {
+                var cv = inspectItem?.crustCanvas;
+                if (cv == null) return "nothing is being cleaned";
+                var ctx = cv.getContext("2d");
+                ctx.fillStyle = "#000";
+                ctx.fillRect(0, 0, cv.width, cv.height);
+                return "brushed clean";
+            }
+            case "turn":
+            {
+                var p = arg.Split(',');
+                double yaw = p.Length > 0 && double.TryParse(p[0], NumberStyles.Float, CultureInfo.InvariantCulture, out var y) ? y : 0;
+                double pitch = p.Length > 1 && double.TryParse(p[1], NumberStyles.Float, CultureInfo.InvariantCulture, out var q) ? q : 0;
+                station.rotate(yaw, pitch);
+                return $"turned by {yaw:0.00}, {pitch:0.00}";
+            }
+            case "back":
+                exitInspect();
+                return "left the close-up";
+        }
+        return "?";
+    }
+
     // ---------------------------------------------------------------- under the dunes (-autoshot-underground)
 
     /// <summary>
