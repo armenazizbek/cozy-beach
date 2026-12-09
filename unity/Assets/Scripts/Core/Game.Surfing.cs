@@ -76,22 +76,34 @@ public partial class Game
         ui.toast(Loc.Hint("toast.surf_start"));
     }
 
-    /// <summary>Paddles back in: the board goes back on the rack and the player stands on the sand in front of the surf.</summary>
+    /// <summary>
+    /// Paddles back in: the board goes back on the rack and the player stands where they took it down, at the rack by the camp
+    /// (or, with no such spot known, on the sand in front of the surf).
+    /// </summary>
     private void leaveSurf()
     {
         if (!surfing || transitioning) return;
         transitioning = true;
         ui.fade(() =>
         {
-            double x = Math.Max(Surfing.SURF_X - Surfing.HALF_W + 3, Math.Min(Surfing.SURF_X + Surfing.HALF_W - 3, surf.x));
             setSurfUnder(false);
             surf.stop();
             surfDive = false;
             surfMsg = null;
-            player.x = x;
-            player.z = SHORE_Z - 3.4;
-            player.yaw = Math.PI;
-            player.pitch = -0.08;
+            if (surfReturn != null)
+            {
+                player.x = surfReturn.x;
+                player.z = surfReturn.z;
+                player.yaw = surfReturn.yaw;
+                player.pitch = surfReturn.pitch;
+            }
+            else
+            {
+                player.x = Math.Max(Surfing.SURF_X - Surfing.HALF_W + 3, Math.Min(Surfing.SURF_X + Surfing.HALF_W - 3, surf.x));
+                player.z = SHORE_Z - 3.4;
+                player.yaw = Math.PI;
+                player.pitch = -0.08;
+            }
             eyeY = 0;
             lastFoot.set = false;
             camera.rotation.z = 0;
