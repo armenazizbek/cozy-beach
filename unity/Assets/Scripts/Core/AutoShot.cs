@@ -856,6 +856,9 @@ public class AutoShot : MonoBehaviour
                 ("side", 6.5, -Math.PI / 2, -0.2, 1.5f),
                 ("close", 2.6, 0, -0.36, 3f),
                 ("face", 1.6, 0, -0.5, 1.5f),
+                // from a little to one side: the whole dog sitting, and its head as near as one comes to it
+                ("three", 2.3, 0.75, -0.34, 1.5f),
+                ("portrait", 1.2, 0.5, -0.62, 1.5f),
             };
             foreach (double hour in new[] { 0.06, 0.28, 0.78 })
             {

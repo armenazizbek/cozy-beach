@@ -28,7 +28,7 @@ public class DogEnv
 }
 
 /// <summary>The camp dog. It sits by the camp until given a bone, then follows its nose to a buried find and barks until the player digs it up.</summary>
-public class Dog
+public partial class Dog
 {
     private class Waypoint
     {
@@ -42,148 +42,18 @@ public class Dog
     private const double SNIFF_SPEED = 3.6;
     private const double GIVE_UP = 300;
 
-    /// <summary>One cross-section of a smooth body part: where it is along the axis, how far its centre is shifted, and its two half-sizes.</summary>
-    private struct Ring
-    {
-        public double t, c, a, b;
-        public Ring(double t, double c, double a, double b) { this.t = t; this.c = c; this.a = a; this.b = b; }
-    }
-
-    private static double catmull(double p0, double p1, double p2, double p3, double u) =>
-        0.5 * (2 * p1 + (-p0 + p2) * u + (2 * p0 - 5 * p1 + 4 * p2 - p3) * u * u + (-p0 + 3 * p1 - 3 * p2 + p3) * u * u * u);
-
-    /// <summary>
-    /// A smooth, organic tube through a list of cross-sections (like lofting in a modelling program), so a body, a leg or an ear is one
-    /// continuous surface instead of a pile of balls. `axis` z runs front to back (rings are in the x-y plane, `c` shifts them up);
-    /// axis y runs top to bottom (rings are in the x-z plane, `c` shifts them toward the back). Colours blend from `low` to `high` across the
-    /// ring, which gives the fur a lighter underside for free.
-    /// </summary>
-    private static THREE.BufferGeometry loft(char axis, Ring[] keys, int low, int high, int steps = 6, int around = 22)
-    {
-        var rows = new List<Ring>();
-        int n = keys.Length;
-        for (int i = 0; i < n - 1; i++)
-        {
-            var k0 = keys[Math.Max(0, i - 1)];
-            var k1 = keys[i];
-            var k2 = keys[i + 1];
-            var k3 = keys[Math.Min(n - 1, i + 2)];
-            for (int j = 0; j < steps; j++)
-            {
-                double u = (double)j / steps;
-                rows.Add(new Ring(
-                    catmull(k0.t, k1.t, k2.t, k3.t, u),
-                    catmull(k0.c, k1.c, k2.c, k3.c, u),
-                    Math.Max(0.002, catmull(k0.a, k1.a, k2.a, k3.a, u)),
-                    Math.Max(0.002, catmull(k0.b, k1.b, k2.b, k3.b, u))));
-            }
-        }
-        rows.Add(keys[n - 1]);
-        var pos = new List<double>();
-        var col = new List<double>();
-        var cLow = new THREE.Color(low);
-        var cHigh = new THREE.Color(high);
-        var tmp = new THREE.Color();
-        foreach (var r in rows)
-        {
-            for (int k = 0; k < around; k++)
-            {
-                double th = (double)k / around * Math.PI * 2;
-                double ca = Math.Cos(th);
-                double sb = Math.Sin(th);
-                if (axis == 'z') { pos.Add(r.a * ca); pos.Add(r.c + r.b * sb); pos.Add(r.t); }
-                else { pos.Add(r.a * ca); pos.Add(r.t); pos.Add(r.c + r.b * sb); }
-                double m = Math.Min(1, Math.Max(0, (sb + 0.55) / 1.4));
-                tmp.copy(cLow).lerp(cHigh, m * m * (3 - 2 * m));
-                col.Add(tmp.r); col.Add(tmp.g); col.Add(tmp.b);
-            }
-        }
-        var idx = new List<int>();
-        for (int i = 0; i < rows.Count - 1; i++)
-        {
-            for (int k = 0; k < around; k++)
-            {
-                int a0 = i * around + k;
-                int a1 = i * around + (k + 1) % around;
-                int b0 = (i + 1) * around + k;
-                int b1 = (i + 1) * around + (k + 1) % around;
-                idx.AddRange(new[] { a0, b0, a1, a1, b0, b1 });
-            }
-        }
-        // close both ends with a fan to the centre of the ring
-        foreach (var end in new[] { 0, rows.Count - 1 })
-        {
-            var r = rows[end];
-            int centre = pos.Count / 3;
-            if (axis == 'z') { pos.Add(0); pos.Add(r.c); pos.Add(r.t); }
-            else { pos.Add(0); pos.Add(r.t); pos.Add(r.c); }
-            col.Add(col[end * around * 3]); col.Add(col[end * around * 3 + 1]); col.Add(col[end * around * 3 + 2]);
-            for (int k = 0; k < around; k++) idx.AddRange(new[] { centre, end * around + k, end * around + (k + 1) % around });
-        }
-        var geo = new THREE.BufferGeometry();
-        geo.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
-        geo.setAttribute("color", new THREE.Float32BufferAttribute(col, 3));
-        geo.setIndex(idx);
-        geo.computeVertexNormals();
-        return geo;
-    }
-
-    /// <summary>The three bones of a leg. The fur over them is one skinned surface, so a leg bends instead of coming apart at the joints.</summary>
+    /// <summary>The four bones of a leg, from the top down: the shoulder or hip, the elbow or stifle, the wrist or hock, and the knuckles of the paw.</summary>
     private class Leg
     {
-        public THREE.Bone top, knee, paw;
+        public THREE.Bone top, knee, paw, toe;
     }
-
-    /// <summary>How far below the hip the knee sits, and how far below the knee the ankle sits.</summary>
-    private const double THIGH = 0.228;
-    private const double SHIN = 0.24;
-
-    /// <summary>0 above a joint, 1 below it, with a smooth blend over `width` either side.</summary>
-    private static double jointBlend(double y, double joint, double width)
-    {
-        double u = Math.Min(1, Math.Max(0, (joint + width - y) / (2 * width)));
-        return u * u * (3 - 2 * u);
-    }
-
-    /// <summary>A shoulder or haunch that starts thin inside the body and swells out through the flank, so there is no edge where the leg begins.</summary>
-    private static readonly Ring[] FRONT_LEG =
-    {
-        new Ring(0.15, 0.0, 0.012, 0.03),
-        new Ring(0.1, 0.0, 0.045, 0.085),
-        new Ring(0.03, 0.0, 0.085, 0.125),
-        new Ring(-0.07, 0.0, 0.075, 0.105),
-        new Ring(-0.16, 0.008, 0.056, 0.074),
-        new Ring(-THIGH, 0.0, 0.045, 0.054),
-        new Ring(-0.31, 0.0, 0.039, 0.045),
-        new Ring(-0.4, 0.0, 0.036, 0.041),
-        new Ring(-0.44, -0.004, 0.04, 0.046),
-        new Ring(-0.456, -0.02, 0.05, 0.066),
-        new Ring(-0.47, -0.026, 0.052, 0.075),
-        new Ring(-0.482, -0.026, 0.036, 0.052),
-    };
-
-    private static readonly Ring[] HIND_LEG =
-    {
-        new Ring(0.17, 0.0, 0.012, 0.03),
-        new Ring(0.12, 0.005, 0.05, 0.095),
-        new Ring(0.05, 0.015, 0.09, 0.125),
-        new Ring(-0.05, 0.025, 0.082, 0.115),
-        new Ring(-0.15, 0.02, 0.06, 0.08),
-        new Ring(-THIGH, 0.0, 0.046, 0.054),
-        new Ring(-0.31, 0.0, 0.039, 0.045),
-        new Ring(-0.4, 0.0, 0.036, 0.041),
-        new Ring(-0.44, -0.004, 0.04, 0.046),
-        new Ring(-0.456, -0.02, 0.05, 0.066),
-        new Ring(-0.47, -0.026, 0.052, 0.075),
-        new Ring(-0.482, -0.026, 0.036, 0.052),
-    };
 
     public readonly THREE.Group group = new THREE.Group();
 
     /// <summary>
-    /// The dog's GameObjects, realised once (body, head, jaw, tongue, ears, the skinned legs and tail and their bones). At draw
-    /// time only what moves is posed, by name: the dog itself, its body and head, the jaw, the tongue (shown or not), the ears
-    /// and every leg and tail bone (unity/UI_PLAN.md B1). The Golden Bone is realised in the jaw when it is bought.
+    /// The dog's GameObjects, realised once (its skin and bones, the head, jaw, tongue and ears). At draw time only what
+    /// moves is posed, by name: the dog itself, its body, neck and head, the jaw, the tongue (shown or not), the ears and
+    /// every leg and tail bone (unity/UI_PLAN.md B1). The Golden Bone is realised in the jaw when it is bought.
     /// </summary>
     private Realized live;
     private readonly List<(THREE.Object3D o, UnityEngine.Transform t)> posed = new List<(THREE.Object3D, UnityEngine.Transform)>();
@@ -192,9 +62,9 @@ public class Dog
     public void Place()
     {
         live = Realizer.Realize(group, World.Land, World.Layer);
-        var parts = new List<THREE.Object3D> { group, bodyPivot, headPivot, jaw, tongue, mouthDisc };
+        var parts = new List<THREE.Object3D> { group, bodyPivot, neck, headPivot, jaw, tongue, mouthDisc };
         parts.AddRange(ears);
-        foreach (var leg in front.Concat(hind)) parts.AddRange(new THREE.Object3D[] { leg.top, leg.knee, leg.paw });
+        foreach (var leg in front.Concat(hind)) parts.AddRange(new THREE.Object3D[] { leg.top, leg.knee, leg.paw, leg.toe });
         parts.AddRange(tail);
         foreach (var o in parts) if (live[o] != null) posed.Add((o, live[o]));
         NativeFrame.BeforeDraw += Sync;
@@ -305,7 +175,7 @@ public class Dog
     public THREE.Vector3 mouth(THREE.Vector3 into)
     {
         group.updateMatrixWorld(true);
-        return jaw.localToWorld(into.set(0, 0, -0.17));
+        return jaw.localToWorld(into.set(0, 0, -0.14));
     }
 
     /// <summary>
@@ -505,9 +375,12 @@ public class Dog
     /// <summary>where the dog stands while it works: in front of the find, facing it, never on top of it</summary>
     private (double x, double z) stand = (0, 0);
     private readonly THREE.Group bodyPivot = new THREE.Group();
-    private readonly THREE.Group headPivot = new THREE.Group();
+    /// <summary>the bones of the skin that are not a leg's or the tail's: the trunk (which never moves in the body), the neck, and the head on it</summary>
+    private readonly THREE.Bone trunk = new THREE.Bone();
+    private readonly THREE.Bone neck = new THREE.Bone();
+    private readonly THREE.Bone headPivot = new THREE.Bone();
     private readonly THREE.Group jaw = new THREE.Group();
-    private readonly THREE.Mesh tongue;
+    private THREE.Mesh tongue;
     private readonly List<THREE.Group> ears = new List<THREE.Group>();
     private readonly List<THREE.Bone> tail = new List<THREE.Bone>();
     private readonly List<Leg> front = new List<Leg>();
@@ -518,204 +391,14 @@ public class Dog
     public Dog(Beach beach)
     {
         this.beach = beach;
-        tongue = new THREE.Mesh(new THREE.SphereGeometry(0.03, 8, 6), new THREE.MeshStandardMaterial { color = 0xe0707a, roughness = 0.6 });
         build();
         // the flying disc, held by its rim at the front of the mouth, out to the side of the muzzle and tipped a little
         mouthDisc = FlyingDisc.build();
-        mouthDisc.position.set(0.1, 0.005, -0.17);
+        mouthDisc.position.set(0.1, 0, -0.14);
+        mouthDisc.scale.setScalar(1 / DogModel.HEAD_SCALE);
         mouthDisc.rotation.set(0.12, 0.3, 0.32);
         mouthDisc.visible = false;
         jaw.add(mouthDisc);
-    }
-
-    private void build()
-    {
-        // a golden retriever: a rich golden coat (deep enough to stand out on the pale sand), lighter underneath and on the chest
-        // and feathering, a cream chin, ears and brows a shade darker, a broad head, long muzzle, soft hanging ears, and dark eyes
-        // and nose that still show from across the camp. The ruff on the chest keeps the underside's colour: any other shows its
-        // edge as a bib
-        const int GOLD = 0xc98a3a;
-        const int PALE = 0xf0cd8a;
-        const int CREAM = 0xf8e6c2;
-        const int DEEP = 0xa86a2c;
-        const int EAR = 0x95592a;
-        THREE.MeshStandardMaterial coat() => new THREE.MeshStandardMaterial { color = 0xffffff, vertexColors = true, roughness = 0.92, side = THREE.Side.DoubleSide };
-        var furMat = coat();
-        var earMat = coat();
-        var black = new THREE.MeshStandardMaterial { color = 0x17120e, roughness = 0.3 };
-        var eyeMat = new THREE.MeshStandardMaterial { color = 0x1d130c, roughness = 0.3 };
-        // the glint in each eye is lit like the rest of the dog (with a touch of its own light so it still shows by day): an
-        // unlit one stays full white at night and stares out of the dark
-        var shine = new THREE.MeshStandardMaterial { color = 0xffffff, roughness = 0.25, emissive = 0x2a2a2a };
-        // soft brows, only a shade darker than the coat: dark ones turn to a scowl in the firelight
-        var browMat = new THREE.MeshStandardMaterial { color = 0xb87a34, roughness = 0.95 };
-        THREE.Mesh mesh(THREE.Object3D parent, THREE.BufferGeometry geo, THREE.Material mat, double px = 0, double py = 0, double pz = 0)
-        {
-            var m = new THREE.Mesh(geo, mat);
-            m.position.set(px, py, pz);
-            m.castShadow = true;
-            parent.add(m);
-            return m;
-        }
-        THREE.Mesh ball(THREE.Object3D parent, double r, THREE.Material mat, double px, double py, double pz, double sx = 1, double sy = 1, double sz = 1)
-        {
-            var m = mesh(parent, new THREE.SphereGeometry(r, 16, 12), mat, px, py, pz);
-            m.scale.set(sx, sy, sz);
-            return m;
-        }
-
-        // ---- torso and neck in one smooth piece: rump, level back, a deep chest, then the neck rising into the head
-        bodyPivot.position.set(0, 0.43, 0.22);
-        group.add(bodyPivot);
-        var b = bodyPivot;
-        mesh(b, loft('z', new[]
-        {
-            new Ring(0.22, 0.1, 0.04, 0.05),
-            new Ring(0.16, 0.11, 0.13, 0.14),
-            new Ring(0.04, 0.12, 0.17, 0.18),
-            new Ring(-0.14, 0.12, 0.165, 0.17),
-            new Ring(-0.3, 0.1, 0.17, 0.185),
-            new Ring(-0.46, 0.07, 0.19, 0.215),
-            new Ring(-0.6, 0.09, 0.17, 0.205),
-            new Ring(-0.72, 0.17, 0.12, 0.17),
-            new Ring(-0.8, 0.28, 0.1, 0.12),
-        }, PALE, GOLD), furMat);
-        // (the deep chest is in the body's own shape: a separate ruff left a crease across the chest that read as a grin)
-
-        // ---- head: a broad skull, a clear stop, a long square muzzle and a big black nose
-        headPivot.position.set(0, 0.27, -0.76);
-        b.add(headPivot);
-        var h = headPivot;
-        mesh(h, loft('z', new[]
-        {
-            new Ring(0.07, 0.03, 0.075, 0.085),
-            new Ring(-0.01, 0.04, 0.105, 0.105),
-            new Ring(-0.09, 0.035, 0.1, 0.1),
-            new Ring(-0.15, 0.0, 0.066, 0.062),
-            new Ring(-0.25, -0.015, 0.062, 0.055),
-            new Ring(-0.32, -0.02, 0.052, 0.05),
-            new Ring(-0.345, -0.02, 0.03, 0.034),
-        }, PALE, GOLD), furMat);
-        ball(h, 0.036, black, 0, -0.012, -0.345, 1.15, 0.85, 0.9);
-        // lower jaw: opens a little to bark or pant
-        jaw.position.set(0, -0.045, -0.1);
-        h.add(jaw);
-        mesh(jaw, loft('z', new[]
-        {
-            new Ring(0.0, -0.01, 0.045, 0.02),
-            new Ring(-0.1, -0.012, 0.05, 0.02),
-            new Ring(-0.2, -0.005, 0.04, 0.018),
-        }, CREAM, CREAM, 4, 14), furMat);
-        tongue.position.set(0, 0.0, -0.1);
-        tongue.scale.set(0.9, 0.3, 2.2);
-        jaw.add(tongue);
-        tongue.visible = false;
-        foreach (var s in new[] { -1, 1 })
-        {
-            // dark eyes, a little proud of the head so they show from across the camp, each with a glint of light
-            ball(h, 0.023, eyeMat, s * 0.066, 0.055, -0.115);
-            ball(h, 0.006, shine, s * 0.059, 0.064, -0.134);
-            // brows tipped down at the outer end, for a soft, kind look
-            ball(h, 0.017, browMat, s * 0.06, 0.086, -0.11, 1.35, 0.5, 0.9).rotation.z = -s * 0.3;
-            // soft ears that hang from the top of the head, close to the cheeks
-            var ear = new THREE.Group();
-            ear.position.set(s * 0.09, 0.075, 0.015);
-            ear.rotation.z = s * 0.22;
-            mesh(ear, loft('y', new[]
-            {
-                new Ring(0.0, 0.0, 0.03, 0.05),
-                new Ring(-0.06, 0.0, 0.02, 0.07),
-                new Ring(-0.12, 0.0, 0.012, 0.07),
-                new Ring(-0.17, 0.0, 0.006, 0.04),
-            }, DEEP, EAR, 5, 16), earMat);
-            h.add(ear);
-            ears.Add(ear);
-        }
-
-        // ---- legs: hip to toe is one skinned surface over three bones; its colour runs from the flank's gold to pale paws
-        var flank = new THREE.Color(PALE).lerp(new THREE.Color(GOLD), 0.42);
-        var toe = new THREE.Color(PALE);
-        var tint = new THREE.Color();
-        Leg makeLeg(double lx, double ly, double lz, Ring[] keys)
-        {
-            var geo = loft('y', keys, PALE, PALE, 5, 18);
-            var pos = geo.getAttribute("position");
-            var col = geo.getAttribute("color");
-            var index = new List<int>();
-            var weight = new List<double>();
-            for (int i = 0; i < pos.count; i++)
-            {
-                double vy = pos.getY(i);
-                double k = jointBlend(vy, -THIGH, 0.05);
-                double a = jointBlend(vy, -THIGH - SHIN, 0.03);
-                index.AddRange(new[] { 0, 1, 2, 0 });
-                weight.AddRange(new[] { 1 - k, k * (1 - a), k * a, 0 });
-                tint.copy(toe).lerp(flank, Math.Min(1, Math.Max(0, (vy + 0.42) / 0.42)));
-                col.setXYZ(i, tint.r, tint.g, tint.b);
-            }
-            geo.setAttribute("skinIndex", new THREE.Uint16BufferAttribute(index, 4));
-            geo.setAttribute("skinWeight", new THREE.Float32BufferAttribute(weight, 4));
-            var top = new THREE.Bone();
-            var knee = new THREE.Bone();
-            var paw = new THREE.Bone();
-            top.position.set(lx, ly, lz);
-            knee.position.y = -THIGH;
-            paw.position.y = -SHIN;
-            top.add(knee);
-            knee.add(paw);
-            var skin = new THREE.SkinnedMesh(geo, furMat);
-            skin.position.set(lx, ly, lz);
-            skin.castShadow = true;
-            skin.frustumCulled = false;
-            b.add(top, skin);
-            group.updateMatrixWorld(true);
-            skin.bind(new THREE.Skeleton(new[] { top, knee, paw }));
-            return new Leg { top = top, knee = knee, paw = paw };
-        }
-        foreach (var s in new[] { -1, 1 })
-        {
-            front.Add(makeLeg(s * 0.11, 0.05, -0.44, FRONT_LEG));
-            hind.Add(makeLeg(s * 0.1, 0.05, 0.02, HIND_LEG));
-        }
-
-        // ---- tail: a long, feathered plume that is slim at the root, full in the middle and tapers to a point. Like the legs
-        // it is one skinned surface over three bones, so it bends in one smooth curve as it wags (three rigid pieces showed seams).
-        var tailKeys = new[]
-        {
-            new Ring(0, 0, 0.04, 0.045),
-            new Ring(0.15, 0, 0.045, 0.06),
-            new Ring(0.3, -0.01, 0.04, 0.085),
-            new Ring(0.37, -0.02, 0.03, 0.075),
-            new Ring(0.44, -0.01, 0.006, 0.02),
-        };
-        var tailGeo = loft('y', tailKeys, GOLD, PALE, 4, 16);
-        var tailPos = tailGeo.getAttribute("position");
-        var tailIndex = new List<int>();
-        var tailWeight = new List<double>();
-        for (int i = 0; i < tailPos.count; i++)
-        {
-            double vy = tailPos.getY(i);
-            double k = 1 - jointBlend(vy, 0.15, 0.04);
-            double a = 1 - jointBlend(vy, 0.3, 0.04);
-            tailIndex.AddRange(new[] { 0, 1, 2, 0 });
-            tailWeight.AddRange(new[] { 1 - k, k * (1 - a), k * a, 0 });
-        }
-        tailGeo.setAttribute("skinIndex", new THREE.Uint16BufferAttribute(tailIndex, 4));
-        tailGeo.setAttribute("skinWeight", new THREE.Float32BufferAttribute(tailWeight, 4));
-        var tailBones = new[] { new THREE.Bone(), new THREE.Bone(), new THREE.Bone() };
-        tailBones[0].position.set(0, 0.14, 0.2);
-        tailBones[1].position.y = 0.15;
-        tailBones[2].position.y = 0.15;
-        tailBones[0].add(tailBones[1]);
-        tailBones[1].add(tailBones[2]);
-        var tailSkin = new THREE.SkinnedMesh(tailGeo, furMat);
-        tailSkin.position.set(0, 0.14, 0.2);
-        tailSkin.castShadow = true;
-        tailSkin.frustumCulled = false;
-        b.add(tailBones[0], tailSkin);
-        group.updateMatrixWorld(true);
-        tailSkin.bind(new THREE.Skeleton(tailBones));
-        tail.AddRange(tailBones);
     }
 
     /// <summary>The Golden Bone from the Luxury shop: the dog carries it in its mouth from now on.</summary>
@@ -734,7 +417,8 @@ public class Dog
             knob.position.set(sx * 0.11, 0, sz * 0.02);
             bone.add(knob);
         }
-        bone.position.set(0, 0.01, -0.13);
+        bone.position.set(0, 0.012, -0.12);
+        bone.scale.setScalar(1 / DogModel.HEAD_SCALE);
         bone.visible = !mouthDisc.visible;
         jaw.add(bone);
         goldBone = bone;
@@ -774,7 +458,7 @@ public class Dog
     public THREE.Vector3 headTop(THREE.Vector3 into)
     {
         group.updateMatrixWorld(true);
-        return headPivot.localToWorld(into.set(0, 0.14, -0.05));
+        return headPivot.localToWorld(into.set(0, 0.135, -0.04));
     }
 
     public void setHome(double hx, double hz, double hheading)
@@ -864,7 +548,7 @@ public class Dog
         // on the old house's steps, porch or floor, that is what it stands on
         double ground = floorAt?.Invoke(x, z) ?? beach.heightAt(x, z);
         double bob = speed > 0.5 ? Math.Abs(Math.Sin(gait)) * 0.03 * Math.Min(1, speed / TROT) * (1 - galAmt) + galLift * galAmt : 0;
-        group.position.set(x, ground - sit * 0.25 - lie * 0.34 + bob + hopHeight, z);
+        group.position.set(x, ground - sit * SIT_DROP - lie * LIE_DROP + bob + hopHeight, z);
         group.rotation.y = heading;
     }
 
@@ -1058,6 +742,24 @@ public class Dog
         place();
     }
 
+    // sitting, the body tips up about its loins and sinks until the rump is on the sand; lying, it sinks onto its chest
+    private const double SIT_PITCH = 0.74, SIT_DROP = 0.31, LIE_PITCH = 0.2, LIE_DROP = 0.375;
+    // sitting, the neck leans forward from the shoulders and draws in, so the head rides low over the chest (carried straight
+    // up on the tipped-up body, the head stood on a long thin stalk bent like an S). SIT_NOD is how far the head comes down
+    // against the body's tilt in all, the neck's lean and the head's own nod together. Lying with its head up, the neck is
+    // raised only a little and drawn in the same, and the head nods the rest (LIE_NOD: how far the head ends up lowered)
+    // nose to the sand: the front of the body dips (SNIFF_DIP, the front legs bending to it), the neck reaches down from the
+    // shoulders, drawn in a little, and the head stays tipped up on it so the muzzle points down and forward to the sand,
+    // the mouth shut. (Nodding the head down too tucked the face in under a long arched neck; the neck alone bending all
+    // the way down pushed its top up into a hump over the shoulders.)
+    private const double SNIFF_NECK = 1.05, SNIFF_NOD = -0.15, SNIFF_DIP = 0.2;
+    private const double SIT_NECK = 0.28, SIT_NOD = 0.46, LIE_NECK = -0.2, LIE_NOD = 0.15, NECK_IN = 0.18;
+    // the tail then lies along the sand (each bone's bend), turned over so its plume spreads to one side. Lying, it drops
+    // to the sand and curls round beside the hind leg (LIE_CURL, each bone's turn), the plume laid flat on the outside of
+    // the curl (straight out behind, it stuck out like a stick with a comb on the end)
+    private static readonly double[] SIT_TAIL = { -0.25, -0.3, -0.19, 0 }, TAIL_TWIST = { 0.45, 0.45, 0.3, 0 },
+        LIE_TAIL = { 0.95, -1.0, 0, 0 }, LIE_CURL = { 0, 0.3, 0.45, 0.55 }, LIE_TWIST = { 0, 0, 0, 0 };
+
     /// <summary>Sets every joint for the current state: sitting, trotting, sniffing, digging or barking.</summary>
     private void pose(double dt, double t, DogEnv env, bool digging, bool sniffing)
     {
@@ -1094,11 +796,17 @@ public class Dog
         double c = Math.Cos(gait);
         double scratch = Math.Sin(t * 20) * 0.9 * dig;
 
-        // a jump for the ball rears the front up, nose to the sky
+        // a jump for the ball rears the front up, nose to the sky, the front paws tucked under the chest
         double hop = hopHeight;
-        // a play bow drops the chest toward the sand; a dip for the disc tips the body forward a little
-        bodyPivot.rotation.x = s * 0.95 + L * 0.1 - dig * 0.2 + run * 0.03 + Math.Sin(gait * 2) * 0.02 * run * W + galPitch + hop * 0.9 - bow * 0.18 - grabbing * 0.15;
-        // front legs hang straight when sitting (cancelling the tilt of the body) and swing and fold when walking
+        double tuckUp = Math.Min(1, hop * 2.5);
+        // nose to the sand (a sniff, a dip for the disc, a dig): the front sinks a little on bent elbows
+        double low = Math.Min(1, sniffAmt * 0.9 + grabbing * 0.9 + dig * 0.8);
+        // a play bow puts the chest and the forearms on the sand, the rump still up
+        bodyPivot.rotation.x = s * SIT_PITCH + L * LIE_PITCH - dig * 0.2 - sniffAmt * SNIFF_DIP + run * 0.03 + Math.Sin(gait * 2) * 0.02 * run * W + galPitch + hop * 0.9 - bow * 0.5 - grabbing * 0.15;
+        // front legs: straight down when sitting (against the tilt of the body), folded with the forearms along the sand when
+        // lying or bowing, swinging from the shoulder with the elbow and the wrist bending as a paw comes forward
+        // ...and bend further at the elbows for the dip of the front when sniffing, so the paws stay on the sand
+        double crouch = sniffAmt * SNIFF_DIP / 0.2;
         double fSwing = p * 0.75 * run;
         for (int i = 0; i < front.Count; i++)
         {
@@ -1108,33 +816,38 @@ public class Dog
             // as it comes forward again (against the pitch of the back, so it reaches level with the sand)
             double lag = i == 0 ? LAG_FRONT_LEAD : LAG_FRONT_TRAIL;
             double gTop = 0.12 + galSwing(lag) * 0.95 - galPitch;
-            double fold = Math.Max(0, galSweep(lag));
-            // lying: the front legs stretch out ahead along the sand (and in a play bow, forward of the chest)
-            leg.top.rotation.x = -s * 0.95 + L * 1.4 + dig * 0.2 + fSwing * sign * W + gTop * G + scratch * sign + bow * 0.55 + grabbing * 0.15;
-            leg.knee.rotation.x = -Math.Max(0, c * sign) * 0.9 * run * W - fold * 1.35 * G - Math.Max(0, dig * Math.Sin(t * 20) * sign) * 0.8 - L * 0.15;
-            leg.paw.rotation.x = L * 0.3 - fold * 0.7 * G;
-            leg.top.rotation.z = 0;
+            double fold = Math.Max(0, galSweep(lag)) * G;
+            double lift = Math.Max(0, c * sign) * run * W;
+            double paddle = Math.Max(0, dig * Math.Sin(t * 20) * sign);
+            leg.top.rotation.x = -s * SIT_PITCH - L * 0.473 + bow * 0.59 + dig * 0.2 + sniffAmt * SNIFF_DIP + grabbing * 0.15 - low * 0.35 - crouch * 0.25
+                + fSwing * sign * W + gTop * G + scratch * 0.7 * sign + tuckUp * 0.2;
+            leg.knee.rotation.x = (L + bow) * 1.714 - bow * 0.365 + low * 0.61 + crouch * 0.5 + lift * 0.55 + fold * 0.5 + paddle * 0.5 + tuckUp * 1.2;
+            leg.paw.rotation.x = -(L + bow) * 0.086 - low * 0.26 - crouch * 0.25 - lift * 0.9 - fold * 1.6 - paddle * 0.8 - tuckUp * 1.4;
+            leg.toe.rotation.x = -(L + bow) * 1.035;
         }
-        // hind legs fold under the dog when sitting: thigh forward, shin back down, paw flat on the ground
+        // hind legs fold under the dog when it sits or lies: thigh forward, second thigh back down to the hock, paw flat on
+        // the sand, the knees a little out to the sides
         double hSwing = p * 0.7 * run;
         for (int i = 0; i < hind.Count; i++)
         {
             var leg = hind[i];
             double sign = i == 0 ? -1 : 1;
-            // lying: the hind legs fold under and out to the sides
             // galloping: swung in far under the belly together, then driving back and out straight behind; the hock
             // tucks up as the leg comes forward and opens out on the push
             double lag = i == 0 ? LAG_HIND_LEAD : LAG_HIND_TRAIL;
             double gTop = 0.05 + galSwing(lag) * 0.85 - galPitch;
-            double tuck = Math.Max(0, galSweep(lag));
-            double push = Math.Max(0, -galSwing(lag));
-            leg.top.rotation.x = s * 0.62 + L * 1.15 + hSwing * sign * W + gTop * G + 0.1;
-            leg.knee.rotation.x = -s * 1.5 - L * 2.0 + Math.Max(0, c * -sign) * 0.8 * run * W + (-tuck * 0.9 + push * 0.3) * G - 0.15;
-            leg.paw.rotation.x = s * 1.35 + L * 0.9 + (tuck * 0.6 + push * 0.35) * G;
-            leg.top.rotation.z = L * (i == 0 ? -0.4 : 0.4);
+            double tuck = Math.Max(0, galSweep(lag)) * G;
+            double push = Math.Max(0, -galSwing(lag)) * G;
+            double lift = Math.Max(0, c * sign) * run * W;
+            leg.top.rotation.x = s * 0.487 + L * 0.867 + bow * 0.42 + hSwing * sign * W + gTop * G - hop * 0.6;
+            leg.knee.rotation.x = -s * 1.248 - L * 1.381 - lift * 0.7 - tuck * 0.9 + push * 0.35 + tuckUp * 0.3;
+            leg.paw.rotation.x = s * 1.377 + L * 1.669 + lift * 0.6 + tuck * 0.7 - push * 0.4 - tuckUp * 0.3;
+            leg.toe.rotation.x = -(s + L) * 1.356;
+            leg.top.rotation.z = (i == 0 ? -1 : 1) * (s * 0.22 + L * 0.35);
         }
 
-        // head: level when sitting, nose near the sand when sniffing, dipped at the dig, jerked up on a bark
+        // head: carried well up when it stands, level when sitting, nose near the sand when sniffing, dipped at the dig,
+        // jerked up on a bark; the neck does most of the reaching down, the head the rest
         double bearing = Math.Atan2(-(env.playerX - x), -(env.playerZ - z)) - heading;
         double rel = Math.Atan2(Math.Sin(bearing), Math.Cos(bearing));
         // posing: the head turns all the way to the camera, from as far as it notices one
@@ -1143,32 +856,50 @@ public class Dog
         // posing: the sitting dog normally looks well up at someone standing over it; for the camera the head comes down to
         // look into the lens, which is lower in its view the further away the player stands
         double posePitch = P * (Math.Atan2(0.9, Math.Max(1.2, JS.Hypot(env.playerX - x, env.playerZ - z))) - 0.65);
+        double alert = 0.16 * (1 - sniffAmt) * (1 - dig) * (1 - grabbing) * (1 - 0.5 * run);
         // galloping, the head reaches out low and level, and stays steady against the rocking of the back
-        headPivot.rotation.x = -0.22 * G - galPitch * 0.8 - s * 0.6 - L * 0.12 - dig * 0.55 - sniffAmt * 0.95 + nose + kick * 0.5 + love * 0.2 * (1 - P) + posePitch + hop * 1.4 + rubbed * 0.14 + bow * 0.3 - grabbing * 0.95;
+        neck.rotation.x = alert - 0.3 * G - s * SIT_NECK + L * LIE_NECK - dig * 0.45 - sniffAmt * SNIFF_NECK + kick * 0.2 + hop * 0.6 + rubbed * 0.08 + bow * 0.55 - grabbing * 1.05;
+        headPivot.rotation.x = -alert * 0.9 + 0.08 * G - galPitch * 0.8 - s * (SIT_NOD - SIT_NECK) - L * (LIE_NOD + LIE_NECK) - dig * 0.2 - sniffAmt * SNIFF_NOD + nose + kick * 0.3 + love * 0.2 * (1 - P) + posePitch + hop * 0.8 + rubbed * 0.06 + bow * 0.15 - grabbing * 0.1;
+        // (the sum, not the greater of the two: sitting up from lying, the neck then stays drawn in all the way through)
+        double neckLong = 1 - NECK_IN * Math.Max(Math.Min(1, s + L), 0.2 * sniffAmt);
+        headPivot.position.set(0, (DogModel.HEAD_Y - DogModel.NECK_Y) * neckLong, (DogModel.HEAD_Z - DogModel.NECK_Z) * neckLong);
         // the head tilts to one side for the photo, and leans slowly from side to side into a hand rubbing it
         headPivot.rotation.z += (P * 0.3 * tiltSide + rubbed * 0.16 * Math.Sin(t * 1.4) - headPivot.rotation.z) * Math.Min(1, dt * 5);
         double headTurn = look + Math.Sin(t * 2.1) * 0.25 * sniffAmt + Math.Sin(t * 17) * 0.42 * shake;
         headPivot.rotation.y += (headTurn - headPivot.rotation.y) * Math.Min(1, dt * (loveT > 0 ? 22 : 5));
-        // mouth: open on a bark, panting while it works
+        // mouth: open on a bark, panting while it works (the jaw drops for a negative turn)
         double pant = resting ? 0.0 : 0.5 + Math.Sin(t * 14) * 0.15;
         // posing: a happy open mouth with the tongue out
-        jaw.rotation.x = JS.Max(kick * 0.55, pant * 0.35 * (1 - sniffAmt * 0.6), love * 0.22, P * (0.2 + Math.Sin(t * 9) * 0.04));
-        // the disc in its mouth: jaws closed round the rim
-        if (carrying) jaw.rotation.x = 0.1;
-        tongue.visible = !carrying && ((!resting && sniffAmt < 0.5) || love > 0.3 || P > 0.5);
+        // sitting up with someone near, it smiles: the mouth a little open and the tongue out
+        double happy = resting ? Math.Min(1, sit * 1.3) * (1 - L) : 0;
+        jaw.rotation.x = -Math.Max(JS.Max(kick * 0.55, pant * 0.35 * (1 - sniffAmt), love * 0.22),
+            Math.Max(P * (0.2 + Math.Sin(t * 9) * 0.04), happy * (0.14 + Math.Sin(t * 5) * 0.02)));
+        // the disc in its mouth: jaws closed round the rim; the Golden Bone: open enough to hold it
+        bool boned = goldBone != null && goldBone.visible;
+        if (carrying) jaw.rotation.x = -0.1;
+        else if (boned) jaw.rotation.x = Math.Min(jaw.rotation.x, -0.28);
+        tongue.visible = !carrying && !boned && ((!resting && sniffAmt < 0.5) || love > 0.3 || P > 0.5 || happy > 0.5);
         // ears flop with the stride
         // ...and blow back flat in a gallop, lifting with each bound
         for (int i = 0; i < ears.Count; i++)
             ears[i].rotation.x = Math.Sin(gait * 2 + i) * 0.18 * run * W + (-0.55 + Math.Sin(2 * Math.PI * galPhase + i) * 0.2) * G + kick * 0.25;
-        // tail: lazy wag at rest, fast and loose when busy; each segment lags the one before
+        // tail: lazy wag at rest, fast and loose when busy; each bone lags the one before. It hangs in an easy curve when
+        // the dog stands, is carried level at a trot, and lies along the sand when it sits or lies
         double wag = loveT > 0 ? 19 : resting ? 3.5 + P * 8 + rubbed * 9 : 15;
         double amp = (loveT > 0 ? 0.75 : resting ? 0.3 + P * 0.3 + rubbed * 0.3 : 0.5) * (1 - 0.6 * G);
+        double down = Math.Min(1, s + L);
+        double twisted = 0;
         for (int i = 0; i < tail.Count; i++)
         {
             var seg = tail[i];
-            seg.rotation.z = Math.Sin(t * wag - i * 0.7) * amp * (1 - i * 0.2);
-            // streaming out behind in a gallop, rising and falling with the bounds
-            seg.rotation.x = (i == 0 ? 0.7 - run * 0.35 : 0.2) + (i == 0 ? 0.8 : 0.05) * G + Math.Sin(2 * Math.PI * galPhase - 1 - i * 0.6) * 0.12 * G;
+            // lying, each bone turns about the upright (its own axes are turned over by the bones before it)
+            double curl = L * LIE_CURL[i];
+            seg.rotation.y = Math.Sin(t * wag - i * 0.7) * amp * (1 - i * 0.2) * (1 - 0.6 * L) + curl * Math.Cos(twisted);
+            // streaming out behind in a gallop, rising and falling with the bounds; up over the back in a play bow
+            seg.rotation.x = (i == 0 ? 0.28 - run * 0.36 : 0.12 - run * 0.14) * (1 - down) * (1 - G) - (i == 0 ? 0.45 : 0.1) * bow
+                + s * SIT_TAIL[i] + L * LIE_TAIL[i] + curl * Math.Sin(twisted) + Math.Sin(2 * Math.PI * galPhase - 1 - i * 0.6) * 0.12 * G;
+            seg.rotation.z = s * TAIL_TWIST[i] + L * LIE_TWIST[i];
+            twisted += L * LIE_TWIST[i];
         }
     }
 }

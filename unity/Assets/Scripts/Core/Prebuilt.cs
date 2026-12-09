@@ -33,6 +33,7 @@ internal static class Prebuilt
         (typeof(Underground), () => new Underground()),
         (typeof(OldHouse), () => new OldHouse()),
         (typeof(ViewModel), () => new ViewModel()),
+        (typeof(DogModel), () => new DogModel()),
     };
 
     /// <summary>How far the pieces are, 0..1, for the loading bar.</summary>
