@@ -388,6 +388,11 @@ public partial class Game
     {
         // inverted look: forward on the mouse or the stick looks down
         if (fromStick ? settings.invertStick : settings.invertMouse) dy = -dy;
+        if (driving && driveThird)
+        {
+            applyDriveLook(dx, dy);
+            return;
+        }
         if (driving)
         {
             lookOffset = Math.Min(1.5, Math.Max(-1.5, lookOffset - dx * 0.0022));
@@ -781,6 +786,11 @@ public partial class Game
                 discToolsLocked();
                 return;
             }
+        }
+        if (driving && p.Is(Act.View) && !p.Is(Act.Use, Act.Use2))
+        {
+            if (gameState == "EXPLORE" && !transitioning) toggleDriveView();
+            return;
         }
         if (driving && !p.Is(Act.Use, Act.Use2)) return;
         if (p.Is(Act.Use))

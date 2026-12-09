@@ -234,7 +234,7 @@ public class Boat
         // the column rises from the dash toward the driver, and the wheel sits square on its end
         var column = add(new THREE.CylinderGeometry(0.022, 0.03, 0.32, 8), dark, 0, 1.19, -0.41);
         column.rotation.x = 0.6;
-        wheel.position.set(0, 1.325, -0.32);
+        wheel.position.set(0, WHEEL_Y, WHEEL_Z);
         wheel.rotation.x = -(Math.PI / 2 - 0.6);
         var hub = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 0.04, 12), dark);
         hub.rotation.x = Math.PI / 2;
@@ -393,12 +393,28 @@ public class Boat
     public THREE.Vector3 seat(THREE.Vector3 o = null)
     {
         o ??= tmp;
-        o.set(0, 1.85, 1.0);
+        return toWorld(o.set(0, 1.85, 1.0));
+    }
+
+    /// <summary>Where a point given in the boat's own space (as it is built) is in the world now; `o` is changed and returned.</summary>
+    public THREE.Vector3 toWorld(THREE.Vector3 o)
+    {
         if (!moved) return o;
         // the hull's pose from the boat's numbers (it stands straight in the scene, unscaled)
-        seatQ.setFromEuler(seatE.set(pitch, heading, roll, "YXZ"));
-        return o.applyQuaternion(seatQ).add(seatP.set(x, bobY, z));
+        return o.applyQuaternion(turnOf(seatQ)).add(seatP.set(x, bobY, z));
     }
+
+    /// <summary>The hull's turn in the world now (heading, pitch and roll); `q` is set and returned.</summary>
+    public THREE.Quaternion turnOf(THREE.Quaternion q) => moved ? q.setFromEuler(seatE.set(pitch, heading, roll, "YXZ")) : q.set(0, 0, 0, 1);
+
+    /// <summary>how far the wheel is turned about its own axis now (radians)</summary>
+    public double wheelSpin => wheelTurn;
+
+    /// <summary>the wheel at the helm, in the boat's own space: its middle, its rim's radius and how far it is tipped back</summary>
+    public const double WHEEL_Y = 1.325, WHEEL_Z = -0.32, WHEEL_R = 0.17;
+    public static double wheelTilt => WHEEL_TILT;
+    /// <summary>the cockpit floor, in the boat's own space</summary>
+    public const double FLOOR_Y = SOLE_Y;
 
     /// <summary>Moves and bobs the boat on the water. `level` is the surface height.</summary>
     public void update(double dt, double t, DriveInput input, double level, Func<double, double, Resolved> resolve)

@@ -89,6 +89,8 @@ public partial class Surfer
     private readonly THREE.Group pelvis = new THREE.Group(), chest = new THREE.Group(), head = new THREE.Group();
     private readonly THREE.Group[] upper = { new THREE.Group(), new THREE.Group() };
     private readonly THREE.Group[] fore = { new THREE.Group(), new THREE.Group() };
+    /// <summary>the hands, on the ends of the forearms at the wrist: straight on in every pose but driving, where they bend round the wheel</summary>
+    private readonly THREE.Group[] handPiece = { new THREE.Group(), new THREE.Group() };
     private readonly THREE.Group[] thigh = { new THREE.Group(), new THREE.Group() };
     private readonly THREE.Group[] shin = { new THREE.Group(), new THREE.Group() };
     private readonly THREE.Group[] foot = { new THREE.Group(), new THREE.Group() };
@@ -116,13 +118,18 @@ public partial class Surfer
 
     public Surfer()
     {
-        var parts = new[] { pelvis, chest, head, upper[0], fore[0], thigh[0], shin[0], foot[0], upper[1], fore[1], thigh[1], shin[1], foot[1] };
+        var parts = new[] { pelvis, chest, head, upper[0], fore[0], thigh[0], shin[0], foot[0], upper[1], fore[1], thigh[1], shin[1], foot[1], handPiece[0], handPiece[1] };
         SHAPES ??= sculpt(parts);
         // one material for the whole figure: the colour of every point is written into its piece, so each moving part is
         // one mesh and one draw
         var body = new THREE.MeshStandardMaterial { color = 0xffffff, vertexColors = true, roughness = 0.82 };
         for (int i = 0; i < parts.Length; i++) parts[i].add(new THREE.Mesh(SHAPES[i], body) { castShadow = true });
-        for (int i = 0; i < 2; i++) group.add(upper[i], fore[i], thigh[i], shin[i], foot[i]);
+        for (int i = 0; i < 2; i++)
+        {
+            group.add(upper[i], fore[i], thigh[i], shin[i], foot[i]);
+            fore[i].add(handPiece[i]);
+            handPiece[i].position.set(0, -FORE, 0);
+        }
         group.add(pelvis, chest, head);
         pose(new Look { halfWidth = 0.27 });
     }
@@ -197,8 +204,8 @@ public partial class Surfer
             put(upper[i], sleeveGeo);
             put(upper[i], sleeveHem);
             put(fore[i], foreGeo);
-            put(fore[i], dye(Hand.solidSurface((x, y, z) => handShape(m * x, y, z), v(m > 0 ? -0.075 : -0.06, -0.15, -0.05), v(m > 0 ? 0.06 : 0.075, 0.035, 0.035), 0.0044), SKIN)
-                .scale(HAND, HAND, HAND).translate(0, -FORE, 0));
+            put(handPiece[i], dye(Hand.solidSurface((x, y, z) => handShape(m * x, y, z), v(m > 0 ? -0.075 : -0.06, -0.15, -0.05), v(m > 0 ? 0.06 : 0.075, 0.035, 0.035), 0.0044), SKIN)
+                .scale(HAND, HAND, HAND));
             put(thigh[i], thighGeo);
             put(thigh[i], legGeo);
             put(thigh[i], legBand);
@@ -227,6 +234,7 @@ public partial class Surfer
         {
             yield return upper[i];
             yield return fore[i];
+            yield return handPiece[i];
             yield return thigh[i];
             yield return shin[i];
             yield return foot[i];
@@ -792,6 +800,7 @@ public partial class Surfer
             from.set(sx * SHOULDER_X, SHOULDER_Y, 0).applyQuaternion(p.chestQ).add(chest.position);
             palmWay = p.palm[i];
             limb(from, p.hand[i], p.elbow[i], UPPER, FORE, upper[i], fore[i], true);
+            handPiece[i].quaternion.identity();
             from.set(sx * HIP_X, HIP_Y, 0).applyQuaternion(p.hipsQ).add(p.hips);
             limb(from, p.ankle[i], p.knee[i], THIGH, SHIN, thigh[i], shin[i], false);
             foot[i].position.copy(end);

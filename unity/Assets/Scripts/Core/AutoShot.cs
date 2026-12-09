@@ -2914,6 +2914,131 @@ public class AutoShot : MonoBehaviour
             yield break;
         }
 
+        // -autoshot-drivehands: the hands on the wheel close up, in the cart and on the boat (`71-hands-<vehicle>-<view>.png`),
+        // and a boat as a game saved out at sea would load it: back at its mooring, the player on the pier
+        if (Array.IndexOf(Environment.GetCommandLineArgs(), "-autoshot-drivehands") >= 0)
+        {
+            var ui = UiRoot.Root;
+            if (ui != null) ui.style.display = UnityEngine.UIElements.DisplayStyle.None;
+            void log(string what, double a = 0, double b = 0) => Debug.Log("[AutoShot] " + game.smokeTestDrive(what, a, b));
+            // round the wheel: from either side, from above, and from in front
+            var views = new (string name, double round, double up)[] { ("left", -1.2, 0.35), ("right", 1.2, 0.35), ("above", 0.5, 1.35), ("front-left", -2.4, 0.3), ("front-right", 2.4, 0.3) };
+            foreach (var vehicle in new[] { "cart", "boat" })
+            {
+                if (vehicle == "cart") log("cart");
+                else log("boat", 0, 150);
+                log("behind");
+                yield return Wait(1.0f);
+                foreach (var v in views)
+                {
+                    log("closeup", v.round, v.up);
+                    yield return Wait(0.2f);
+                    yield return Shot($"71-hands-{vehicle}-{v.name}.png");
+                }
+                log("closeup");
+                log("status");
+            }
+            log("strand");
+            yield return Wait(1.0f);
+            yield return Shot("71-boat-moored.png");
+            if (ui != null) ui.style.display = UnityEngine.UIElements.DisplayStyle.Flex;
+            Quit(0);
+            yield break;
+        }
+
+        // -autoshot-drive: the golf cart and the boat driven, seen from behind with the player's figure at the wheel: from the
+        // seat first (as driving looked before), then from behind on the move and in a turn, looked round and let go (the view
+        // comes back behind), backed up to the camper and to the sea (the view keeps out of both), and the boat at sea and at
+        // its mooring by the pier (`70-drive-<vehicle>-<view>.png`; the log has where the camera stood each time)
+        if (Array.IndexOf(Environment.GetCommandLineArgs(), "-autoshot-drive") >= 0)
+        {
+            var ui = UiRoot.Root;
+            IEnumerator snap(string name, bool withUi = false)
+            {
+                if (ui != null) ui.style.display = withUi ? UnityEngine.UIElements.DisplayStyle.Flex : UnityEngine.UIElements.DisplayStyle.None;
+                Debug.Log($"[AutoShot] drive {name}: " + game.smokeTestDrive("status"));
+                yield return Shot($"70-drive-{name}.png");
+                if (ui != null) ui.style.display = UnityEngine.UIElements.DisplayStyle.Flex;
+            }
+            void log(string what, double a = 0, double b = 0) => Debug.Log("[AutoShot] " + game.smokeTestDrive(what, a, b));
+
+            // the cart: from the seat, then from behind, standing and on the move
+            log("cart");
+            log("seat");
+            yield return Wait(1.5f);
+            yield return snap("cart-seat");
+            log("behind");
+            yield return Wait(1.0f);
+            yield return snap("cart-behind-still", true);
+            game.input.held.Add("KeyW");
+            yield return Wait(1.6f);
+            yield return snap("cart-behind-moving");
+            game.input.held.Add("KeyA");
+            yield return Wait(0.9f);
+            yield return snap("cart-behind-turning");
+            game.input.held.Clear();
+            // looked round to the side and down over the top, then let go: it comes back behind
+            log("look", 1.7, -0.35);
+            yield return Wait(0.1f);
+            yield return snap("cart-look-side");
+            log("look", 2.9, 0.4);
+            yield return Wait(0.1f);
+            yield return snap("cart-look-front");
+            game.input.held.Add("KeyW");
+            yield return Wait(2.6f);
+            game.input.held.Clear();
+            yield return snap("cart-came-back");
+            // solids behind: the camper and the sea
+            log("camper");
+            yield return Wait(1.2f);
+            yield return snap("cart-camper");
+            log("look", 0.6, 0);
+            yield return Wait(0.6f);
+            yield return snap("cart-camper-round");
+            log("shore");
+            yield return Wait(1.2f);
+            yield return snap("cart-shore");
+            log("look", 0, 0.55);
+            yield return Wait(0.6f);
+            yield return snap("cart-shore-low");
+
+            // the boat: from the seat at sea, then from behind on the move and in a turn, and at the pier looked round over it
+            log("boat", 0, 150);
+            log("seat");
+            yield return Wait(1.5f);
+            yield return snap("boat-seat");
+            log("behind");
+            yield return Wait(1.0f);
+            yield return snap("boat-behind-still", true);
+            game.input.held.Add("KeyW");
+            yield return Wait(2.5f);
+            yield return snap("boat-behind-moving");
+            game.input.held.Add("KeyD");
+            yield return Wait(1.2f);
+            yield return snap("boat-behind-turning");
+            game.input.held.Clear();
+            log("look", -2.0, -0.3);
+            yield return Wait(0.1f);
+            yield return snap("boat-look-side");
+            yield return Wait(3.5f);
+            yield return snap("boat-came-back");
+            log("pier");
+            yield return Wait(1.2f);
+            yield return snap("boat-pier");
+            log("look", 1.4, 0.5);
+            yield return Wait(0.6f);
+            yield return snap("boat-pier-round");
+            log("look", -1.4, 0.5);
+            yield return Wait(0.6f);
+            yield return snap("boat-pier-round2");
+            // the seat view again: no figure, as before
+            log("seat");
+            yield return Wait(0.6f);
+            yield return snap("boat-seat-again");
+            Quit(0);
+            yield break;
+        }
+
         // -autoshot-holes: deep holes up the beach, on the wet sand and at the water's edge (none may show water), then the
         // cart parked across one
         if (Array.IndexOf(Environment.GetCommandLineArgs(), "-autoshot-holes") >= 0)

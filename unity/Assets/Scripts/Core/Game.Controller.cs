@@ -479,7 +479,8 @@ public partial class Game
             case "back": padKey("KeyN"); break;
             case "r3": if (!driving) padKey("Space"); break;
             case "lb": onWheel(-1); break;
-            case "rb": onWheel(1); break;
+            // at the wheel the bumper switches the view between behind the vehicle and the seat (the tools are put away)
+            case "rb": if (driving) toggleDriveView(); else onWheel(1); break;
             case "up": padKey("Digit1"); break;
             case "right": padKey("Digit2"); break;
             case "down": padKey("Digit5"); break;

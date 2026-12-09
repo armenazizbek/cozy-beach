@@ -67,6 +67,8 @@ public partial class Game
 
     private void updateCamera(double dt)
     {
+        // the figure at the wheel is there only while someone drives, seen from behind
+        if (!driving && driver.group.visible) driver.group.visible = false;
         if (hammock != null)
         {
             updateHammock(dt);

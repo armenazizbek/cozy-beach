@@ -3129,4 +3129,106 @@ public partial class Game
         return $"at {player.x:0.0}, {player.z:0.0} (floor {cellar.floorAt(player.x, player.z):0.00}), looking at {tx:0.0}, {ty:0.0}, {tz:0.0}";
     }
 
+    /// <summary>
+    /// For the -autoshot-drive test: driving the golf cart and the boat seen from behind. "cart" and "boat" put the vehicle
+    /// somewhere and the player at its wheel; "seat" and "behind" choose the view; "look" turns the view round the vehicle by
+    /// `a` (and up or down by `b`); "camper" parks the cart with its tail to the camper, "shore" with its tail to the sea,
+    /// "pier" puts the boat at its mooring alongside the pier; "status" says where the camera is and what it stands clear of.
+    /// </summary>
+    internal string smokeTestDrive(string what, double a = 0, double b = 0)
+    {
+        smokeHour = 0.38;
+        state.data.ownsCartKey = true;
+        void putCart(double x, double z, double heading)
+        {
+            if (vehicle != null) exitVehicle();
+            cart.x = x;
+            cart.z = z;
+            cart.heading = heading;
+            cart.speed = 0;
+            cart.update(0, null, (px, pz) => new Resolved(px, pz, false));
+            enterVehicle("cart");
+        }
+        switch (what)
+        {
+            case "cart":
+                putCart(6, CAMP_Z + 12, 2.2);
+                return $"in the cart at {cart.x:0.0}, {cart.z:0.0}";
+            case "camper":
+            {
+                // the camper is three round solids along its length; its middle is the middle one
+                var mid = camp.obstacles.Where(o => Math.Abs(o.r - 1.35) < 1e-6).ToList();
+                double mx = mid.Average(o => o.x), mz = mid.Average(o => o.z);
+                // out from its long side, nose away from it, so the view behind the cart would be inside it
+                double nx = Math.Sin(0.5), nz = Math.Cos(0.5);
+                putCart(mx + nx * 3.4, mz + nz * 3.4, Math.Atan2(-nx, -nz));
+                return $"cart backed up to the camper (middle {mx:0.0}, {mz:0.0}) at {cart.x:0.0}, {cart.z:0.0}";
+            }
+            case "shore":
+                // on the wet sand, facing up the beach: behind it is the sea
+                putCart(14, SHORE_Z - 5, 0);
+                return $"cart at the water's edge at {cart.x:0.0}, {cart.z:0.0}, ground {beach.heightAt(cart.x, cart.z):0.00}, sea {ocean.surfaceY:0.00}";
+            case "boat":
+                if (vehicle != null && vehicle != "boat") exitVehicle();
+                return smokeTestBoatAt(a, b, Math.PI);
+            case "pier":
+                if (vehicle != null && vehicle != "boat") exitVehicle();
+                return smokeTestBoatAt(Pier.MOORING.x, Pier.MOORING.z, Pier.MOORING.heading);
+            case "seat":
+                setDriveView(false);
+                return "view from the seat";
+            case "behind":
+                setDriveView(true);
+                return "view from behind";
+            case "strand":
+            {
+                // as if a game saved out at sea were loaded: on foot, standing where the boat is, the boat far from any shore
+                // a loaded game starts on foot: off the boat first (at the pier, where stepping off is allowed)
+                if (vehicle == "boat") smokeTestBoatAt(Pier.MOORING.x, Pier.MOORING.z, Pier.MOORING.heading);
+                if (vehicle != null) exitVehicle();
+                boat.x = 0;
+                boat.z = 150;
+                boat.heading = Math.PI;
+                player.x = boat.x;
+                player.z = boat.z;
+                string was = $"boat at {boat.x:0.0}, {boat.z:0.0} (near a shore {nearShore()})";
+                mooreStrandedBoat();
+                eyeY = 0;
+                return $"{was} -> on foot {vehicle == null}, boat at {boat.x:0.0}, {boat.z:0.0} (moored {JS.Hypot(boat.x - Pier.MOORING.x, boat.z - Pier.MOORING.z) < 0.01}, near a shore {nearShore()}), player at {player.x:0.0}, {player.z:0.0} on the pier {Pier.over(player.x, player.z)}";
+            }
+            case "closeup":
+                // the camera `a` round from straight behind the wheel (toward the driver's right), `b` up from level, 0.75 m off
+                driveCloseUp = a == 0 && b == 0 ? null : new THREE.Vector3(Math.Sin(a) * Math.Cos(b), Math.Sin(b), Math.Cos(a) * Math.Cos(b)).multiplyScalar(0.75);
+                return $"close by the wheel, {a:0.00} round, {b:0.00} up; the hands {driver.handClearance():0.000} m clear of the rim (the least of any frame since the last look {driver.leastClearance:0.000}); {driver.gripReport()}";
+            case "look":
+                lookOffset = a;
+                player.pitch = b;
+                driveLookWas = a;
+                drivePitchWas = b;
+                driveIdle = 0;
+                return $"looking round by {a:0.00}, up {b:0.00}";
+        }
+        // status: the camera, what is under it, and the nearest solid round it
+        var c = camera.position;
+        double floor = driveFloor(c.x, c.z), gap = double.PositiveInfinity;
+        string near = "none";
+        void solid(string name, double x, double z, double r)
+        {
+            double d = JS.Hypot(c.x - x, c.z - z) - r;
+            if (d < gap)
+            {
+                gap = d;
+                near = name;
+            }
+        }
+        foreach (var o in camp.obstacles) solid("camp prop", o.x, o.z, o.r);
+        foreach (var o in oldHouse.cartSolids) solid("old house", o.x, o.z, o.r);
+        foreach (var t in scenery.trunks) solid("palm", t.x, t.z, 0.3);
+        double speed = vehicle == "boat" ? boat.speed : cart.speed;
+        double gone = vehicle == "boat" ? JS.Hypot(c.x - boat.x, c.z - boat.z) : JS.Hypot(c.x - cart.x, c.z - cart.z);
+        return $"{vehicle ?? "none"} going {speed:0.0} m/s, view {(driveThird ? "behind" : "seat")}; figure shown {driver.group.visible}, " +
+            $"hands {driver.handClearance():0.000} m clear of the rim, own body shown {view.proxy.visible}, tool {tool} held {view.holdsDetector}; look {lookOffset:0.00} up {player.pitch:0.00}; " +
+            $"camera {gone:0.0} m from the vehicle, {c.y - floor:0.00} m over the {(ocean.heightAt(c.x, c.z) > beach.heightAt(c.x, c.z) ? "sea" : "sand")}" +
+            $"{(Pier.over(c.x, c.z) ? " (over the pier)" : "")}, nearest solid {near} {gap:0.00} m off";
+    }
 }

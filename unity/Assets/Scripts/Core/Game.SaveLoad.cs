@@ -252,6 +252,7 @@ public partial class Game
             if (job != null && !job.collected) dog.startMission(job, true);
             player.x = s.player.x;
             player.z = s.player.z;
+            if (s.boat != null) mooreStrandedBoat();
         }
         else
         {
@@ -273,6 +274,28 @@ public partial class Game
         }
         ui.toast(sameMap ? Loc.T("toast.loaded") : Loc.T("toast.loaded_fresh"));
         refundPistol();
+    }
+
+    /// <summary>
+    /// A boat loaded out at sea, far from any shore (saved with the player aboard, or the window lost the focus out there),
+    /// could never be reached again: a game starts on foot, and the beach is too far to swim back from. It goes back to its
+    /// mooring by the pier, and a player who was aboard stands on the pier beside it. A boat parked at a beach or an island
+    /// stays where it is.
+    /// </summary>
+    private void mooreStrandedBoat()
+    {
+        if (nearShore()) return;
+        bool aboard = JS.Hypot(player.x - boat.x, player.z - boat.z) < 4;
+        boat.x = Pier.MOORING.x;
+        boat.z = Pier.MOORING.z;
+        boat.heading = Pier.MOORING.heading;
+        boat.speed = 0;
+        var onto = aboard ? Pier.landingFor(boat.x, boat.z) : null;
+        if (onto != null)
+        {
+            player.x = onto.Value.x;
+            player.z = onto.Value.z;
+        }
     }
 
     /// <summary>A save that bought the toy pistol before it left the game gets what it cost back, once.</summary>

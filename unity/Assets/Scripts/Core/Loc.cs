@@ -193,7 +193,7 @@ public static class Loc
     // The hint along the bottom is asked for every frame with the same words: the overloads below fill a kept array instead of
     // a new one per call, and the text is formatted again only when its key or its arguments change. Both caches are emptied
     // on a language switch.
-    private static readonly object[][] hintArgs = { null, new object[1], new object[2], new object[3], new object[4], new object[5], new object[6], new object[7] };
+    private static readonly object[][] hintArgs = { null, new object[1], new object[2], new object[3], new object[4], new object[5], new object[6], new object[7], new object[8] };
     private static readonly Dictionary<string, string> padKeys = new Dictionary<string, string>(StringComparer.Ordinal);
     private static readonly Dictionary<string, (object[] args, string text)> hintMemo = new Dictionary<string, (object[], string)>(StringComparer.Ordinal);
 
@@ -205,6 +205,7 @@ public static class Loc
     public static string Hint(string key, object a, object b, object c, object d, object e) { var x = hintArgs[5]; x[0] = a; x[1] = b; x[2] = c; x[3] = d; x[4] = e; return HintMemo(HintKey(key), x); }
     public static string Hint(string key, object a, object b, object c, object d, object e, object f) { var x = hintArgs[6]; x[0] = a; x[1] = b; x[2] = c; x[3] = d; x[4] = e; x[5] = f; return HintMemo(HintKey(key), x); }
     public static string Hint(string key, object a, object b, object c, object d, object e, object f, object g) { var x = hintArgs[7]; x[0] = a; x[1] = b; x[2] = c; x[3] = d; x[4] = e; x[5] = f; x[6] = g; return HintMemo(HintKey(key), x); }
+    public static string Hint(string key, object a, object b, object c, object d, object e, object f, object g, object h) { var x = hintArgs[8]; x[0] = a; x[1] = b; x[2] = c; x[3] = d; x[4] = e; x[5] = f; x[6] = g; x[7] = h; return HintMemo(HintKey(key), x); }
 
     /// <summary>The key a hint is read from: its ".pad" wording while a controller is in use, where there is one.</summary>
     private static string HintKey(string key)

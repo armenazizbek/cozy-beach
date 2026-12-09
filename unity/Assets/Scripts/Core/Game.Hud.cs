@@ -108,12 +108,12 @@ public partial class Game
         {
             if (vehicle == "boat")
             {
-                ui.setHint(Loc.Hint("hint.boat_drive", kFwd, kBack, kLeft, kRight, kBrake, kUse, kUse2));
+                ui.setHint(Loc.Hint("hint.boat_drive", kFwd, kBack, kLeft, kRight, kBrake, kUse, kUse2, Controls.KeyName(Act.View)));
                 ui.setBadgeText("🚤", Loc.T("tool.boat"));
             }
             else
             {
-                ui.setHint(Loc.Hint("hint.cart_drive", kFwd, kBack, kLeft, kRight, kBrake, kUse));
+                ui.setHint(Loc.Hint("hint.cart_drive", kFwd, kBack, kLeft, kRight, kBrake, kUse, Controls.KeyName(Act.View)));
                 ui.setBadgeText("🛺", Loc.T("tool.cart"));
             }
             ui.setCrosshair(false);

@@ -768,6 +768,8 @@ public partial class Game
         volley.onEvent = e => onVolleyEvent(e);
         Tracked.Place(volley.group, World.Land, volley.Moving);
         yield return LoadSlice.MayPause;
+        placeDriver();
+        yield return LoadSlice.MayPause;
         // the posts stand in everyone's way
         foreach (var (px, pz) in Volleyball.posts()) camp.obstacles.Add(new Camp.Solid { x = px, z = pz, r = 0.3 });
         foreach (var (px, pz) in Volleyball.boardPosts()) camp.obstacles.Add(new Camp.Solid { x = px, z = pz, r = 0.3 });

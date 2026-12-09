@@ -215,9 +215,9 @@ public class GolfCart
         // ---- steering column and wheel
         var column = part(new THREE.CylinderGeometry(0.028, 0.034, 0.5, 10), dark, -0.36, 1.005, -0.235);
         column.rotation.x = 0.67; // along the wheel's axis, from the dashboard up to the hub
-        steeringWheel.position.set(-0.36, 1.2, -0.08);
-        steeringWheel.rotation.x = -0.9;
-        steeringWheel.add(new THREE.Mesh(new THREE.TorusGeometry(0.17, 0.024, 10, 28), dark) { castShadow = true });
+        steeringWheel.position.set(WHEEL_X, WHEEL_Y, WHEEL_Z);
+        steeringWheel.rotation.x = WHEEL_TILT;
+        steeringWheel.add(new THREE.Mesh(new THREE.TorusGeometry(WHEEL_R, 0.024, 10, 28), dark) { castShadow = true });
         foreach (var a in new[] { 0, Math.PI * 2 / 3, Math.PI * 4 / 3 })
         {
             var spoke = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.17, 0.015), dark);
@@ -330,6 +330,26 @@ public class GolfCart
         group.updateWorldMatrix(true, false);
         return group.localToWorld(o.set(-0.36, 1.46, 0.18));
     }
+
+    /// <summary>Where a point given in the cart's own space (as it is built) is in the world now; `o` is changed and returned.</summary>
+    public THREE.Vector3 toWorld(THREE.Vector3 o)
+    {
+        group.updateWorldMatrix(true, false);
+        return group.localToWorld(o);
+    }
+
+    /// <summary>The cart's turn in the world now (heading, and tipped as the ground under its wheels is); `q` is set and returned.</summary>
+    public THREE.Quaternion turnOf(THREE.Quaternion q) => q.setFromEuler(group.rotation);
+
+    /// <summary>how far the steering wheel is turned about its own axis now (radians)</summary>
+    public double wheelSpin => steerAngle * 2.6;
+
+    /// <summary>
+    /// the driver's place, in the cart's own space: across to the left half of the bench, behind the steering wheel (its
+    /// middle, rim radius and tilt), the cushion's top and the floor under the dash
+    /// </summary>
+    public const double DRIVER_X = -0.34, WHEEL_X = -0.36, WHEEL_Y = 1.2, WHEEL_Z = -0.08, WHEEL_R = 0.17, WHEEL_TILT = -0.9;
+    public const double CUSHION_Y = 0.955, FLOOR_Y = 0.575;
 
     public void setHeadlights(bool on)
     {

@@ -25,6 +25,8 @@ public enum Act
     MenuUp, MenuDown, MenuLeft, MenuRight, Confirm, TabPrev, TabNext, PagePrev, PageNext,
     // cleaning a find
     PanLeft, PanRight, PanUp, PanDown, ZoomIn, ZoomOut, RotateLeft, RotateRight, TiltUp, TiltDown,
+    // driving: the view from behind the vehicle or from the seat
+    View,
 }
 
 /// <summary>One key press: the key's code and the actions it carries.</summary>
@@ -70,6 +72,7 @@ public static class Controls
         (Act.Ascend, new[] { Key.Space }),
         (Act.Descend, new[] { Key.C, Key.LeftCtrl }),
         (Act.Brake, new[] { Key.Space }),
+        (Act.View, new[] { Key.V }),
         (Act.Use, new[] { Key.F }),
         (Act.Use2, new[] { Key.E }),
         (Act.ToolSwap, new[] { Key.Space }),
@@ -218,6 +221,7 @@ public static class Controls
         (Act.Descend, "Swim down"),
         (Act.Surface, "Swim to the surface"),
         (Act.Brake, "Brake the cart or boat"),
+        (Act.View, "Driving view: from behind or the seat"),
     };
 
     /// <summary>

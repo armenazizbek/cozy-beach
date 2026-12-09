@@ -64,7 +64,9 @@ public partial class Game
         driving = true;
         vehicle = v;
         lookOffset = 0;
-        player.pitch = -0.08;
+        // from behind the vehicle the look starts level, behind it; in the seat a touch down, over the dash
+        player.pitch = driveThird ? 0 : -0.08;
+        driveSnap = true;
         view.setTool(0);
         view.proxy.visible = false;
         detector.setActive(false);
@@ -102,6 +104,7 @@ public partial class Game
         }
         double heading = v == "boat" ? boat.heading : cart.heading;
         driving = false;
+        driver.group.visible = false;
         vehicle = null;
         boat.speed = 0;
         audio.setEngine(false);
@@ -228,8 +231,13 @@ public partial class Game
         p.x = b.x;
         p.z = b.z;
         p.yaw = b.heading + lookOffset;
-        camera.position.copy(b.seat());
-        camera.rotation.set(p.pitch, p.yaw, 0);
+        if (driveThird) placeDriveView(dt, true);
+        else
+        {
+            driver.group.visible = false;
+            camera.position.copy(b.seat());
+            camera.rotation.set(p.pitch, p.yaw, 0);
+        }
         feet.set(b.x, ocean.surfaceY, b.z);
         moving = false;
         double sp = Math.Abs(b.speed) / 14;
@@ -317,6 +325,7 @@ public partial class Game
     private void leaveHelm()
     {
         driving = false;
+        driver.group.visible = false;
         if (!toolAllowed(tool)) tool = 5;
         deck = new DeckPos { x = 0, z = 0.5 };
         player.yaw = boat.heading + lookOffset;
@@ -336,6 +345,8 @@ public partial class Game
         setBinocView(false);
         lookOffset = Math.Atan2(Math.Sin(player.yaw - boat.heading), Math.Cos(player.yaw - boat.heading));
         driving = true;
+        driveSnap = true;
+        if (driveThird) player.pitch = 0;
         view.setTool(0);
         view.proxy.visible = false;
         ui.setTool(0);
@@ -368,9 +379,14 @@ public partial class Game
         p.z = c.z;
         p.yaw = c.heading + lookOffset;
         var seat = c.seat();
-        camera.position.copy(seat);
-        camera.rotation.set(p.pitch, p.yaw, 0);
         feet.set(c.x, seat.y - 1.4, c.z);
+        if (driveThird) placeDriveView(dt, false);
+        else
+        {
+            driver.group.visible = false;
+            camera.position.copy(seat);
+            camera.rotation.set(p.pitch, p.yaw, 0);
+        }
         moving = false;
 
         // speed feel: a wider view, a motor hum and a trail of sand
