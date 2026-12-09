@@ -194,15 +194,23 @@ namespace THREE
             return double.Parse(s, CultureInfo.InvariantCulture) / scale;
         }
 
-        // the canvases set the same few colour texts over and over (the minimap's markers 30 times a second): each is read once
+        // the canvases set the same few colour texts over and over (the minimap's markers 30 times a second): each is read once.
+        // Locked: while the game loads, the world's big pieces paint their canvases on several threads at once (Prebuilt), and
+        // two of them writing here together broke the table for good, so loading stopped there until the game was restarted
         private static readonly Dictionary<string, RGBA> parsed = new Dictionary<string, RGBA>(StringComparer.Ordinal);
 
         public static RGBA Parse(string style)
         {
-            if (parsed.TryGetValue(style, out var known)) return known;
+            lock (parsed)
+            {
+                if (parsed.TryGetValue(style, out var known)) return known;
+            }
             var c = ParseText(style);
-            if (parsed.Count > 4096) parsed.Clear();
-            parsed[style] = c;
+            lock (parsed)
+            {
+                if (parsed.Count > 4096) parsed.Clear();
+                parsed[style] = c;
+            }
             return c;
         }
 
