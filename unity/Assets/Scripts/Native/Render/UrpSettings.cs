@@ -78,9 +78,18 @@ namespace NativeRender
                 case "low": msaa = 1; shadowRes = 1024; cascades = 1; SoftShadows = false; reach = 40f; break;
                 // the Steam Deck: half the antialiasing, one smaller shadow map over a shorter reach, cheaper soft edges
                 case "handheld": msaa = 2; shadowRes = 2048; cascades = 1; SoftShadows = true; softQuality = SoftShadowQuality.Low; reach = 35f; break;
-                case "medium": msaa = 2; shadowRes = 2048; cascades = 2; SoftShadows = true; break;
-                default: msaa = 4; shadowRes = 4096; cascades = 2; SoftShadows = true; break;
+                // The shadow map is cut into pieces by distance, each as many pixels across as before, and the nearest covers
+                // only the few metres round the player: their own shadow and the shadows of what stands by them are several
+                // times finer than when one piece covered the first 15 m (they showed as soft blocks), and nothing further
+                // off is coarser than it was
+                case "medium": msaa = 2; shadowRes = 2048; cascades = 3; SoftShadows = true; break;
+                default: msaa = 4; shadowRes = 4096; cascades = 4; SoftShadows = true; softQuality = SoftShadowQuality.High; break;
             }
+            // where each piece ends, as a share of the reach: 6 m and 20 m on medium; 4.5 m, 12 m and 28 m on high
+            var split3 = new UnityEngine.Vector2(0.1f, 0.33f);
+            var split4 = new UnityEngine.Vector3(0.075f, 0.2f, 0.467f);
+            if (a.cascade3Split != split3) a.cascade3Split = split3;
+            if (a.cascade4Split != split4) a.cascade4Split = split4;
             float cutoff = q == "low" || q == "handheld" ? 0.5f : 0f;
             if (cutoff != SmallCasterCutoff)
             {

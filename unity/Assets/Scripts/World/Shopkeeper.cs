@@ -990,7 +990,7 @@ public class Shopkeeper
         detector("gold_detector", 0xf0c24a, 0xd8a830, 0xf0c24a, 0x39ff88, true);
 
         // ---- the digging tools: the sieve scoop (holes in a wide steel blade, a black grip), the spade (a pointed blade on
-        // a long steel shaft with a T handle), and the golden trowel with its dark wooden grip
+        // a long steel shaft with a D grip), and the golden trowel with its dark wooden grip
         {
             var g = item("digging_2", 1.1, HALF);
             bit(g, flat(0.006, -0.06, 0, 0.06, 0, 0.066, 0.07, 0.04, 0.125, -0.04, 0.125, -0.066, 0.07), 0xdfe4ea, 0, 0.004, -0.02, shiny: true);
@@ -1003,9 +1003,12 @@ public class Shopkeeper
             var g = item("digging_3", 1, HALF);
             bit(g, flat(0.007, -0.065, 0, 0.065, 0, 0.068, 0.11, 0, 0.17, -0.068, 0.11), 0xc9cfd6, 0, 0.004, -0.04, shiny: true);
             bit(g, new THREE.BoxGeometry(0.006, 0.006, 0.12), GREY, 0, 0.012, -0.1, shiny: true);
-            bit(g, new THREE.CylinderGeometry(0.011, 0.011, 0.3, 8), 0x9aa3ad, 0, 0.014, 0.11, HALF, shiny: true);
-            bit(g, new THREE.CylinderGeometry(0.014, 0.014, 0.06, 8), DARK, 0, 0.014, 0.28, HALF);
-            bit(g, new THREE.CylinderGeometry(0.013, 0.013, 0.1, 8), DARK, 0, 0.014, 0.318, 0, 0, HALF);
+            bit(g, new THREE.CylinderGeometry(0.011, 0.011, 0.275, 8), 0x9aa3ad, 0, 0.014, 0.0975, HALF, shiny: true);
+            bit(g, new THREE.CylinderGeometry(0.014, 0.014, 0.07, 8), DARK, 0, 0.014, 0.1, HALF);
+            // the D-grip: two arms of steel tube from the top of the shaft out to the ends of a rubber bar
+            foreach (var sx in new[] { -1, 1 })
+                bit(g, new THREE.CylinderGeometry(0.0062, 0.0062, 0.09, 6), 0x9aa3ad, sx * 0.0225, 0.014, 0.2675, HALF, 0, -sx * 0.54, shiny: true);
+            bit(g, new THREE.CylinderGeometry(0.0105, 0.0105, 0.088, 8), DARK, 0, 0.014, 0.305, 0, 0, HALF);
         }
         {
             var g = item("gold_trowel", 1.15, HALF);

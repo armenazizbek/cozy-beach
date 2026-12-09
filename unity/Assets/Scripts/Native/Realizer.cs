@@ -236,7 +236,10 @@ public static class Realizer
                 return;
             }
             if (!MaterialKit.Draws(m.material)) return;
-            Renderer(go, mesh, MaterialKit.Get(m.material), m);
+            // a shape that writes neither colour nor depth and casts a shadow is there for the shadow alone
+            bool shadowOnly = m.castShadow && !m.material.colorWrite && !m.material.depthWrite;
+            var drawn = Renderer(go, mesh, MaterialKit.Get(m.material), m, shadows: !shadowOnly);
+            if (shadowOnly) ShadowPolicy.ShadowOnly(drawn);
         }
 
         private void Instanced(THREE.InstancedMesh im, GameObject go)

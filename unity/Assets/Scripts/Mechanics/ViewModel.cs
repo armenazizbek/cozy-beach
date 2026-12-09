@@ -13,16 +13,68 @@ public class ViewModel
     private static readonly THREE.Vector3 Y = new THREE.Vector3(0, 1, 0);
     private static readonly THREE.MeshStandardMaterial SLEEVE = new THREE.MeshStandardMaterial { color = 0x4f7396, roughness = 0.9 };
     private static readonly THREE.MeshStandardMaterial SKIN = new THREE.MeshStandardMaterial { color = 0xe0b08a, roughness = 0.8 };
+    /// <summary>
+    /// The same skin on the hands themselves, whose folds (between the fingers, round the thumb) are shaded in their vertex
+    /// colours toward SKIN_FOLD, so the fingers read as fingers and two hands side by side as two.
+    /// </summary>
+    private static readonly THREE.MeshStandardMaterial SKIN_HAND = new THREE.MeshStandardMaterial { color = 0xe0b08a, roughness = 0.8, vertexColors = true };
+    private static readonly THREE.Color SKIN_FOLD = new THREE.Color(0.46, 0.29, 0.25);
 
     /// <summary>A cylinder stretched between two points, optionally tapering to radius `rb` at `b`.</summary>
-    private static THREE.Mesh limb(THREE.Vector3 a, THREE.Vector3 b, double r, THREE.Material mat, double rb = double.NaN)
+    private static THREE.Mesh limb(THREE.Vector3 a, THREE.Vector3 b, double r, THREE.Material mat, double rb = double.NaN, int around = 14)
     {
         if (double.IsNaN(rb)) rb = r;
         var dir = b.clone().sub(a);
-        var m = new THREE.Mesh(new THREE.CylinderGeometry(rb, r, dir.length(), 14), mat);
+        var m = new THREE.Mesh(new THREE.CylinderGeometry(rb, r, dir.length(), around), mat);
         m.position.copy(a).add(b).multiplyScalar(0.5);
         m.quaternion.setFromUnitVectors(Y, dir.normalize());
         return m;
+    }
+
+    /// <summary>
+    /// The forearm between `from` and `to` metres above the wrist, as a tube turned to the arm's own thickness there
+    /// (Hand.armRadius) plus `extra`. It stands on the wrist at the origin and runs up +y; `k` scales it into a tool's group
+    /// that is itself scaled down. With `extra` it is a sleeve or a cuff over the arm: closed onto the arm at its near end,
+    /// and with `rolled` that end is the thick rolled edge of a shirt sleeve.
+    /// </summary>
+    private static THREE.BufferGeometry armTube(double from, double to, double k, double extra = 0, bool rolled = false)
+    {
+        var pts = new List<THREE.Vector2>();
+        void at(double t, double more) => pts.Add(new THREE.Vector2((Hand.armRadius(t) + more) * k, t * k));
+        double t0 = from;
+        if (extra > 0) at(from, -0.002);
+        if (rolled)
+        {
+            at(from + 0.001, extra + 0.003);
+            at(from + 0.007, extra + 0.0045);
+            at(from + 0.014, extra + 0.003);
+            t0 = from + 0.02;
+        }
+        // short steps near the wrist, where the arm fills out, and longer ones up the arm
+        for (double t = t0; ;)
+        {
+            at(t, extra);
+            if (t >= to) break;
+            t = Math.Min(to, t + 0.012 + (t - from) * 0.5);
+        }
+        pts.Add(new THREE.Vector2(0, to * k));
+        return new THREE.LatheGeometry(pts, 28);
+    }
+
+    /// <summary>The cuff of a diver's glove: a raised band with soft edges over where the glove meets the wetsuit's sleeve.</summary>
+    private static THREE.BufferGeometry cuffRing(double k)
+    {
+        const double a = 0.046, b = 0.099, up = 0.0052;
+        var pts = new List<THREE.Vector2>();
+        void at(double t, double more) => pts.Add(new THREE.Vector2((Hand.armRadius(t) + more) * k, t * k));
+        at(a, -0.002);
+        at(a + 0.0015, up - 0.0016);
+        at(a + 0.006, up);
+        at((a + b) / 2, up + 0.0006);
+        at(b - 0.006, up);
+        at(b - 0.0015, up - 0.0016);
+        at(b, -0.002);
+        return new THREE.LatheGeometry(pts, 28);
     }
 
     private static THREE.Vector3 v(double x, double y, double z) => new THREE.Vector3(x, y, z);
@@ -42,23 +94,31 @@ public class ViewModel
         return new THREE.Mesh(geo, mat);
     }
 
-    /// <summary>What an arm is made of: the hand, the forearm, and a wider band over part of the forearm (0 at the wrist, 1 at the elbow).</summary>
+    /// <summary>
+    /// What an arm is made of: the hand (and the colour its folds shade toward), the forearm, and a band over the forearm:
+    /// a sleeve from `from` of the way up the arm (0 at the wrist, 1 at the elbow), or with `cuff` a glove's cuff at the wrist.
+    /// </summary>
     private class ArmStyle
     {
         public THREE.Material hand, fore, band;
-        public double from, to;
+        public THREE.Color fold;
+        public double from;
+        public bool cuff;
     }
 
     /// <summary>A bare forearm with a rolled-up shirt sleeve.</summary>
-    private static readonly ArmStyle BARE = new ArmStyle { hand = SKIN, fore = SKIN, band = SLEEVE, from = 0.42, to = 1 };
-    /// <summary>A diver's glove and wetsuit, with a yellow cuff at the wrist.</summary>
+    private static readonly ArmStyle BARE = new ArmStyle { hand = SKIN_HAND, fold = SKIN_FOLD, fore = SKIN, band = SLEEVE, from = 0.42 };
+    /// <summary>
+    /// A diver's glove and wetsuit, with a yellow cuff at the wrist. The glove is a mid slate blue: it was near black, as the
+    /// camera's body is, and the two hands and the camera between them showed as one dark shape.
+    /// </summary>
     private static readonly ArmStyle DIVER = new ArmStyle
     {
-        hand = new THREE.MeshStandardMaterial { color = 0x22262b, roughness = 0.8 },
+        hand = new THREE.MeshStandardMaterial { color = 0x56748c, roughness = 0.75, vertexColors = true },
+        fold = new THREE.Color(0.3, 0.33, 0.4),
         fore = new THREE.MeshStandardMaterial { color = 0x1f3a4d, roughness = 0.7 },
         band = new THREE.MeshStandardMaterial { color = 0xf2c14e, roughness = 0.6 },
-        from = 0.03,
-        to = 0.075,
+        cuff = true,
     };
 
     private const double BINOC_SCALE = 0.72;
@@ -76,8 +136,8 @@ public class ViewModel
 
     private static readonly Handshake HANDSHAKE = new Handshake { back = v(0.7, 0.7, 0), slant = 0.08 };
 
-    private const double WRIST_R = 0.03;
-    private const double ELBOW_R = 0.043;
+    /// <summary>how far up a bare forearm the rolled sleeve starts at the nearest, and how much wider than the arm it is</summary>
+    private const double SLEEVE_FROM = 0.15, SLEEVE_OVER = 0.007;
 
     /// <summary>child of the camera</summary>
     public readonly THREE.Group group = new THREE.Group();
@@ -92,9 +152,11 @@ public class ViewModel
     /// <summary>where the wrist of the drawing hand sits relative to the hand</summary>
     private THREE.Vector3 bowWrist = new THREE.Vector3();
     private THREE.Mesh bowForearm = new THREE.Mesh(), bowSleeve = new THREE.Mesh();
+    /// <summary>how far the bow is drawn (setDraw), for the shadow body's arms</summary>
+    private double drawn;
     private bool raised = false;
     private double kickT = 0;
-    private readonly THREE.Group proxyDetector = new THREE.Group(), proxyTrowel = new THREE.Group(), proxyHead = new THREE.Group();
+    private readonly THREE.Group proxyDetector = new THREE.Group(), proxyHead = new THREE.Group();
     /// <summary>the shadow body's legs, each hung from its hip so a stride swings the foot and not the whole leg</summary>
     private readonly List<THREE.Group> legs = new List<THREE.Group>();
     private double bob = 0, moving = 0, swing = 0;
@@ -104,7 +166,7 @@ public class ViewModel
     private List<THREE.MeshStandardMaterial> trowelGrips = new List<THREE.MeshStandardMaterial>();
     private List<THREE.Group> trowelModels = new List<THREE.Group>();
     private readonly THREE.Group shovelHand = new THREE.Group();
-    /// <summary>the right arm on the trowel's and the scoop's handle (the shovel's right hand is on its T-handle instead)</summary>
+    /// <summary>the right arm on the trowel's and the scoop's handle (the shovel's right hand is on its D-grip instead)</summary>
     private readonly THREE.Group trowelHand = new THREE.Group();
     private bool trowelGilded = false;
     private int digTier = 0;
@@ -188,7 +250,7 @@ public class ViewModel
     {
         // the open hand of the head rub turned palm up: the thumb comes out to the right, the fingers curl up a little, and the
         // forearm runs back and down out of the view
-        var hand = Hand.buildOpen(SKIN, 0.75);
+        var hand = Hand.buildOpen(SKIN_HAND, 0.75, SKIN_FOLD);
         var flip = new THREE.Group();
         flip.rotation.z = Math.PI;
         flip.add(hand);
@@ -271,6 +333,8 @@ public class ViewModel
     public const double DRINK_GRAB = 0.27, DRINK_LIFT = 0.44, DRINK_DOWN = 0.7, DRINK_LET_GO = 0.86;
 
     private static readonly THREE.Vector3 DRINK_SHOULDER = v(0.22, -0.32, 0.12), DRINK_REST = v(0.32, -0.8, -0.25);
+    /// <summary>how much of the forearm is made: long enough to run out of the view</summary>
+    private const double DRINK_ARM = 0.6;
     /// <summary>where the forearm heads while the cup is at the lips: the elbow out to the right and down</summary>
     private static readonly THREE.Vector3 DRINK_ELBOW_UP = v(0.55, -0.5, -0.08);
 
@@ -295,9 +359,9 @@ public class ViewModel
             drinkYaw.add(drinkFists[i]);
         }
         drinkHand.add(drinkYaw);
-        // a unit forearm and sleeve, stretched from the wrist toward the shoulder each frame (+y toward the elbow)
-        drinkFore = new THREE.Mesh(new THREE.CylinderGeometry(ELBOW_R, WRIST_R, 1, 14), SKIN);
-        drinkSleeve = new THREE.Mesh(new THREE.CylinderGeometry(ELBOW_R + 0.007, WRIST_R + (ELBOW_R - WRIST_R) * BARE.from + 0.007, 1, 14), SLEEVE);
+        // the forearm and its sleeve, turned from the wrist toward the shoulder each frame (+y toward the elbow)
+        drinkFore = new THREE.Mesh(armTube(0.012, DRINK_ARM, 1, 0.0006), SKIN);
+        drinkSleeve = new THREE.Mesh(armTube(BARE.from * DRINK_ARM, DRINK_ARM, 1, SLEEVE_OVER, true), SLEEVE);
         drinkArm.add(drinkHand, drinkFore, drinkSleeve);
         drinkArm.visible = false;
     }
@@ -388,14 +452,9 @@ public class ViewModel
         double rise = Math.Max(-0.35, Math.Min(0.35, Math.Atan2(d.y, Math.Max(1e-6, flat))));
         var dir = v(Math.Sin(yaw) * Math.Cos(rise), Math.Sin(rise), Math.Cos(yaw) * Math.Cos(rise)).applyQuaternion(Q).normalize();
         var wrist = drinkWrists[tier].clone().applyQuaternion(drinkYaw.quaternion).applyQuaternion(Q).add(P);
-        // long enough to run out of the view
-        const double LEN = 0.6;
-        drinkFore.position.copy(wrist).addScaledVector(dir, LEN / 2);
-        drinkFore.scale.set(1, LEN, 1);
+        drinkFore.position.copy(wrist);
         drinkFore.quaternion.setFromUnitVectors(Y, dir);
-        double from = BARE.from * LEN;
-        drinkSleeve.position.copy(wrist).addScaledVector(dir, from + (LEN - from) / 2);
-        drinkSleeve.scale.set(1, LEN - from, 1);
+        drinkSleeve.position.copy(wrist);
         drinkSleeve.quaternion.copy(drinkFore.quaternion);
         // whatever is in the other hand goes down out of the way while it is done
         root.position.y -= (k < 0.12 ? ease(k / 0.12) : k > 0.9 ? 1 - ease((k - 0.9) / 0.1) : 1) * 0.55;
@@ -424,14 +483,18 @@ public class ViewModel
         group.traverse(o => { if (o is THREE.Mesh m) m.frustumCulled = false; });
         buildProxy();
         setTool(1);
+        poseShadow(1, 0, 0);
+        levelCoil(1, 0);
     }
 
     /// <summary>
     /// A hand closed on a rod, with its forearm running back to `elbow`. `axis` points out of the thumb side of the fist, so a rod that runs
     /// forward from a low arm takes an axis pointing back at the player. `scale` is the scale of `parent`, so hands stay one size on every tool.
     /// With `shake` the rod points where the thumb points, and the hand closes on it from the top and outside.
+    /// With `fixedArm` the hand is made for an arm that never turns about its wrist (see <see cref="forearm"/>); without, it
+    /// keeps a short rounded start of the forearm that an arm posed every frame can swing about.
     /// </summary>
-    private (THREE.Mesh hand, THREE.Vector3 wrist) hold(THREE.Object3D parent, THREE.Vector3 grip, THREE.Vector3 axis, THREE.Vector3 elbow, int side, double r, double scale = 1, ArmStyle style = null, Handshake shake = null)
+    private (THREE.Mesh hand, THREE.Vector3 wrist) hold(THREE.Object3D parent, THREE.Vector3 grip, THREE.Vector3 axis, THREE.Vector3 elbow, int side, double r, double scale = 1, ArmStyle style = null, Handshake shake = null, bool fixedArm = false)
     {
         style ??= BARE;
         double k = 1 / scale;
@@ -448,7 +511,7 @@ public class ViewModel
         var w = Hand.wristAt(r * scale, slant);
         var wrist = grip.clone().addScaledVector(a, w.x * k).addScaledVector(y, side * w.y * k).addScaledVector(f, w.z * k);
         var d = elbow.clone().sub(wrist).normalize();
-        var hand = Hand.buildFist(r * scale, v(d.dot(a), side * d.dot(y), d.dot(f)), style.hand, slant);
+        var hand = Hand.buildFist(r * scale, v(d.dot(a), side * d.dot(y), d.dot(f)), style.hand, slant, fixedArm, style.fold);
         hand.position.copy(grip);
         hand.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(a, y, f));
         // a left hand is a right hand mirrored through its palm
@@ -457,15 +520,38 @@ public class ViewModel
         return (hand, wrist);
     }
 
-    /// <summary>The same, with a fixed forearm.</summary>
-    private void armOn(THREE.Object3D parent, THREE.Vector3 grip, THREE.Vector3 axis, THREE.Vector3 elbow, int side, double r, double scale = 1, ArmStyle style = null, Handshake shake = null)
+    /// <summary>
+    /// The fixed forearm of a hand made with a cut end (Hand.ARM_CUT), from its wrist toward `elbow`: a tube of the very
+    /// thickness the hand's own start of the arm has, begun a little before the hand's cut, so the skin runs on from one
+    /// into the other with no step (the arm was a cylinder pushed into the back of the hand, and its rim showed at the
+    /// wrist). Over it goes the style's band: the rolled edge of a shirt sleeve up the arm, or a glove's cuff, which sits
+    /// over the place where the glove ends and the wetsuit's sleeve begins.
+    /// </summary>
+    private void forearm(THREE.Object3D parent, THREE.Vector3 wrist, THREE.Vector3 elbow, double scale, ArmStyle style)
+    {
+        double k = 1 / scale;
+        var d = elbow.clone().sub(wrist);
+        double len = Math.Max(0.25, d.length() * scale);
+        d.normalize();
+        void put(THREE.BufferGeometry geo, THREE.Material mat)
+        {
+            var m = new THREE.Mesh(geo, mat);
+            m.position.copy(wrist);
+            m.quaternion.setFromUnitVectors(Y, d);
+            parent.add(m);
+        }
+        put(armTube(Hand.ARM_JOIN, len, k, 0.0005), style.fore);
+        if (style.cuff) put(cuffRing(k), style.band);
+        else put(armTube(Math.Min(len - 0.05, Math.Max(SLEEVE_FROM, style.from * len)), len, k, SLEEVE_OVER, true), style.band);
+    }
+
+    /// <summary>The same, with a fixed forearm. Returns where the wrist is.</summary>
+    private THREE.Vector3 armOn(THREE.Object3D parent, THREE.Vector3 grip, THREE.Vector3 axis, THREE.Vector3 elbow, int side, double r, double scale = 1, ArmStyle style = null, Handshake shake = null)
     {
         style ??= BARE;
-        var (_, wrist) = hold(parent, grip, axis, elbow, side, r, scale, style, shake);
-        double k = 1 / scale;
-        double at(double u) => WRIST_R + (ELBOW_R - WRIST_R) * u;
-        parent.add(limb(wrist, elbow, WRIST_R * k, style.fore, ELBOW_R * k));
-        parent.add(limb(wrist.clone().lerp(elbow, style.from), wrist.clone().lerp(elbow, style.to), (at(style.from) + 0.007) * k, style.band, (at(style.to) + 0.007) * k));
+        var (_, wrist) = hold(parent, grip, axis, elbow, side, r, scale, style, shake, true);
+        forearm(parent, wrist, elbow, scale, style);
+        return wrist;
     }
 
     /// <summary>A red pail with a yellow spade sticking out of it.</summary>
@@ -537,18 +623,18 @@ public class ViewModel
         var body = new THREE.MeshStandardMaterial { color = 0x3a4048, roughness = 0.45, metalness = 0.5 };
         var steel = new THREE.MeshStandardMaterial { color = 0xcdd3da, roughness = 0.3, metalness = 0.9 };
         var yellow = new THREE.MeshStandardMaterial { color = 0xe6b422, roughness = 0.5 };
-        THREE.Mesh tube(THREE.Vector3[] pts, double r, THREE.Material mat) => new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 24, r, 8), mat);
+        var carbon = new THREE.MeshStandardMaterial { color = 0x2a2e34, roughness = 0.55, metalness = 0.3 };
 
-        // upper S-shaft: armrest, hand grip, control box
-        g.add(tube(new[] { v(0.34, -0.5, -0.12), v(0.31, -0.34, -0.36), v(0.3, -0.29, -0.55), v(0.26, -0.28, -0.8) }, 0.017, steel));
-        // foam grip with ridges
-        g.add(limb(v(0.3, -0.3, -0.4), v(0.3, -0.29, -0.6), 0.034, rubber));
-        for (int i = 0; i < 4; i++)
-        {
-            var ring = new THREE.Mesh(new THREE.TorusGeometry(0.035, 0.006, 6, 14), yellow);
-            ring.position.set(0.3, -0.295, -0.43 - i * 0.045);
-            g.add(ring);
-        }
+        // upper S-shaft: from the armrest through the hand grip and on into the control box
+        var upper = new THREE.CatmullRomCurve3(new[] { v(0.34, -0.5, -0.12), v(0.31, -0.34, -0.36), v(0.3, -0.29, -0.55), v(0.262, -0.28, -0.8), v(0.25, -0.28, -0.97) });
+        g.add(new THREE.Mesh(new THREE.TubeGeometry(upper, 30, 0.017, 10), steel));
+        // the foam grip. Its yellow bands lie flush in it, so they show between the fingers and not through them (they were
+        // raised rings), and a guard closes its front end
+        THREE.Vector3 onGrip(double z) => v(0.3, -0.3 + (-0.4 - z) * 0.05, z);
+        g.add(limb(onGrip(-0.4), onGrip(-0.63), 0.034, rubber, double.NaN, 20));
+        for (int i = 0; i < 4; i++) g.add(limb(onGrip(-0.422 - i * 0.045), onGrip(-0.438 - i * 0.045), 0.0344, yellow, double.NaN, 20));
+        g.add(limb(onGrip(-0.608), onGrip(-0.63), 0.0352, yellow, double.NaN, 20));
+        g.add(limb(onGrip(-0.63), onGrip(-0.652), 0.04, body, 0.025, 20));
         // padded armrest cradle with a strap
         var cuff = new THREE.Mesh(new THREE.TorusGeometry(0.095, 0.02, 8, 18, Math.PI), rubber);
         cuff.position.set(0.37, -0.5, -0.12);
@@ -557,65 +643,224 @@ public class ViewModel
         strap.position.copy(cuff.position);
         g.add(cuff, strap);
 
-        // control box with a glowing screen, knobs and a signal LED
+        // the control box, cut from its side view: its back slants up toward the player and carries the screen (which lay
+        // flat on the top of a plain box, seen edge-on), with the two knobs and the signal light under it. It sits on top
+        // of the shaft rather than round it, and far enough down it that the left hand does not hide the screen
         detectorGold = new List<THREE.MeshStandardMaterial> { body, steel };
-        var box = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.075, 0.17), body);
-        box.position.set(0.25, -0.27, -0.88);
-        g.add(box);
-        screenMat = new THREE.MeshStandardMaterial { color = 0x0c1a12, emissive = 0x39ff88, emissiveIntensity = 0.25 };
-        var screen = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.004, 0.07), screenMat);
-        screen.position.set(0.25, -0.23, -0.9);
-        g.add(screen);
-        foreach (var kx in new[] { 0.21, 0.29 })
+        const double BX = 0.25, BY = -0.26, BZ = -0.97, SOFT = 0.006;
+        // the two ends of the slanted back: how far forward of the box's middle, and how far above the shaft through it
+        var low = new THREE.Vector2(-0.079, -0.0095);
+        var high = new THREE.Vector2(-0.01, 0.0715);
+        g.add(sideCut(s =>
         {
-            var knob = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.016, 0.02, 10), yellow);
-            knob.position.set(kx, -0.23, -0.82);
-            g.add(knob);
+            s.moveTo(-BZ - 0.079, BY - 0.039);
+            s.lineTo(-BZ + 0.079, BY - 0.039);
+            s.lineTo(-BZ + 0.079, BY + 0.032);
+            s.lineTo(-BZ + 0.052, BY + 0.062);
+            s.lineTo(-BZ + high.x, BY + high.y);
+            s.lineTo(-BZ + low.x, BY + low.y);
+            s.closePath();
+        }, BX, 0.15, body, SOFT));
+        var faceLow = v(BX, BY + low.y, BZ - low.x);
+        var faceHigh = v(BX, BY + high.y, BZ - high.x);
+        // the way up the slanted back, the way out of it, and its middle
+        var upFace = faceHigh.clone().sub(faceLow).normalize();
+        var outFace = v(0, -upFace.z, upFace.y);
+        var midFace = faceLow.clone().add(faceHigh).multiplyScalar(0.5).addScaledVector(outFace, SOFT);
+        double tilt = Math.Atan2(outFace.z, outFace.y);
+        void onFace(THREE.BufferGeometry geo, THREE.Material mat, double across, double along, double proud)
+        {
+            var m = new THREE.Mesh(geo, mat);
+            m.position.copy(midFace).addScaledVector(upFace, along).addScaledVector(outFace, proud);
+            m.position.x += across;
+            m.rotation.x = tilt;
+            g.add(m);
         }
+        onFace(new THREE.BoxGeometry(0.114, 0.003, 0.066), rubber, 0, 0.018, 0.0005);
+        screenMat = new THREE.MeshStandardMaterial { color = 0x0c1a12, emissive = 0x39ff88, emissiveIntensity = 0.25 };
+        onFace(new THREE.BoxGeometry(0.098, 0.004, 0.052), screenMat, 0, 0.018, 0.0012);
+        foreach (var kx in new[] { -0.036, 0.036 }) onFace(new THREE.CylinderGeometry(0.0125, 0.0135, 0.014, 12), yellow, kx, -0.034, 0.006);
         ledMat = new THREE.MeshStandardMaterial { color = 0x401010, emissive = 0xff3030, emissiveIntensity = 0.1 };
-        var led = new THREE.Mesh(new THREE.SphereGeometry(0.011, 8, 6), ledMat);
-        led.position.set(0.25, -0.23, -0.95);
-        g.add(led);
+        onFace(new THREE.SphereGeometry(0.0095, 10, 8), ledMat, 0, -0.034, 0.003);
 
-        // lower shaft with a cam-lock collar, then the search coil
-        var neck = v(0.04, -0.52, -1.62);
-        g.add(limb(v(0.24, -0.29, -0.96), neck, 0.014, steel));
-        var collar = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, 0.05, 10), yellow);
-        collar.position.set(0.15, -0.4, -1.28);
-        collar.quaternion.setFromUnitVectors(Y, neck.clone().sub(v(0.24, -0.29, -0.96)).normalize());
-        g.add(collar);
-
+        // the search coil: an open ring with a hub on four spokes (it was a solid plate), a yellow bumper round its edge, and
+        // two lugs on the hub that hold the end of the rod on a bolt. It hangs on that bolt and turns on it, so that it lies
+        // along the ground however the detector is held (levelCoil; it was fixed to the rod, and mostly seen edge-on).
+        // `c` is the bolt, where the rod ends, and the coil itself is the plate under it
         var c = new THREE.Group();
-        c.position.set(0.04, -0.57, -1.7);
-        c.rotation.x = -0.22;
-        var disc = new THREE.Mesh(new THREE.CylinderGeometry(0.27, 0.27, 0.035, 36), rubber);
-        disc.scale.set(1.18, 1, 1);
-        var rim = new THREE.Mesh(new THREE.TorusGeometry(0.27, 0.012, 8, 36), yellow);
-        rim.rotation.x = Math.PI / 2;
-        rim.scale.set(1.18, 1, 1);
-        rim.position.y = 0.02;
-        var hub = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, 0.045, 14), body);
-        hub.position.y = 0.012;
-        var bolt = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 0.05, 6), steel);
-        bolt.position.y = 0.02;
-        var yoke = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.05, 0.1), body);
-        yoke.position.set(0, 0.04, 0.2);
-        c.add(disc, rim, hub, bolt, yoke);
+        var neck = v(0.04, -0.5212, -1.7109);
+        c.position.copy(neck);
+        c.rotation.x = COIL_FOLDED;
+        var plate = new THREE.Group();
+        plate.position.y = -COIL_BOLT;
+        c.add(plate);
+        var ring = new THREE.Mesh(new THREE.TorusGeometry(0.245, 0.03, 10, 44), rubber);
+        ring.rotation.x = Math.PI / 2;
+        ring.scale.set(1.18, 1, 0.5);
+        var bumper = new THREE.Mesh(new THREE.TorusGeometry(0.268, 0.012, 8, 44), yellow);
+        bumper.rotation.x = Math.PI / 2;
+        bumper.scale.set(1.18, 1, 0.8);
+        var hub = new THREE.Mesh(new THREE.CylinderGeometry(0.082, 0.09, 0.032, 22), body);
+        hub.scale.set(1.18, 1, 1);
+        hub.position.y = 0.002;
+        plate.add(ring, bumper, hub);
+        foreach (var sgn in new[] { -1, 1 })
+        {
+            var fore = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.02, 0.16), rubber);
+            fore.position.set(0, 0, sgn * 0.152);
+            var spoke = new THREE.Mesh(new THREE.BoxGeometry(0.19, 0.02, 0.06), rubber);
+            spoke.position.set(sgn * 0.18, 0, 0);
+            var lug = new THREE.Mesh(new THREE.BoxGeometry(0.012, 0.062, 0.05), body);
+            lug.position.set(sgn * 0.027, 0.044, 0);
+            plate.add(fore, spoke, lug);
+        }
+        var bolt = new THREE.Mesh(new THREE.CylinderGeometry(0.009, 0.009, 0.082, 8), steel);
+        bolt.rotation.z = Math.PI / 2;
+        bolt.position.y = COIL_BOLT;
+        var nut = new THREE.Mesh(new THREE.CylinderGeometry(0.017, 0.017, 0.012, 6), yellow);
+        nut.rotation.z = Math.PI / 2;
+        nut.position.set(-0.044, COIL_BOLT, 0);
+        // where the cable goes into the hub: a collar on its top, behind the lugs
+        var gland = new THREE.Mesh(new THREE.CylinderGeometry(0.0085, 0.0105, 0.014, 8), rubber);
+        gland.position.set(COIL_CABLE_X, 0.025, COIL_CABLE_Z);
+        var glandEnd = new THREE.Mesh(new THREE.SphereGeometry(0.0064, 8, 6), rubber);
+        glandEnd.position.set(COIL_CABLE_X, COIL_BOLT + COIL_CABLE_Y, COIL_CABLE_Z);
+        plate.add(bolt, nut, gland, glandEnd);
         g.add(c);
         coil = c;
+
+        // the lower shaft: steel down to a yellow cam lock, and a slimmer dark rod from there to the coil's lugs
+        var from = v(0.243, -0.292, -1.02);
+        var down = neck.clone().sub(from);
+        double rodLen = down.length();
+        down.normalize();
+        THREE.Vector3 onRod(double s) => from.clone().addScaledVector(down, s * rodLen);
+        g.add(limb(from, onRod(0.38), 0.014, steel, double.NaN, 12));
+        g.add(limb(onRod(0.36), neck, 0.0115, carbon, double.NaN, 12));
+        g.add(limb(onRod(0.33), onRod(0.39), 0.021, yellow, double.NaN, 14));
+        // which way is to the side of the rod, and which way is up from it
+        var aside = down.clone().cross(Y).normalize();
+        var over = aside.clone().cross(down).normalize();
+        // the lock's lever, folded down along the top of the rod
+        var lever = new THREE.Mesh(new THREE.BoxGeometry(0.014, 0.07, 0.014), yellow);
+        lever.position.copy(onRod(0.385)).addScaledVector(over, 0.026);
+        lever.quaternion.setFromUnitVectors(Y, down);
+        var tip = new THREE.Mesh(new THREE.SphereGeometry(0.017, 10, 8), carbon);
+        tip.position.copy(neck);
+        g.add(lever, tip);
+
+        // the coil's cable: out of the hub, wound up the dark rod, then off it under the lock and up in a slack loop to
+        // the back of the box. Its first stretch, from the hub to the rod, is a piece of its own, which levelCoil lays
+        // between the two as the coil turns
+        var wind = new List<THREE.Vector3>();
+        const int turns = 3, perTurn = 8;
+        for (int i = 0; i <= turns * perTurn; i++)
+        {
+            double u = (double)i / (turns * perTurn);
+            double a = u * turns * Math.PI * 2 - Math.PI / 2;
+            wind.Add(onRod(0.9 - u * 0.42).addScaledVector(aside, Math.Cos(a) * 0.018).addScaledVector(over, Math.Sin(a) * 0.018));
+        }
+        wind.Add(onRod(0.4).add(v(0.012, -0.045, 0)));
+        wind.Add(onRod(0.2).add(v(0.02, -0.06, 0)));
+        wind.Add(v(BX + 0.03, BY - 0.04, BZ - 0.045));
+        g.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(wind), 130, 0.0055, 6), rubber));
+        coilLeadTo.copy(wind[0]);
+        var leadEnd = new THREE.Mesh(new THREE.SphereGeometry(0.0064, 8, 6), rubber);
+        leadEnd.position.copy(coilLeadTo);
+        coilLead = new THREE.Mesh(new THREE.CylinderGeometry(0.0055, 0.0055, 1, 6), rubber);
+        g.add(leadEnd, coilLead);
+
         g.scale.setScalar(0.78);
         g.position.set(0.04, -0.13, -0.26);
 
-        // coil cable looping back to the control box
-        g.add(tube(new[] { v(0.14, -0.55, -1.55), v(0.2, -0.5, -1.3), v(0.31, -0.4, -1.05), v(0.3, -0.29, -0.95) }, 0.006, rubber));
-
         // the right hand on the grip, its forearm lying in the armrest
-        armOn(g, v(0.3, -0.295, -0.5), v(0, 0.05, -1), v(0.43, -0.72, 0.3), 1, 0.034, 0.78, BARE, HANDSHAKE);
-        // the other hand steadies the shaft from the left, just behind the control box
-        armOn(g, v(0.272, -0.284, -0.72), v(0.16, -0.04, 1), v(-0.3, -1.1, 0.05), -1, 0.0175, 0.78);
+        armOn(g, onGrip(-0.5), v(0, 0.05, -1), v(0.43, -0.72, 0.3), 1, 0.034, 0.78, BARE, HANDSHAKE);
+        // the other hand steadies the shaft from the left, between the grip and the control box, with bare shaft between it
+        // and the first hand (they lay against one another and showed as one)
+        double spot = 0, off = double.PositiveInfinity;
+        for (int i = 0; i <= 200; i++)
+        {
+            double gap = Math.Abs(upper.getPoint(i / 200.0).z + 0.765);
+            if (gap < off) { off = gap; spot = i / 200.0; }
+        }
+        armOn(g, upper.getPoint(spot), upper.getTangent(spot).negate(), v(-0.3, -1.1, 0.05), -1, 0.0175, 0.78);
+    }
+    /// <summary>the bolt the detector's coil hangs on (see levelCoil), and the first stretch of its cable, from the hub to the rod</summary>
+    private THREE.Group coil = new THREE.Group();
+    private THREE.Mesh coilLead;
+    private readonly THREE.Vector3 coilLeadTo = new THREE.Vector3(), coilLeadDir = new THREE.Vector3();
+    /// <summary>
+    /// The coil on its bolt: how far over the coil's middle the bolt is; how far the coil turns on it, from folded back
+    /// against the rod to wide open; how far it gives to one side on sloping ground; where the cable leaves the hub (from
+    /// the bolt, in the coil's own space); and how quickly the coil takes up a change in the ground's slope.
+    /// </summary>
+    private const double COIL_BOLT = 0.05, COIL_FOLDED = -0.24, COIL_OPEN = 1.75, COIL_ROLL = 0.22;
+    private const double COIL_CABLE_X = 0.03, COIL_CABLE_Y = -0.02, COIL_CABLE_Z = 0.054, COIL_EASE = 7, SLOPE_MOST = 0.6;
+    private double groundFore, groundSide, slopeFore, slopeSide;
+
+    /// <summary>True while the detector is the tool in the hands.</summary>
+    public bool holdsDetector => tool == 1;
+
+    /// <summary>For the tests: how the coil is turned on its bolt and to one side (radians), and the slope it has taken up.</summary>
+    public string coilState => $"turned {coil.rotation.x:0.00} on the bolt, {coil.rotation.z:0.00} to one side; ground rising {slopeFore:0.00} ahead, {slopeSide:0.00} to the right";
+
+    /// <summary>
+    /// How the ground in front of the player rises, in metres per metre forward and per metre to the right: what the
+    /// detector's coil lies along. It holds for the next update only (level ground after that), so whoever walks the
+    /// player over sloping ground says so every frame.
+    /// </summary>
+    public void setGround(double fore, double side)
+    {
+        groundFore = Math.Max(-SLOPE_MOST, Math.Min(SLOPE_MOST, fore));
+        groundSide = Math.Max(-SLOPE_MOST, Math.Min(SLOPE_MOST, side));
     }
 
-    private THREE.Group coil = new THREE.Group();
+    /// <summary>
+    /// Turns the detector's coil on its bolt so that it lies along the ground, as a coil is held: flat on level ground
+    /// whether the player looks out to sea or down at their feet, and along the slope on a slope. `pitch` is how far the
+    /// camera looks up. The hands hang off the camera, so the way up out of the ground is brought into the detector's own
+    /// space (through the camera's pitch, the size the hands are drawn at, their sway and the detector's slow sweep) and
+    /// the coil's own way up is turned onto it. Looking up, the coil stops where it folds back against the rod.
+    /// </summary>
+    private void levelCoil(double dt, double pitch)
+    {
+        // a new slope is taken up over a moment, so a ripple in the sand does not make the coil twitch
+        double ease = Math.Min(1, dt * COIL_EASE);
+        slopeFore += (groundFore - slopeFore) * ease;
+        slopeSide += (groundSide - slopeSide) * ease;
+        // the way up out of the ground, for a player facing -z: ground that rises ahead leans it back toward them
+        double x = -slopeSide, y = 1, z = slopeFore;
+        // into the camera's space: the camera looks up or down, and never leans to a side
+        double cp = Math.Cos(pitch), sp = Math.Sin(pitch);
+        double y1 = y * cp + z * sp, z1 = -y * sp + z * cp;
+        // the hands are drawn wider or narrower with the view angle (group.scale), and a plane's way up goes with that
+        x *= group.scale.x; y1 *= group.scale.y; z1 *= group.scale.z;
+        // into the space of the hands (they sway about x and z), then of the detector (it sweeps slowly about y)
+        double ca = Math.Cos(root.rotation.x), sa = Math.Sin(root.rotation.x);
+        double y2 = y1 * ca + z1 * sa, z2 = -y1 * sa + z1 * ca;
+        double cc = Math.Cos(root.rotation.z), sc = Math.Sin(root.rotation.z);
+        double x3 = x * cc + y2 * sc, y3 = -x * sc + y2 * cc;
+        double cb = Math.Cos(detector.rotation.y), sb = Math.Sin(detector.rotation.y);
+        double x4 = x3 * cb - z2 * sb, z4 = x3 * sb + z2 * cb;
+        double len = Math.Sqrt(x4 * x4 + y3 * y3 + z4 * z4);
+        // about the bolt first (the hinge a coil really has), then the little it gives to one side
+        double turn = Math.Max(COIL_FOLDED, Math.Min(COIL_OPEN, Math.Atan2(z4, y3)));
+        double roll = Math.Max(-COIL_ROLL, Math.Min(COIL_ROLL, -Math.Asin(Math.Max(-1, Math.Min(1, x4 / len)))));
+        coil.rotation.set(turn, 0, roll);
+
+        // the cable's first stretch: from where it leaves the hub, which has just moved, to where it meets the rod
+        double cr = Math.Cos(roll), sr = Math.Sin(roll), ct = Math.Cos(turn), st = Math.Sin(turn);
+        double gx = COIL_CABLE_X * cr - COIL_CABLE_Y * sr, gy = COIL_CABLE_X * sr + COIL_CABLE_Y * cr;
+        double ax = coil.position.x + gx;
+        double ay = coil.position.y + gy * ct - COIL_CABLE_Z * st;
+        double az = coil.position.z + gy * st + COIL_CABLE_Z * ct;
+        double dx = coilLeadTo.x - ax, dy = coilLeadTo.y - ay, dz = coilLeadTo.z - az;
+        double lead = Math.Max(1e-4, Math.Sqrt(dx * dx + dy * dy + dz * dz));
+        coilLead.position.set((ax + coilLeadTo.x) / 2, (ay + coilLeadTo.y) / 2, (az + coilLeadTo.z) / 2);
+        coilLead.scale.set(1, lead, 1);
+        coilLead.quaternion.setFromUnitVectors(Y, coilLeadDir.set(dx / lead, dy / lead, dz / lead));
+    }
+
     private THREE.MeshStandardMaterial screenMat = new THREE.MeshStandardMaterial();
     private THREE.MeshStandardMaterial ledMat = new THREE.MeshStandardMaterial();
     private double signal = 0;
@@ -737,12 +982,12 @@ public class ViewModel
         g.add(t0);
         g.add(trowelHand);
         armOn(trowelHand, v(0, 0, 0.015).applyMatrix4(t0.matrix), v(0, 0, -1).transformDirection(t0.matrix), v(0.56, -0.68, 0.25), 1, 0.021, 1, BARE, HANDSHAKE);
-        // the shovel is a two-handed tool: the right hand takes the right half of the T-handle across the end of the shaft (a
-        // hand round the shaft itself would have the T behind it, inside the wrist), and the left hand the shaft ahead of it
+        // the shovel is a two-handed tool: the right hand closes on the cross bar of the D-grip at the end of the shaft, in
+        // the middle of the D, and the left hand takes the foam sleeve on the shaft ahead of it
         shovelHand.visible = false;
         g.add(shovelHand);
-        armOn(shovelHand, v(SHOVEL_T_HAND, 0, SHOVEL_T_Z).applyMatrix4(t0.matrix), v(-1, 0, 0).transformDirection(t0.matrix), v(0.56, -0.68, 0.25), 1, 0.021);
-        armOn(shovelHand, v(0, 0, -0.17).applyMatrix4(t0.matrix), v(0, 0, 1).transformDirection(t0.matrix), v(-0.25, -0.95, 0.2), -1, 0.021);
+        armOn(shovelHand, v(SHOVEL_D_HAND, 0, SHOVEL_D_Z).applyMatrix4(t0.matrix), v(-1, 0, 0).transformDirection(t0.matrix), v(0.56, -0.68, 0.25), 1, SHOVEL_D_R);
+        armOn(shovelHand, v(0, 0, SHOVEL_SLEEVE_Z).applyMatrix4(t0.matrix), v(0, 0, 1).transformDirection(t0.matrix), v(-0.25, -0.95, 0.2), -1, 0.021);
     }
 
     /// <summary>Stretches a unit-height cylinder between two points.</summary>
@@ -783,8 +1028,10 @@ public class ViewModel
         bowHand = right.hand;
         bowWrist = right.wrist.sub(start);
         double k = 1 / BOW_SCALE;
-        bowForearm = new THREE.Mesh(new THREE.CylinderGeometry(ELBOW_R * k, WRIST_R * k, 1, 14), SKIN);
-        bowSleeve = new THREE.Mesh(new THREE.CylinderGeometry((ELBOW_R + 0.007) * k, (ELBOW_R + 0.001) * k, 1, 14), SLEEVE);
+        // the drawing arm, turned toward the elbow from the wrist as the string comes back (its length does not change)
+        double armLen = BOW_ELBOW.distanceTo(start.clone().add(bowWrist)) * BOW_SCALE;
+        bowForearm = new THREE.Mesh(armTube(0.012, armLen, k, 0.0006), SKIN);
+        bowSleeve = new THREE.Mesh(armTube(0.42 * armLen, armLen, k, SLEEVE_OVER, true), SLEEVE);
         g.add(bowForearm, bowSleeve);
         g.rotation.set(0.0, -0.12, -0.12);
         g.scale.setScalar(BOW_SCALE);
@@ -800,9 +1047,13 @@ public class ViewModel
         stretch(bowString[1], v(0, -0.46, 0.15), nock);
         bowArrow.position.set(0, 0, nock.z - 0.38);
         bowHand.position.set(0, BOW_HAND_Y, nock.z);
+        drawn = d;
         var wrist = bowHand.position.clone().add(bowWrist);
-        stretch(bowForearm, wrist, BOW_ELBOW);
-        stretch(bowSleeve, wrist.clone().lerp(BOW_ELBOW, 0.42), BOW_ELBOW);
+        var toElbow = BOW_ELBOW.clone().sub(wrist).normalize();
+        bowForearm.position.copy(wrist);
+        bowForearm.quaternion.setFromUnitVectors(Y, toElbow);
+        bowSleeve.position.copy(wrist);
+        bowSleeve.quaternion.copy(bowForearm.quaternion);
         // drawing the bow pulls it a little toward the shooter and lifts it
         bow.position.set(-0.16, -0.27 + d * 0.01, -0.95 + d * 0.04);
     }
@@ -942,14 +1193,12 @@ public class ViewModel
         var w = Hand.cameraWrist;
         var wrist = end.clone().add(v(side * w.x * k, w.y * k, w.z * k));
         var d = elbow.clone().sub(wrist).normalize();
-        var hand = Hand.buildCameraGrip(halfDepth * scale, top * scale, side > 0, v(side * d.x, d.y, d.z), style.hand);
+        var hand = Hand.buildCameraGrip(halfDepth * scale, top * scale, side > 0, v(side * d.x, d.y, d.z), style.hand, true, style.fold);
         hand.position.copy(end);
         // a left hand is a right hand mirrored from side to side
         hand.scale.set(side * k, k, k);
         parent.add(hand);
-        double at(double u) => WRIST_R + (ELBOW_R - WRIST_R) * u;
-        parent.add(limb(wrist, elbow, WRIST_R * k, style.fore, ELBOW_R * k));
-        parent.add(limb(wrist.clone().lerp(elbow, style.from), wrist.clone().lerp(elbow, style.to), (at(style.from) + 0.007) * k, style.band, (at(style.to) + 0.007) * k));
+        forearm(parent, wrist, elbow, scale, style);
     }
 
     /// <summary>A little retro camera held in both hands in front of the chest: a silver top, black leatherette, a round lens and a flash window.</summary>
@@ -1135,7 +1384,7 @@ public class ViewModel
     private void buildPetArm()
     {
         // one smooth piece: the open hand and the whole forearm grown out of its wrist, long enough to run out of view
-        petHand = Hand.buildOpen(SKIN, 0.75);
+        petHand = Hand.buildOpen(SKIN_HAND, 0.75, SKIN_FOLD);
         petArm.add(petHand);
         petArm.visible = false;
     }
@@ -1149,6 +1398,10 @@ public class ViewModel
     /// </summary>
     public void setPet(THREE.Vector3 headWorld, double reach, double rub, double t, bool left)
     {
+        // for the shadow body's arm, which reaches for the same head
+        petHead.copy(headWorld);
+        petOut = tool == 15 ? Math.Max(0, Math.Min(1, reach)) : 0;
+        petLeft = left;
         petArm.visible = tool == 15 && reach > 0.01;
         if (!petArm.visible) return;
         petArm.scale.set(left ? -1 : 1, 1, 1);
@@ -1457,10 +1710,15 @@ public class ViewModel
         return g;
     }
 
-    /// <summary>A heavy-duty metal beach shovel: a long steel shaft, a D-grip, a ribbed blade with step plates.</summary>
-    /// <summary>where the shovel's T-handle crosses the end of its shaft, how long it is, and where along it the right hand is</summary>
-    private const double SHOVEL_T_Z = 0.03, SHOVEL_T_LEN = 0.2, SHOVEL_T_HAND = 0.06;
+    /// <summary>
+    /// The shovel's D-grip: where its cross bar is along the shaft, how far to each side the loop that carries the bar
+    /// stands, where along the bar the right hand closes, and how thick the bar's rubber is.
+    /// </summary>
+    private const double SHOVEL_D_Z = 0.03, SHOVEL_D_HALF = 0.076, SHOVEL_D_HAND = 0.003, SHOVEL_D_R = 0.0165;
+    /// <summary>where along the shovel's shaft the foam sleeve for the left hand is</summary>
+    private const double SHOVEL_SLEEVE_Z = -0.235;
 
+    /// <summary>A heavy-duty metal beach shovel: a steel shaft with a D-grip, a foam sleeve, and a pressed, pointed blade.</summary>
     private THREE.Group buildShovel()
     {
         var g = new THREE.Group();
@@ -1468,54 +1726,118 @@ public class ViewModel
         var grip = new THREE.MeshStandardMaterial { color = 0x222a30, roughness = 0.7 };
         trowelSteel.Add(steel);
         trowelGrips.Add(grip);
-        // the shaft runs back to a T-handle where the trowel's grip is; the right hand holds the T's right half, clear of the
-        // shaft, and a foam sleeve on the shaft is where the left hand goes
-        var shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.014, 0.34 + SHOVEL_T_Z, 12), steel);
+        // the shaft ends in a D-grip: one loop of steel tube, welded to the top of the shaft, out to each side and across
+        // the top, with a rubber grip on the straight part, which the right hand closes on in the middle of the D (it was a
+        // plain T as thick as a rolling pin, with the hand on one half of it); a foam sleeve on the shaft is where the
+        // left hand goes
+        const double BLADE_Z = -0.4, FORK_Z = SHOVEL_D_Z - 0.108, LOOP_R = 0.0092, TURN = 0.017, WELD_R = 0.0205;
+        var shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.014, FORK_Z + 0.012 - BLADE_Z, 14), steel);
         shaft.rotation.x = Math.PI / 2;
-        shaft.position.z = (SHOVEL_T_Z - 0.34) / 2;
-        var barGeo = new THREE.CylinderGeometry(0.021, 0.021, SHOVEL_T_LEN, 14);
+        shaft.position.z = (FORK_Z + 0.012 + BLADE_Z) / 2;
+        // the weld: a collar that swells from the shaft to take the two ends of the loop
+        var collar = new THREE.Mesh(new THREE.CylinderGeometry(WELD_R, 0.0165, 0.046, 16), steel);
+        collar.rotation.x = Math.PI / 2;
+        collar.position.z = FORK_Z + 0.004;
+        var collarTop = new THREE.Mesh(new THREE.SphereGeometry(WELD_R, 16, 8, 0, Math.PI * 2, 0, Math.PI / 2), steel);
+        collarTop.rotation.x = Math.PI / 2;
+        collarTop.position.z = FORK_Z + 0.027;
+        g.add(shaft, collar, collarTop);
+        // the loop, from the weld up one side, round the corner, across the bar and back down the other
+        double H = SHOVEL_D_HALF, D = SHOVEL_D_Z, c45 = TURN * (1 - Math.Sqrt(0.5));
+        var side = new[] { v(0.011, 0, FORK_Z + 0.012), v(0.034, 0, FORK_Z + 0.036), v(H - 0.012, 0, D - 0.058), v(H - 0.001, 0, D - 0.036), v(H, 0, D - TURN), v(H - c45, 0, D - c45), v(H - TURN, 0, D) };
+        var loop = new List<THREE.Vector3> { v(0, 0, FORK_Z + 0.001) };
+        loop.AddRange(side);
+        loop.Add(v(H * 0.4, 0, D));
+        loop.Add(v(-H * 0.4, 0, D));
+        for (int i = side.Length - 1; i >= 0; i--) loop.Add(v(-side[i].x, 0, side[i].z));
+        g.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(loop, true), 120, LOOP_R, 10, true), steel));
+        // the rubber on the bar, with a raised lip at each end
+        double rubber = H - TURN - 0.004;
+        var barGeo = new THREE.CylinderGeometry(SHOVEL_D_R, SHOVEL_D_R, rubber * 2, 18);
         barGeo.rotateZ(Math.PI / 2);
         var bar = new THREE.Mesh(barGeo, grip);
-        bar.position.z = SHOVEL_T_Z;
-        var collar = new THREE.Mesh(new THREE.CylinderGeometry(0.019, 0.017, 0.035, 12), steel);
-        collar.rotation.x = Math.PI / 2;
-        collar.position.z = SHOVEL_T_Z - 0.03;
-        var sleeveGeo = new THREE.CylinderGeometry(0.021, 0.021, 0.16, 14);
-        sleeveGeo.rotateX(Math.PI / 2);
-        var sleeve = new THREE.Mesh(sleeveGeo, grip);
-        sleeve.position.z = -0.17;
-        // the blade: a rounded-shoulder spade shape, thin and slightly dished, lowered toward the tip
-        const double w = 0.115;
-        var sh = new THREE.Shape();
-        sh.moveTo(-w * 0.6, 0);
-        sh.lineTo(w * 0.6, 0);
-        sh.lineTo(w, -0.07);
-        sh.quadraticCurveTo(w * 1.02, -0.2, 0, -0.3);
-        sh.quadraticCurveTo(-w * 1.02, -0.2, -w, -0.07);
-        sh.closePath();
-        var bladeGeo = new THREE.ExtrudeGeometry(sh, new THREE.ExtrudeGeometryOptions { depth = 0.008, bevelEnabled = false });
-        bladeGeo.rotateX(Math.PI / 2);
-        var blade = new THREE.Mesh(bladeGeo, steel);
-        var rib = new THREE.Mesh(new THREE.BoxGeometry(0.014, 0.012, 0.2), steel);
-        rib.position.set(0, 0.008, -0.12);
-        var socket = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.026, 0.1, 12), steel);
-        socket.rotation.x = Math.PI / 2;
-        socket.position.z = -0.01;
-        var bladeG = new THREE.Group();
-        bladeG.add(blade, rib, socket);
+        bar.position.z = SHOVEL_D_Z;
         foreach (var sx in new[] { -1, 1 })
         {
-            var step = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.006, 0.05), steel);
-            step.position.set(sx * 0.05, 0.003, -0.06);
-            bladeG.add(step);
+            var lipGeo = new THREE.CylinderGeometry(SHOVEL_D_R + 0.0022, SHOVEL_D_R + 0.0022, 0.007, 18);
+            lipGeo.rotateZ(Math.PI / 2);
+            var lip = new THREE.Mesh(lipGeo, grip);
+            lip.position.set(sx * (rubber - 0.0035), 0, SHOVEL_D_Z);
+            g.add(lip);
         }
-        bladeG.position.z = -0.34;
+        var sleeveGeo = new THREE.CylinderGeometry(0.021, 0.021, 0.16, 16);
+        sleeveGeo.rotateX(Math.PI / 2);
+        var sleeve = new THREE.Mesh(sleeveGeo, grip);
+        sleeve.position.z = SHOVEL_SLEEVE_Z;
+        g.add(bar, sleeve);
+
+        // the blade: one pressed sheet, round at the shoulders and running to a point, hollowed from side to side and
+        // stiffened by a rib pressed up its middle from the socket (it was a flat plate with a bar laid on it). It is brushed
+        // steel, darker down the hollow and lighter toward the edges, with a rolled rim round it, and its top edge is turned
+        // over on each side of the socket for a boot
+        const double LEN = 0.29, WIDE = 0.108;
+        double half(double u) => WIDE * (0.7 + 0.3 * Math.Sin(Math.Min(1, u / 0.13) * Math.PI / 2)) * Math.Pow(1 - Math.Pow(u, 2.4), 0.75);
+        double lift(double u, double s)
+        {
+            double w = half(u), x = s * w;
+            return 0.026 * (w / WIDE) * s * s + 0.011 * Math.Exp(-(x * x) / (0.013 * 0.013)) * Math.Max(0, 1 - u / 0.55);
+        }
+        var hollow = new THREE.Color(0x87909b);
+        var edge = new THREE.Color(0xd9dee3);
+        var shade = new THREE.Color();
+        var pos = new List<double>();
+        var col = new List<double>();
+        var idx = new List<int>();
+        const int rows = 28, cols = 20;
+        for (int i = 0; i <= rows; i++)
+        {
+            double u = (double)i / rows;
+            for (int j = 0; j <= cols; j++)
+            {
+                double s = (double)j / cols * 2 - 1;
+                pos.Add(s * half(u)); pos.Add(lift(u, s)); pos.Add(-u * LEN);
+                shade.copy(hollow).lerp(edge, s * s);
+                col.Add(shade.r); col.Add(shade.g); col.Add(shade.b);
+            }
+        }
+        for (int i = 0; i < rows; i++)
+        for (int j = 0; j < cols; j++)
+        {
+            int a = i * (cols + 1) + j, b = a + cols + 1;
+            idx.AddRange(new[] { a, b, a + 1, a + 1, b, b + 1 });
+        }
+        var bladeGeo = new THREE.BufferGeometry();
+        bladeGeo.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+        bladeGeo.setAttribute("color", new THREE.Float32BufferAttribute(col, 3));
+        bladeGeo.setIndex(idx);
+        bladeGeo.computeVertexNormals();
+        var bladeMat = new THREE.MeshStandardMaterial { vertexColors = true, roughness = 0.4, metalness = 0.4, side = THREE.Side.DoubleSide };
+        trowelSteel.Add(bladeMat);
+        var blade = new THREE.Mesh(bladeGeo, bladeMat);
+        // the rim: down one side to the point, back up the other, and across the top edge
+        var outline = new List<THREE.Vector3>();
+        for (int i = 0; i <= rows; i++) { double u = (double)i / rows; outline.Add(v(-half(u), lift(u, -1), -u * LEN)); }
+        for (int i = rows - 1; i >= 0; i--) { double u = (double)i / rows; outline.Add(v(half(u), lift(u, 1), -u * LEN)); }
+        for (int j = 1; j < 8; j++) { double s = 1 - j / 4.0; outline.Add(v(s * half(0), lift(0, s), 0)); }
+        var rim = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(outline, true, "catmullrom", 0.2), 150, 0.0026, 6, true), steel);
+        // the socket, tapering from the shaft into the rib
+        var socketGeo = new THREE.CylinderGeometry(0.0175, 0.0105, 0.13, 14);
+        socketGeo.rotateX(Math.PI / 2);
+        var socket = new THREE.Mesh(socketGeo, steel);
+        socket.position.set(0, 0.011, -0.012);
+        var bladeG = new THREE.Group();
+        bladeG.add(blade, rim, socket);
+        foreach (var sx in new[] { -1, 1 })
+        {
+            double x0 = 0.026, x1 = half(0) * 0.94;
+            bladeG.add(limb(v(sx * x0, lift(0, x0 / half(0)) + 0.004, 0.003), v(sx * x1, lift(0, 0.94) + 0.004, 0.003), 0.0055, steel));
+        }
+        bladeG.position.z = BLADE_Z;
         bladeG.rotation.x = 0.22;
-        g.add(shaft, bar, collar, sleeve, bladeG);
+        g.add(bladeG);
         g.visible = false;
         return g;
     }
-
     /// <summary>Hides the hand-held model while the player is looking through the binoculars or the camera.</summary>
     public void setRaised(bool r)
     {
@@ -1523,10 +1845,40 @@ public class ViewModel
         group.visible = tool != 0 && !r;
     }
 
-    /// <summary>the shadow body's arms, hung from the shoulders (left, then right), so they swing as the player walks</summary>
-    private readonly THREE.Group[] proxyArms = { new THREE.Group(), new THREE.Group() };
-    /// <summary>the right arm as it hangs, and as it reaches forward to a tool in the hand</summary>
-    private THREE.Mesh proxyRightDown, proxyRightOut;
+    // ---------------------------------------------------------------- the shadow body
+
+    /// <summary>where the shadow body's arms hang from (left, then right), and how long the upper arm and the forearm with its hand are</summary>
+    private static readonly double[] SHOULDER_X = { -0.178, 0.178 };
+    private const double SHOULDER_Y = 1.325, UPPER_ARM = 0.3, LOWER_ARM = 0.32;
+    /// <summary>the two pieces of each arm (left, then right), turned every frame so the hand is where it should be</summary>
+    private readonly THREE.Mesh[] armUpper = new THREE.Mesh[2], armLower = new THREE.Mesh[2];
+    /// <summary>
+    /// where each hand is and which way its elbow leans (x, y, z for the left arm, then for the right), in the body's own
+    /// space. Both follow where the thing in hand wants them, quickly but not at once, so a change of tool carries the
+    /// arms across.
+    /// </summary>
+    private readonly double[] handAt = new double[6], elbowTo = new double[6];
+    private bool armsPosed;
+    private readonly THREE.Vector3 boneDir = new THREE.Vector3();
+    private static readonly THREE.Vector3 AHEAD = new THREE.Vector3(0, 0, -1);
+    /// <summary>what the shadow body holds, each shown with its tool: the three digging tools, and the rest</summary>
+    private readonly THREE.Group[] proxyDig = { new THREE.Group(), new THREE.Group(), new THREE.Group() };
+    private readonly THREE.Group proxyCamera = new THREE.Group(), proxyBinoc = new THREE.Group(), proxyBow = new THREE.Group(),
+        proxyFlag = new THREE.Group(), proxyBucket = new THREE.Group(), proxyDisc = new THREE.Group();
+    /// <summary>a test's own turn of the shadow body away from the way the player faces, to look at its shadow from the side</summary>
+    public double shadowTurn;
+    /// <summary>the dog's head (in the world), how far the hand has reached for it and which hand it is, for the shadow's arm (setPet)</summary>
+    private readonly THREE.Vector3 petHead = new THREE.Vector3();
+    private double petOut;
+    private bool petLeft;
+
+    /// <summary>
+    /// The shadow body with the detector: where its right hand is (in the body's space: feet at the origin, facing -z), and
+    /// from there where the left hand steadies the shaft.
+    /// </summary>
+    private static readonly THREE.Vector3 DET_HAND = v(0.19, 1.04, -0.26), DET_LEFT = v(-0.07, 0.02, -0.18);
+    /// <summary>how far down the shovel's shaft from its D-grip the left hand is</summary>
+    private const double SHOVEL_REACH = 0.3;
 
     // distances to simple shapes, for the shadow body's smooth surfaces
     private static double sdEll(double x, double y, double z, double a, double b, double c)
@@ -1583,31 +1935,60 @@ public class ViewModel
         return Hand.blendShapes(d, sdEll(x, y + 0.81, z + 0.055, 0.045, 0.03, 0.115), 0.03);
     }
 
-    /// <summary>An arm from the shoulder (its own space) by way of the elbow to the wrist, with a hand on the end.</summary>
-    private static Func<double, double, double, double> armShape(THREE.Vector3 elbow, THREE.Vector3 wrist, THREE.Vector3 handTip)
+    /// <summary>
+    /// A piece of one of the shadow body's arms: a rod from the origin along +y with rounded ends, as thick along its
+    /// length as `radii` says (evenly spaced from one end to the other).
+    /// </summary>
+    private static THREE.BufferGeometry roundRod(double len, params double[] radii)
     {
-        return (x, y, z) =>
+        var pts = new List<THREE.Vector2>();
+        double r0 = radii[0], r1 = radii[radii.Length - 1];
+        for (int i = 0; i < 4; i++)
         {
-            double d = sdRod(x, y, z, v(0, 0, 0), elbow, 0.042, 0.035);
-            d = Hand.blendShapes(d, sdRod(x, y, z, elbow, wrist, 0.04, 0.03), 0.02);
-            return Hand.blendShapes(d, sdRod(x, y, z, wrist, handTip, 0.032, 0.026), 0.02);
-        };
+            double a = i / 4.0 * Math.PI / 2;
+            pts.Add(new THREE.Vector2(Math.Sin(a) * r0, -Math.Cos(a) * r0));
+        }
+        for (int i = 0; i < radii.Length; i++) pts.Add(new THREE.Vector2(radii[i], len * i / (radii.Length - 1)));
+        for (int i = 1; i <= 4; i++)
+        {
+            double a = i / 4.0 * Math.PI / 2;
+            pts.Add(new THREE.Vector2(Math.Cos(a) * r1, len + Math.Sin(a) * r1));
+        }
+        return new THREE.LatheGeometry(pts, 14);
     }
 
     /// <summary>
     /// The body nobody sees, which is there only to cast the player's shadow: made of smooth shapes like a person's, with
-    /// hips, a waist and a chest, sloping shoulders, a head on a neck, arms hanging at the sides (the right one reaching
-    /// forward when a tool is in the hand) and legs with knees and feet. Arms and legs swing as the player walks. (It was a
-    /// thick capsule with both arms bent out at the elbows, which showed as a robot.)
+    /// hips, a waist and a chest, sloping shoulders, a head on a neck, legs with knees and feet, and arms that bend at the
+    /// elbow to put each hand where it is in the view (see poseShadow), with a plain likeness of whatever the hands hold.
+    /// Arms and legs swing as the player walks.
     /// </summary>
     private void buildProxy()
     {
-        var mat = new THREE.MeshBasicMaterial { colorWrite = false, depthWrite = false };
+        // both of its faces cast, as some of what it holds is flat (a blade, a pennant)
+        var mat = new THREE.MeshBasicMaterial { colorWrite = false, depthWrite = false, side = THREE.Side.DoubleSide };
         THREE.Mesh part(THREE.BufferGeometry geo, THREE.Object3D parent)
         {
             var m = new THREE.Mesh(geo, mat);
             m.castShadow = true;
             parent.add(m);
+            return m;
+        }
+        void rod(THREE.Vector3 a, THREE.Vector3 b, double r, THREE.Object3D parent)
+        {
+            var m = limb(a, b, r, mat, double.NaN, 10);
+            m.castShadow = true;
+            parent.add(m);
+        }
+        // a flat blade, drawn from above with its length running down the page, lying along -z from `at`
+        THREE.Mesh plate(Action<THREE.Shape> draw, THREE.Vector3 at, THREE.Object3D parent)
+        {
+            var shape = new THREE.Shape();
+            draw(shape);
+            var geo = new THREE.ExtrudeGeometry(shape, new THREE.ExtrudeGeometryOptions { depth = 0.012, bevelEnabled = false, curveSegments = 6 });
+            geo.rotateX(Math.PI / 2);
+            var m = part(geo, parent);
+            m.position.copy(at);
             return m;
         }
         part(Hand.solidSurface(torsoShape, v(-0.28, 0.75, -0.16), v(0.28, 1.6, 0.16), 0.014), proxy);
@@ -1622,38 +2003,316 @@ public class ViewModel
             part(Hand.solidSurface(legShape, v(-0.1, -0.87, -0.2), v(0.1, 0.1, 0.1), 0.012), hip);
             legs.Add(hip);
         }
-        // the arms, from the shoulders: hanging close to the body, elbows a little bent
+        // the arms: an upper arm from the shoulder, and a forearm from the elbow that ends in the hand
         for (int i = 0; i < 2; i++)
         {
-            double sx = i == 0 ? -1 : 1;
-            proxyArms[i].position.set(sx * 0.175, 1.32, 0.005);
-            proxy.add(proxyArms[i]);
-            var down = part(Hand.solidSurface(armShape(v(sx * 0.025, -0.28, 0.025), v(sx * 0.045, -0.52, -0.015), v(sx * 0.045, -0.68, -0.025)),
-                v(-0.1, -0.76, -0.1), v(0.1, 0.07, 0.1), 0.012), proxyArms[i]);
-            if (i == 1) proxyRightDown = down;
+            armUpper[i] = part(roundRod(UPPER_ARM, 0.05, 0.046, 0.041, 0.037), proxy);
+            armLower[i] = part(roundRod(LOWER_ARM, 0.039, 0.04, 0.037, 0.033, 0.029, 0.0275, 0.036, 0.035), proxy);
         }
-        // the right arm reaching forward and down to the tool's grip
-        var grip = v(0.08 - 0.175, 1.06 - 1.32, -0.46);
-        proxyRightOut = part(Hand.solidSurface(armShape(v(0.03, -0.25, -0.12), grip, v(grip.x - 0.01, grip.y - 0.04, grip.z - 0.12)),
-            v(-0.2, -0.45, -0.7), v(0.12, 0.07, 0.1), 0.012), proxyArms[1]);
-        var hand = v(0.08, 1.06, -0.46);
-        // the tools, from the hands
-        var stick = limb(hand, v(0.05, 0.12, -1.35), 0.025, mat);
-        stick.castShadow = true;
-        var disc = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.3, 0.04, 20), mat);
-        disc.position.set(0.05, 0.12, -1.35);
-        disc.castShadow = true;
-        proxyDetector.add(stick, disc);
-        var stick2 = limb(hand, v(0.12, 0.55, -1.0), 0.025, mat);
-        stick2.castShadow = true;
-        var scoop = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.012, 0.3), mat);
-        scoop.position.set(0.12, 0.45, -1.1);
-        scoop.rotation.x = -0.5;
-        scoop.castShadow = true;
-        proxyTrowel.add(stick2, scoop);
-        proxy.add(proxyDetector, proxyTrowel);
+
+        // what the hands hold, each in its own space with the hand that carries it at the origin.
+        // The detector: back to its armrest, forward past the left hand to the control box, and the lower shaft down to
+        // the coil, an open ring like the one in the view, lying level just over the ground
+        var boxAt = v(-0.105, 0.03, -0.27);
+        var coilAt = v(-0.19, -0.985, -1.04);
+        rod(v(0.03, -0.01, 0.15), v(0, 0, 0), 0.02, proxyDetector);
+        rod(v(0, 0, 0), boxAt, 0.016, proxyDetector);
+        part(new THREE.BoxGeometry(0.11, 0.09, 0.13), proxyDetector).position.copy(boxAt).add(v(-0.012, 0.015, -0.045));
+        rod(boxAt.clone().add(v(-0.02, 0, -0.08)), coilAt.clone().add(v(0, 0.05, 0)), 0.014, proxyDetector);
+        var ring = part(new THREE.TorusGeometry(0.19, 0.026, 8, 30), proxyDetector);
+        ring.rotation.x = Math.PI / 2;
+        ring.scale.set(1.18, 1, 0.6);
+        ring.position.copy(coilAt);
+        part(new THREE.CylinderGeometry(0.068, 0.068, 0.03, 14), proxyDetector).position.copy(coilAt);
+        part(new THREE.BoxGeometry(0.05, 0.02, 0.36), proxyDetector).position.copy(coilAt);
+        part(new THREE.BoxGeometry(0.43, 0.02, 0.05), proxyDetector).position.copy(coilAt);
+
+        // the trowel: its handle in the fist, the neck, and the pointed blade
+        rod(v(0, 0, 0.06), v(0, 0, -0.09), 0.02, proxyDig[0]);
+        rod(v(0, 0, -0.09), v(0, -0.05, -0.16), 0.009, proxyDig[0]);
+        plate(s =>
+        {
+            s.moveTo(-0.01, 0);
+            s.lineTo(0.01, 0);
+            s.quadraticCurveTo(0.066, -0.02, 0.062, -0.07);
+            s.quadraticCurveTo(0.05, -0.17, 0, -0.23);
+            s.quadraticCurveTo(-0.05, -0.17, -0.062, -0.07);
+            s.quadraticCurveTo(-0.066, -0.02, -0.01, 0);
+        }, v(0, -0.048, -0.15), proxyDig[0]);
+        // the sand scoop: its grip, and the trough under and ahead of it
+        rod(v(0, 0, 0.11), v(0, 0, -0.06), 0.021, proxyDig[1]);
+        part(new THREE.BoxGeometry(0.15, 0.07, 0.25), proxyDig[1]).position.set(0, -0.085, -0.2);
+        // the shovel, from the middle of its D-grip: the bar and its two arms, the shaft, and the pointed blade
+        part(new THREE.BoxGeometry(SHOVEL_D_HALF * 2 + 0.02, 0.03, 0.03), proxyDig[2]);
+        foreach (var sx in new[] { -1, 1 }) rod(v(sx * SHOVEL_D_HALF, 0, 0), v(0, 0, -0.1), 0.011, proxyDig[2]);
+        rod(v(0, 0, -0.09), v(0, 0, -0.43), 0.016, proxyDig[2]);
+        plate(s =>
+        {
+            s.moveTo(-0.07, 0);
+            s.lineTo(0.07, 0);
+            s.quadraticCurveTo(0.108, -0.005, 0.108, -0.05);
+            s.quadraticCurveTo(0.105, -0.2, 0, -0.29);
+            s.quadraticCurveTo(-0.105, -0.2, -0.108, -0.05);
+            s.quadraticCurveTo(-0.108, -0.005, -0.07, 0);
+        }, v(0, 0.012, -0.43), proxyDig[2]).rotation.x = 0.22;
+
+        // the camera and the binoculars, each from the middle between the two hands
+        part(new THREE.BoxGeometry(0.14, 0.09, 0.06), proxyCamera);
+        var lens = part(new THREE.CylinderGeometry(0.038, 0.038, 0.07, 12), proxyCamera);
+        lens.rotation.x = Math.PI / 2;
+        lens.position.set(0, 0, -0.06);
+        foreach (var sx in new[] { -1, 1 })
+        {
+            var barrel = part(new THREE.CylinderGeometry(0.03, 0.036, 0.15, 12), proxyBinoc);
+            barrel.rotation.x = Math.PI / 2;
+            barrel.position.set(sx * 0.038, 0, -0.04);
+        }
+        part(new THREE.BoxGeometry(0.05, 0.03, 0.05), proxyBinoc);
+
+        // the bow, from the hand on its grip: the two limbs curving back to their tips
+        var limbs = new THREE.CatmullRomCurve3(new[] { v(0, -0.6, 0.14), v(0, -0.32, 0.02), v(0, 0, -0.01), v(0, 0.32, 0.02), v(0, 0.6, 0.14) });
+        part(new THREE.TubeGeometry(limbs, 20, 0.014, 6), proxyBow);
+        proxyBow.rotation.z = 0.12;
+
+        // the marker flag, from the hand on its pole
+        var top = v(0, 0.5 * Math.Cos(0.25), -0.5 * Math.Sin(0.25));
+        rod(top.clone().multiplyScalar(-0.44), top, 0.012, proxyFlag);
+        var pennant = new THREE.Shape();
+        pennant.moveTo(0, 0);
+        pennant.lineTo(-0.1, -0.025);
+        pennant.lineTo(0, -0.05);
+        pennant.closePath();
+        part(new THREE.ShapeGeometry(pennant), proxyFlag).position.copy(top);
+
+        // the bucket, hanging from the hand by its bail
+        part(new THREE.CylinderGeometry(0.12, 0.09, 0.2, 16), proxyBucket).position.set(0, -0.215, 0);
+        part(new THREE.TorusGeometry(0.12, 0.009, 6, 16, Math.PI), proxyBucket).position.set(0, -0.115, 0);
+
+        // the flying disc, held flat by its rim
+        part(new THREE.CylinderGeometry(0.13, 0.13, 0.02, 18), proxyDisc).position.set(-0.07, 0, -0.1);
+
+        // nothing is held until poseShadow says so
+        foreach (var held in new[] { proxyDetector, proxyDig[0], proxyDig[1], proxyDig[2], proxyCamera, proxyBinoc, proxyBow, proxyFlag, proxyBucket, proxyDisc })
+        {
+            held.visible = false;
+            proxy.add(held);
+        }
     }
 
+    /// <summary>Sets where one of the shadow body's hands should be and which way its elbow should lean; it goes `k` of the way there this frame.</summary>
+    private void aimArm(int i, double x, double y, double z, double ex, double ey, double ez, double k)
+    {
+        int o = i * 3;
+        handAt[o] += (x - handAt[o]) * k;
+        handAt[o + 1] += (y - handAt[o + 1]) * k;
+        handAt[o + 2] += (z - handAt[o + 2]) * k;
+        elbowTo[o] += (ex - elbowTo[o]) * k;
+        elbowTo[o + 1] += (ey - elbowTo[o + 1]) * k;
+        elbowTo[o + 2] += (ez - elbowTo[o + 2]) * k;
+    }
+
+    /// <summary>An arm with nothing to hold: hanging at the side, swung forward from the shoulder by `swing` (radians), the elbow a little bent behind it.</summary>
+    private void hangArm(int i, double swing, double k)
+    {
+        double sx = i == 0 ? -1 : 1;
+        aimArm(i, SHOULDER_X[i] + sx * 0.035, SHOULDER_Y - Math.Cos(swing) * 0.6, -Math.Sin(swing) * 0.6 - 0.02, sx * 0.3, 0.1, 1, k);
+    }
+
+    /// <summary>
+    /// Bends one of the shadow body's arms (0 left, 1 right) at the elbow so its hand is where handAt says, the elbow off
+    /// to the side elbowTo says. A hand too far away is reached for with a straight arm.
+    /// </summary>
+    private void poseArm(int i)
+    {
+        int o = i * 3;
+        double sx = SHOULDER_X[i];
+        double dx = handAt[o] - sx, dy = handAt[o + 1] - SHOULDER_Y, dz = handAt[o + 2];
+        double far = Math.Sqrt(dx * dx + dy * dy + dz * dz);
+        if (far < 1e-6)
+        {
+            dx = 0; dy = -1; dz = 0; far = 1e-6;
+        }
+        else
+        {
+            dx /= far; dy /= far; dz /= far;
+        }
+        double reach = Math.Min(UPPER_ARM + LOWER_ARM - 0.004, Math.Max(Math.Abs(UPPER_ARM - LOWER_ARM) + 0.03, far));
+        // how far along the line from the shoulder to the hand the elbow is, and how far off that line
+        double along = (UPPER_ARM * UPPER_ARM - LOWER_ARM * LOWER_ARM + reach * reach) / (2 * reach);
+        double off = Math.Sqrt(Math.Max(0, UPPER_ARM * UPPER_ARM - along * along));
+        double px = elbowTo[o], py = elbowTo[o + 1], pz = elbowTo[o + 2];
+        double dot = px * dx + py * dy + pz * dz;
+        px -= dx * dot; py -= dy * dot; pz -= dz * dot;
+        double pl = Math.Sqrt(px * px + py * py + pz * pz);
+        if (pl < 1e-5)
+        {
+            // the elbow was asked to lean straight along the arm: any side will do
+            px = dy; py = -dx; pz = 0;
+            pl = Math.Sqrt(px * px + py * py);
+            if (pl < 1e-5) { px = 1; py = 0; pl = 1; }
+        }
+        px /= pl; py /= pl; pz /= pl;
+        double ex = dx * along + px * off, ey = dy * along + py * off, ez = dz * along + pz * off;
+        var upper = armUpper[i];
+        upper.position.set(sx, SHOULDER_Y, 0);
+        upper.quaternion.setFromUnitVectors(Y, boneDir.set(ex / UPPER_ARM, ey / UPPER_ARM, ez / UPPER_ARM));
+        var lower = armLower[i];
+        lower.position.set(sx + ex, SHOULDER_Y + ey, ez);
+        lower.quaternion.setFromUnitVectors(Y, boneDir.set((dx * reach - ex) / LOWER_ARM, (dy * reach - ey) / LOWER_ARM, (dz * reach - ez) / LOWER_ARM));
+    }
+
+    /// <summary>
+    /// Poses the shadow body's arms and what they hold. Its hands go where the hands are in the view: both of them on what
+    /// takes two (the detector, the shovel, the camera, the binoculars, the bow), the right one on what takes one, and a
+    /// hand with nothing in it swings at the side as the player walks. (Only the right arm ever reached forward, always
+    /// to the same place, and the left always hung: someone looking through binoculars cast the shadow of someone standing
+    /// with one arm down.) `stride` is how far the legs are swung and `dug` how far through a dig the tool is (0..1).
+    /// Nothing here makes garbage: it runs every frame.
+    /// </summary>
+    private void poseShadow(double dt, double stride, double dug)
+    {
+        double k = armsPosed ? Math.Min(1, dt * 14) : 1;
+        armsPosed = true;
+        // a handful of scraps tossed to the gulls takes the right hand off whatever it held
+        int held = tossT > 0 ? -1 : tool;
+        int dig = Math.Min(2, Math.Max(0, digTier - 1));
+        double leftSwing = -stride * 0.6, rightSwing = stride * 0.6;
+        switch (held)
+        {
+            case -1:
+            {
+                // the hand comes up from the side, flicks forward and goes down again
+                double t = 1 - tossT;
+                double up = Math.Sin(Math.Min(1, t / TOSS_RELEASE) * Math.PI / 2) * (t > TOSS_RELEASE ? 1 - (t - TOSS_RELEASE) / (1 - TOSS_RELEASE) : 1);
+                aimArm(1, 0.21 - 0.05 * up, 0.75 + 0.55 * up, -0.05 - 0.5 * up, 0.5, -0.5, 0.7, k);
+                hangArm(0, leftSwing, k);
+                break;
+            }
+            case 1:
+            {
+                // both hands on the detector, which sweeps a little from side to side as the one in the view does
+                double sweep = Math.Sin(clock * 1.1) * 0.05, c = Math.Cos(sweep), s = Math.Sin(sweep);
+                aimArm(1, DET_HAND.x, DET_HAND.y, DET_HAND.z, 0.5, -0.5, 0.7, k);
+                aimArm(0, DET_HAND.x + DET_LEFT.x * c + DET_LEFT.z * s, DET_HAND.y + DET_LEFT.y, DET_HAND.z - DET_LEFT.x * s + DET_LEFT.z * c, -0.6, -0.6, 0.3, k);
+                proxyDetector.rotation.y = sweep;
+                break;
+            }
+            case 2 when dig == 2:
+            {
+                // the shovel: a hand on its D-grip and a hand down its shaft; a dig drives it forward and down
+                double rx = 0.2, ry = 1.0 - 0.06 * dug, rz = -0.05 - 0.1 * dug;
+                double ax = -0.509, ay = -0.299 - 0.45 * dug, az = -0.808;
+                double al = Math.Sqrt(ax * ax + ay * ay + az * az);
+                aimArm(1, rx, ry, rz, 0.6, -0.3, 0.7, k);
+                aimArm(0, rx + ax / al * SHOVEL_REACH, ry + ay / al * SHOVEL_REACH, rz + az / al * SHOVEL_REACH, -0.7, -0.5, 0.2, k);
+                break;
+            }
+            case 2:
+                // the trowel or the scoop in the right hand; a dig stabs it forward and down
+                aimArm(1, 0.2, 1.0 - 0.2 * dug, -0.4 - 0.1 * dug, 0.5, -0.5, 0.7, k);
+                hangArm(0, leftSwing, k);
+                break;
+            case 3:
+            case 5:
+            {
+                // both hands on the camera or the binoculars: at the chest, or up at the eyes to look through them
+                double y = raised ? (held == 3 ? 1.55 : 1.565) : 1.26, z = raised ? -0.16 : -0.3, w = held == 3 ? 0.085 : 0.075;
+                // the elbows hang by the ribs while it is held at the chest, and lift out to the sides with it
+                double wide = raised ? 0.6 : 0.3, down = raised ? -0.8 : -1, back = raised ? 0.1 : 0.3;
+                aimArm(0, -w, y, z, -wide, down, back, k);
+                aimArm(1, w, y, z, wide, down, back, k);
+                break;
+            }
+            case 6:
+                // the bow held out in the left hand, the right drawing the string back to the jaw
+                aimArm(0, -0.13, 1.39, -0.56, -0.5, -0.6, 0.3, k);
+                aimArm(1, 0.02 + 0.1 * drawn, 1.37 + 0.1 * drawn, -0.27 + 0.27 * drawn, 0.8, 0.3, 0.5, k);
+                break;
+            case 7:
+                aimArm(1, 0.2, 1.08, -0.36, 0.5, -0.6, 0.6, k);
+                hangArm(0, leftSwing, k);
+                break;
+            case 8:
+                // the bucket hangs from a straight arm, a little out from the leg
+                aimArm(1, 0.25, 0.79, -0.08 - stride * 0.1, 0.3, 0.1, 1, k);
+                hangArm(0, leftSwing, k);
+                break;
+            case 10:
+            case 11:
+                aimArm(1, 0.2, 1.05, -0.4, 0.5, -0.5, 0.7, k);
+                hangArm(0, leftSwing, k);
+                break;
+            case 12:
+            {
+                // the skimming stone: drawn back and out to the right, then swept forward across the body
+                double w = stoneThrowT > 0 ? 0 : stoneWind, f = stoneThrowT > 0 ? Math.Sin(stoneThrowT * Math.PI) : 0;
+                aimArm(1, 0.24 + 0.1 * w - 0.22 * f, 1.0 + 0.08 * w, -0.3 + 0.36 * w - 0.22 * f, 0.6, -0.4, 0.6, k);
+                hangArm(0, leftSwing, k);
+                break;
+            }
+            case 15:
+            {
+                // standing by the dog: one hand goes down to its head (given in the world, so brought into the body's space)
+                int arm = petLeft ? 0 : 1;
+                double side = arm == 0 ? -1 : 1, e = petOut * petOut * (3 - 2 * petOut);
+                double wx = petHead.x - proxy.position.x, wz = petHead.z - proxy.position.z, cy = Math.Cos(proxy.rotation.y), sy = Math.Sin(proxy.rotation.y);
+                double tx = wx * cy - wz * sy, ty = petHead.y - proxy.position.y + 0.04, tz = wx * sy + wz * cy;
+                double x0 = SHOULDER_X[arm] + side * 0.035, y0 = SHOULDER_Y - 0.6, z0 = -0.02;
+                aimArm(arm, x0 + (tx - x0) * e, y0 + (ty - y0) * e, z0 + (tz - z0) * e, side * 0.4, 0.2, 0.9, k);
+                hangArm(1 - arm, arm == 1 ? leftSwing : rightSwing, k);
+                break;
+            }
+            case 16:
+            {
+                // a dart up by the cheek: drawn back a little, then pushed out at the board
+                double w = dartThrowT > 0 ? 0 : dartWind, f = dartThrowT > 0 ? Math.Sin(dartThrowT * Math.PI) : 0;
+                aimArm(1, 0.15, 1.47 + 0.01 * w, -0.3 + 0.1 * w - 0.2 * f, 0.7, -0.5, 0.3, k);
+                hangArm(0, leftSwing, k);
+                break;
+            }
+            case 17:
+            {
+                // the disc: curled across the body to the left, then swept out to the right
+                double w = discThrowT > 0 ? 0 : discWind, f = discThrowT > 0 ? Math.Sin(discThrowT * Math.PI) : 0;
+                aimArm(1, 0.08 - 0.28 * w + 0.3 * f, 1.05 - 0.03 * w, -0.33 + 0.08 * w - 0.05 * f, 0.6, -0.5, 0.5, k);
+                hangArm(0, leftSwing, k);
+                break;
+            }
+            default:
+                hangArm(0, leftSwing, k);
+                hangArm(1, rightSwing, k);
+                break;
+        }
+        poseArm(0);
+        poseArm(1);
+
+        // what is held goes where the hands now are
+        double lx = handAt[0], ly = handAt[1], lz = handAt[2], hx = handAt[3], hy = handAt[4], hz = handAt[5];
+        proxyDetector.visible = held == 1;
+        proxyDetector.position.set(hx, hy, hz);
+        for (int i = 0; i < 3; i++)
+        {
+            proxyDig[i].visible = held == 2 && i == dig;
+            proxyDig[i].position.set(hx, hy, hz);
+        }
+        proxyDig[0].rotation.set(-0.5 - 0.5 * dug, 0.12, 0);
+        proxyDig[1].rotation.set(-0.5 - 0.5 * dug, 0.12, 0);
+        // the shovel lies along the line from the hand on its grip to the hand on its shaft
+        double sdx = lx - hx, sdy = ly - hy, sdz = lz - hz, sl = Math.Sqrt(sdx * sdx + sdy * sdy + sdz * sdz);
+        if (proxyDig[2].visible && sl > 1e-4) proxyDig[2].quaternion.setFromUnitVectors(AHEAD, boneDir.set(sdx / sl, sdy / sl, sdz / sl));
+        proxyCamera.visible = held == 3;
+        proxyCamera.position.set((lx + hx) / 2, (ly + hy) / 2 + 0.01, (lz + hz) / 2 - 0.015);
+        proxyBinoc.visible = held == 5;
+        proxyBinoc.position.set((lx + hx) / 2, (ly + hy) / 2 + 0.012, (lz + hz) / 2 - 0.03);
+        proxyBow.visible = held == 6;
+        proxyBow.position.set(lx, ly, lz);
+        proxyFlag.visible = held == 7;
+        proxyFlag.position.set(hx, hy, hz);
+        proxyBucket.visible = held == 8;
+        proxyBucket.position.set(hx, hy, hz);
+        proxyDisc.visible = held == 17 && discInHand && discThrowT <= 0.001;
+        proxyDisc.position.set(hx, hy, hz);
+    }
     private THREE.Mesh bucketSand, bucketSea;
     /// <summary>packing the bucket: how hard (0 none), shaken in the hand; and sea water in it</summary>
     public double bucketPack;
@@ -1677,8 +2336,8 @@ public class ViewModel
     public void setTool(int n)
     {
         tool = n;
-        detector.visible = proxyDetector.visible = n == 1;
-        trowel.visible = proxyTrowel.visible = n == 2;
+        detector.visible = n == 1;
+        trowel.visible = n == 2;
         binoc.visible = n == 5;
         photoCam.visible = n == 3;
         bow.visible = n == 6;
@@ -1690,7 +2349,11 @@ public class ViewModel
         dartTool.visible = n == 16;
         discTool.visible = n == 17;
         paddleArms.visible = n == 13 || n == 14;
-        if (n != 15) petArm.visible = false;
+        if (n != 15)
+        {
+            petArm.visible = false;
+            petOut = 0;
+        }
         group.visible = n != 0 && !((n == 5 || n == 3) && raised);
     }
 
@@ -1709,9 +2372,8 @@ public class ViewModel
         swing = Math.Max(0, swing - dt * 3.5);
         if (tool == 1)
         {
-            // the coil drifts gently from side to side, like a slow sweep
+            // the coil drifts gently from side to side, like a slow sweep (and is kept along the ground further down)
             detector.rotation.y = Math.Sin(clock * 1.1) * 0.05;
-            coil.rotation.z = Math.Sin(clock * 1.1 + 1) * 0.04;
             double pulse = signal > 0 ? 0.5 + 0.5 * Math.Sin(clock * (6 + signal * 22)) : 0;
             ledMat.emissiveIntensity = 0.1 + pulse * (0.6 + signal * 1.6);
             ledMat.emissive.set(signalKind == "trash" ? 0xff9a3c : signalKind == "coin" ? 0x7aff7a : signalKind == "deep" ? 0xc79bff : 0xff3030);
@@ -1738,6 +2400,9 @@ public class ViewModel
         // the net sweeps forward and down through the water
         root.rotation.x = dig ? -s * 0.12 : tool == 11 ? -s * 0.45 : Math.Sin(bob * 0.5) * 0.01 * sw * amp;
         root.rotation.z = Math.Cos(bob * 0.5) * 0.01 * sw * amp;
+        // the detector's coil turns on its bolt to lie along the ground, now that the hands are where they will be drawn
+        if (tool == 1) levelCoil(dt, pitch);
+        groundFore = groundSide = 0;
 
         if (tool == 13 || tool == 14)
         {
@@ -1833,17 +2498,12 @@ public class ViewModel
         // a handful of scraps tossed: the tool in hand dips out of the way while the other hand does it
         root.position.y -= poseToss(dt) * 0.55;
         proxy.position.copy(feet);
-        proxy.rotation.y = yaw;
+        proxy.rotation.y = yaw + shadowTurn;
         proxyHead.rotation.x = pitch;
         double stride = Math.Sin(bob) * 0.45 * moving;
         legs[0].rotation.x = stride;
         legs[1].rotation.x = -stride;
-        // the arms swing against the legs; the right one reaches for whatever is in the hand instead
-        bool holding = tool != 0 && tool != 4 && tool != 13 && tool != 14 && tool != 15;
-        proxyRightOut.visible = holding;
-        proxyRightDown.visible = !holding;
-        proxyArms[0].rotation.x = -stride * 0.6;
-        proxyArms[1].rotation.x = holding ? 0 : stride * 0.6;
-        proxyTrowel.rotation.x = -s * 0.5;
+        // the arms swing against the legs, or hold whatever is in the hands
+        poseShadow(dt, stride, s);
     }
 }

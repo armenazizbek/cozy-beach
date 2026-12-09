@@ -83,6 +83,15 @@ public static class ShadowPolicy
         Decide(r, cast);
     }
 
+    /// <summary>
+    /// A renderer that draws nothing itself and is there only for its shadow (the player's own body, made of parts that are
+    /// each small): it casts on every preset, whatever its size, and Unity leaves it out of the picture's own passes.
+    /// </summary>
+    public static void ShadowOnly(Renderer r)
+    {
+        r.shadowCastingMode = ShadowCastingMode.ShadowsOnly;
+    }
+
     /// <summary>Changes what a tracked renderer asks for.</summary>
     public static void Want(Renderer r, bool cast)
     {

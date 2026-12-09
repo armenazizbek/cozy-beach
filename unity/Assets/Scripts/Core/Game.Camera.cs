@@ -323,6 +323,15 @@ public partial class Game
         camera.rotation.set(p.pitch, p.yaw, 0);
         // on the volleyball court the game is seen from behind the player's own figure
         if (volleying) placeVolley(dt);
+        // the detector's coil lies along the sand in front of the feet, as it lay before any digging (a hole and the sand
+        // heaped round it do not tip the coil); a floor and the pier's boards are level
+        if (view.holdsDetector && towerFloor == null && !onPier)
+        {
+            double fx = -Math.Sin(p.yaw), fz = -Math.Cos(p.yaw);
+            view.setGround(
+                (beach.restAt(p.x + fx * 1.7, p.z + fz * 1.7) - beach.restAt(p.x + fx * 0.5, p.z + fz * 0.5)) / 1.2,
+                beach.restAt(p.x + fx * 1.1 - fz * 0.5, p.z + fz * 1.1 + fx * 0.5) - beach.restAt(p.x + fx * 1.1 + fz * 0.5, p.z + fz * 1.1 - fx * 0.5));
+        }
         view.update(dt, moving, feet, p.yaw, p.pitch);
         if (sip != null) updateSipHand(dt);
         // binoculars narrow the field of view

@@ -2410,6 +2410,80 @@ public partial class Game
         return $"digging tier {state.tier("digging")}, tool {tool}";
     }
 
+    /// <summary>
+    /// For the -autoshot-hands test: on open sand in mid-afternoon light, takes `what` in the hands ("detector", "trowel",
+    /// "scoop", "shovel", "camera", "binoculars", "flag", "bucket", anything else for empty hands) and looks out over it. With
+    /// `sunTurn` the player instead stands with the sun that many radians round from straight behind and looks down at
+    /// their own shadow; `side` turns the shadow body alone (the test's own turn, to see the shadow side-on), and `raise`
+    /// has the camera or the binoculars up at the eyes as far as the shadow goes. Under the sea, "net" takes the net.
+    /// </summary>
+    internal string smokeTestHandsView(string what, double sunTurn = double.NaN, double side = 0, bool raise = false)
+    {
+        if (diving)
+        {
+            state.data.ownsNet = true;
+            setAltTool(what == "net" ? 11 : what == "camera" ? 3 : 0);
+            return $"{what} under the sea: tool {altTool}";
+        }
+        smokeHour = 0.38;
+        state.data.flags = Math.Max(1, state.data.flags);
+        state.data.ownsBucket = true;
+        int slot = what == "detector" ? 1 : what == "trowel" || what == "scoop" || what == "shovel" ? 2 : what == "camera" ? 3
+            : what == "binoculars" ? 5 : what == "flag" ? 7 : what == "bucket" ? 8 : 4;
+        if (slot == 2)
+        {
+            state.data.tiers["digging"] = what == "trowel" ? 1 : what == "scoop" ? 2 : 3;
+            state.emit();
+        }
+        smokeTestStandAt(-10, 0, Math.PI, -0.3);
+        selectSlot(slot);
+        view.setRaised(raise);
+        view.shadowTurn = side;
+        var sun = sky.sun.position.clone().sub(sky.sun.target.position);
+        if (!double.IsNaN(sunTurn))
+        {
+            player.yaw = Math.Atan2(sun.x, sun.z) + sunTurn;
+            player.pitch = -0.85;
+        }
+        return $"{what}: tool {tool}, digging tier {state.tier("digging")}, raised {raise}, sun height {sun.y / sun.length():0.00}";
+    }
+
+    /// <summary>
+    /// For the -autoshot-hands test: the detector's coil, which turns on its bolt to lie along the ground. "up", "ahead",
+    /// "down" and "feet" look that way over the beach's flat sand; "uphill", "downhill" and "across" stand on the steepest
+    /// sand of the dunes behind the beach (the beach itself is all but level, and on an island the hands hold binoculars),
+    /// facing up it, down it and along it.
+    /// </summary>
+    internal string smokeTestCoilView(string what)
+    {
+        smokeTestHandsView("detector");
+        if (what != "uphill" && what != "downhill" && what != "across")
+        {
+            double pitch = what == "up" ? 0.3 : what == "ahead" ? 0 : what == "feet" ? -1.2 : -0.6;
+            smokeTestStandAt(-10, 0, Math.PI, pitch);
+            return $"coil {what}: looking {pitch:0.00} up";
+        }
+        double bx = 0, bz = 0, steepest = -1, bgx = 0, bgz = 0;
+        for (double z = -Beach.HALF - 25; z <= Beach.SHORE_Z - 6; z += 1.5)
+        {
+            for (double x = -Beach.HALF + 4; x <= Beach.HALF - 4; x += 1.5)
+            {
+                double gx = (beach.restAt(x + 0.8, z) - beach.restAt(x - 0.8, z)) / 1.6, gz = (beach.restAt(x, z + 0.8) - beach.restAt(x, z - 0.8)) / 1.6;
+                double g = JS.Hypot(gx, gz);
+                if (g <= steepest) continue;
+                steepest = g;
+                bx = x; bz = z; bgx = gx; bgz = gz;
+            }
+        }
+        // three's rotation.y: forward is (-sin, -cos), so this faces up the slope
+        double up = Math.Atan2(-bgx, -bgz);
+        smokeTestStandAt(bx, bz, what == "uphill" ? up : what == "downhill" ? up + Math.PI : up + Math.PI / 2, -0.5);
+        return $"coil {what}: sand rising {steepest:0.00} at {bx:0.0}, {bz:0.0}";
+    }
+
+    /// <summary>For the same test: how the coil is turned now.</summary>
+    internal string smokeTestCoil() => view.coilState;
+
     /// <summary>For the -autoshot-sweep test: where the detector is sweeping, ahead of and beside the player (null: nowhere).</summary>
     internal double[] smokeTestAim()
     {

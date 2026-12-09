@@ -46,7 +46,13 @@ ShadowVaryings shadowVert(ShadowAttributes input)
 #else
     float3 lightDirectionWS = _LightDirection;
 #endif
-    float4 positionCS = TransformWorldToHClip(ApplyShadowBias(positionWS, normalWS, lightDirectionWS));
+    // A shape that draws nothing and is there only for its shadow (the player's own body) keeps its whole outline: the
+    // pull inward along the normals, which stops a lit surface from shadowing itself, has nothing to protect on it and
+    // thinned its arms and what they hold until they dropped out of the shadow
+    float3 biasedWS = _ColorMask < 0.5
+        ? positionWS + lightDirectionWS * _ShadowBias.x
+        : ApplyShadowBias(positionWS, normalWS, lightDirectionWS);
+    float4 positionCS = TransformWorldToHClip(biasedWS);
 #if UNITY_REVERSED_Z
     positionCS.z = min(positionCS.z, UNITY_NEAR_CLIP_VALUE);
 #else

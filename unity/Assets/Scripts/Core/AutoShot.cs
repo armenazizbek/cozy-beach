@@ -550,6 +550,59 @@ public class AutoShot : MonoBehaviour
             yield break;
         }
 
+        // -autoshot-hands: the hands, the main tools in them and the player's own shadow, with the HUD hidden and the clock
+        // held in mid-afternoon: each tool in the hands on open sand (`60-hands-<tool>.png`); the detector's coil lying along
+        // the ground whichever way the player looks, and on a slope (`60-coil-<view>.png`); the shadow with each of them,
+        // with the sun straight behind, with it a little to one side, and with the shadow body turned side-on to show its
+        // arms (`61-shadow-<tool>-<view>.png`); and the camera and the net in a diver's gloves (`62-dive-<tool>.png`). Then quit
+        if (Array.IndexOf(args, "-autoshot-hands") >= 0)
+        {
+            var ui = UiRoot.Root;
+            if (ui != null) ui.style.display = UnityEngine.UIElements.DisplayStyle.None;
+            foreach (string what in new[] { "detector", "trowel", "scoop", "shovel", "camera", "binoculars", "flag", "bucket" })
+            {
+                Debug.Log("[AutoShot] hands: " + game.smokeTestHandsView(what));
+                yield return Wait(1.2f);
+                yield return Shot($"60-hands-{what}.png");
+            }
+            // the detector's coil turns on its bolt to lie along the ground: looking up (where it folds back against the
+            // rod), ahead, down and at the feet, then on the steepest sand of the dunes, facing up it, down it and along it
+            foreach (string what in new[] { "up", "ahead", "down", "feet", "uphill", "downhill", "across" })
+            {
+                Debug.Log("[AutoShot] " + game.smokeTestCoilView(what));
+                yield return Wait(1.2f);
+                Debug.Log($"[AutoShot] coil {what}: " + game.smokeTestCoil());
+                yield return Shot($"60-coil-{what}.png");
+            }
+            foreach (string what in new[] { "empty", "detector", "trowel", "shovel", "camera", "binoculars", "binoculars-raised", "flag", "bucket" })
+            {
+                bool raise = what.EndsWith("-raised");
+                string held = raise ? what.Substring(0, what.Length - "-raised".Length) : what;
+                foreach (var (name, sunTurn, side) in new[] { ("behind", 0.0, 0.0), ("aside", 0.55, 0.0), ("profile", 0.0, 1.35) })
+                {
+                    Debug.Log("[AutoShot] shadow: " + game.smokeTestHandsView(held, sunTurn, side, raise));
+                    yield return Wait(1);
+                    yield return Shot($"61-shadow-{what}-{name}.png");
+                }
+            }
+            game.smokeTestHandsView("detector");
+            // under the sea: the camera lowered between the two gloves, and the net
+            game.smokeTestGo("dive");
+            yield return Wait(3);
+            game.smokeTestAltCamera(true);
+            yield return Wait(0.3f);
+            game.smokeTestLowerCamera();
+            yield return Wait(1.2f);
+            yield return Shot("62-dive-camera.png");
+            Debug.Log("[AutoShot] " + game.smokeTestHandsView("net"));
+            yield return Wait(1.2f);
+            yield return Shot("62-dive-net.png");
+            if (ui != null) ui.style.display = UnityEngine.UIElements.DisplayStyle.Flex;
+            game.smokeHour = null;
+            Quit(0);
+            yield break;
+        }
+
         // -autoshot-surfer: the rider's figure up close on flat water in the light of mid-morning, with the HUD hidden: lying,
         // paddling, hands planted, standing, leant into a turn each way, tucked and thrown off, each from behind, from both
         // sides, from in front and from above (`34-surfer-<pose>-<view>.png`), for judging its look. Then quit

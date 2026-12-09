@@ -85,6 +85,12 @@ Add `-autoshot-birds` to photograph the line of keys shown while swimming (with 
 which must stay clear of the tool in the corner. It no longer shoots at gulls: nothing in the game does.
 
 Add `-autoshot-shadow` to photograph the player's own shadow on the island's grass and thrown onto its big rocks.
+Add `-autoshot-hands` to photograph, with the HUD hidden, the hands and what they hold: each main tool as the player sees
+it (`60-hands-*.png`: detector, trowel, scoop, shovel, camera, binoculars, flag, bucket), the detector's coil lying along
+the ground while the player looks up, ahead, down and at their feet and stands on the steepest sand of the dunes behind
+the beach facing up it, down it and along it (`60-coil-<view>.png`; the log says how the coil is turned), the player's
+own shadow on flat sand with each of them, with the sun behind, with the sun to one side and with the body turned side-on
+to it (`61-shadow-<tool>-<view>.png`), and the camera and the net in the diver's gloves (`62-dive-*.png`). Then it quits.
 Add `-autoshot-sip` to photograph a drink from the stump by the fire for each Thermos & Gear tier: the hand taking the
 cup, drinking and setting it back (`29-sip-*.png`), with the Warmth before and after in the log.
 

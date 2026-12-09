@@ -716,6 +716,9 @@ public class Beach
 
     public double depthAt(double x, double z) => inGrid(x, z) ? Math.Max(0, sample(dug, x, z)) : 0;
 
+    /// <summary>The sand as it lay before any digging: heightAt without the holes and without the sand heaped round them.</summary>
+    public double restAt(double x, double z) => inGrid(x, z) ? sample(baseH, x, z) : baseHeight(x, z);
+
     public bool canDig(double x, double z) => Math.Abs(x) < HALF - 2 && z > DIG_MIN_Z && z < SHORE_Z - 2;
 
     private readonly THREE.Vector3 rayPt = new THREE.Vector3();

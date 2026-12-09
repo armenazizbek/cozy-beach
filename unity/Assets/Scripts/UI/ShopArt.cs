@@ -77,8 +77,10 @@ public static class ShopArt
             "<path d='M19 13L22 9' stroke='#9aa3ad' stroke-width='2.6'/><path d='M22 9L28 3.5' stroke='#1f2124' stroke-width='5.4' stroke-linecap='round'/></g>",
         ["digging_3"] =
             "<g transform='scale(2)'><path d='M5 17L13 14L19 20C18 28 10 31 5 29C3 25 3 20 5 17Z' fill='#c9cfd6' stroke='#5f6771' stroke-width='1.4' stroke-linejoin='round'/>" +
-            "<path d='M12 19L25 6' stroke='#9aa3ad' stroke-width='2.6' stroke-linecap='round'/><path d='M22 9L26.5 4.5' stroke='#1f2124' stroke-width='4.4' stroke-linecap='round'/>" +
-            "<path d='M23.5 3L29 8.5' stroke='#1f2124' stroke-width='3.4' stroke-linecap='round'/></g>",
+            // the shaft with its foam sleeve, and the D-grip: a loop of steel tube with a rubber bar across the top
+            "<path d='M12 19L21.5 9.5' stroke='#9aa3ad' stroke-width='2.6' stroke-linecap='round'/><path d='M14.5 16.5L18 13' stroke='#1f2124' stroke-width='4.4' stroke-linecap='round'/>" +
+            "<path d='M21.5 9.5L22.9 1.9L29.1 8.1Z' fill='none' stroke='#9aa3ad' stroke-width='2.2' stroke-linejoin='round'/>" +
+            "<path d='M23.4 2.4L28.6 7.6' stroke='#1f2124' stroke-width='3.6' stroke-linecap='round'/></g>",
         ["gold_trowel"] =
             trowel("#f0c24a", "#a8801e", "#4a2e1c") +
             "<path d='M14 36L15 38.4L17.4 39.4L15 40.4L14 42.8L13 40.4L10.6 39.4L13 38.4Z' fill='#fff6c8'/>",
