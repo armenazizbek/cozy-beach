@@ -1873,6 +1873,33 @@ public partial class Game
     internal double? smokeHour;
 
     /// <summary>
+    /// For the -autoshot-prints tour: holds the clock at `hour`, lays a trail of boot prints on the dry sand with the dog's paw
+    /// prints beside it, and stands the player at its start, looking down on it (`prints`) or along it (`prints-low`). The
+    /// hands and the tool in them would be in the way, so they are hidden; "done" brings them back and lets the day run.
+    /// </summary>
+    internal string smokeTestPrints(string what, double hour)
+    {
+        view.group.visible = what == "done";
+        if (what == "done") { smokeHour = null; return "done"; }
+        double x = 9, z = 12, yaw = 0.5, pitch = what == "prints" ? -0.62 : -0.3;
+        // a walk away from the player, a little across the view, and the dog trotting beside it
+        double head = yaw + 0.35, fx = -Math.Sin(head), fz = -Math.Cos(head), rx = Math.Cos(head), rz = -Math.Sin(head);
+        for (int i = 0; i < 9; i++)
+        {
+            double d = 0.9 + i * 0.78;
+            tracks.step(x + fx * d - rx * 0.5, z + fz * d - rz * 0.5, head);
+        }
+        for (int i = 0; i < 8; i++)
+        {
+            double d = 1.0 + i * 0.62, side = i % 2 == 0 ? 1 : -1;
+            double cx = x + fx * d + rx * 0.45, cz = z + fz * d + rz * 0.45;
+            tracks.paw(cx + fx * 0.32 + rx * 0.075 * side, cz + fz * 0.32 + rz * 0.075 * side, head, side < 0);
+            tracks.paw(cx - fx * 0.26 - rx * 0.075 * side, cz - fz * 0.26 - rz * 0.075 * side, head, side > 0);
+        }
+        return what + ": " + smokeTestHour(hour, x, z, yaw, pitch);
+    }
+
+    /// <summary>
     /// For the -autoshot-hours tour: holds the clock at `hour` and stands the player at (x, z), looking along `yaw` and
     /// `pitch`. Returns the light at that hour.
     /// </summary>

@@ -550,6 +550,32 @@ public class AutoShot : MonoBehaviour
             yield break;
         }
 
+        // -autoshot-prints: the marks left in the sand, with the HUD and the hands hidden and no rain, round the clock (first
+        // light, morning, noon, late afternoon, sundown, moonrise, night and the last of it: the sun and the moon stand on the
+        // horizon at four of them): a trail of boot prints and the dog's paw prints beside it, seen from above and along the
+        // sand (`52-prints-h<hour>.png`, `52-prints-low-h<hour>.png`). Then quit
+        if (Array.IndexOf(args, "-autoshot-prints") >= 0)
+        {
+            var ui = UiRoot.Root;
+            if (ui != null) ui.style.display = UnityEngine.UIElements.DisplayStyle.None;
+            foreach (double hour in new[] { 0.01, 0.1, 0.3, 0.5, 0.6, 0.66, 0.8, 0.98 })
+            {
+                foreach (string view in new[] { "prints", "prints-low" })
+                {
+                    Debug.Log("[AutoShot] " + game.smokeTestPrints(view, hour));
+                    yield return Wait(1.2f);
+                    // the game brings the hands back when it changes the tool in them
+                    game.view.group.visible = false;
+                    yield return null;
+                    yield return Shot($"52-{view}-h{hour:0.00}.png");
+                }
+            }
+            if (ui != null) ui.style.display = UnityEngine.UIElements.DisplayStyle.Flex;
+            game.smokeTestPrints("done", 0);
+            Quit(0);
+            yield break;
+        }
+
         // -autoshot-hands: the hands, the main tools in them and the player's own shadow, with the HUD hidden and the clock
         // held in mid-afternoon: each tool in the hands on open sand (`60-hands-<tool>.png`); the detector's coil lying along
         // the ground whichever way the player looks, and on a slope (`60-coil-<view>.png`); the shadow with each of them,

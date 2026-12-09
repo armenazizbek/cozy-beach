@@ -8,12 +8,18 @@ using static Beach;
 /// A pool of marks on the sand. Each mark fades in Cozy/Tracks from when it was laid (aAge.x on the marks' own clock) and, once
 /// newer marks have pushed it out of the trail, from then on five times as fast (aAge.y). So the mesh only changes when a mark is
 /// laid; it used to change every frame, as every mark's fade was worked out here and sent again.
+/// A mark is not a stain but a dent: its picture is how deep the sand is pressed at each point (Tracks.relief), and the
+/// shader lights that from the sun, so the side of a print turned from the sun is in shade and the side turned to it is lit.
 /// </summary>
 internal class Decals
 {
     public readonly THREE.InstancedMesh mesh;
     private readonly THREE.InstancedBufferAttribute ageAttr;
     private readonly THREE.Uniform clockU = new THREE.Uniform(0.0), strengthU = new THREE.Uniform(1.0);
+    /// <summary>the colours of a print's shaded side and of its lit side, which follow the hour</summary>
+    private readonly THREE.Color shade = new THREE.Color(), lit = new THREE.Color();
+    private static readonly THREE.Color SHADE_DAY = new THREE.Color(0x6e5138), SHADE_NIGHT = new THREE.Color(0x0d1226);
+    private static readonly THREE.Color LIT_DAY = new THREE.Color(0xfff3dc), LIT_NIGHT = new THREE.Color(0x6f7fb8);
     private double clock;
     private int next;
     private readonly THREE.Matrix4 m = new THREE.Matrix4();
@@ -42,7 +48,8 @@ internal class Decals
         MeshKit.Bake(unityMesh, mesh.geometry, mesh.instanceMatrix.array, Math.Min(mesh.count, mesh.instanceMatrix.count), mesh.instanceColor?.array, ageAttr);
     }
 
-    public Decals(int max, double life, double trail, THREE.Texture texture)
+    /// <param name="depth">how deep the mark is pressed where its picture is deepest, in metres</param>
+    public Decals(int max, double life, double trail, THREE.Texture texture, double depth)
     {
         this.max = max;
         this.trail = (int)trail;
@@ -57,8 +64,10 @@ internal class Decals
             customShader = "Cozy/Tracks",
             uniforms = new Dictionary<string, THREE.Uniform>
             {
-                { "uMap", new THREE.Uniform(texture) }, { "uColor", new THREE.Uniform(new THREE.Color(0x4a321e)) },
+                { "uMap", new THREE.Uniform(texture) }, { "uColor", new THREE.Uniform(shade.copy(SHADE_DAY)) }, { "uLight", new THREE.Uniform(lit.copy(LIT_DAY)) },
                 { "uClock", clockU }, { "uLife", new THREE.Uniform(life) }, { "uStrength", strengthU },
+                // one pixel of the picture, for reading its slope; and how deep it is pressed
+                { "uTexel", new THREE.Uniform(new THREE.Vector2(1.0 / texture.Size().w, 1.0 / texture.Size().h)) }, { "uDepth", new THREE.Uniform(depth) },
             },
             transparent = true,
             depthWrite = false,
@@ -103,11 +112,13 @@ internal class Decals
         dirty = true;
     }
 
-    public void update(double dt, double strength)
+    public void update(double dt, double strength, double night)
     {
         clock += dt;
         clockU.f = clock;
         strengthU.f = strength;
+        shade.copy(SHADE_DAY).lerp(SHADE_NIGHT, night);
+        lit.copy(LIT_DAY).lerp(LIT_NIGHT, night);
         if (unityMesh == null) return;
         MaterialKit.Push(mesh.material, MaterialKit.On.Instanced);
     }
@@ -124,53 +135,94 @@ public class Tracks
     private const double FOOT_LIFE = 18;
     private const double TIRE_LIFE = 14;
 
-    private static THREE.CanvasTexture footTexture()
+    /// <summary>how much of a picture's range is the sand left as it lay; above it the sand is pressed down, below it heaped up (Cozy/Tracks GROUND)</summary>
+    private const double GROUND = 0.3;
+
+    /// <summary>
+    /// The picture of a mark `wm` by `hm` metres: `f(x, y)` says, for a point that many metres right of and below its
+    /// middle, how far the sand is pressed down there (0..1 of the mark's depth) and how far it is heaped up (0..1, the
+    /// rim the foot pushed out). Kept in the alpha, which is never colour-corrected.
+    /// </summary>
+    private static THREE.CanvasTexture relief(int w, int h, double wm, double hm, Func<double, double, (double press, double rim)> f)
     {
-        var c = new TexturePainter(64, 128);
+        var c = new TexturePainter(w, h);
         var g = c.getContext("2d");
-        g.fillStyle = "#fff";
-        // toe pad, ball, gap, then the heel (a shoe sole seen from above, toe at the top)
-        g.beginPath();
-        g.ellipse(32, 38, 21, 32, 0, 0, Math.PI * 2);
-        g.fill();
-        g.beginPath();
-        g.ellipse(32, 100, 15, 20, 0, 0, Math.PI * 2);
-        g.fill();
-        g.globalCompositeOperation = "destination-out";
-        g.fillRect(0, 72, 64, 7);
-        for (int i = 0; i < 4; i++) g.fillRect(14, 22 + i * 12, 36, 3);
+        var img = g.createImageData(w, h);
+        for (int y = 0; y < h; y++)
+            for (int x = 0; x < w; x++)
+            {
+                var (press, rim) = f(((x + 0.5) / w - 0.5) * wm, ((y + 0.5) / h - 0.5) * hm);
+                double v = GROUND + (1 - GROUND) * Math.Min(1, Math.Max(0, press)) - GROUND * Math.Min(1, Math.Max(0, rim));
+                int i = (y * w + x) * 4;
+                img.data[i] = img.data[i + 1] = img.data[i + 2] = 255;
+                img.data[i + 3] = (byte)Math.Round(255 * v);
+            }
+        g.putImageData(img, 0, 0);
         return new THREE.CanvasTexture(c);
     }
 
-    /// <summary>A dog's paw seen from above: four toes and a pad, toes at the top.</summary>
-    private static THREE.CanvasTexture pawTexture()
+    /// <summary>How far inside an ellipse a point is, in metres near its edge (negative outside it).</summary>
+    private static double inEllipse(double x, double y, double cx, double cy, double rx, double ry, double turn = 0)
     {
-        var c = new TexturePainter(64, 64);
-        var g = c.getContext("2d");
-        g.fillStyle = "#fff";
-        g.beginPath();
-        g.ellipse(32, 42, 17, 14, 0, 0, Math.PI * 2);
-        g.fill();
-        foreach (var (x, y, r) in new[] { (12.0, 28.0, 0.35), (24, 14, 0.1), (40, 14, -0.1), (52, 28, -0.35) })
+        double dx = x - cx, dy = y - cy, co = Math.Cos(turn), si = Math.Sin(turn);
+        double ex = (dx * co + dy * si) / rx, ey = (-dx * si + dy * co) / ry;
+        return (1 - Math.Sqrt(ex * ex + ey * ey)) * Math.Min(rx, ry);
+    }
+
+    /// <summary>the sand heaped up just outside a mark's edge: `d` is how far inside the mark a point is (negative outside)</summary>
+    private static double heaped(double d, double wide) => d >= 0 ? 0 : Math.Exp(-Math.Pow((d + wide) / wide, 2));
+
+    /// <summary>The size of the boot print's mark on the ground, in metres (the sole itself is 11 by 29 cm).</summary>
+    private const double FOOT_W = 0.19, FOOT_L = 0.38;
+
+    /// <summary>
+    /// The print of a walking boot, toe at the top: the fore sole and the heel pressed deep, the arch between them hardly
+    /// at all, bars of tread across both (slanted on the fore sole), and a low rim of sand pushed out round it.
+    /// </summary>
+    private static THREE.CanvasTexture footTexture() => relief(128, 256, FOOT_W, FOOT_L, (x, y) =>
+    {
+        double fore = inEllipse(x, y, 0.004, -0.055, 0.052, 0.09), heel = inEllipse(x, y, -0.003, 0.098, 0.04, 0.047);
+        // the waist joining them: a strip down the middle
+        double waist = Math.Min(0.031 - Math.Abs(x - 0.002), 0.055 - Math.Abs(y - 0.045));
+        double d = Math.Max(Math.Max(fore, heel), waist);
+        double sole = smooth(0, 0.006, d);
+        // the tread: bars across the sole, a groove's width apart; the arch presses in only a little
+        double bars = y < 0.03
+            ? smooth(-0.25, 0.35, Math.Sin((y + Math.Abs(x) * 0.45) * Math.PI * 2 / 0.031))
+            : smooth(-0.25, 0.35, Math.Sin(y * Math.PI * 2 / 0.027));
+        double arch = 1 - 0.62 * smooth(0.012, 0.03, y) * (1 - smooth(0.05, 0.068, y));
+        return (sole * arch * (0.5 + 0.5 * bars), heaped(d, 0.007) * 0.8);
+    });
+
+    /// <summary>The size of a paw print's mark, in metres (the paw itself is about 7 cm across).</summary>
+    private const double PAW_W = 0.12, PAW_L = 0.13;
+
+    /// <summary>A dog's paw seen from above, toes at the top: the big pad, four toes each with the prick of its claw, and a little sand pushed out round them.</summary>
+    private static THREE.CanvasTexture pawTexture() => relief(128, 128, PAW_W, PAW_L, (x, y) =>
+    {
+        // the pad: three rounds run together into a soft triangle
+        double pad = Math.Max(inEllipse(x, y, 0, 0.014, 0.016, 0.014), Math.Max(inEllipse(x, y, -0.012, 0.024, 0.011, 0.011), inEllipse(x, y, 0.012, 0.024, 0.011, 0.011)));
+        double d = pad, claws = 0;
+        foreach (var (cx, cy, turn) in new[] { (-0.025, -0.004, -0.5), (-0.0095, -0.022, -0.12), (0.0095, -0.022, 0.12), (0.025, -0.004, 0.5) })
         {
-            g.beginPath();
-            g.ellipse(x, y, 7, 10, r, 0, Math.PI * 2);
-            g.fill();
+            d = Math.Max(d, inEllipse(x, y, cx, cy, 0.0085, 0.0115, turn));
+            claws = Math.Max(claws, inEllipse(x, y, cx + Math.Sin(turn) * 0.017, cy - Math.Cos(turn) * 0.017, 0.0032, 0.0032));
         }
-        return new THREE.CanvasTexture(c);
-    }
+        // each pad is rounded, deepest in its middle
+        double press = smooth(0, 0.0035, d) * (0.6 + 0.4 * smooth(0.002, 0.009, d));
+        return (Math.Max(press, 0.7 * smooth(0, 0.002, claws)), heaped(d, 0.005) * 0.6);
+    });
 
-    private static THREE.CanvasTexture treadTexture()
+    /// <summary>
+    /// A stretch of tyre track, as long as its picture is high, which joins on to the next: two rows of slanted blocks
+    /// pressed into the sand and a ridge of it squeezed out along each edge.
+    /// </summary>
+    private static THREE.CanvasTexture treadTexture() => relief(64, 128, 0.24, 0.6, (x, y) =>
     {
-        var c = new TexturePainter(32, 128);
-        var g = c.getContext("2d");
-        g.fillStyle = "#fff";
-        g.fillRect(2, 0, 28, 128);
-        g.globalCompositeOperation = "destination-out";
-        for (int y = 4; y < 128; y += 10) g.fillRect(0, y, 32, 4);
-        g.fillRect(14, 0, 4, 128);
-        return new THREE.CanvasTexture(c);
-    }
+        double d = 0.096 - Math.Abs(x);
+        double blocks = smooth(-0.2, 0.4, Math.Sin((y + Math.Abs(x) * 0.6) * Math.PI * 2 / 0.075)) * smooth(0.004, 0.012, Math.Abs(x));
+        return (smooth(0, 0.008, d) * (0.4 + 0.6 * blocks), heaped(d, 0.009) * 0.9);
+    });
 
     public readonly THREE.Group group = new THREE.Group();
     private readonly Decals feet, tires, paws;
@@ -180,9 +232,9 @@ public class Tracks
     public Tracks(Beach beach)
     {
         this.beach = beach;
-        feet = new Decals(FOOT_MAX, FOOT_LIFE, FOOT_TRAIL, footTexture());
-        tires = new Decals(TIRE_MAX, TIRE_LIFE, TIRE_TRAIL, treadTexture());
-        paws = new Decals(260, 24, 120, pawTexture());
+        feet = new Decals(FOOT_MAX, FOOT_LIFE, FOOT_TRAIL, footTexture(), 0.022);
+        tires = new Decals(TIRE_MAX, TIRE_LIFE, TIRE_TRAIL, treadTexture(), 0.028);
+        paws = new Decals(260, 24, 120, pawTexture(), 0.014);
         group.add(feet.mesh, tires.mesh, paws.mesh);
     }
 
@@ -193,11 +245,11 @@ public class Tracks
         int side = stepLeft ? -1 : 1;
         double px = x + Math.Cos(yaw) * 0.14 * side;
         double pz = z - Math.Sin(yaw) * 0.14 * side;
-        feet.put(beach, px, pz, yaw, 0.13, 0.3, stepLeft);
+        feet.put(beach, px, pz, yaw, FOOT_W, FOOT_L, stepLeft);
     }
 
     /// <summary>One paw print by the dog.</summary>
-    public void paw(double x, double z, double yaw, bool left) => paws.put(beach, x, z, yaw, 0.1, 0.11, left);
+    public void paw(double x, double z, double yaw, bool left) => paws.put(beach, x, z, yaw, PAW_W, PAW_L, left);
 
     public void tire(double x, double z, double yaw) => tires.put(beach, x, z, yaw, 0.24, 0.6);
 
@@ -214,8 +266,8 @@ public class Tracks
     public void update(double dt, double night)
     {
         double s = 1 - 0.45 * night;
-        feet.update(dt, s);
-        tires.update(dt, s);
-        paws.update(dt, s);
+        feet.update(dt, s, night);
+        tires.update(dt, s, night);
+        paws.update(dt, s, night);
     }
 }
