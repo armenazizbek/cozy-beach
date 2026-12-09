@@ -2067,6 +2067,34 @@ public partial class Game
             + $"rain {rain.amount:0.00}; prompt '{interaction?.label ?? "none"}'; hint '{ui.HintNow}'";
     }
 
+    /// <summary>
+    /// For the -autoshot-sign test: "own" buys the camp sign, "look" stands a few steps in front of it, facing it, and "cycle"
+    /// paints the next words on it, as clicking it does. Says what the sign's faces show.
+    /// </summary>
+    internal string smokeTestSign(string what = "")
+    {
+        switch (what)
+        {
+            case "own":
+                if (!state.data.decor.Contains("sign"))
+                {
+                    state.data.decor = new List<string>(state.data.decor) { "sign" };
+                    state.emit();
+                }
+                break;
+            case "cycle":
+                state.cycleSign();
+                break;
+        }
+        string s = camp.smokeTestSign(out double x, out double z, out double nx, out double nz);
+        if (what == "look")
+        {
+            double sx = x + nx * 3.2, sz = z + nz * 3.2;
+            smokeTestStandAt(sx, sz, Math.Atan2(-(x - sx), -(z - sz)), -0.1);
+        }
+        return s;
+    }
+
     internal void smokeTestStandAt(double x, double z, double yaw, double pitch)
     {
         player.x = x;

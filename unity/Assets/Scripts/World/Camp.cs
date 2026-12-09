@@ -143,6 +143,11 @@ public class Camp
             made[kv.Key] = kv.Value;
             switch (kv.Key)
             {
+                // every material of a mesh that has several, not only the first: the sign's board is wood on its
+                // edges and the painted words on its faces, and new words must reach the faces when the text changes
+                case THREE.Mesh m when m.isMultiMaterial:
+                    foreach (var mm in m.materials) AddMat(mm, MaterialKit.On.Mesh);
+                    break;
                 case THREE.Mesh m: AddMat(m.material, MaterialKit.On.Mesh); break;
                 case THREE.Points p: AddMat(p.material, MaterialKit.On.Points); break;
                 case THREE.Sprite sp: AddMat(sp.material, MaterialKit.On.Sprite); break;
@@ -221,6 +226,7 @@ public class Camp
     private readonly THREE.Group rugGroup = new THREE.Group();
     private readonly THREE.Group lightsGroup = new THREE.Group();
     private readonly THREE.Group signGroup = new THREE.Group();
+    private THREE.Mesh signBoard;
     private readonly List<THREE.MeshStandardMaterial> bulbs = new List<THREE.MeshStandardMaterial>();
     private readonly THREE.MeshStandardMaterial signMat = new THREE.MeshStandardMaterial { roughness = 0.8 };
     private string signText = "";
@@ -586,7 +592,7 @@ public class Camp
 
         // the sign: a post with a painted board, facing the sea
         // two posts stand behind the board, so nothing covers the writing
-        var board = new THREE.Mesh(new THREE.BoxGeometry(1.7, 0.62, 0.07), new THREE.Material[] { pole, pole, pole, pole, signMat, signMat });
+        var board = signBoard = new THREE.Mesh(new THREE.BoxGeometry(1.7, 0.62, 0.07), new THREE.Material[] { pole, pole, pole, pole, signMat, signMat });
         board.position.set(0, 1.5, 0);
         board.castShadow = true;
         signGroup.add(board);
@@ -843,6 +849,24 @@ public class Camp
             }
             addExtra("tiki", g, new[] { (-3.2, 7.3, 0.2), (1.8, 7.5, 0.2) });
         }
+    }
+
+    /// <summary>For the -autoshot-sign test: where the sign's board is, the way its face looks, and the words its faces show.</summary>
+    internal string smokeTestSign(out double x, out double z, out double nx, out double nz)
+    {
+        var p = new THREE.Vector3();
+        signBoard.getWorldPosition(p);
+        var q = new THREE.Quaternion();
+        signBoard.getWorldQuaternion(q);
+        var n = new THREE.Vector3(0, 0, 1).applyQuaternion(q);
+        x = p.x;
+        z = p.z;
+        nx = n.x;
+        nz = n.z;
+        var r = Got(signBoard)?.GetComponent<UnityEngine.Renderer>();
+        var want = NativeRender.TextureCache.Get(signMat.map);
+        var faces = r == null ? "no renderer" : string.Join(",", r.sharedMaterials.Skip(4).Select(m => m == null ? "none" : m.mainTexture == null ? "NO PICTURE" : m.mainTexture == want ? "words" : "OLD PICTURE"));
+        return $"sign '{signText}', faces {faces}";
     }
 
     private void setSignText(string text)

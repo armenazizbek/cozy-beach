@@ -1427,6 +1427,25 @@ public class AutoShot : MonoBehaviour
         // and the player's hand reaches over and rubs its head (the view turns to it); a look away drifts back; the same at
         // night; X on a controller gets up and the dog goes home; the other stump (the other hand); and in hard rain F is
         // refused. Then quit: it is a short test
+        // -autoshot-sign: the camp sign bought, looked at, and its words changed twice (each change paints the board again,
+        // and the new picture has to reach its faces). Then quit: it is a short test
+        if (Array.IndexOf(args, "-autoshot-sign") >= 0)
+        {
+            game.smokeTestSign("own");
+            yield return Wait(0.5f);
+            Debug.Log("[AutoShot] sign bought: " + game.smokeTestSign("look"));
+            yield return Wait(1.0f);
+            yield return Shot("41-sign.png");
+            for (int i = 1; i <= 2; i++)
+            {
+                game.smokeTestSign("cycle");
+                yield return Wait(0.6f);
+                Debug.Log($"[AutoShot] sign changed {i}: " + game.smokeTestSign());
+                yield return Shot($"41-sign-{i}.png");
+            }
+            Quit(0);
+            yield break;
+        }
         if (Array.IndexOf(args, "-autoshot-campfire") >= 0)
         {
             int pets() => int.Parse(System.Text.RegularExpressions.Regex.Match(game.smokeTestFire(), @"pets (\d+)").Groups[1].Value);
