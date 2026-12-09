@@ -121,7 +121,12 @@ public class LootSpawner
         ground = (x, z) => beach.heightAt(x, z);
     }
 
-    private bool locked(BuriedItem it) =>
+    /// <summary>
+    /// A find that does not exist yet for the player: a treasure-map chest before the map is taken, the captain's hatch before
+    /// the bottle's map is read. Nothing may show it, the detector's beep and its heat screen included, or it can be dug for
+    /// and never come up.
+    /// </summary>
+    public bool locked(BuriedItem it) =>
         (it.def.id == "treasure_cache" && !secretsOpen) || (it.def.id == "captain_chest" && !bottleOpen);
 
     /// <summary>Buries every find on the beach once, at the start. Nothing is ever re-rolled.</summary>

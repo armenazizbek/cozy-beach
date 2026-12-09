@@ -231,7 +231,7 @@ public class DetectorTool
         g.fill();
         foreach (var it in spawner.items)
         {
-            if (it.revealed || it.collected) continue;
+            if (it.revealed || it.collected || spawner.locked(it)) continue;
             double dx = it.x - hit.x, dz = it.z - hit.z;
             double d = JS.Hypot(dx, dz);
             if (d > radius) continue;
