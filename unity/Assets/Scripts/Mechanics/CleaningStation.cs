@@ -632,6 +632,34 @@ public class CleaningStation
         return g;
     }
 
+    /// <summary>
+    /// For the film director (Core/Film.cs), which brushes as a player does, by looking: how much sand (0 none, 1 untouched)
+    /// still lies on the find under each of these points of the screen, or -1 where a point is off the find.
+    /// </summary>
+    internal double[] filmDirt(IList<THREE.Vector2> points)
+    {
+        var res = new double[points.Count];
+        const int S = 64;
+        if (rig != null)
+        {
+            sampleCtx.clearRect(0, 0, S, S);
+            sampleCtx.drawImage(rig.canvas, 0, 0, S, S);
+        }
+        var px = rig != null ? sampleCtx.getImageData(0, 0, S, S).data : null;
+        for (int i = 0; i < points.Count; i++)
+        {
+            res[i] = -1;
+            if (rig == null) continue;
+            raycaster.setFromCamera(points[i], camera);
+            var all = raycaster.intersectObject(rig.crust, false);
+            if (all.Count == 0 || all[0].uv == null) continue;
+            var uv = all[0].uv;
+            int x = Math.Min(S - 1, Math.Max(0, (int)(uv.x * S))), y = Math.Min(S - 1, Math.Max(0, (int)((1 - uv.y) * S)));
+            res[i] = px[(y * S + x) * 4] / 255.0;
+        }
+        return res;
+    }
+
     /// <summary>Pointer position in NDC; moves the brush mesh and, when `down`, scrubs.</summary>
     public bool pointer(THREE.Vector2 ndc, bool down, double speed)
     {

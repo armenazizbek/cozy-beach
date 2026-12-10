@@ -55,6 +55,12 @@ public class AutoShot : MonoBehaviour
         if (Array.IndexOf(args, "-autoshot-fixedstep") >= 0) TestClock.UseFixedStep();
         dumpScenes = Array.IndexOf(args, "-autoshot-scenedump") >= 0;
         Debug.Log($"[AutoShot] harness: seed {(JS.TestSeed?.ToString() ?? "none")}, clock {(TestClock.Fixed ? "fixed 1/60 s per frame" : "real time")}, scene dumps {(dumpScenes ? "on" : "off")}");
+        // -autoshot-film: the game plays itself for the recorder (Core/Film.cs); a film is always made on the stepped clock
+        if (Film.Requested)
+        {
+            TestClock.UseFixedStep();
+            Film.Setup(dir);
+        }
 
         var go = new GameObject("AutoShot");
         DontDestroyOnLoad(go);
@@ -64,6 +70,7 @@ public class AutoShot : MonoBehaviour
     private IEnumerator Start()
     {
         Debug.Log($"[AutoShot] writing to {dir}");
+        if (Film.Requested) StartCoroutine(Film.Frames());
         float t0 = Time.realtimeSinceStartup;
         // the loading screen is photographed part way through, and its frames are counted: the sea should keep moving
         bool loadingShot = false;
@@ -112,6 +119,15 @@ public class AutoShot : MonoBehaviour
         }
         // -autoshot-novsync: measure with VSync off and no frame limit, whatever the player's settings say
         if (Array.IndexOf(Environment.GetCommandLineArgs(), "-autoshot-novsync") >= 0) FramePacing.Apply(false, 0);
+        // -autoshot-film <scenes>: films the scenes named (Core/Film.cs), then quits. Nothing waits for the screen here: a
+        // frame is filmed as soon as it is drawn
+        if (Film.Requested)
+        {
+            FramePacing.Apply(false, 0);
+            yield return new Film(this, dir).Run();
+            Quit(0);
+            yield break;
+        }
 
         // let the boot screen fade and the title camera settle
         yield return Wait(6);

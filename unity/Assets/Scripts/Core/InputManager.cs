@@ -49,7 +49,7 @@ public class InputManager
     private bool pressedOverUI;
 
     /// <summary>Whether the mouse is captured, as document.pointerLockElement was.</summary>
-    public bool locked => Cursor.lockState == CursorLockMode.Locked;
+    public bool locked => Page.PointerLocked;
 
     /// <summary>Whether a key that does this is held: on the keyboard as bound now, or a virtual key by its default.</summary>
     public bool Held(Act a)
@@ -78,17 +78,9 @@ public class InputManager
         else injected.Remove(code);
     }
 
-    public void requestPointerLock()
-    {
-        Cursor.lockState = CursorLockMode.Locked;
-        Cursor.visible = false;
-    }
+    public void requestPointerLock() => Page.RequestPointerLock();
 
-    public void exitPointerLock()
-    {
-        Cursor.lockState = CursorLockMode.None;
-        Cursor.visible = true;
-    }
+    public void exitPointerLock() => Page.ExitPointerLock();
 
     /// <summary>CSS pixels per screen pixel, so mouse speed matches the browser build on a scaled display.</summary>
     private static double CssScale => Screen.dpi > 0 ? 96.0 / Screen.dpi : 1;

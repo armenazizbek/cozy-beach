@@ -17,3 +17,7 @@ steam/video/
 
 # trailer and gameplay clips kept on disk only
 videos/
+
+# gameplay videos and photos for YouTube, TikTok and Steam (media/README.md says how they are made): kept on disk only
+media/videos/
+media/photos/

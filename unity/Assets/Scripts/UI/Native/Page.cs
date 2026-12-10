@@ -43,6 +43,7 @@ public static class Page
         GameTimers.Clear();
         OnPointerLockChange = null;
         OnResize = null;
+        pretended = false;
         UiAnim.Clear();
         UiCanvas.Clear();
         MenuNav.ForgetNative();
@@ -113,11 +114,36 @@ public static class Page
 
     // ------------------------------------------------------------------ pointer lock
 
-    public static bool PointerLocked => UnityEngine.Cursor.lockState == CursorLockMode.Locked;
+    public static bool PointerLocked => PretendLock ? pretended : UnityEngine.Cursor.lockState == CursorLockMode.Locked;
+
+    /// <summary>
+    /// -autoshot-film (Core/Film.cs): the capture is only pretended. The game believes it has the mouse, so it shows and
+    /// does what it would for a player (no "click to look around" hint, the view aimed from the crosshair), while the real
+    /// pointer stays free for whoever is at the PC while the film is made.
+    /// </summary>
+    internal static bool PretendLock;
+    private static bool pretended;
+
+    /// <summary>Captures the mouse (canvas.requestPointerLock()).</summary>
+    public static void RequestPointerLock()
+    {
+        if (PretendLock)
+        {
+            pretended = true;
+            return;
+        }
+        UnityEngine.Cursor.lockState = CursorLockMode.Locked;
+        UnityEngine.Cursor.visible = false;
+    }
 
     /// <summary>Lets the mouse go (document.exitPointerLock()).</summary>
     public static void ExitPointerLock()
     {
+        if (PretendLock)
+        {
+            pretended = false;
+            return;
+        }
         UnityEngine.Cursor.lockState = CursorLockMode.None;
         UnityEngine.Cursor.visible = true;
     }
