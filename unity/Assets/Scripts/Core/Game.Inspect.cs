@@ -35,6 +35,8 @@ public partial class Game
     /// <summary>What using a find does: most are picked up, but the captain's hatch has to be opened first.</summary>
     private void useFind(BuriedItem it)
     {
+        // the guide's sell step: only Rosa's shop opens
+        if (guideLock) return;
         if (it.def.id == "captain_chest")
         {
             if (!it.opened)
@@ -63,6 +65,7 @@ public partial class Game
         {
             inspectItem = item;
             gameState = "INSPECT";
+            guideOnInspect();
             // cleaned where it was dug up: the hole shows behind the find, and the find no longer lies in it
             if (item.mesh != null) item.mesh.visible = false;
             double toX = item.x - player.x, toZ = item.z - player.z;
@@ -202,11 +205,13 @@ public partial class Game
             // the bottle itself is not kept: what matters is the map rolled up inside
             spawner.markCollected(item);
             takeBottleMap();
+            guideOnCleaned(def, null);
             ui.showResult(itemName, itemLore, Loc.Hint("result.bottle_worth", Controls.KeyName(Act.Map)), Loc.T("result.bottle_cat"));
             return;
         }
         var res = state.addFound(def.id);
         var stored = res.item;
+        guideOnCleaned(def, res);
         if (ISLAND_ITEM_IDS.Contains(def.id)) discover("island_find");
         if (DIVE_ITEM_IDS.Contains(def.id)) discover("dive_find");
         if (def.id == "treasure_cache") discover("x_marks");
@@ -255,6 +260,7 @@ public partial class Game
             ui.hideInspect();
             ui.setMode("EXPLORE");
             audio.setOceanLevel(diving ? 0.015 : 0.06);
+            guideOnLeftInspect();
             autoSave();
             if (diving) applyDiveHands();
             else

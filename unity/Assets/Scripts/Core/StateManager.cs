@@ -183,6 +183,19 @@ public class GameData
     public List<string> constellations = new List<string>();
     /// <summary>the most skips one stone has made from the water's edge</summary>
     public int skipBest = 0;
+    /// <summary>
+    /// The first-run guide's step in this game (Core/Game.Guide.cs): walk, sweep, dig, pick, clean, then done. Null in a
+    /// game played without tips, so such a save has no step in its file, just like one from before the guide.
+    /// </summary>
+    public string guideStep;
+    /// <summary>how many guide dimes have been buried in this game: never more than two, however often tips go off and on</summary>
+    public int guideCoins = 0;
+    /// <summary>the guide began with a New Game (not turned on later from the pause menu): Rosa greets its end</summary>
+    public bool guideNew = false;
+    /// <summary>the Upgrades page was seen before the guide's shop step: that step then ends as soon as it is reached</summary>
+    public bool guideShop = false;
+    /// <summary>the backpack id (InventoryItem.uid) of the find the guide asks to sell at Rosa's shop; 0 when there is none</summary>
+    public int guideItem = 0;
     /// <summary>flat stones thrown, all told</summary>
     public int stonesThrown = 0;
     /// <summary>the plastic bottles at the water's edge that have been picked up, by number (BeachBottles), and how many have been recycled</summary>

@@ -791,6 +791,45 @@
   opacity: 1;
 }
 
+/* the first-run guide's one line (Core/Game.Guide.cs): a little below the crosshair, clear of the prompts at 60% and 66%,
+   on the same dark plate as the hint along the bottom */
+.guide-row {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 74%;
+  display: flex;
+  flex-direction: row;
+  justify-content: center;
+}
+
+.guide {
+  flex-shrink: 1;
+  display: flex;
+  flex-direction: row;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  max-width: 760px;
+  padding: 7px 14px;
+  background-image: resource("UI/Skin/plate");
+  -unity-slice-left: 32;
+  -unity-slice-top: 32;
+  -unity-slice-right: 32;
+  -unity-slice-bottom: 32;
+  -unity-slice-scale: 0.5px;
+  color: #fbf2de;
+  font-size: 18px;
+  opacity: 0;
+  transition-property: opacity;
+  transition-duration: 0.3s;
+  white-space: nowrap;
+}
+
+.guide.show {
+  opacity: 1;
+}
+
 .hint-seg {
   display: flex;
   flex-direction: row;
@@ -2744,6 +2783,26 @@
   -unity-font-style: italic;
   font-size: 16px;
   margin: 8px 0 0 0;
+  -unity-text-align: middle-center;
+}
+
+/* the first-run question (Welcome.uxml): the question over its two answers, and a quiet note under them */
+.intro-card .welcome-q {
+  margin: 4px 0 14px 0;
+  font-size: 21px;
+  -unity-font-style: bold;
+  -unity-text-align: middle-center;
+}
+
+.intro-card .welcome-answers {
+  align-self: center;
+}
+
+.intro-card .welcome-note {
+  margin: 14px 0 0 0;
+  font-size: 16px;
+  opacity: 0.7;
+  -unity-font-style: italic;
   -unity-text-align: middle-center;
 }
 

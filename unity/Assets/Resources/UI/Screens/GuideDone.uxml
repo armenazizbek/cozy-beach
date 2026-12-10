@@ -1,0 +1,33 @@
+<ui:UXML xmlns:ui="UnityEngine.UIElements">
+    <!-- The guide's end (UIManager.showGuideDone, Core/Game.Guide.cs): shown once, when the player is back on the beach after
+         the guide ends. It says the tips are over but the game has only begun: more to explore, creatures, a hidden mystery,
+         and no rush. Its one button is marked "back", so Esc and B press it too. -->
+    <El class="intro-card welcome">
+        <El tag="h1" text="This is only the beginning" />
+        <El tag="p" class="tag" text="Now you know the basics: sweep, dig, clean, sell." />
+        <El class="intro-text">
+            <El tag="p" text="Far more is waiting for you. Explore the beach and the sea around it at your own pace. Nothing here is in a hurry." />
+            <El tag="ul" class="intro-first">
+                <El tag="li">
+                    <El tag="span" text="🐟" />
+                    <El tag="#text" style="flex-shrink: 1;" text="Creatures live along the shore and under the waves." />
+                </El>
+                <El tag="li">
+                    <El tag="span" text="🗺️" />
+                    <El tag="#text" style="flex-shrink: 1;" text="Something is hidden on this coast, and an old mystery waits for someone to solve it." />
+                </El>
+                <El tag="li">
+                    <El tag="span" text="☕" />
+                    <El tag="#text" style="flex-shrink: 1;" text="Digging uses warmth. When the bar runs low, warm up at the campfire." />
+                </El>
+                <El tag="li">
+                    <El tag="span" text="📖" />
+                    <El tag="#text" style="flex-shrink: 1;" text="Help in the pause menu explains every control." />
+                </El>
+            </El>
+        </El>
+        <El class="row gap welcome-answers">
+            <El tag="button" name="go" class="btn big default back" text="Start exploring" />
+        </El>
+    </El>
+</ui:UXML>

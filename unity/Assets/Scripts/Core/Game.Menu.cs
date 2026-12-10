@@ -128,15 +128,7 @@ public partial class Game
         else if (paused)
         {
             ui.showPause(false);
-            ui.showPause(true, new PauseHooks
-            {
-                onResume = () => setPaused(false),
-                onNew = () => newGame(),
-                onSettings = () => openSettings(),
-                onAchievements = () => showAchievements(),
-                onMenu = () => backToMenu(),
-                saves = saveHooks(),
-            });
+            ui.showPause(true, pauseHooks());
         }
     }
 
@@ -237,6 +229,8 @@ public partial class Game
     private Tracked openingLive;
     private double openingDayTime = 0;
     private double openingArmed = 0;
+    /// <summary>The last beginPlay came from "Yes, show me" or a pending tips record (for the tutorial test).</summary>
+    private bool beganWithTips;
     /// <summary>the opening is over but its storm is still up until the fade is black, where the world's own weather comes back</summary>
     private bool openingFading;
 
@@ -273,8 +267,33 @@ public partial class Game
             menuT = 0;
             menuShot = 0;
             pickMenuTarget();
-            if (gameState == "MENU" && !started) ui.showIntro(() => beginPlay());
+            if (gameState == "MENU" && !started)
+            {
+                // every New Game asks whether the player wants tips; only the test runs (other than -autoshot-tutorial) keep the
+                // story card, so their pictures do not change
+                if (askAboutTips()) ui.showWelcome(answerTips);
+                else ui.showIntro(() => beginPlay(tipsOn()));
+            }
         });
+    }
+
+    /// <summary>
+    /// True when this New Game asks about tips: every New Game does (the owner's call on 2026-12-10, in place of asking a
+    /// first-timer once), except in the test runs, which keep the story card. Under -first-run the answer is kept in memory.
+    /// </summary>
+    private bool askAboutTips()
+    {
+        Tips.TakeEditorAsk();
+        return Tips.FirstRun || Tips.Stored;
+    }
+
+    /// <summary>True while the player has asked for tips and the guide has not ended or been turned off.</summary>
+    private bool tipsOn() => Tips.Read()?.guide == "pending";
+
+    private void answerTips(bool yes)
+    {
+        Tips.Write(yes ? "tips" : "play", yes ? "pending" : "off");
+        beginPlay(yes);
     }
 
     private void updateOpening(double dt)
@@ -295,24 +314,29 @@ public partial class Game
         if (opening.done || (openingArmed > 0.8 && pressed)) endOpening();
     }
 
-    private void beginPlay()
+    /// <summary>The adventure begins. `tips`: the player asked for tips (the guide arrives in phase 2 of TUTORIAL_PLAN.md).</summary>
+    private void beginPlay(bool tips = false)
     {
+        beganWithTips = tips;
         ui.fade(() =>
         {
             gameState = "EXPLORE";
             ui.setMode("EXPLORE");
             started = true;
-            // a new game starts at the foot of the camp, looking at it
+            // a new game starts at the foot of the camp, looking at it; with tips, turned round to face the beach and the sea,
+            // where the detector is used
             player.x = 0;
             player.z = CAMP_Z + 9;
-            player.yaw = 0;
+            player.yaw = tips ? Math.PI : 0;
             player.pitch = -0.12;
             eyeY = 0;
             view.proxy.visible = true;
             camera.fov = baseFov;
             camera.updateProjectionMatrix();
             selectSlot(1);
-            ui.toast(Loc.T("toast.begin_sweep"));
+            // a guided game's first line says where to go instead
+            if (tips) startGuide(true);
+            else ui.toast(Loc.T("toast.begin_sweep"));
             // the click on Begin was a moment ago, so the game can take the mouse right away and the pointer never shows
             grabMouse();
         });

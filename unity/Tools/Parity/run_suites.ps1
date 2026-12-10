@@ -22,7 +22,9 @@ param(
     [int]$TimeoutMinutes = 8,
     [string[]]$Only,
     # extra flags for every run, e.g. -Extra "-spike-mirror" (space-separated)
-    [string]$Extra = ""
+    [string]$Extra = "",
+    # the UI scale for every run (the test settings use 1.0); 1.3 is the Steam Deck's, e.g. -Deck -UiScale 1.3 -Extra "-lang de"
+    [double]$UiScale = 0
 )
 
 $ErrorActionPreference = "Stop"
@@ -50,6 +52,7 @@ $w = 1280; $h = if ($Deck) { 800 } else { 720 }
 $results = @()
 # fixed, silent settings for the runs; the player's own come back afterwards (TestSettings.ps1)
 . (Join-Path $PSScriptRoot "TestSettings.ps1")
+if ($UiScale -gt 0) { $script:TestSettingsJson = $script:TestSettingsJson -replace '"uiScale":1\.0', ('"uiScale":' + $UiScale.ToString([cultureinfo]::InvariantCulture)) }
 Use-TestSettings
 try {
 foreach ($name in $runs.Keys) {

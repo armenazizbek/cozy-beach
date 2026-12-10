@@ -86,6 +86,9 @@
         <El class="scope-title" text="DETECTOR SIGNAL" />
         <El name="waveSlot" />
     </El>
+    <El class="guide-row">
+        <El name="guide" class="guide" />
+    </El>
     <El class="hint-row">
         <El name="hint" class="hint" />
     </El>

@@ -2374,6 +2374,178 @@ public partial class Game
 
     internal bool smokeTestStarted => started;
 
+    /// <summary>For the -autoshot-tutorial test: which card is up, whether play has begun and with tips, and the tips record.</summary>
+    internal (string card, bool started, bool tips, string record) smokeTestTips()
+    {
+        var r = Tips.Read();
+        return (ui.welcomeOpen ? "welcome" : ui.introOpen ? "intro" : "none", started, beganWithTips, r == null ? "none" : r.choice + "/" + r.guide);
+    }
+
+    /// <summary>For the -autoshot-tutorial test: the tips record as it is on disk, whatever -first-run keeps in memory.</summary>
+    internal string smokeTestTipsOnDisk() => Storage.getItem(Tips.KEY) ?? "none";
+
+    /// <summary>For the -autoshot-tutorial test: true when nothing says this profile has played before.</summary>
+    internal bool smokeTestTipsFresh() => listSaves().Count == 0 && achievements.count == 0 && Storage.getItem(Tips.KEY) == null;
+
+    /// <summary>For the -autoshot-tutorial test: the guide's step, its line and the bottom hint, the dimes buried, the signal.</summary>
+    internal string smokeTestGuide() =>
+        $"step {state.data.guideStep ?? "none"}; guide '{ui.GuideNow}'; hint '{ui.HintNow}'; dimes {state.data.guideCoins}; tool {tool}; "
+        + $"signal {(tool == 1 ? detector.signal.strength : 0):0.00}; toasts '{ui.ToastsNow}'";
+
+    internal string smokeTestGuideStep() => state.data.guideStep ?? "none";
+    internal int smokeTestGuideCoins() => state.data.guideCoins;
+
+    /// <summary>
+    /// For the -autoshot-tutorial test: stands on dry diggable sand a little below the dig line, facing the sea and looking
+    /// at the sand ahead, at the first spot along the beach where no find lies within 4.5 m, with the detector in hand.
+    /// </summary>
+    internal string smokeTestGuideStand()
+    {
+        state.data.warmth = state.maxWarmth;
+        for (double z = -45; z <= -25; z += 5)
+            for (double x = 0; x <= 30; x += 2)
+                foreach (var sx in new[] { x, -x })
+                {
+                    if (!beach.canDig(sx, z) || spawner.nearest(sx, z + 2, 4.5) != null || holes.Any(h => JS.Hypot(h[0] - sx, h[1] - z - 2) < 4)) continue;
+                    smokeTestStandAt(sx, z, Math.PI, -0.75);
+                    selectSlot(1);
+                    return $"standing at {sx:0.0}, {z:0.0}";
+                }
+        return "no clear spot";
+    }
+
+    /// <summary>For the -autoshot-tutorial test: where the detector is aimed, and the nearest find to it (the dime counts).</summary>
+    internal string smokeTestGuideAim()
+    {
+        if (toolHit == null) return "no aim";
+        var n = spawner.nearest(toolHit.x, toolHit.z, 10);
+        return $"aim {toolHit.x:0.00}, {toolHit.z:0.00}; nearest find {(n == null ? "none within 10 m" : $"{n.Value.item.def.id} {n.Value.d:0.00} m")}";
+    }
+
+    /// <summary>For the -autoshot-tutorial test: the guide's dime, its depth and how far from the aim it went in.</summary>
+    internal (bool there, double depth, double fromAim, bool revealed, bool collected) smokeTestGuideDime()
+    {
+        var d = guideDime;
+        if (d == null || guideDimeAim == null) return (false, 0, 0, false, false);
+        return (true, d.targetDepth, JS.Hypot(d.x - guideDimeAim[0], d.z - guideDimeAim[1]), d.revealed, d.collected);
+    }
+
+    /// <summary>For the -autoshot-tutorial test: steps so the detector's aim falls on the guide's dime.</summary>
+    internal void smokeTestGuideFace()
+    {
+        if (guideDime == null || toolHit == null) return;
+        player.x += guideDime.x - toolHit.x;
+        player.z += guideDime.z - toolHit.z;
+    }
+
+    /// <summary>For the -autoshot-tutorial test: one dig at the guide's dime, as a click with the dig tool does.</summary>
+    internal void smokeTestGuideDig()
+    {
+        state.data.warmth = state.maxWarmth;
+        if (guideDime != null) tryDig(new THREE.Vector3(guideDime.x, 0, guideDime.z));
+    }
+
+    /// <summary>For the -autoshot-tutorial test: picks up the guide's dime (as a click on it does), or leaves the result card as its button does.</summary>
+    internal void smokeTestGuideUse(string what)
+    {
+        var ci = System.Globalization.CultureInfo.InvariantCulture;
+        var a = what.Split(':');
+        if (what == "pick" && guideDime != null && guideDime.revealed && !guideDime.collected) useFind(guideDime);
+        else if (what == "continue") exitInspect();
+        else if (what == "sell") openCamp("sell", false);
+        else if (what == "hatch") useCampObject("camper");
+        else if (what == "redraw") state.emit();
+        else if (what == "closecamp") closeCamp();
+        else if (what == "map") setMap(true);
+        // the Sell button on the camp panel's page, pressed as a click does
+        else if (what == "sellbtn")
+        {
+            string label = Loc.T("camp.sell.btn");
+            var b = MenuNav.Find(UiRoot.Root, v => v.ClassListContains("t-button")).FirstOrDefault(e => e.Text.Trim() == label);
+            if (!b.IsNull) b.Click();
+        }
+        else if (what == "detector") selectSlot(1);
+        else if (what == "trowel") selectSlot(2);
+        // as if the player had swept the sand for nearly 20 s without finding the dime
+        else if (what == "sweep-long") guideSweepT = GUIDE_FALLBACK_S - 0.1;
+        // a dig this far from where the player stands (right, ahead), as a click with the dig tool there does
+        else if (a[0] == "digat")
+        {
+            state.data.warmth = state.maxWarmth;
+            tryDig(new THREE.Vector3(player.x + double.Parse(a[1], ci), 0, player.z + double.Parse(a[2], ci)));
+        }
+    }
+
+    /// <summary>For the -autoshot-tutorial test: the camp panel's page, whether it is the guide's clean view, its tabs and Sell buttons, and the map.</summary>
+    internal string smokeTestCampView()
+    {
+        string label = Loc.T("camp.sell.btn");
+        int tabs = MenuNav.Find(UiRoot.Root, v => v.ClassListContains("tab") && v.ClassListContains("t-button")).Count;
+        int sells = MenuNav.Find(UiRoot.Root, v => v.ClassListContains("t-button")).Count(e => e.Text.Trim() == label);
+        return $"page {campModal.currentTab ?? "none"}, clean view {campModal.focusUid != 0}, tabs {tabs}, sell buttons {sells}, map {mapOpen}";
+    }
+
+    /// <summary>For the -autoshot-tutorial test: opens or closes the pause menu, as Esc does.</summary>
+    internal void smokeTestSetPaused(bool on) => setPaused(on);
+
+    /// <summary>For the -autoshot-tutorial test: the pause menu's tips button as it reads now, pressed first if asked.</summary>
+    internal string smokeTestPauseTips(bool press)
+    {
+        string off = Loc.T("pause.tips_off"), on = Loc.T("pause.tips_on");
+        var b = MenuNav.Find(UiRoot.Root, v => v.ClassListContains("t-button")).FirstOrDefault(e => e.Text.Trim() == off || e.Text.Trim() == on);
+        if (b.IsNull) return "no tips button";
+        if (press) b.Click();
+        return b.Text.Trim();
+    }
+
+    /// <summary>For the -autoshot-tutorial test: Rosa's word at the top of the shop's page, as shown now.</summary>
+    internal string smokeTestShopTalk() => MenuNav.Find(UiRoot.Root, v => v.ClassListContains("shop-talk")).Select(e => e.Text).FirstOrDefault() ?? "none";
+
+    /// <summary>
+    /// For the -autoshot-tutorial test: the step a find cleaned at the clean step leads to (the find is really added, as
+    /// cleaning it does). The guide is put back as it was afterwards.
+    /// </summary>
+    internal string smokeTestGuideAfterClean(string defId)
+    {
+        string step = state.data.guideStep;
+        bool shop = state.data.guideShop;
+        state.data.guideShop = false;
+        state.data.guideStep = GUIDE_CLEAN;
+        var def = DEF_BY_ID[defId];
+        guideOnCleaned(def, defId == "message_bottle" ? null : state.addFound(defId));
+        string to = state.data.guideStep;
+        state.data.guideStep = step;
+        state.data.guideShop = shop;
+        return to;
+    }
+
+    /// <summary>For the -autoshot-tutorial test: Rosa's word in the guide's shop step, in a game that began with the guide or not.</summary>
+    internal string smokeTestRosaGuideLine(bool fromNewGame)
+    {
+        string step = state.data.guideStep;
+        bool isNew = state.data.guideNew, said = rosaGuideLine;
+        state.data.guideStep = GUIDE_SHOP;
+        state.data.guideNew = fromNewGame;
+        rosaGuideLine = false;
+        string line = shopkeeperLine();
+        state.data.guideStep = step;
+        state.data.guideNew = isNew;
+        rosaGuideLine = said;
+        return line;
+    }
+
+    /// <summary>For the -autoshot-keys test: the guide's walk line as the walk keys are bound now.</summary>
+    internal string smokeTestGuideWalkLine() =>
+        guideWalkLine(walkKeys(Controls.KeyName(Act.Forward), Controls.KeyName(Act.Left), Controls.KeyName(Act.Backward), Controls.KeyName(Act.Right))).Replace("[[", "").Replace("]]", "");
+
+    /// <summary>For the -autoshot-tutorial test: a controller button ("a", "b") or a key ("Enter", "Escape") on the open card.</summary>
+    internal void smokeTestPress(string what)
+    {
+        if (what == "a" || what == "b") padButton(what, true);
+        else padKey(what);
+    }
+
+
     /// <summary>For the -autoshot-keys test: what the keys it presses change.</summary>
     internal (double x, double z, int tool, bool paused, bool map, bool muted) smokeTestKeyState() =>
         (player.x, player.z, tool, paused, mapOpen, audio.isMuted);

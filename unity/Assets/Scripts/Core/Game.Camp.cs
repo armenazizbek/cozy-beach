@@ -34,6 +34,8 @@ public partial class Game
 
     private void useCampObject(string kind)
     {
+        // the guide's sell step: only Rosa's shop opens
+        if (guideLock && kind != "camper") return;
         var tabs = new Dictionary<string, string>
         {
             { "fire", "rest" }, { "bin", "recycle" }, { "board", "board" }, { "bench", "sell" },
@@ -98,6 +100,7 @@ public partial class Game
                 shopCoins = state.data.coins;
                 shopkeeper.greet();
             }
+            if (kind == "camper" && !campModal.isOpen) tab = guideHatchTab(tab);
             openCamp(tab, false);
             return;
         }
@@ -110,6 +113,8 @@ public partial class Game
     private void openCamp(string tab, bool walk = true)
     {
         if (transitioning) return;
+        if (guideLock && campModal.focusUid == 0) return;
+        if (!campModal.isOpen) rosaGuideLine = false;
         setBinocView(false);
         Page.ExitPointerLock();
         if (gameState == "EXPLORE")
@@ -135,6 +140,7 @@ public partial class Game
     {
         if (atShop && state.data.coins < shopCoins) shopThanks = true;
         string part = atShop && shopThanks ? "thanks"
+            : rosaSaysGuide() ? "guide"
             : dayTime < 0.17 ? "morning" : dayTime < 0.5 ? "day" : dayTime < 0.64 ? "evening" : "night";
         return Loc.F("shop.keeper.says", "<b>" + Loc.T("shop.keeper.name") + "</b>", Loc.T("shop.keeper." + part));
     }
@@ -153,6 +159,8 @@ public partial class Game
             shopkeeper.bye();
         }
         campModal.close();
+        campModal.focusUid = 0;
+        rosaGuideLine = false;
         if (gameState != "CAMP") return;
         autoSave();
         walkTo = null;

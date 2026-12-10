@@ -84,8 +84,13 @@ public partial class Game
         rangeText = best < 900 ? $"{Math.Round(best)} m" : "—";
     }
 
+    /// <summary>The four walk keys as bound, "WASD" when they are the usual ones.</summary>
+    private static string walkKeys(string kFwd, string kLeft, string kBack, string kRight) =>
+        kFwd == "W" && kLeft == "A" && kBack == "S" && kRight == "D" ? "WASD" : $"{kFwd} / {kLeft} / {kBack} / {kRight}";
+
     private void updateHint()
     {
+        guideLine = null;
         bool finderOn = holdingCamera && camView && gameState == "EXPLORE" && started && !paused && !driving && hammock == null;
         ui.setViewfinder(finderOn, state.photos.Count, Photos.MAX_PHOTOS, canSwitch: !underground);
         ui.tickFlash();
@@ -104,6 +109,7 @@ public partial class Game
         string kFwd = Controls.KeyName(Act.Forward), kBack = Controls.KeyName(Act.Backward);
         string kLeft = Controls.KeyName(Act.Left), kRight = Controls.KeyName(Act.Right);
         string kBrake = Controls.KeyName(Act.Brake), kUse = Controls.KeyName(Act.Use), kUse2 = Controls.KeyName(Act.Use2);
+        string kWalk = walkKeys(kFwd, kLeft, kBack, kRight);
         if (driving)
         {
             if (vehicle == "boat")
@@ -224,7 +230,6 @@ public partial class Game
             if (altCamera) ui.setBadgeText("📷", Loc.T("tool.camera"));
             else if (altTool == 11) ui.setBadgeText("🐠", Loc.T("tool.net"));
             string kSurf = Controls.KeyName(Act.Surface), kUp = Controls.KeyName(Act.Ascend), kDown = Controls.KeyName(Act.Descend);
-            string kWalk = kFwd == "W" && kLeft == "A" && kBack == "S" && kRight == "D" ? "WASD" : $"{kFwd} / {kLeft} / {kBack} / {kRight}";
             ui.setHint(
                 gameState == "INSPECT" ? null
                     : altTool == 11 ? Loc.Hint("hint.dive_net", kSurf)
@@ -245,6 +250,8 @@ public partial class Game
             return;
         }
         string hint = null;
+        // the bottom row's general lines give way to the guide's; its warnings make the guide step aside (Core/Game.Guide.cs)
+        bool general = false, warning = false;
         if (hoveredItem != null) hint = hoveredItem.def.id == "captain_chest" ? (hoveredItem.opened ? Loc.Hint("hint.climb_ladder") : Loc.Hint("hint.open_hatch")) : Loc.Hint("hint.take_workbench");
         else if (hoveredLighthouse) hint = Loc.Hint("hint.lh_clean", kUse);
         else if (hoveredScope && islands[1].telescope?.cleaned != true) hint = Loc.Hint("hint.scope_clean", kUse);
@@ -260,6 +267,7 @@ public partial class Game
         else if (onIsland && (tool == 1 || tool == 2))
         {
             hint = noDigHint();
+            warning = true;
         }
         else if (gameState == "EXPLORE" && tool == 8)
         {
@@ -281,16 +289,23 @@ public partial class Game
         {
             if (!beach.canDig(toolHit.x, toolHit.z)) hint = Loc.T("hint.too_close_dunes");
             else if (state.data.warmth <= 0) hint = Loc.T("hint.too_chilly");
-            else hint = Loc.Hint("hint.dig");
+            else
+            {
+                hint = Loc.Hint("hint.dig");
+                general = true;
+            }
+            warning = !general;
         }
         if (hint == null && started && gameState == "EXPLORE" && !locked && !usingPad)
         {
             hint = lockFailed ? Loc.Hint("hint.nolock") : Loc.T("hint.click_mouse");
+            warning = true;
         }
         // out past the nets there is nothing buried: the detector and the trowel say so, and the first time a word pops up
         if (hint == null && gameState == "EXPLORE" && (tool == 1 || tool == 2) && vehicle == null && !onIsland && !diving && !underground && !oldHouse.contains(player.x, player.z) && !CoveNets.inCove(player.x, player.z) && !Pier.over(player.x, player.z) && player.z < SHORE_Z)
         {
             hint = Loc.T("hint.nothing_dig_here");
+            warning = true;
             if (!coveToldOnce)
             {
                 coveToldOnce = true;
@@ -298,8 +313,30 @@ public partial class Game
             }
         }
         bool indoors = oldHouse.contains(player.x, player.z);
-        if (hint == null && gameState == "EXPLORE" && tool == 2 && toolHit == null && !indoors) hint = Loc.T("hint.look_closer_dig");
-        if (hint == null && gameState == "EXPLORE" && tool == 1 && toolHit == null && !indoors) hint = Loc.T("hint.aim_feet_sweep");
+        if (hint == null && gameState == "EXPLORE" && tool == 2 && toolHit == null && !indoors)
+        {
+            hint = Loc.T("hint.look_closer_dig");
+            general = true;
+        }
+        if (hint == null && gameState == "EXPLORE" && tool == 1 && toolHit == null && !indoors)
+        {
+            hint = Loc.T("hint.aim_feet_sweep");
+            general = true;
+        }
+        // the guide's line shows beside any other bottom hint ("Rest at the campfire" names what is in front of you, the
+        // guide where to go), but not over a warning, a find in view or the F prompt, which already say what to do
+        string guide = guideText(kWalk);
+        if (guideLock)
+        {
+            // the sell step's clean path: one line, and no hint but Rosa's camper's own
+            if (hoveredCamp != "camper") hint = null;
+            guideLine = guide;
+        }
+        else if (guide != null && !warning && hoveredItem == null && interaction == null)
+        {
+            guideLine = guide;
+            if (general) hint = null;
+        }
         ui.setHint(gameState == "INSPECT" ? null : hint);
         ui.setCrosshair(gameState == "EXPLORE");
     }

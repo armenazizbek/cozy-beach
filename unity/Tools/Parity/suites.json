@@ -53,7 +53,8 @@
       "settings": ["-autoshot-settings"],
       "layout": ["-autoshot-layout"],
       "mouse": ["-autoshot-mouse"],
-      "keyboard": ["-autoshot-keys"]
+      "keyboard": ["-autoshot-keys"],
+      "tutorial": ["-autoshot-tutorial"]
     },
     "saves": {
       "saves": ["-autoshot-saves"]

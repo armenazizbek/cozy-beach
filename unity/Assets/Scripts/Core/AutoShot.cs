@@ -24,6 +24,9 @@ public class AutoShot : MonoBehaviour
     /// <summary>True while the smoke test runs; start-up checkpoints are only logged then.</summary>
     internal static bool Active { get; private set; }
 
+    /// <summary>The -autoshot-tutorial run: the one run that reads and writes the first-run tips record (Core/Tips.cs).</summary>
+    internal static bool TutorialRun { get; private set; }
+
     internal static void Trace(string what)
     {
         if (Active) Debug.Log($"[AutoShot] {Time.realtimeSinceStartup:0.00}s {what}");
@@ -42,6 +45,7 @@ public class AutoShot : MonoBehaviour
         int i = Array.IndexOf(args, "-autoshot");
         if (i < 0) return;
         Active = true;
+        TutorialRun = Array.IndexOf(args, "-autoshot-tutorial") >= 0;
         string dir = i + 1 < args.Length && !args[i + 1].StartsWith("-")
             ? args[i + 1]
             : Path.Combine(Application.persistentDataPath, "autoshot");
@@ -454,6 +458,8 @@ public class AutoShot : MonoBehaviour
             Check($"a hint keeps keys it is not about ({other})", other == "Q swims back up · F picks up a find");
             string walk = Controls.Say("WASD swim · Space up", Act.Forward, Act.Left, Act.Backward, Act.Right, Act.Ascend);
             Check($"WASD names the four keys as bound ({walk})", walk == "I / A / S / D swim · Space up");
+            string guideWalk = game.smokeTestGuideWalkLine();
+            Check($"the guide's walk line names the keys as bound ({guideWalk})", guideWalk == "Finds lie in the sand below camp · I / A / S / D Walk");
             game.ui.setPadMode(false);
             Check($"the prompt's key picture follows the binding ({game.ui.smokeKeyF})", game.ui.smokeKeyF == "G");
             UnityEngine.InputSystem.InputActionRebindingExtensions.ApplyBindingOverride(Controls.Map["Map"], 0, "<Keyboard>/g");
@@ -524,6 +530,254 @@ public class AutoShot : MonoBehaviour
             }
             game.smokeTestClose("intro");
             game.ui.skipIntro();
+        }
+
+        // -autoshot-tutorial: the first-run question (unity/TUTORIAL_PLAN.md, section 8). The run starts from its own empty
+        // folder (run_suites.ps1 makes it), so it is a true first run, and it is the only run that reads and writes the tips
+        // record. Each check logs ok or FAIL; the run quits with 2 if any failed
+        if (TutorialRun)
+        {
+            int failures = 0;
+            void Check(string what, bool ok)
+            {
+                Debug.Log($"[AutoShot] tutorial: {what}: {(ok ? "ok" : "FAIL")}");
+                if (!ok) failures++;
+            }
+            string State() { var s = game.smokeTestTips(); return $"card {s.card}, started {s.started}, tips {s.tips}, record {s.record}"; }
+            bool Reloaded(Game was) => GameHost.Instance != null && GameHost.Instance.game != null && GameHost.Instance.game != was && GameHost.Instance.game.loaded;
+            float tw;
+
+            // the game believes it has the mouse, as for a player (no "Take control of the mouse" hint over the guide), and the
+            // real pointer stays free, as in a film run
+            Page.PretendLock = true;
+            // the folder must hold no save, achievement or record: the game itself never deletes files to make it so
+            Check("the run starts with no save, achievement or record", game.smokeTestTipsFresh());
+            if (failures > 0) { Quit(2); yield break; }
+
+            // 1. New Game asks; presses in the card's first 0.8 s do nothing; Enter then answers Yes
+            Debug.Log("[AutoShot] " + game.smokeTestOpening(true));
+            yield return Wait(1.2f);
+            game.smokeTestSkipOpening();
+            tw = Now;
+            while (!game.ui.introOpen && Now - tw < 10) yield return null;
+            Check("New Game asks about tips (" + State() + ")", game.smokeTestTips().card == "welcome");
+            yield return Wait(0.2f);
+            game.smokeTestPress("Enter");
+            yield return Wait(0.1f);
+            game.smokeTestPress("b");
+            yield return Wait(0.1f);
+            Check("Enter and B in the first 0.8 s do nothing", game.smokeTestTips().card == "welcome" && !game.smokeTestStarted);
+            yield return Wait(0.8f);
+            yield return Shot("23-tips-card-pad.png");
+            game.smokeTestPad(false);
+            yield return Wait(0.3f);
+            yield return Shot("23-tips-card.png");
+            game.smokeTestPress("Enter");
+            yield return Wait(2);
+            Check("Enter answers Yes (" + State() + ")", game.smokeTestStarted && game.smokeTestTips().tips && game.smokeTestTips().record == "tips/pending");
+
+            // 1b. the guide (phase 2): the walk line at the start, beside the campfire's own hint, in keyboard and controller
+            // words; on the sand the sweep line and one dime buried ahead; the fallback dime; the dig line; three scoops with
+            // nothing near go back to sweep; the dime up on the second scoop with no toast; leaving the cleaning view early
+            // goes back to "look at it"; and (until phase 3) cleaning the find ends the guide
+            string G() => game.smokeTestGuide();
+            Check("no 'Sweep the sand' toast in a guided game (" + G() + ")", !game.ui.ToastsNow.Contains("Sweep the sand with"));
+            Check("at the start the walk line shows beside the campfire's hint (" + G() + ")", game.smokeTestGuideStep() == "walk"
+                && game.ui.GuideNow == "Finds lie in the sand below camp · WASD Walk" && game.ui.HintNow.EndsWith("Rest at the campfire"));
+            yield return Shot("23-tips-walk.png");
+            game.smokeTestPad(true);
+            yield return Wait(0.3f);
+            Check("with a controller the walk line names the stick (" + G() + ")", game.ui.GuideNow == "Finds lie in the sand below camp · Left stick Walk");
+            yield return Shot("23-tips-walk-pad.png");
+            game.smokeTestPad(false);
+            // back on the keyboard the mouse is taken again, as a player's click does
+            Page.RequestPointerLock();
+            Debug.Log("[AutoShot] tutorial: " + game.smokeTestGuideStand());
+            yield return Wait(0.5f);
+            Debug.Log("[AutoShot] tutorial: " + game.smokeTestGuideAim());
+            var dime = game.smokeTestGuideDime();
+            Check("on the sand, the sweep line and one dime buried (" + G() + ")", game.smokeTestGuideStep() == "sweep"
+                && (game.ui.GuideNow.StartsWith("Aim at the sand ahead and move") || game.ui.GuideNow.StartsWith("It's beeping!")) && game.smokeTestGuideCoins() == 1 && dime.there);
+            Check($"the dime lies 0.22 m deep, 1.5 m (or 1.2 m) from the aim ({dime.depth:0.000} m deep, {dime.fromAim:0.000} m)",
+                Math.Abs(dime.depth - 0.22) < 1e-9 && (Math.Abs(dime.fromAim - 1.5) < 0.01 || Math.Abs(dime.fromAim - 1.2) < 0.01));
+            yield return Shot("23-tips-sweep.png");
+            game.smokeTestGuideUse("sweep-long");
+            yield return Wait(0.5f);
+            dime = game.smokeTestGuideDime();
+            Check($"after 20 s a second dime goes in 0.9 m from the aim, and it is strong enough to dig ({dime.fromAim:0.000} m; " + G() + ")",
+                game.smokeTestGuideCoins() == 2 && Math.Abs(dime.fromAim - 0.9) < 0.01 && game.smokeTestGuideStep() == "dig");
+            game.smokeTestGuideFace();
+            yield return Wait(0.5f);
+            Check("over the dime, the dig line names the trowel (" + G() + ")", game.smokeTestGuideStep() == "dig"
+                && game.ui.GuideNow == "Dig where it beeps fastest · 2 Trowel");
+            yield return Shot("23-tips-dig.png");
+            game.smokeTestGuideUse("trowel");
+            yield return Wait(0.5f);
+            Check("with the trowel in hand the row is empty and the hint says Dig (" + G() + ")", game.ui.GuideNow == "" && game.ui.HintNow == "Click Dig");
+            foreach (var at in new[] { "digat:3:0", "digat:-3:0", "digat:4.5:0" })
+            {
+                game.smokeTestGuideUse(at);
+                yield return Wait(1.0f);
+            }
+            Check("three scoops with nothing near go back to sweep, and ask for the detector (" + G() + ")", game.smokeTestGuideStep() == "sweep"
+                && game.ui.GuideNow == "1 Take the detector");
+            game.smokeTestGuideUse("detector");
+            yield return Wait(0.5f);
+            Check("the detector over the dime goes straight back to dig (" + G() + ")", game.smokeTestGuideStep() == "dig");
+            game.smokeTestGuideUse("trowel");
+            yield return Wait(0.5f);
+            game.smokeTestGuideDig();
+            yield return Wait(1.2f);
+            Check("the first scoop does not reach the dime (" + G() + ")", !game.smokeTestGuideDime().revealed && game.smokeTestGuideStep() == "dig");
+            game.smokeTestGuideDig();
+            yield return Wait(1.2f);
+            Check("the second scoop reveals it, with no 'Something is in the hole' toast (" + G() + ")", game.smokeTestGuideDime().revealed
+                && game.smokeTestGuideStep() == "pick" && !game.ui.ToastsNow.Contains("Something is in the hole"));
+            Check("looking at the find, its own hint says what to do (" + G() + ")", game.ui.GuideNow == "Something is in the hole. Look at it."
+                || (game.ui.GuideNow == "" && game.ui.HintNow == "Click Pick up and clean this find"));
+            yield return Shot("23-tips-pick.png");
+            game.smokeTestGuideUse("pick");
+            yield return Wait(1.5f);
+            Check("picking it up opens the cleaning view at the clean step (" + G() + ")", game.smokeTestGuideStep() == "clean");
+            game.smokeTestGuideUse("continue");
+            yield return Wait(1.5f);
+            Check("leaving the cleaning view early goes back to 'look at it' (" + G() + ")", game.smokeTestGuideStep() == "pick" && !game.smokeTestGuideDime().collected);
+            game.smokeTestGuideUse("pick");
+            yield return Wait(1.5f);
+            game.smokeTestInstantClean();
+            // the find is bathed before the result card comes up
+            tw = Now;
+            while (game.smokeTestGuideStep() == "clean" && Now - tw < 12) yield return null;
+            yield return Wait(0.5f);
+            Check("a cleaned dime leads to Rosa's shop to sell it (" + G() + ")", game.smokeTestGuideStep() == "sell" && game.smokeTestGuideDime().collected);
+            game.smokeTestGuideUse("continue");
+            yield return Wait(1.5f);
+            // the scoops also uncovered the first dime, lying a little ahead: looking at it, its own hint would rightly win
+            game.smokeTestLook(0, -0.75);
+            yield return Wait(0.3f);
+            Check("back on the beach only the sell line shows: no hint, no prompt (" + G() + "; " + game.smokeTestPrompt() + ")",
+                game.ui.GuideNow == "Sell it at Rosa's shop" && game.ui.HintNow == "" && game.smokeTestPrompt() == "F: nothing, E: nothing");
+            yield return Shot("23-tips-sell.png");
+
+            // the sell step's clean path: nothing but Rosa's shop opens; at her hatch only the Sell page, with only the dime
+            game.smokeTestGuideUse("sell");
+            yield return Wait(0.5f);
+            game.smokeTestGuideUse("map");
+            yield return Wait(0.5f);
+            Check("in the sell step the workbench's page and the map stay shut (" + game.smokeTestCampView() + ")",
+                game.smokeTestCampView() == "page none, clean view False, tabs 0, sell buttons 0, map False");
+            game.smokeTestGuideUse("hatch");
+            yield return Wait(1.5f);
+            Check("Rosa's hatch opens on the clean view: one tab, one find to sell (" + game.smokeTestCampView() + ")",
+                game.smokeTestCampView() == "page sell, clean view True, tabs 1, sell buttons 1, map False");
+            yield return Shot("23-tips-rosa-sell.png");
+            game.smokeTestGuideUse("sellbtn");
+            yield return Wait(1);
+            Check("sold, the shop closes by itself and the end card comes up (" + game.smokeTestCampView() + ", card " + game.ui.guideDoneOpen + ")",
+                game.smokeTestCampView().StartsWith("page none, clean view False") && game.ui.guideDoneOpen);
+            Check("the sale ends the guide, in the save and in the record (" + G() + "; " + State() + ")",
+                game.smokeTestGuideStep() == "done" && game.smokeTestTips().record == "tips/done");
+            yield return Shot("23-tips-done.png");
+            game.smokeTestPress("b");
+            yield return Wait(1);
+            Check("Start exploring closes the card (" + G() + ")", !game.ui.guideDoneOpen && game.ui.GuideNow == "");
+            string after;
+            after = game.smokeTestGuideAfterClean("pulltab");
+            Check($"cleaned trash leads to the bin ({after})", after == "recycle");
+            after = game.smokeTestGuideAfterClean("penny");
+            Check($"a first penny (a Lost & Found note takes it) leads to the shop ({after})", after == "shop");
+            after = game.smokeTestGuideAfterClean("message_bottle");
+            Check($"the bottle leads to the shop ({after})", after == "shop");
+            after = game.smokeTestGuideAfterClean("dime");
+            Check($"another coin leads to the workbench ({after})", after == "sell");
+            string usual = game.smokeTestRosaGuideLine(false);
+            Check($"tips turned on in an older game: Rosa keeps her usual greeting ({usual})", !usual.Contains("first find"));
+
+            // phase 4: the pause menu's tips button. After the end it offers to turn tips on; that restarts the guide at the
+            // walk (no third dime: the save has had its two); turning them off hides the line at once
+            game.smokeTestSetPaused(true);
+            yield return Wait(0.6f);
+            string tipsBtn = game.smokeTestPauseTips(false);
+            Check($"after the end the pause button reads Turn on tips ({tipsBtn})", tipsBtn == "Turn on tips");
+            yield return Shot("23-tips-pause.png");
+            game.smokeTestPauseTips(true);
+            yield return Wait(0.3f);
+            tipsBtn = game.smokeTestPauseTips(false);
+            Check($"pressed, it turns tips on and changes its words ({tipsBtn}; " + State() + "; " + G() + ")", tipsBtn == "Turn off tips"
+                && game.smokeTestTips().record == "tips/pending" && game.smokeTestGuideStep() == "walk");
+            game.smokeTestSetPaused(false);
+            yield return Wait(0.5f);
+            Debug.Log("[AutoShot] tutorial: " + game.smokeTestGuideStand());
+            yield return Wait(0.8f);
+            Check("turned on again, the guide sweeps with no new dime (" + G() + ")", game.smokeTestGuideStep() == "sweep"
+                && (game.ui.GuideNow.StartsWith("Aim at the sand ahead and move") || game.ui.GuideNow.StartsWith("It's beeping!")) && game.smokeTestGuideCoins() == 2);
+            game.smokeTestSetPaused(true);
+            yield return Wait(0.6f);
+            tipsBtn = game.smokeTestPauseTips(true);
+            yield return Wait(0.3f);
+            tipsBtn = game.smokeTestPauseTips(false);
+            Check($"Turn off tips: the record says off and the words turn back ({tipsBtn}; " + State() + ")", tipsBtn == "Turn on tips" && game.smokeTestTips().record == "tips/off");
+            game.smokeTestSetPaused(false);
+            yield return Wait(0.5f);
+            Check("with tips off the line is gone at once, and the save keeps its step (" + G() + ")", game.ui.GuideNow == "" && game.smokeTestGuideStep() == "sweep");
+
+            // 2. every New Game asks about tips, a second one too
+            var was = game;
+            game.smokeTestPauseNewGame();
+            tw = Time.realtimeSinceStartup;
+            while (!Reloaded(was) && Time.realtimeSinceStartup - tw < 180) yield return null;
+            game = GameHost.Instance != null ? GameHost.Instance.game : null;
+            if (game == null || game == was) { Debug.LogError("[AutoShot] the new game did not come up"); Quit(1); yield break; }
+            yield return Wait(1.2f);
+            game.smokeTestSkipOpening();
+            tw = Now;
+            while (!game.ui.introOpen && Now - tw < 10) yield return null;
+            Check("a second New Game asks again (" + State() + ")", game.smokeTestTips().card == "welcome");
+            yield return Shot("23-tips-second.png");
+
+            // 3. asked again the way -first-run does (the answer kept in memory): Esc on the card answers No
+            Tips.forceAsk = true;
+            Tips.ForgetMemory();
+            was = game;
+            game.smokeTestPauseNewGame();
+            tw = Time.realtimeSinceStartup;
+            while (!Reloaded(was) && Time.realtimeSinceStartup - tw < 180) yield return null;
+            game = GameHost.Instance != null ? GameHost.Instance.game : null;
+            if (game == null || game == was) { Debug.LogError("[AutoShot] the new game did not come up"); Quit(1); yield break; }
+            yield return Wait(1.2f);
+            game.smokeTestSkipOpening();
+            tw = Now;
+            while (!game.ui.introOpen && Now - tw < 10) yield return null;
+            Check("-first-run asks again (" + State() + ")", game.smokeTestTips().card == "welcome");
+            yield return Wait(1);
+            game.smokeTestPress("Escape");
+            yield return Wait(2);
+            Check("Esc answers No (" + State() + ")", game.smokeTestStarted && !game.smokeTestTips().tips && game.smokeTestTips().record == "play/off");
+            Check("an unguided game has the 'Sweep the sand' toast and no guide (" + game.smokeTestGuide() + ")",
+                game.ui.ToastsNow.Contains("Sweep the sand with") && game.smokeTestGuideStep() == "none" && game.ui.GuideNow == "");
+            Check("-first-run leaves the record on disk alone (" + game.smokeTestTipsOnDisk() + ")", game.smokeTestTipsOnDisk().Contains("\"off\""));
+
+            // 4. a player with saves and no record is asked too, and nothing is written until they answer
+            Tips.forceAsk = false;
+            Storage.removeItem(Tips.KEY);
+            Tips.ClearCache();
+            game.smokeTestAutosave();
+            yield return Wait(0.5f);
+            was = game;
+            game.smokeTestPauseNewGame();
+            tw = Time.realtimeSinceStartup;
+            while (!Reloaded(was) && Time.realtimeSinceStartup - tw < 180) yield return null;
+            game = GameHost.Instance != null ? GameHost.Instance.game : null;
+            if (game == null || game == was) { Debug.LogError("[AutoShot] the new game did not come up"); Quit(1); yield break; }
+            yield return Wait(1.2f);
+            game.smokeTestSkipOpening();
+            tw = Now;
+            while (!game.ui.introOpen && Now - tw < 10) yield return null;
+            Check("a player with saves is asked too (" + State() + ")", game.smokeTestTips().card == "welcome" && game.smokeTestTips().record == "none");
+
+            Debug.Log($"[AutoShot] tutorial: {failures} check(s) failed");
+            Quit(failures == 0 ? 0 : 2);
+            yield break;
         }
 
         game.smokeTestAchievements();

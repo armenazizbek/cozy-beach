@@ -48,6 +48,10 @@ public class PauseHooks
     public Action onSettings;
     public Action onMenu;
     public SaveHooks saves;
+    /// <summary>true while the guide is on (the tips record says pending): the button then offers to turn it off</summary>
+    public Func<bool> tipsOn;
+    /// <summary>turns tips off, or on again (Core/Game.Guide.cs)</summary>
+    public Action onTips;
 }
 
 public class AchievementItem
@@ -156,6 +160,8 @@ public class UIManager
     private int curTool = 1;
     private bool badgeOverride = false;
     private UiNode hint;
+    /// <summary>the first-run guide's one line, a little below the crosshair (Core/Game.Guide.cs)</summary>
+    private UiNode guide;
     private UiNode toasts;
     private UiNode fadeEl;
     private UiNode hud;
@@ -278,6 +284,7 @@ public class UIManager
         this.padNext = find("padNext");
         this.scope = find("scope");
         this.hint = find("hint");
+        this.guide = find("guide");
         this.toasts = find("toasts");
         this.inspect = find("inspect");
         this.inspectTitle = find("inspectTitle");
@@ -529,6 +536,18 @@ public class UIManager
             add(Loc.T("pause.load"), () => this.openSaves("load", hooks.saves, mainButtons)).Disabled = count == 0;
             add(Loc.T("menu.settings"), () => hooks.onSettings());
             add(Loc.T("menu.help"), () => this.showHelp());
+            // for every player: the only way out of the guide midway, and the way back to it in any save. It changes its own
+            // words in place, so focus stays on it
+            if (hooks.onTips != null)
+            {
+                string tipsLabel() => hooks.tipsOn() ? Loc.T("pause.tips_off") : Loc.T("pause.tips_on");
+                UiNode tips = null;
+                tips = add(tipsLabel(), () =>
+                {
+                    hooks.onTips();
+                    tips.Text = tipsLabel();
+                });
+            }
             add(Loc.T("menu.achievements"), () => hooks.onAchievements());
             add(Loc.T("menu.new_game"), () => confirmStep(Loc.T("pause.confirm_new"), Loc.T("pause.confirm_new_yes"), hooks.onNew));
             add(Loc.T("pause.main_menu"), () => confirmStep(Loc.T("pause.confirm_menu"), Loc.T("pause.confirm_menu_yes"), hooks.onMenu));
@@ -1858,6 +1877,8 @@ public class UIManager
         this.padbarKey = "";
         var help = this.inspectHelp;
         if (help != null) help.Text = Loc.Hint("inspect.help");
+        // the intro card's line names Esc or Start: it was written once, when the card came up
+        if (this.introHint != null && this.introHint.ve.panel != null) this.introHint.Markup = Loc.Hint("intro.hint");
         this.binocKey = "";
         this.finderKey = "";
     }
@@ -1903,6 +1924,36 @@ public class UIManager
             if (t.Length > 0) Glyphs.Fill(this.hint, t, pad.on);
         }
         this.hint.Toggle("show", t.Length > 0);
+    }
+
+    private string guideGiven;
+    private bool guideGivenPad;
+    private string guideKey = null;
+
+    /// <summary>The first-run guide's line as it reads now, for the tests: empty while the row is hidden.</summary>
+    /// <summary>The toasts on screen now, for the tests.</summary>
+    internal string ToastsNow => string.Join(" | ", UnityEngine.UIElements.UQueryExtensions.Query<UnityEngine.UIElements.TextElement>(this.toasts.ve).ToList().Select(e => e.text));
+
+    internal string GuideNow => this.guideKey != null && this.guideKey.Length > 2 ? this.guideKey.Substring(2).Replace("[[", "").Replace("]]", "") : "";
+
+    /// <summary>
+    /// The first-run guide's line (null hides it), drawn like the bottom hint: key caps from Glyphs, kept until the words or
+    /// the device change. The frame calls it once, after updateHint.
+    /// </summary>
+    public void setGuide(string text)
+    {
+        if (this.guideKey != null && pad.on == this.guideGivenPad && string.Equals(text, this.guideGiven)) return;
+        this.guideGiven = text;
+        this.guideGivenPad = pad.on;
+        var t = !string.IsNullOrEmpty(text) ? (Loc.IsEnglish && !text.Contains("[[") ? padText(text) : text) : "";
+        var key = (pad.on ? "p|" : "k|") + t;
+        if (key != this.guideKey)
+        {
+            this.guideKey = key;
+            // an empty line keeps the old words while it fades out
+            if (t.Length > 0) Glyphs.Fill(this.guide, t, pad.on);
+        }
+        this.guide.Toggle("show", t.Length > 0);
     }
 
     /// <summary>
@@ -2021,7 +2072,9 @@ public class UIManager
         var detector = new UiNode("span");
         detector.Svg(DETECTOR_ICON);
         Ux.Replace(card.Must("detectorSlot"), detector);
-        card.Must("hint").Markup = Loc.Hint("intro.hint");
+        this.welcomeCard = null;
+        this.introHint = card.Must("hint");
+        this.introHint.Markup = Loc.Hint("intro.hint");
         var begin = card.Must("begin");
         var load = card.Must("load");
         if (onLoad == null)
@@ -2039,6 +2092,76 @@ public class UIManager
         begin.OnClick = go;
         if (load != null) load.OnClick = () => onLoad?.Invoke();
     }
+
+    /// <summary>the intro card's key line, redrawn when the player switches between keyboard and controller</summary>
+    private UiNode introHint;
+    private UiNode welcomeCard;
+
+    /// <summary>
+    /// The first-run question (Welcome.uxml, unity/TUTORIAL_PLAN.md A), in place of the intro card: "Yes, show me" or "No,
+    /// just play" (Esc and B press No: it is marked "back"). Presses in its first 0.8 s are ignored, since players are often
+    /// still tapping to get past the opening, and only the first answer counts.
+    /// </summary>
+    public void showWelcome(Action<bool> onAnswer)
+    {
+        this.intro.RemoveClass("gone");
+        if (this.intro.ve.panel == null) this.intro.MountIn(this.root.ve);
+        this.intro.Clear();
+        var card = Ux.Load("Welcome");
+        var detector = new UiNode("span");
+        detector.Svg(DETECTOR_ICON);
+        Ux.Replace(card.Must("detectorSlot"), detector);
+        this.introHint = null;
+        this.welcomeCard = card;
+        this.intro.Add(card);
+        bool armed = false, answered = false;
+        GameTimers.After(800, () => armed = true);
+        void answer(bool yes)
+        {
+            if (!armed || answered) return;
+            answered = true;
+            this.intro.AddClass("gone");
+            GameTimers.After(700, () => this.intro.Remove());
+            onAnswer(yes);
+        }
+        card.Must("yes").OnClick = () => answer(true);
+        card.Must("no").OnClick = () => answer(false);
+    }
+
+    /// <summary>
+    /// The guide's end card (Resources/UI/Screens/GuideDone.uxml), in the intro card's place over the game. Its one button,
+    /// also on Esc and B, closes it and calls onClose.
+    /// </summary>
+    public void showGuideDone(Action onClose)
+    {
+        this.intro.RemoveClass("gone");
+        this.intro.AddClass("guidedone");
+        if (this.intro.ve.panel == null) this.intro.MountIn(this.root.ve);
+        this.intro.Clear();
+        var card = Ux.Load("GuideDone");
+        this.introHint = null;
+        this.intro.Add(card);
+        bool armed = false, closed = false;
+        GameTimers.After(600, () => armed = true);
+        card.Must("go").OnClick = () =>
+        {
+            if (!armed || closed) return;
+            closed = true;
+            this.intro.AddClass("gone");
+            GameTimers.After(700, () =>
+            {
+                this.intro.RemoveClass("guidedone");
+                this.intro.Remove();
+            });
+            onClose();
+        };
+    }
+
+    /// <summary>True while the guide's end card is up.</summary>
+    public bool guideDoneOpen => this.introOpen && this.intro.Has("guidedone");
+
+    /// <summary>True while the first-run question is up (not the ordinary intro card).</summary>
+    public bool welcomeOpen => this.introOpen && this.welcomeCard != null && this.welcomeCard.ve.panel != null;
 
     /// <summary>Used when a saved game is loaded straight into play.</summary>
     private UiNode cineCaption, cineText, cineSkip, cineFlash;

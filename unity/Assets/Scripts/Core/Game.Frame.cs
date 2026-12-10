@@ -132,6 +132,7 @@ public partial class Game
             pad.setRumble(0, 0);
             pad.clearPulses();
             if (vehicle != null) audio.setEngine(false);
+            ui.setGuide(null);
             if (gameState == "INSPECT") renderInspect();
             else renderer.render(scene, camera);
             return;
@@ -285,7 +286,11 @@ public partial class Game
         else if (gameState == "MENU") updateMenuCamera(dt);
         else using (NativeRender.FrameStats.Time("camera+move")) updateCamera(dt);
         using (NativeRender.FrameStats.Time("music")) updateMusic();
-        using (NativeRender.FrameStats.Time("interaction")) updateInteraction();
+        using (NativeRender.FrameStats.Time("interaction"))
+        {
+            updateInteraction();
+            guideFilterPrompts();
+        }
         using (NativeRender.FrameStats.Time("hover")) updateHover(dt);
         using (NativeRender.FrameStats.Time("castles")) updateCastleTool(dt);
 
@@ -372,7 +377,12 @@ public partial class Game
             mapBoat.z = boat.z;
             using (NativeRender.FrameStats.Time("minimap")) mapView.drawMini(ui.miniCanvas.getContext("2d"), 150, mapPlayer, holes, waypoint, mapCart, mapBoat);
         }
-        using (NativeRender.FrameStats.Time("hint")) updateHint();
+        using (NativeRender.FrameStats.Time("hint"))
+        {
+            updateGuide(dt);
+            updateHint();
+            ui.setGuide(guideLine);
+        }
         canvas.Toggle("pointer", hoveredItem != null || hoveredCamp != null || hoveredLighthouse || hoveredScope);
         if (audio.ready)
         {

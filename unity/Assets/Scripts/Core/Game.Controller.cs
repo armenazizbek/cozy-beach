@@ -214,6 +214,9 @@ public partial class Game
         // a big photo in the album: B closes the photo, not the whole camp behind it
         var photoClose = firstWith(root, v => v.ClassListContains("t-button") && v.ClassListContains("ghost") && within(v, "photo-btns", root));
         if (!photoClose.IsNull && !photoClose.Disabled) return photoClose;
+        // a button marked as the way back (class "back" in its UXML) is it in every language, whatever its label says
+        var marked = firstWith(root, v => v.ClassListContains("back") && v.ClassListContains("t-button"));
+        if (!marked.IsNull && !marked.Disabled) return marked;
         // a setting's row is never the way back, whatever its name starts with (the key for "Leave the water")
         var back = MenuNav.Find(root, v => v.ClassListContains("t-button") && !v.ClassListContains("set-row")).FirstOrDefault(b => BACK_RE.IsMatch(b.Text ?? ""));
         return !back.IsNull && !back.Disabled ? back : default;
@@ -248,7 +251,8 @@ public partial class Game
     /// <summary>The cards that open over the main menu or the pause screen and close by themselves.</summary>
     private static bool isDialog(VisualElement root)
     {
-        return root.ClassListContains("saves") || root.ClassListContains("helpscreen") || root.ClassListContains("achievements") || root.ClassListContains("credits") || root.ClassListContains("farewell");
+        return root.ClassListContains("saves") || root.ClassListContains("helpscreen") || root.ClassListContains("achievements") || root.ClassListContains("credits") || root.ClassListContains("farewell")
+            || root.ClassListContains("guidedone");
     }
 
     /// <summary>
@@ -349,7 +353,8 @@ public partial class Game
         }
         bool camp = root.ClassListContains("camp");
         var list = new List<Glyphs.Prompt>();
-        if (camp) list.Add(new Glyphs.Prompt(Loc.T("bar.page"), new[] { "LB", "RB" }, new[] { "Q", "E" }));
+        // no paging in the guide's clean view at Rosa's hatch, which has one page
+        if (camp && campModal.focusUid == 0) list.Add(new Glyphs.Prompt(Loc.T("bar.page"), new[] { "LB", "RB" }, new[] { "Q", "E" }));
         else if (root.ClassListContains("helpscreen")) list.Add(new Glyphs.Prompt(Loc.T("bar.topic"), new[] { "LB", "RB" }, new[] { "Q", "E" }));
         else if (bookOpen && root.ClassListContains("bookview") && !root.ClassListContains("teaser"))
             list.Add(new Glyphs.Prompt(Loc.T("bar.turn_page"), new[] { "LB", "RB" }, new[] { "A", "D" }));
@@ -358,7 +363,9 @@ public partial class Game
         if (items.Count > 0) list.Add(new Glyphs.Prompt(Loc.T("bar.select"), new[] { "A" }, new[] { "Enter" }));
         var back = backButton(root);
         string leave = !back.IsNull ? (back.Text ?? "").Trim() : started ? Loc.T("ui.close") : null;
-        if (leave != null) list.Add(new Glyphs.Prompt(leave.Length <= 14 ? leave : Loc.T("ui.back"), new[] { "B" }, new[] { "Esc" }));
+        // a marked button keeps its own words however long a translation makes them ("No, just play" is not "Back")
+        bool marked = !back.IsNull && back.ve.ClassListContains("back");
+        if (leave != null) list.Add(new Glyphs.Prompt(leave.Length <= 14 || marked ? leave : Loc.T("ui.back"), new[] { "B" }, new[] { "Esc" }));
         ui.setMenuBar(list, camp);
     }
 

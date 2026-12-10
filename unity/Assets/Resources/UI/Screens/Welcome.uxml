@@ -1,0 +1,31 @@
+<ui:UXML xmlns:ui="UnityEngine.UIElements">
+    <!-- The tips question (UIManager.showWelcome, unity/TUTORIAL_PLAN.md A): shown on every New Game, in place of the
+         Intro card. The detector's drawing goes into its slot from the code. The No button is marked "back",
+         so Esc and B press it in every language. -->
+    <El class="intro-card welcome">
+        <El tag="h1" text="Tidefinder" />
+        <El tag="p" class="tag" text="A misty golden morning. A quiet beach. Nothing to rush." />
+        <El class="intro-text">
+            <El tag="ul" class="intro-first">
+                <El tag="li">
+                    <El name="detectorSlot" />
+                    <El tag="#text" style="flex-shrink: 1;" text="Sweep the sand with the detector and listen for the beep." />
+                </El>
+                <El tag="li">
+                    <El tag="span" text="⛏️" />
+                    <El tag="#text" style="flex-shrink: 1;" text="Dig where it beeps fastest." />
+                </El>
+                <El tag="li">
+                    <El tag="span" text="✨" />
+                    <El tag="#text" style="flex-shrink: 1;" text="Brush what you find until it shines." />
+                </El>
+            </El>
+        </El>
+        <El tag="p" class="welcome-q" text="Would you like a few tips as you play?" />
+        <El class="row gap welcome-answers">
+            <El tag="button" name="yes" class="btn big default" text="Yes, show me" />
+            <El tag="button" name="no" class="btn ghost big back" text="No, just play" />
+        </El>
+        <El tag="p" class="welcome-note" text="Tips and Help are always in the pause menu." />
+    </El>
+</ui:UXML>

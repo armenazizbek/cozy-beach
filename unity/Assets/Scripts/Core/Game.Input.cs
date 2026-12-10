@@ -563,6 +563,8 @@ public partial class Game
     private void setMap(bool on)
     {
         if (on == mapOpen) return;
+        // the guide's sell step: only Rosa's shop opens
+        if (on && guideLock) return;
         mapOpen = on;
         paused = on;
         if (on) discover("map_first");
@@ -624,19 +626,24 @@ public partial class Game
         if (w != null) beam.position.set(w.x, Math.Max(beach.heightAt(w.x, w.z), ocean.surfaceY) + 30, w.z);
     }
 
+    /// <summary>What the pause menu's buttons do: built here for opening it, and again when a language change redraws it.</summary>
+    private PauseHooks pauseHooks() => new PauseHooks
+    {
+        onResume = () => setPaused(false),
+        onNew = () => newGame(),
+        onSettings = () => openSettings(),
+        onAchievements = () => showAchievements(),
+        onMenu = () => backToMenu(),
+        saves = saveHooks(),
+        tipsOn = () => tipsOn(),
+        onTips = () => toggleTips(),
+    };
+
     private void setPaused(bool on)
     {
         if (on == paused) return;
         paused = on;
-        ui.showPause(on, new PauseHooks
-        {
-            onResume = () => setPaused(false),
-            onNew = () => newGame(),
-            onSettings = () => openSettings(),
-            onAchievements = () => showAchievements(),
-            onMenu = () => backToMenu(),
-            saves = saveHooks(),
-        });
+        ui.showPause(on, pauseHooks());
         audio.setOceanLevel(on ? 0.02 : gameState == "INSPECT" ? 0.02 : 0.06);
         audio.setMusicLevel(on ? 0.08 : 0, 1);
         if (on)

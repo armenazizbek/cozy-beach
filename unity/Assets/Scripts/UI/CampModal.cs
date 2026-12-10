@@ -85,6 +85,16 @@ public class CampModal
 
     public bool isOpen => this._open;
 
+    /// <summary>The page showing now (however it was reached: a prop, Q/E or LB/RB, a tab), or null while the panel is closed.</summary>
+    public string currentTab => this._open ? this.tab : null;
+
+    /// <summary>
+    /// The first-run guide's clean view at Rosa's hatch (Core/Game.Guide.cs): while this is a backpack id, the panel shows
+    /// only the Sell page, and on it only that one find with its Sell button; no other tab, no paging. 0 for the usual panel.
+    /// </summary>
+    public int focusUid = 0;
+    private bool focused => this.focusUid != 0;
+
     public void open(string tab = "rest")
     {
         this.tab = tab;
@@ -129,7 +139,7 @@ public class CampModal
     public void stepTab(int dir)
     {
         // the surfboard rack and the dartboard are pages of their own, with no others beside them
-        if (this.tab == "surf" || this.tab == "darts" || this.tab == "castle") return;
+        if (this.tab == "surf" || this.tab == "darts" || this.tab == "castle" || this.focused) return;
         var ids = TABS.Select(t => t[0]).Where(this.tabShown).ToList();
         this.tab = ids[(ids.IndexOf(this.tab) + dir + ids.Count) % ids.Count];
         this.audio.ui();
@@ -186,6 +196,11 @@ public class CampModal
         {
             this.body.Clear();
             this.renderCastle();
+            return;
+        }
+        if (this.focused)
+        {
+            this.paintFocused();
             return;
         }
         // a page that is not there (yet) opens the camper's instead
@@ -295,6 +310,28 @@ public class CampModal
         r.Must("right").Text = right;
         if (extra != null) r.Add(extra);
         return r;
+    }
+
+    /// <summary>The guide's clean view: the Sell tab alone, and the one find to sell (nothing once it is sold).</summary>
+    private void paintFocused()
+    {
+        this.tab = "sell";
+        var only = new UiNode("div");
+        only.ClassName = "tabs-wrap";
+        only.Add(this.btn($"🪙 {Loc.T("camp.tab.sell")}", () => { }, "tab on"));
+        this.tabs.Add(only);
+        this.body.Clear();
+        var it = this.state.data.inventory.FirstOrDefault(i => i.uid == this.focusUid);
+        if (it == null) return;
+        var uid = it.uid;
+        var list = new UiNode("div");
+        list.ClassName = "list";
+        list.Add(this.row(Loc.ItemName(it.defId, it.name), $"{it.value}g", this.btn(Loc.T("camp.sell.btn"), () =>
+        {
+            this.state.sell(uid);
+            this.audio.coin();
+        }, "small")));
+        this.body.Add(list);
     }
 
     private void renderSell()

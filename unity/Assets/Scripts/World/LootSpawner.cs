@@ -255,13 +255,17 @@ public class LootSpawner
             $" || lost things: {lostUpper} in the upper half, {lostLower} in the lower half, never fewer than {worstHalf} in either half; the closest two were {closest:0.0} m apart";
     }
 
-    /// <summary>Buries a find at a chosen spot.</summary>
-    public void addBuried(ItemDef def, double x, double z, double depth)
+    /// <summary>Buries a find at a chosen spot, and gives it back (it may have been moved out of a kept-clear circle).</summary>
+    public BuriedItem addBuried(ItemDef def, double x, double z, double depth)
     {
         var it = new BuriedItem { id = nextId++, def = def, x = x, z = z, targetDepth = depth, revealed = false, collected = false, popT = 0 };
         items.Add(it);
         if (inKeepOut(it.x, it.z, it)) rebury(it);
+        return it;
     }
+
+    /// <summary>True inside any kept-clear circle, whoever it was kept clear for.</summary>
+    public bool blocked(double x, double z) => keepOut.Any(k => JS.Hypot(x - k.x, z - k.z) < k.r);
 
     /// <summary>
     /// Keeps every find out of a circle, now and from then on: whatever lies there, even one already

@@ -93,11 +93,13 @@ public partial class Game
         var fresh = spawner.checkReveals(x, z, state.digRadius + 0.35);
         grass.trimDug();
         if (fresh.Count > 0) rumble("find revealed", 0.1, 0.28, 0.18);
+        // the guide's own line says what to do with a find it led to, so that reveal has no toast
+        bool guided = guideAfterDig(x, z, fresh.Count > 0);
         foreach (var it in fresh)
         {
             dig.particles.burst(new THREE.Vector3(it.x, beach.heightAt(it.x, it.z) + 0.2, it.z), 24, 1.6, 3.4, 1, new THREE.Color(0xf3e2b8));
             audio.coin();
-            ui.toast(Loc.Hint("toast.dig_found"));
+            if (!guided) ui.toast(Loc.Hint("toast.dig_found"));
         }
         double max = state.maxWarmth;
         if (!chillWarned && state.data.warmth / max < 0.25)
