@@ -311,7 +311,11 @@ public partial class Game
             {
                 using (NativeRender.FrameStats.Time("detector")) detector.update(dt, toolHit, state, spawner, audio, beach);
                 using (NativeRender.FrameStats.Time("signal")) view.setSignal(detector.signal.strength, detector.signal.kind);
-                using (NativeRender.FrameStats.Time("waveform")) detector.drawWaveform(ui.waveCanvas.getContext("2d"), 240, 84, t, state.tier("detector"));
+                using (NativeRender.FrameStats.Time("waveform"))
+                {
+                    detector.drawWaveform(ui.waveCanvas.getContext("2d"), 240, 84, t, state.tier("detector"));
+                    view.setWave(detector.WavePoints, detector.WaveW, detector.WaveH, detector.WaveColor, detector.WaveSerial);
+                }
                 bool canVibrate = started && !transitioning && !seated && !fireside && hammock == null && opening == null
                     && islands[2].lighthouse?.introActive != true && usingPad && settings.vibration && !AutoShot.Active;
                 if (canVibrate && detector.signal.strength > 0)

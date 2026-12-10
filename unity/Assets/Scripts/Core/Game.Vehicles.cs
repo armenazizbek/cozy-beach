@@ -356,6 +356,12 @@ public partial class Game
 
     private void updateDriving(double dt)
     {
+        // at the wheel nothing is in the hands and the player's own body is put away (the figure at the wheel stands in for
+        // it), whatever else ran this frame: the detector was seen again over the boat's view on the morning after the
+        // lighthouse was lit. Each is only a check while all is as it should be
+        if (view.group.visible) view.setTool(0);
+        if (view.proxy.visible) view.proxy.visible = false;
+        if (detector.group.visible) detector.setActive(false);
         if (vehicle == "boat")
         {
             updateBoating(dt);

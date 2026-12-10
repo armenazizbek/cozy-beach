@@ -88,6 +88,27 @@ public partial class Game
     private static string walkKeys(string kFwd, string kLeft, string kBack, string kRight) =>
         kFwd == "W" && kLeft == "A" && kBack == "S" && kRight == "D" ? "WASD" : $"{kFwd} / {kLeft} / {kBack} / {kRight}";
 
+    private string lensHintText;
+    private int lensHintKey = int.MinValue;
+
+    /// <summary>
+    /// How to use the binoculars or the camera, in the hint row along the bottom. It was painted into the lens's full-screen
+    /// canvas, which is the size of the UI and not of the screen, so its small letters came out soft once stretched; the hint
+    /// row is drawn as text at the screen's own resolution. Made again only when what it says changes.
+    /// </summary>
+    private string lensHint(bool binoc, bool canSwitch)
+    {
+        int key = HashCode.Combine(binoc, canSwitch, usingPad, Loc.Current);
+        if (key == lensHintKey) return lensHintText;
+        lensHintKey = key;
+        string use = binoc ? Loc.T("binoc.zoom") : Loc.T("cam.take");
+        string lower = binoc ? Loc.T("binoc.lower") : Loc.T("cam.lower");
+        string text = usingPad
+            ? $"[[RT]] {use} · [[LT]] {lower}" + (canSwitch ? $" · [[LB / RB]] {Loc.T("binoc.switch")}" : "")
+            : $"[[{Loc.T("key.click")}]] {use} · [[{Loc.T("key.right_click")}]] {lower}" + (canSwitch ? $" · [[{Loc.T("key.scroll")}]] {Loc.T("binoc.switch")}" : "");
+        return lensHintText = text;
+    }
+
     private void updateHint()
     {
         guideLine = null;
@@ -248,7 +269,7 @@ public partial class Game
             ui.setBinoculars(binoc, binoc ? $"x{JS.ToFixed(baseFov / camera.fov, 0)}" : "", binoc ? rangeText : "");
         if (binoc || finderOn || sip != null)
         {
-            ui.setHint(null);
+            ui.setHint(binoc || finderOn ? lensHint(binoc, !underground) : null);
             ui.setCrosshair(false);
             return;
         }

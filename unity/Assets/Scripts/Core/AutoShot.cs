@@ -1971,12 +1971,20 @@ public class AutoShot : MonoBehaviour
             game.input.held.Add("ShiftLeft");
             yield return Measure("perf: beach, running");
             game.input.held.Clear();
+            // the detector's own screen with a find under the coil, out on the beach (nothing is buried in the camp): the wave on it, as on the HUD
+            Debug.Log("[AutoShot] " + game.smokeTestSignalUnderCoil(false));
+            yield return Wait(0.5f);
+            Debug.Log("[AutoShot] " + game.smokeTestSignalUnderCoil(true));
+            yield return Wait(1.5f);
+            Debug.Log($"[AutoShot] detector signal: {game.detector.signal.kind ?? "none"} {game.detector.signal.strength:0.00}");
+            yield return Shot("perf-detector-signal.png");
             // looking along the beach through the binoculars: just raised (the range finder's first look), then held
             game.smokeTestLook(Math.PI / 2, -0.05);
             game.smokeTestBinoculars(true);
             yield return Measure("perf: binoculars, just raised");
             yield return Wait(2);
             yield return Measure("perf: binoculars, held");
+            yield return Shot("perf-binoculars.png");
             game.smokeTestBinoculars(false);
             // the camera: raised to the eye, then a photo taken (the viewfinder's count changes with it)
             game.smokeTestRaiseCamera();
@@ -2014,6 +2022,11 @@ public class AutoShot : MonoBehaviour
             yield return Measure("perf: lighthouse and ships at night");
             // what was measured, after it: the boat's view with nothing in the hands (the detector once came back here)
             yield return Shot("perf-lighthouse-night.png");
+            // on into the next morning at the wheel: the detector once came back over the view when the day turned
+            game.smokeTestTower("midnight");
+            yield return Wait(5);
+            Debug.Log("[AutoShot] boat, the next morning: " + game.smokeTestDrive("status"));
+            yield return Shot("perf-boat-morning.png");
             game.smokeTestTower("day");
             // under the sea, and in the room under the dunes
             game.smokeTestGo("dive");

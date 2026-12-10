@@ -76,11 +76,19 @@ public partial class Game
         ui.toast(Loc.T("toast.warm_again"));
     }
 
-    /// <summary>Sipping from the camp's drink in the rest page by the fire: the page closes and the player goes and drinks.</summary>
+    /// <summary>
+    /// Sipping from the camp's page (by the fire, or at Rosa's shop): the drink is had on the spot and the page stays open. The
+    /// walk to the stump and the drink in the hand are for using the drink itself; from the shop's hatch they played as a
+    /// rush across the camp.
+    /// </summary>
     private void sipFromCamp()
     {
-        if (state.data.warmth < state.maxWarmth) closeCamp();
-        drinkCoffee();
+        if (state.data.warmth >= state.maxWarmth)
+        {
+            ui.toast(Loc.T("toast.already_warm"));
+            return;
+        }
+        sipped();
     }
 
     private class SipState { public double t, cx, cy, cz, r0, a0, a1, yaw0, pitch0; public bool drunk; }

@@ -2251,6 +2251,8 @@ public partial class Game
         else if (what == "lampon") switchLighthouseLamp(true);
         else if (what == "night") { state.setLighting("night"); dayTime = 0.78; sky.setTime(dayTime); }
         else if (what == "day") { state.setLighting("cycle"); dayTime = 0.25; sky.setTime(dayTime); }
+        // a moment before midnight with the clock running, so the next day comes while the tour watches
+        else if (what == "midnight") { smokeHour = null; state.setLighting("cycle"); dayTime = 0.9985; sky.setTime(dayTime); }
         return $"{lh.describe(player.x, player.z)}, cleaned={lh.cleaned}, beams={lh.beams.visible}, ships={lh.shipsGroup.visible}, intro={lh.introActive} ({lh.introTime:0.0}s), dayTime={dayTime:0.00}";
     }
 
@@ -3216,6 +3218,20 @@ public partial class Game
     /// at hole N (1..). "crust:id" takes a find of that kind to be cleaned, over a hole of its own; "scrub" brushes a band
     /// across it, "clean" brushes it clean at once (the card comes up), "turn:yaw,pitch" turns it, "back" leaves the close-up.
     /// </summary>
+    /// <summary>A dime buried right under the detector's coil, so its screen and the HUD show a strong signal.</summary>
+    /// <param name="bury">false looks down at the sand first, so the coil is on it from the next frame</param>
+    internal string smokeTestSignalUnderCoil(bool bury)
+    {
+        if (!bury)
+        {
+            player.pitch = -0.45;
+            return "looking down at the coil";
+        }
+        if (toolHit == null || !DEF_BY_ID.TryGetValue("dime", out var def)) return "no coil hit";
+        spawner.addBuried(def, toolHit.x, toolHit.z, 0.05);
+        return $"dime under the coil at {toolHit.x:0.0}, {toolHit.z:0.0}";
+    }
+
     internal string smokeTestFinds(string what)
     {
         var a = what.Split(':');

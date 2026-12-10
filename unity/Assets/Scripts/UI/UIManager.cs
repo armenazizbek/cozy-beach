@@ -198,25 +198,27 @@ public class UIManager
     /// <summary>The zoom and distance under the binoculars, on a small canvas of its own (see setBinoculars).</summary>
     private void drawBinocReadout(string zoom, string range, int w, int h)
     {
-        const int TW = 640, TH = 40, BASE = 28;
-        if (this.binocText.Width != TW) this.binocText.Width = TW;
-        if (this.binocText.Height != TH) this.binocText.Height = TH;
+        // drawn at twice its size on screen, so the figures stay sharp on screens bigger than the UI (it is shown scaled
+        // down), and above the hint row along the bottom, which now says how to use the binoculars (Game.lensHint)
+        const int TW = 640, TH = 40, BASE = 28, X = 2;
+        if (this.binocText.Width != TW * X) this.binocText.Width = TW * X;
+        if (this.binocText.Height != TH * X) this.binocText.Height = TH * X;
         var ve = this.binocText.ve;
         if (ve != null)
         {
             ve.pickingMode = UnityEngine.UIElements.PickingMode.Ignore;
             ve.style.position = UnityEngine.UIElements.Position.Absolute;
             ve.style.left = (w - TW) / 2f;
-            ve.style.top = h - 62 - BASE;
+            ve.style.top = h - 112 - BASE;
             ve.style.width = TW;
             ve.style.height = TH;
         }
         var t = this.binocText.getContext("2d");
-        t.clearRect(0, 0, TW, TH);
-        t.font = "600 20px \"Trebuchet MS\", sans-serif";
+        t.clearRect(0, 0, TW * X, TH * X);
+        t.font = $"600 {20 * X}px \"Trebuchet MS\", sans-serif";
         t.textAlign = "center";
         t.fillStyle = "rgba(255,248,230,0.95)";
-        t.fillText($"{zoom}   ·   {range}", TW / 2.0, BASE);
+        t.fillText($"{zoom}   ·   {range}", TW * X / 2.0, BASE * X);
     }
     private string binocKey = "";
     public readonly UiCanvas miniCanvas = new UiCanvas("minimap");
@@ -1630,47 +1632,7 @@ public class UIManager
             g.lineTo(w / 2.0 + 6 + i * 7, h / 2.0 + 4);
             g.stroke();
         }
-        // readout
-        g.font = "600 20px \"Trebuchet MS\", sans-serif";
-        g.textAlign = "center";
-        g.fillStyle = "rgba(255,248,230,0.95)";
-
-        // legend: how to use and how to put the binoculars down
-        var items = pad.on
-            ? new string[][] { new[] { "RT", Loc.T("binoc.zoom") }, new[] { "LT", Loc.T("binoc.lower") }, new[] { "LB / RB", Loc.T("binoc.switch") } }
-            : new string[][] { new[] { Loc.T("key.click"), Loc.T("binoc.zoom") }, new[] { Loc.T("key.right_click"), Loc.T("binoc.lower") }, new[] { Loc.T("key.scroll"), Loc.T("binoc.switch") } };
-        g.font = "600 13px \"Trebuchet MS\", sans-serif";
-        const string labelFont = "13px \"Trebuchet MS\", sans-serif";
-        const double gap = 26;
-        const double keyPad = 9;
-        var parts = items.Select(it =>
-        {
-            string k = it[0], t = it[1];
-            g.font = "700 13px \"Trebuchet MS\", sans-serif";
-            var kw = g.measureText(k).width + keyPad * 2;
-            g.font = labelFont;
-            var tw = g.measureText(t).width;
-            return (k, t, kw, tw, total: kw + 8 + tw);
-        }).ToList();
-        var totalW = parts.Sum(p => p.total) + gap * (parts.Count - 1);
-        double x = (w - totalW) / 2.0;
-        double y = h - 30;
-        foreach (var p in parts)
-        {
-            g.fillStyle = "rgba(247,236,214,0.95)";
-            g.beginPath();
-            g.roundRect(x, y - 14, p.kw, 24, 7);
-            g.fill();
-            g.fillStyle = "#3b2a1e";
-            g.font = "700 13px \"Trebuchet MS\", sans-serif";
-            g.textAlign = "center";
-            g.fillText(p.k, x + p.kw / 2.0, y + 3);
-            g.fillStyle = "rgba(255,248,230,0.9)";
-            g.font = labelFont;
-            g.textAlign = "left";
-            g.fillText(p.t, x + p.kw + 8, y + 3);
-            x += p.total + gap;
-        }
+        // how to use them is in the hint row (Game.lensHint), drawn there at the screen's own resolution
     }
 
     /// <summary>
@@ -1789,41 +1751,7 @@ public class UIManager
         g.fillStyle = "#e5483a";
         g.arc(fx + m + 14, fy + m + 22, 6, 0, Math.PI * 2);
         g.fill();
-        // legend: how to take a photo and how to put the camera down
-        var items = pad.on
-            ? new string[][] { new[] { "RT", Loc.T("cam.take") }, new[] { "LT", Loc.T("cam.lower") }, new[] { "LB / RB", Loc.T("binoc.switch") } }
-            : new string[][] { new[] { Loc.T("key.click"), Loc.T("cam.take") }, new[] { Loc.T("key.right_click"), Loc.T("cam.lower") }, new[] { Loc.T("key.scroll"), Loc.T("binoc.switch") } };
-        if (!canSwitch) items = items.Take(2).ToArray();
-        const string labelFont = "13px \"Trebuchet MS\", sans-serif";
-        const string keyFont = "700 13px \"Trebuchet MS\", sans-serif";
-        const double gap = 26;
-        const double keyPad = 9;
-        var parts = items.Select(it =>
-        {
-            g.font = keyFont;
-            var kw = g.measureText(it[0]).width + keyPad * 2;
-            g.font = labelFont;
-            var tw = g.measureText(it[1]).width;
-            return (k: it[0], t: it[1], kw, total: kw + 8 + tw);
-        }).ToList();
-        double x = (w - (parts.Sum(p => p.total) + gap * (parts.Count - 1))) / 2.0;
-        double y = h - 30;
-        foreach (var p in parts)
-        {
-            g.fillStyle = "rgba(247,236,214,0.95)";
-            g.beginPath();
-            g.roundRect(x, y - 14, p.kw, 24, 7);
-            g.fill();
-            g.fillStyle = "#3b2a1e";
-            g.font = keyFont;
-            g.textAlign = "center";
-            g.fillText(p.k, x + p.kw / 2.0, y + 3);
-            g.fillStyle = "rgba(255,248,230,0.9)";
-            g.font = labelFont;
-            g.textAlign = "left";
-            g.fillText(p.t, x + p.kw + 8, y + 3);
-            x += p.total + gap;
-        }
+        // how to use it is in the hint row (Game.lensHint), drawn there at the screen's own resolution
     }
 
     /// <summary>A quick white flash over the whole screen as a photo is taken.</summary>

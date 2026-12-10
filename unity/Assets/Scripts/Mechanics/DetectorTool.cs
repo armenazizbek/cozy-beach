@@ -259,6 +259,14 @@ public class DetectorTool
     private string waveColorText;
     private double lastWaveT = double.NegativeInfinity;
 
+    /// <summary>The wave last drawn, for the detector's own screen in the hand: its points (x across 0..WaveW, y down 0..WaveH)
+    /// and colour; WaveSerial goes up each time the points are made again.</summary>
+    public IReadOnlyList<UnityEngine.Vector2> WavePoints => wavePts;
+    public float WaveW => waveW;
+    public float WaveH => waveH;
+    public UnityEngine.Color WaveColor => waveColor;
+    public int WaveSerial { get; private set; }
+
     public void drawWaveform(CanvasRenderingContext2D ctx, double w, double h, double t, int tier)
     {
         var host = UiCanvas.Of(ctx.canvas)?.ve;
@@ -314,7 +322,11 @@ public class DetectorTool
             }
             wavePts.Add(new UnityEngine.Vector2((float)x, (float)(mid - v * amp * (h / 2 - 4))));
         }
-        if (redraw) waveLine?.MarkDirtyRepaint();
+        if (redraw)
+        {
+            waveLine?.MarkDirtyRepaint();
+            WaveSerial++;
+        }
 
         string label = tier < 2 && kind != null ? Loc.T("detector.signal", "SIGNAL")
             : kind == "trash" ? Loc.T("detector.trash", "TRASH")
