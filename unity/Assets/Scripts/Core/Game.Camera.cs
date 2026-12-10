@@ -318,8 +318,8 @@ public partial class Game
         // on the pier the boards are the ground
         bool onPier = Pier.over(p.x, p.z);
         if (onPier) ground = Math.Max(ground, Pier.deckAt(p.z));
-        if (eyeY == 0) eyeY = ground + 1.65;
-        eyeY += (ground + 1.65 - eyeY) * Math.Min(1, dt * 12);
+        if (eyeY == 0) eyeY = ground + filmEyeHeight;
+        eyeY += (ground + filmEyeHeight - eyeY) * Math.Min(1, dt * 12);
         feet.set(p.x, ground, p.z);
         camera.position.set(p.x, eyeY - sipBend + (moving && sip == null ? Math.Sin(time * 9) * 0.025 : 0), p.z);
         camera.rotation.set(p.pitch, p.yaw, 0);

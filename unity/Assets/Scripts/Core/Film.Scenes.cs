@@ -948,7 +948,7 @@ internal partial class Film
             for (double z = 22; z >= 0 && !found; z -= 1)
             {
                 if (game.filmGround(x, z + 1.8) < 0.3) continue;
-                if (solids.Any(q => Math.Sqrt(Math.Pow(q.x - x, 2) + Math.Pow(q.z - (z - 1), 2)) < q.r + 4.5)) continue;
+                if (solids.Any(q => Math.Sqrt(Math.Pow(q.x - x, 2) + Math.Pow(q.z - (z - 1), 2)) < q.r + 5.2)) continue;
                 cx = x;
                 cz = z;
                 found = true;
@@ -960,7 +960,7 @@ internal partial class Film
         yield return Wait(1);
         yield return Roll("building-a-sandcastle");
         yield return Wait(2.2);
-        yield return WalkTo(cx, cz - 2.7, stop: 0.3, pitch: -0.3);
+        yield return WalkTo(cx, cz - 2.7, stop: 0.2, pitch: -0.3);
         yield return Turn(Math.PI, -0.45, 0.5);
         Press("Digit8");
         yield return Wait(1.4);
@@ -991,34 +991,16 @@ internal partial class Film
             yield return Wait(0.5);
         }
         var corners = new (double x, double z)[] { (-0.95, 0.95), (0.95, 0.95), (-0.95, -0.5), (0.95, -0.5) };
-        // the keep, three buckets tall
-        yield return Pack(0, 0.2, 0, "the keep");
-        yield return Pack(0, 0.2, 0.3, "the keep's second bucket");
-        yield return Pack(0, 0.2, 0.5, "the keep's third bucket");
-        // four square towers round it, two buckets each
-        yield return Mould("square");
-        foreach (var c in corners) yield return Pack(c.x, c.z, 0, "a tower");
-        foreach (var c in corners) yield return Pack(c.x, c.z, 0.3, "a tower's second bucket");
-        // roofs
-        yield return Mould("turret");
-        yield return Pack(0, 0.2, 0.6, "the keep's roof");
-        foreach (var c in corners) yield return Pack(c.x, c.z, 0.45, "a tower's roof");
-        // pennants on the keep and the two towers at the back
-        yield return Mould("pennant");
-        yield return Pack(0, 0.2, 0.9, "the keep's pennant");
-        yield return Pack(corners[0].x, corners[0].z, 0.7, "a pennant");
-        yield return Pack(corners[1].x, corners[1].z, 0.7, "a pennant");
-        // the spade: a wall is drawn from one tower to the next
-        yield return Mould("spade");
-        foreach (var (a, b) in new[] { (0, 1), (1, 3), (3, 2), (2, 0) })
+        // a wall: the spade pressed on one tower, drawn to the next and let go
+        IEnumerator Wall(int a, int b)
         {
-            LookAt(cx + corners[a].x, gy + 0.25, cz + corners[a].z, 0.22);
+            LookAt(cx + corners[a].x, gy + 0.3, cz + corners[a].z, 0.22);
             yield return Until(() => Aimed(0.012), 1.5);
             yield return Wait(0.3);
             int before = game.filmCastlePieces;
             MouseDown();
             yield return Wait(0.2);
-            LookAt(cx + corners[b].x, gy + 0.25, cz + corners[b].z, 0.3);
+            LookAt(cx + corners[b].x, gy + 0.3, cz + corners[b].z, 0.3);
             yield return Until(() => Aimed(0.012), 2);
             yield return Wait(0.3);
             string aim = game.filmCastleAim;
@@ -1026,17 +1008,63 @@ internal partial class Film
             yield return Wait(0.7);
             if (game.filmCastlePieces == before) Debug.LogWarning($"[Film] castle: no wall from tower {a} to tower {b} ({aim})");
         }
+        // (A bucket goes on top of whatever stack is aimed at, so every aim is at a tower's side, low down. And a near tower
+        // stands in the line of sight to the far one behind it: so the far towers are finished, and the walls drawn, while the
+        // near towers are still one bucket tall.)
+        // the keep, three buckets tall
+        yield return Pack(0, 0.2, 0, "the keep");
+        yield return Pack(0, 0.2, 0.3, "the keep's second bucket");
+        yield return Pack(0, 0.2, 0.5, "the keep's third bucket");
+        // square towers at the corners: the far two to their full height, the near two begun
+        yield return Mould("square");
+        yield return Pack(corners[0].x, corners[0].z, 0, "a far tower");
+        yield return Pack(corners[1].x, corners[1].z, 0, "a far tower");
+        yield return Pack(corners[0].x, corners[0].z, 0.3, "a far tower's second bucket");
+        yield return Pack(corners[1].x, corners[1].z, 0.3, "a far tower's second bucket");
+        yield return Pack(corners[2].x, corners[2].z, 0, "a near tower");
+        yield return Pack(corners[3].x, corners[3].z, 0, "a near tower");
+        // the spade: walls from tower to tower, all the way round
+        yield return Mould("spade");
+        yield return Wall(0, 1);
+        yield return Wall(3, 1);
+        yield return Wall(2, 0);
+        yield return Wall(2, 3);
+        // roofs and pennants for the keep and the far towers
+        yield return Mould("turret");
+        yield return Pack(0, 0.2, 0.4, "the keep's roof");
+        yield return Pack(corners[0].x, corners[0].z, 0.3, "a far tower's roof");
+        yield return Pack(corners[1].x, corners[1].z, 0.3, "a far tower's roof");
+        yield return Mould("pennant");
+        yield return Pack(0, 0.2, 0.4, "the keep's pennant");
+        yield return Pack(corners[0].x, corners[0].z, 0.3, "a far tower's pennant");
+        yield return Pack(corners[1].x, corners[1].z, 0.3, "a far tower's pennant");
+        // the near towers to their full height, with roofs and pennants of their own
+        yield return Mould("square");
+        yield return Pack(corners[2].x, corners[2].z, 0.25, "a near tower's second bucket");
+        yield return Pack(corners[3].x, corners[3].z, 0.25, "a near tower's second bucket");
+        yield return Mould("turret");
+        yield return Pack(corners[2].x, corners[2].z, 0.3, "a near tower's roof");
+        yield return Pack(corners[3].x, corners[3].z, 0.3, "a near tower's roof");
+        yield return Mould("pennant");
+        yield return Pack(corners[2].x, corners[2].z, 0.3, "a near tower's pennant");
+        yield return Pack(corners[3].x, corners[3].z, 0.3, "a near tower's pennant");
         Debug.Log($"[Film] castle: {game.filmCastlePieces} pieces; {game.smokeTestCastle("hint", cx, cz)}");
-        // done: empty hands, a step back, and a walk half round it
+        // done: empty hands, a step back, and a walk all the way round it, keeping close
         Press("Digit4");
         Follow(() => new THREE.Vector3(cx, gy + 0.45, cz + 0.2), 0.5);
         yield return Wait(1);
         Hold("KeyS");
-        yield return Wait(0.9);
+        yield return Wait(0.6);
         Release("KeyS");
         Hold("KeyD");
-        yield return Wait(9);
+        double round = Now + 9.5;
+        while (Now < round)
+        {
+            Set("KeyW", Dist(cx, cz + 0.2) > 3.9);
+            yield return null;
+        }
         Release("KeyD");
+        Release("KeyW");
         yield return Wait(3);
         Cut();
     }
@@ -1124,10 +1152,14 @@ internal partial class Film
         yield return Still("camp-night", 2);
         Log(game.smokeTestShopView(0.36, 3.4, 0.4, 0.0));
         yield return Still("rosas-shop", 1.5);
-        Log(game.smokeTestDogView(0.36, 2.4, 0.7, -0.22));
+        // Biscuit, from down at his own height
+        game.filmEyeHeight = 0.9;
+        Log(game.smokeTestDogView(0.36, 2.6, 0.7, -0.05));
         yield return Still("biscuit", 1.2);
-        Log(game.smokeTestDogView(0.36, 1.5, 0.35, -0.3));
+        game.filmEyeHeight = 0.8;
+        Log(game.smokeTestDogView(0.36, 1.45, 0.35, -0.02));
         yield return Still("biscuit-close", 1.2);
+        game.filmEyeHeight = 1.65;
         Log(game.smokeTestCartView(0.4, 5.5, 0.9, -0.08, false));
         yield return Still("golf-cart", 1.2);
 
@@ -1148,7 +1180,9 @@ internal partial class Film
         yield return Still("sandcastle", 1.5);
         Log(game.smokeTestCastle("side", -8, 8));
         yield return Still("sandcastle-low", 1.2);
+        // the kite over the camp, from the beach in front of it
         Log(game.smokeTestKite(true, "beach"));
+        game.smokeTestStandAt(-3, CAMP_Z + 23, 0.15, 0.22);
         yield return Still("kite", 2);
 
         // the boat: the dolphins that come to a steady run, and each island from the water
@@ -1181,19 +1215,50 @@ internal partial class Film
             game.smokeHour = i == 2 ? 0.52 : 0.3;
             yield return Still(names[i] + "-from-the-boat", 2);
         }
+        // the lighthouse at night from the water, its lamp cleaned and lit
+        {
+            var isl = ISLANDS[2];
+            double a = Math.Atan2(40 - isl.z, 0 - isl.x), off = isl.R + 34;
+            double bx = isl.x + Math.Cos(a) * off, bz = isl.z + Math.Sin(a) * off;
+            game.filmLightLamp();
+            Log(game.smokeTestBoatAt(bx, bz, Math.Atan2(-(isl.x - bx), -(isl.z - bz))));
+            game.smokeHour = 0.78;
+            yield return Still("lighthouse-at-night", 3);
+        }
         // ashore: what stands on each
         Log(game.smokeTestDrive("pier"));
         Log(game.smokeTestLeaveBoat());
         yield return Wait(0.5);
-        for (int i = 0; i < ISLANDS.Length; i++)
+        // the ruins from a few steps off
+        Log(game.smokeTestLandmark(0, 7, 8, 0.08));
+        game.smokeHour = 0.3;
+        yield return Still(names[0] + "-ashore", 2);
+        // the cay's shelter from the crest of the ring of sand, looking in over the lagoon
         {
-            Log(game.smokeTestLandmark(i, 7, 8, 0.08));
-            game.smokeHour = i == 2 ? 0.52 : 0.3;
-            yield return Still(names[i] + "-ashore", 2);
+            var isl = ISLANDS[1];
+            var lm = game.filmLandmark(1);
+            double lg = game.filmGround(lm.x, lm.z), far = Math.Sqrt(Math.Pow(lm.x - isl.x, 2) + Math.Pow(lm.z - isl.z, 2));
+            var at = Vantage(lm.x, lm.z, 6, 10, (x, z, g) => g < lg - 1.0 ? double.NegativeInfinity : Math.Sqrt(Math.Pow(x - isl.x, 2) + Math.Pow(z - isl.z, 2)) - far + g * 0.5);
+            StandLooking(at.x, at.z, lm.x, lg + 1.2, lm.z);
+            game.smokeHour = 0.3;
+            yield return Still(names[1] + "-ashore", 2);
         }
-        Log(game.smokeTestLandmark(2, 9, 10, 0.2));
-        game.smokeHour = 0.78;
-        yield return Still("ember-rock-night", 2.5);
+        // the lighthouse from down the rock, on the side the low sun lights; and at night, its lamp lit
+        {
+            var lm = game.filmLandmark(2);
+            double lg = game.filmGround(lm.x, lm.z);
+            var at = Vantage(lm.x, lm.z, 17, 23, (x, z, g) =>
+            {
+                double d = Math.Sqrt(Math.Pow(x - lm.x, 2) + Math.Pow(z - lm.z, 2));
+                return ((x - lm.x) * 0.954 + (z - lm.z) * -0.298) / d + d * 0.02;
+            });
+            StandLooking(at.x, at.z, lm.x, lg + 7.5, lm.z);
+            game.smokeHour = 0.52;
+            yield return Still(names[2] + "-ashore", 2);
+            game.filmLightLamp();
+            game.smokeHour = 0.78;
+            yield return Still("ember-rock-night", 2.5);
+        }
 
         // under the sea
         game.smokeTestStandAt(20, SHORE_Z - 4, Math.PI, -0.1);
@@ -1209,79 +1274,113 @@ internal partial class Film
         yield return Still("shipwreck", 1.5);
         Log(game.smokeTestDiveAt(w.x - UW.x + 13, w.z - UW.z + 6, 3.5, Math.Atan2(13, 6), -0.1));
         yield return Still("shipwreck-close", 1.5);
-        Log(game.smokeTestDiveAt(0, 20, 4, 0.3, 0.02));
-        foreach (var (kind, dist, turn, drop) in new[] { ("turtle", 2.8, 1.9, 0.25), ("octopus", 1.9, 1.2, 0.45), ("seahorse", 1.1, 1.57, 0.1), ("shoal", 3.5, 1.57, 0.0), ("jelly", 2.2, 1.57, -0.2) })
+        // who lives down there: each held still in open water, through a longer lens (as the game's own test of them does it)
+        foreach (var (kind, dist, turn, drop, lens, pitch, up) in new[]
         {
+            ("turtle", 3.0, 1.0, 0.1, 44.0, -0.05, 4.0), ("octopus", 3.1, Math.PI / 5, 0.8, 40.0, -0.17, 0.95), ("seahorse", 2.0, Math.PI / 2, 0.1, 36.0, -0.02, 4.0),
+            ("crab", 1.5, Math.PI / 5, 0.95, 30.0, -0.64, 0.95), ("jelly", 3.6, 0.0, -0.7, 40.0, -0.02, 4.0), ("shoal", 4.5, Math.PI / 2, 0.2, 0.0, -0.02, 4.0),
+        })
+        {
+            Log(game.smokeTestDiveAt(4, 38, up, 0, pitch));
+            game.smokeFov = lens;
             Log(game.smokeTestCreature(kind, dist, turn, drop));
             Hud(false);
-            yield return Wait(1.5);
+            yield return Wait(1.6);
             yield return Photo("sea-" + kind);
         }
+        game.smokeFov = 0;
         Log(game.smokeTestCreature("none"));
         game.smokeTestGo("");
         yield return Until(() => !game.filmDiving, 3);
         yield return Wait(3);
 
         // the finds, cleaned and held up to the morning
-        game.smokeTestHour(0.3, 30, 6, Math.PI, -0.1);
-        game.smokeTestShowItems(new[] { "doubloon", "signet", "pocket_watch", "ruby_band", "compass", "sovereign", "pearl_necklace" });
-        yield return Still("finds", 1.2);
+        // (a row is hung in front of where the camera is: so the camera has to be there first)
+        game.smokeTestHour(0.3, 30, 6, Math.PI, -0.02);
+        game.smokeTestHands(false);
+        Hud(false);
+        yield return Wait(1.2);
+        game.smokeTestShowItems(new[] { "doubloon", "silver_dollar", "real", "sovereign", "piece_eight" });
+        yield return Still("finds-old-coins", 1.2);
+        game.smokeTestHour(0.3, -34, 6, Math.PI, -0.02);
+        yield return Wait(1.2);
+        game.smokeTestShowItems(new[] { "pocket_watch", "compass", "ruby_band", "pearl_necklace", "signet" });
+        yield return Still("finds-keepsakes", 1.2);
 
         // the game being played: the HUD, the tools in the hands
         game.smokeTestHour(0.3, -6, -24, Math.PI, -0.05);
         Hud(true);
         game.smokeTestHands(true);
         yield return Wait(0.5);
-        var it = NextFind(OLD_COINS.Concat(KEEPSAKES).ToArray(), 4, 60);
+        // a find out on open sand, come at from the camp's side, so the sea is ahead
+        var open = game.filmSolids();
+        bool Clear(BuriedItem i)
+        {
+            if (i.z < CAMP_Z + 24) return false;
+            // nothing standing near it, nor on the way to it from eight metres up the beach
+            double ax = i.x + 0.9, az = i.z - 8;
+            foreach (var q in open)
+            {
+                if (Math.Sqrt(Math.Pow(q.x - i.x, 2) + Math.Pow(q.z - i.z, 2)) < q.r + 4) return false;
+                double t = Math.Max(0, Math.Min(1, ((q.x - ax) * (i.x - ax) + (q.z - az) * (i.z - az)) / 64.81));
+                if (Math.Sqrt(Math.Pow(q.x - (ax + (i.x - ax) * t), 2) + Math.Pow(q.z - (az + (i.z - az) * t), 2)) < q.r + 1.5) return false;
+            }
+            return true;
+        }
+        var wanted = OLD_COINS.Concat(KEEPSAKES).ToArray();
+        var it = NextFind(wanted, 4, 70, Clear) ?? NextFind(wanted, 4, 70);
         if (it != null)
         {
-            // over the find with the detector, the signal at its strongest
+            double sx = it.x + 0.9, sz = it.z - 8, toIt = Math.Atan2(-(it.x - sx), -(it.z - sz));
             Press("Digit1");
-            game.smokeTestStandAt(it.x + 1.1, it.z - 1.3, Math.Atan2(1.1, -1.3), -0.7);
-            LookAtGround(it.x, it.z, 0.01);
-            yield return Wait(2.2);
-            yield return Photo("play-detector");
-            // the trowel, a hole begun
-            Press("Digit2");
-            yield return Wait(0.9);
-            for (int i = 0; i < 3 && !it.revealed; i++)
-            {
-                yield return Click();
-                yield return Wait(0.6);
-            }
-            yield return Photo("play-digging");
-            for (int i = 0; i < 14 && !it.revealed; i++)
-            {
-                yield return Click();
-                yield return Wait(0.6);
-            }
-            yield return Wait(0.8);
-            LookAt(it.x, game.filmGround(it.x, it.z) + 0.1, it.z, 0.2);
-            yield return Wait(1.2);
-            yield return Photo("play-find-in-the-hole");
-            if (game.filmPrompt == null)
-            {
-                Hold("KeyW");
-                yield return Until(() => game.filmPrompt != null, 1.2);
-                Release("KeyW");
-            }
-            Press("KeyF");
-            yield return Until(() => game.filmState == "INSPECT" && !game.filmBusy, 4);
-            looking = false;
+            game.smokeTestStandAt(sx, sz, toIt, -0.3);
             yield return Wait(1.5);
-            yield return Photo("play-cleaning-start");
-            // brushed halfway, and then clean
-            host.StartCoroutine(Brush());
-            yield return Until(() => game.filmStation.progress > 0.5, 30);
-            yield return Photo("play-cleaning");
-            yield return Until(() => game.filmResultOpen, 60);
-            yield return Wait(2);
-            yield return Photo("play-find-card");
-            Press("Space");
-            yield return Until(() => game.filmState == "EXPLORE" && !game.filmBusy, 4);
-            yield return Wait(1);
+            // searching: the detector swept over the sand ahead
+            LookTo(toIt, -0.3, 0.3);
+            Sweep(0.3, 0.9);
+            Hold("KeyW");
+            yield return Wait(0.9);
+            yield return Photo("play-searching");
+            Release("KeyW");
+            // over the find, the signal at its strongest
+            Sweep(0.14, 1.1);
+            double dx = it.x - game.filmX, dz = it.z - game.filmZ, d = Math.Sqrt(dx * dx + dz * dz);
+            yield return WalkTo(it.x - dx / d * 1.9, it.z - dz / d * 1.9, pitch: -0.66, stop: 0.3, timeout: 12);
+            LookAtGround(it.x, it.z, 0.35);
+            yield return Wait(1.0);
+            Sweep(0);
+            yield return Wait(1.0);
+            yield return Photo("play-detector");
+            // dug up and cleaned as in the treasure hunt, with a picture at each step
+            bool done = false;
+            host.StartCoroutine(Then(DigUp(it), () => done = true));
+            yield return Wait(3.6);
+            if (!it.revealed) yield return Photo("play-digging");
+            yield return Until(() => it.revealed || done, 14);
+            yield return Wait(1.5);
+            if (it.revealed && !done) yield return Photo("play-find-in-the-hole");
+            yield return Until(() => done || (game.filmState == "INSPECT" && !game.filmBusy), 8);
+            if (game.filmState == "INSPECT")
+            {
+                yield return Wait(1.0);
+                yield return Photo("play-cleaning-start");
+                yield return Until(() => done || game.filmStation.progress > 0.5, 40);
+                yield return Photo("play-cleaning");
+                yield return Until(() => done || game.filmResultOpen, 60);
+                yield return Wait(2.2);
+                if (game.filmResultOpen) yield return Photo("play-find-card");
+            }
+            else Debug.LogWarning("[Film] photos: the find was not picked up, so there are no pictures of its cleaning");
+            yield return Until(() => done, 25);
+            yield return Wait(0.5);
         }
-        // the camp's pages, the map, the book
+        looking = false;
+        Sweep(0);
+        // the camp's pages, with Rosa at her hatch beside them
+        Press("Digit4");
+        Log(game.smokeTestShopView(0.3, 4.4, 0.45, -0.02));
+        game.smokeTestLook(game.filmYaw - 0.3, -0.02);
+        yield return Wait(1.5);
         foreach (var (page, name) in new[] { ("camp:upgrades", "play-shop"), ("camp:board", "play-lost-and-found"), ("camp:sell", "play-selling") })
         {
             game.smokeTestOpen(page);
@@ -1290,6 +1389,9 @@ internal partial class Film
             game.smokeTestClose(page);
             yield return Wait(1.2);
         }
+        // the map and the book, over the sea
+        game.smokeTestStandAt(4, 16, sea, 0.03);
+        yield return Wait(1.2);
         game.smokeTestOpen("map");
         yield return Wait(1.5);
         yield return Photo("play-map");
@@ -1300,6 +1402,62 @@ internal partial class Film
         yield return Photo("play-journal");
         game.smokeTestClose("book");
         yield return Wait(0.8);
+    }
+
+    /// <summary>Runs something, then says so: for a step that goes on while pictures of it are taken.</summary>
+    private IEnumerator Then(IEnumerator what, Action after)
+    {
+        yield return what;
+        after();
+    }
+
+    /// <summary>
+    /// A place to stand for a picture of what is at `tx`, `tz`: between `dMin` and `dMax` metres from it, on dry ground, with
+    /// no palm or boulder where it stands or along the line of sight, and of those the one `liking` scores highest (it is
+    /// given the place and the height of its ground).
+    /// </summary>
+    private (double x, double z) Vantage(double tx, double tz, double dMin, double dMax, Func<double, double, double, double> liking)
+    {
+        var solids = game.filmSolids();
+        double best = double.NegativeInfinity, bx = tx + dMin, bz = tz;
+        for (double d = dMin; d <= dMax + 0.01; d += 1)
+        {
+            for (int k = 0; k < 36; k++)
+            {
+                double a = k * Math.PI / 18, x = tx + Math.Cos(a) * d, z = tz + Math.Sin(a) * d, g = game.filmGround(x, z);
+                if (g < WATER_LEVEL + 0.8) continue;
+                bool blocked = false;
+                foreach (var q in solids)
+                {
+                    // (what stands within three metres of the subject is the subject, or belongs in the picture with it)
+                    if (Math.Sqrt(Math.Pow(q.x - tx, 2) + Math.Pow(q.z - tz, 2)) < 3) continue;
+                    double t = Math.Max(0, Math.Min(1, ((q.x - x) * (tx - x) + (q.z - z) * (tz - z)) / (d * d)));
+                    double off = Math.Sqrt(Math.Pow(q.x - (x + (tx - x) * t), 2) + Math.Pow(q.z - (z + (tz - z) * t), 2));
+                    if (off < q.r + 0.9)
+                    {
+                        blocked = true;
+                        break;
+                    }
+                }
+                if (blocked) continue;
+                double liked = liking(x, z, g);
+                if (liked > best)
+                {
+                    best = liked;
+                    bx = x;
+                    bz = z;
+                }
+            }
+        }
+        Debug.Log($"[Film] vantage on {tx:0}, {tz:0}: from {bx:0.0}, {bz:0.0}, ground {game.filmGround(bx, bz):0.00}{(double.IsNegativeInfinity(best) ? " (nowhere fitted)" : "")}");
+        return (bx, bz);
+    }
+
+    /// <summary>Stands at a place, looking at a point.</summary>
+    private void StandLooking(double x, double z, double tx, double ty, double tz)
+    {
+        double d = Math.Sqrt(Math.Pow(tx - x, 2) + Math.Pow(tz - z, 2));
+        game.smokeTestStandAt(x, z, Math.Atan2(-(tx - x), -(tz - z)), Math.Atan2(ty - (game.filmGround(x, z) + 1.65), d));
     }
 
     // ---------------------------------------------------------------- the treasure hunt
@@ -1340,7 +1498,7 @@ internal partial class Film
     /// The next find to go after: one of the kinds `wanted` (any kind if none of them is about), buried in sand that can
     /// be dug, between `min` and `max` metres away, and rather ahead than behind.
     /// </summary>
-    private BuriedItem NextFind(string[] wanted, double min, double max)
+    private BuriedItem NextFind(string[] wanted, double min, double max, Func<BuriedItem, bool> also = null)
     {
         BuriedItem best = null;
         double bestScore = double.MaxValue;
@@ -1348,6 +1506,7 @@ internal partial class Film
         {
             if (it.revealed || it.collected || it.targetDepth <= 0 || game.filmItemLocked(it)) continue;
             if (it.def.id == "treasure_cache" || it.def.id == "captain_chest" || it.def.id == "message_bottle") continue;
+            if (also != null && !also(it)) continue;
             if (!game.filmCanDig(it.x, it.z) || it.z > WET_Z - 5 || it.z < DIG_MIN_Z + 6 || Math.Abs(it.x) > HALF - 12) continue;
             double dx = it.x - game.filmX, dz = it.z - game.filmZ, d = Math.Sqrt(dx * dx + dz * dz);
             if (d < min || d > max) continue;

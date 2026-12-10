@@ -189,6 +189,16 @@ public partial class Game
     /// <summary>Where an island's landmark stands (0: the ruins, 1: the lagoon, 2: the lighthouse rock).</summary>
     internal (double x, double z) filmLandmark(int island) => islands[island].ruins;
 
+    /// <summary>The lighthouse's lamp cleaned and lit, as it is once the player has climbed up and brushed it.</summary>
+    internal void filmLightLamp()
+    {
+        state.data.lighthouseCleaned = true;
+        islands[2].lighthouse.setClean(true);
+    }
+
+    /// <summary>How high the eye is carried on foot. A photograph may be taken from lower down (the dog, from his own height).</summary>
+    internal double filmEyeHeight = 1.65;
+
     // ---------------------------------------------------------------- the pier
 
     internal bool filmSeated => seated;
