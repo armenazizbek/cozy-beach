@@ -276,7 +276,7 @@ public static class Picking
 
     private struct BakeJob : Unity.Jobs.IJobParallelFor
     {
-        [Unity.Collections.ReadOnly] public Unity.Collections.NativeArray<int> meshes;
+        [Unity.Collections.ReadOnly] public Unity.Collections.NativeArray<EntityId> meshes;
         public void Execute(int i) => Physics.BakeMesh(meshes[i], false, DrawnCooking);
     }
 
@@ -288,7 +288,7 @@ public static class Picking
     public static System.Collections.IEnumerator BakeDrawn(IEnumerable<Transform> roots)
     {
         var watch = System.Diagnostics.Stopwatch.StartNew();
-        var ids = new HashSet<int>();
+        var ids = new HashSet<EntityId>();
         var filters = new List<MeshFilter>();
         foreach (var r in roots)
         {
@@ -300,10 +300,10 @@ public static class Picking
                 var mesh = mf.sharedMesh;
                 if (mesh == null || !mesh.isReadable || mesh.vertexCount == 0 || mesh.GetTopology(0) != MeshTopology.Triangles) continue;
                 if (mf.GetComponent<MeshRenderer>() == null) continue;
-                ids.Add(mesh.GetInstanceID());
+                ids.Add(mesh.GetEntityId());
             }
         }
-        var meshes = new Unity.Collections.NativeArray<int>(ids.Count, Unity.Collections.Allocator.Persistent);
+        var meshes = new Unity.Collections.NativeArray<EntityId>(ids.Count, Unity.Collections.Allocator.Persistent);
         int k = 0;
         foreach (var id in ids) meshes[k++] = id;
         var job = Unity.Jobs.IJobParallelForExtensions.Schedule(new BakeJob { meshes = meshes }, meshes.Length, 1);
