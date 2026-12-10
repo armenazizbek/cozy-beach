@@ -140,15 +140,16 @@ public partial class Game
         double dt = Math.Min(rawDt, 0.05);
         time += dt;
         autoT += dt;
-        if (autoT >= AUTOSAVE_SECONDS) autoSave();
+        if (autoT >= AUTOSAVE_SECONDS)
+            using (NativeRender.FrameStats.Time("autosave")) autoSave();
         achT += dt;
         if (achT >= 1)
         {
             achT = 0;
-            checkAchievements();
+            using (NativeRender.FrameStats.Time("achievements")) checkAchievements();
         }
         double t = time;
-        input.tick(dt);
+        using (NativeRender.FrameStats.Time("input")) input.tick(dt);
 
         using (NativeRender.FrameStats.Time("dayNight")) updateDayNight(dt);
         using (NativeRender.FrameStats.Time("sky")) sky.update(dt, camera.position.x, camera.position.z);
@@ -196,7 +197,7 @@ public partial class Game
             using (NativeRender.FrameStats.Time("grass")) grass.update(t);
             using (NativeRender.FrameStats.Time("coveNets")) coveNets.update(t);
             birds.trust = state.gullTrust;
-            updateToss(dt);
+            using (NativeRender.FrameStats.Time("toss")) updateToss(dt);
             using (NativeRender.FrameStats.Time("birds")) birds.update(dt, t, player.x, player.z, gullCry);
             using (NativeRender.FrameStats.Time("tracks")) tracks.update(dt, sky.starAmount);
             using (NativeRender.FrameStats.Time("sea")) sea.update(dt, t, ocean.surfaceY, player.x, player.z, splashSound);
@@ -243,6 +244,7 @@ public partial class Game
         }
         if (started && gameState != "MENU")
         {
+            using var mailSection = NativeRender.FrameStats.Time("mail");
             var arrived = state.tickMail(dt * (hammock != null ? hammockSpeed : 1));
             foreach (var id in arrived)
             {
@@ -308,7 +310,7 @@ public partial class Game
             else if (tool == 1)
             {
                 using (NativeRender.FrameStats.Time("detector")) detector.update(dt, toolHit, state, spawner, audio, beach);
-                view.setSignal(detector.signal.strength, detector.signal.kind);
+                using (NativeRender.FrameStats.Time("signal")) view.setSignal(detector.signal.strength, detector.signal.kind);
                 using (NativeRender.FrameStats.Time("waveform")) detector.drawWaveform(ui.waveCanvas.getContext("2d"), 240, 84, t, state.tier("detector"));
                 bool canVibrate = started && !transitioning && !seated && !fireside && hammock == null && opening == null
                     && islands[2].lighthouse?.introActive != true && usingPad && settings.vibration && !AutoShot.Active;
@@ -321,13 +323,13 @@ public partial class Game
             }
             else if (tool == 2)
             {
-                dig.hover(toolHit, state, toolHit != null && beach.canDig(toolHit.x, toolHit.z) && state.data.warmth > 0, beach);
+                using (NativeRender.FrameStats.Time("digHover")) dig.hover(toolHit, state, toolHit != null && beach.canDig(toolHit.x, toolHit.z) && state.data.warmth > 0, beach);
             }
         }
         if (!detectorRumble) pad.setRumble(0, 0);
         using (NativeRender.FrameStats.Time("dig")) dig.update(dt);
         using (NativeRender.FrameStats.Time("hearts")) hearts.update(dt);
-        if (!alt) arrows.update(dt, beach, scenery.trunks, arrowHooks);
+        if (!alt) using (NativeRender.FrameStats.Time("arrows")) arrows.update(dt, beach, scenery.trunks, arrowHooks);
         using (NativeRender.FrameStats.Time("spawner")) spawner.update(dt, t, hoveredItem);
         if (!alt)
         {
@@ -336,22 +338,28 @@ public partial class Game
             mapListT -= dt;
             if (mapListT <= 0)
             {
+                using var mapListSection = NativeRender.FrameStats.Time("mapList");
                 mapListT = 0.5;
                 mapView.captain = state.data.hasBottleMap ? spawner.items.Where(i => i.def.id == "captain_chest" && !i.collected).Select(i => new[] { i.x, i.z }).ToList() : new List<double[]>();
                 mapView.treasures = state.data.hasTreasureMap ? spawner.items.Where(i => i.def.id == "treasure_cache" && !i.collected).Select(i => new[] { i.x, i.z }).ToList() : new List<double[]>();
             }
             using (NativeRender.FrameStats.Time("island")) foreach (var isl in islands) isl.update(t, ocean.surfaceY, sky.fog.color, sky.fog.density, camera.position.x, camera.position.z, dt);
-            if (rain.amount > 0.3 && beach.rainFill(dt, rain.amount, rainKeep()))
+            bool rainFilled;
+            using (NativeRender.FrameStats.Time("rainFill")) rainFilled = rain.amount > 0.3 && beach.rainFill(dt, rain.amount, rainKeep());
+            if (rainFilled)
             {
                 // a hole the rain has filled comes off the maps
                 holes.RemoveAll(h => beach.depthAt(h[0], h[1]) < 0.05);
             }
-            castles.update(dt, rain.amount, castleWashed);
-            updateSkimming(dt);
-            bottles?.update(dt);
-            if (JS.Hypot(camera.position.x, camera.position.z - CAMP_Z) < 160) kite.update(dt, t, rain.amount);
+            using (NativeRender.FrameStats.Time("beachLife"))
+            {
+                castles.update(dt, rain.amount, castleWashed);
+                updateSkimming(dt);
+                bottles?.update(dt);
+                if (JS.Hypot(camera.position.x, camera.position.z - CAMP_Z) < 160) kite.update(dt, t, rain.amount);
+            }
         }
-        updateScore();
+        using (NativeRender.FrameStats.Time("score")) updateScore();
         if (waypoint != null)
         {
             (beam.material as THREE.MeshBasicMaterial).opacity = 0.3 + Math.Sin(t * 3) * 0.1;
@@ -383,9 +391,10 @@ public partial class Game
             updateHint();
             ui.setGuide(guideLine);
         }
-        canvas.Toggle("pointer", hoveredItem != null || hoveredCamp != null || hoveredLighthouse || hoveredScope);
+        using (NativeRender.FrameStats.Time("pointer")) canvas.Toggle("pointer", hoveredItem != null || hoveredCamp != null || hoveredLighthouse || hoveredScope);
         if (audio.ready)
         {
+            using var crackleSection = NativeRender.FrameStats.Time("crackle");
             double fd = JS.Hypot(camera.position.x - camp.group.position.x, camera.position.z - camp.group.position.z);
             double near = Math.Max(0, 1 - fd / 12);
             // sitting right by it the crackle comes closer and a little more often
@@ -393,6 +402,7 @@ public partial class Game
             if (near > 0 && JS.Random() < dt * (1.5 + near * (fireside ? 5 : 4))) audio.crackle(near);
         }
         using (NativeRender.FrameStats.Time("render(sync)")) renderer.render(scene, camera);
-        if (photoPending) capturePhoto();
+        if (photoPending)
+            using (NativeRender.FrameStats.Time("photo")) capturePhoto();
     }
 }

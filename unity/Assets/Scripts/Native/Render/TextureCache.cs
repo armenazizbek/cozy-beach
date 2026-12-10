@@ -28,8 +28,6 @@ namespace NativeRender
             public int version = int.MinValue;
             public int w, h;
             public bool srgb, mips;
-            /// <summary>kept between uploads of a canvas that is drawn on again and again (the cleaning brush, the heat map)</summary>
-            public byte[] buf;
         }
 
         private static readonly Dictionary<THREE.Texture, Entry> cache = new Dictionary<THREE.Texture, Entry>();
@@ -97,10 +95,14 @@ namespace NativeRender
             byte[] bytes = null;
             if (t.image is TexturePainter c)
             {
-                int len = c.width * c.height * 4;
-                if (e.buf == null || e.buf.Length != len) e.buf = new byte[len];
-                c.CopyUnityRGBA(t.flipY, e.buf);
-                bytes = e.buf;
+                // straight into the texture's own pixels (its first mip): no managed copy kept between uploads
+                var px = tex2.GetPixelData<byte>(0);
+                if (px.Length == c.width * c.height * 4)
+                {
+                    c.CopyUnityRGBA(t.flipY, px.AsSpan());
+                    tex2.Apply(mips, false);
+                }
+                else bytes = c.ToUnityRGBA(t.flipY);
             }
             else if (t.image is ImageData d) bytes = Expand(d, t.flipY);
             if (bytes != null)

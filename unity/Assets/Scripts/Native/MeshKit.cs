@@ -91,7 +91,7 @@ public static class MeshKit
             if (attrName == attribute)
             {
                 var v4 = fExtra;
-                v4.Clear();
+                v4.Clear(); Room(v4, n);
                 int s = a.itemSize;
                 for (int i = 0; i < n; i++)
                     v4.Add(new Vector4(a.array[i * s], s > 1 ? a.array[i * s + 1] : 0, s > 2 ? a.array[i * s + 2] : 0, s > 3 ? a.array[i * s + 3] : 0));
@@ -107,6 +107,29 @@ public static class MeshKit
 
     // Fill's buffers, kept between calls (it makes Unity meshes, so it only ever runs on the main thread): refilling the
     // ocean, the tracks and the decals as they change makes no garbage
+    /// <summary>
+    /// Makes room for `n` items in one step. The scratch lists are emptied after loading (<see cref="TrimScratch"/>), and a
+    /// list grown item by item doubles its way up, leaving each smaller copy behind as garbage.
+    /// </summary>
+    private static void Room<T>(List<T> l, int n)
+    {
+        if (n > l.Capacity) l.Capacity = n;
+    }
+
+    /// <summary>
+    /// Lets go of the scratch lists' room once the world is built (Game.sendEverythingToGpu). Loading grows them to its biggest
+    /// mesh and bake (about 60 MB between them, kept for the whole game); what the game rebuilds while it runs (tracks, the
+    /// detector's rings, the beach's detail) is far smaller and grows them again to just that.
+    /// </summary>
+    public static void TrimScratch()
+    {
+        const int KEEP = 16384;
+        static void Trim<T>(List<T> l) { if (l.Capacity > KEEP) { l.Clear(); l.Capacity = 0; } }
+        Trim(fPos); Trim(fUv); Trim(fCol); Trim(fExtra); Trim(fTris);
+        Trim(bPos); Trim(bNor); Trim(bUv); Trim(bCol); Trim(bB1); Trim(bB2); Trim(bB3); Trim(bB4); Trim(bB5); Trim(bB6); Trim(bTris);
+        Trim(pPos); Trim(pUv); Trim(pCol); Trim(pExtra); Trim(pTris);
+    }
+
     private static readonly List<Vector3> fPos = new List<Vector3>();
     private static readonly List<Vector2> fUv = new List<Vector2>();
     private static readonly List<Color> fCol = new List<Color>();
@@ -120,7 +143,7 @@ public static class MeshKit
         int n = pos?.count ?? 0;
         if (n == 0) return;
         mesh.indexFormat = n > 65000 ? IndexFormat.UInt32 : IndexFormat.UInt16;
-        var v3 = fPos; v3.Clear();
+        var v3 = fPos; v3.Clear(); Room(v3, n);
         for (int i = 0; i < n; i++) v3.Add(new Vector3(pos.array[i * 3], pos.array[i * 3 + 1], pos.array[i * 3 + 2]));
         mesh.SetVertices(v3);
         var nor = g.attributes.normal;
@@ -133,14 +156,14 @@ public static class MeshKit
         var uv = g.attributes.uv;
         if (uv != null && uv.count == n)
         {
-            var v2 = fUv; v2.Clear();
+            var v2 = fUv; v2.Clear(); Room(v2, n);
             for (int i = 0; i < n; i++) v2.Add(new Vector2(uv.array[i * 2], uv.array[i * 2 + 1]));
             mesh.SetUVs(0, v2);
         }
         var col = g.attributes.color;
         if (col != null && col.count == n)
         {
-            var cols = fCol; cols.Clear();
+            var cols = fCol; cols.Clear(); Room(cols, n);
             int s = col.itemSize;
             for (int i = 0; i < n; i++) cols.Add(new Color(col.array[i * s], col.array[i * s + 1], col.array[i * s + 2], s > 3 ? col.array[i * s + 3] : 1));
             mesh.SetColors(cols);
@@ -151,7 +174,7 @@ public static class MeshKit
             if (slot > 7) break;
             var a = g.attributes[attrName];
             if (a.isInstanced || a.count != n) continue;
-            var v4 = fExtra; v4.Clear();
+            var v4 = fExtra; v4.Clear(); Room(v4, n);
             int s = a.itemSize;
             for (int i = 0; i < n; i++)
                 v4.Add(new Vector4(a.array[i * s], s > 1 ? a.array[i * s + 1] : 0, s > 2 ? a.array[i * s + 2] : 0, s > 3 ? a.array[i * s + 3] : 0));
@@ -205,6 +228,7 @@ public static class MeshKit
         int total = g.index != null ? g.index.count : n;
         int end = (int)Math.Min(total, (long)start + count);
         start = Math.Max(0, start);
+        Room(tris, end - start);
         for (int i = start; i + 2 < end; i += 3)
         {
             int a, b, c;
@@ -253,6 +277,7 @@ public static class MeshKit
         var b1 = bB1; var b2 = bB2; var b3 = bB3; var b4 = bB4; var b5 = bB5; var b6 = bB6;
         var tris = bTris;
         v3.Clear(); bn.Clear(); v2.Clear(); cols.Clear(); b1.Clear(); b2.Clear(); b3.Clear(); b4.Clear(); b5.Clear(); b6.Clear(); tris.Clear();
+        Room(v3, total); Room(bn, total);
         var m = bM;
         var nm = bNm;
         var p = bP;

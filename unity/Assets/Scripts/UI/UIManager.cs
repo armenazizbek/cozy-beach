@@ -185,7 +185,10 @@ public class UIManager
     private string binocFrameKey = "";
     /// <summary>the camera's viewfinder, drawn like the binocular view (it shares its full-screen class)</summary>
     private UiCanvas finder = new UiCanvas("binoc hidden");
+    /// <summary>the photo count in the viewfinder's corner, on a small canvas of its own (see setViewfinder)</summary>
+    private UiCanvas finderText = new UiCanvas("binoc-text hidden");
     private string finderKey = "";
+    private string finderFrameKey = "";
     /// <summary>the white flash as a photo is taken</summary>
     private UiNode flashEl;
     private UiNode underTint;
@@ -308,7 +311,7 @@ public class UIManager
         find("holdF").Add(this.kbdF);
         find("holdE").Add(this.kbdE);
         // the binocular and viewfinder canvases first, then the HUD's parts, in the page's order
-        foreach (var c in new UiNode[] { this.binoc, this.binocText, this.finder }) c.MountIn(root.ve);
+        foreach (var c in new UiNode[] { this.binoc, this.binocText, this.finder, this.finderText }) c.MountIn(root.ve);
         foreach (var part in parts) part.MountIn(root.ve);
         state.subscribe(() => this.refresh());
         this.refresh();
@@ -1685,23 +1688,70 @@ public class UIManager
         if (key == this.finderKey) return;
         this.finderKey = key;
         this.finder.Toggle("hidden", !on);
+        this.finderText.Toggle("hidden", !on);
         // nothing but the picture while the camera is at the eye: the "F: pet the dog" prompts wait until it is lowered
         // (Style.uss: .viewfinder .prompt.on). The keys themselves still work.
         Page.Body.Toggle("viewfinder", on);
         if (!on) return;
-        this.drawViewfinder(w, h, count, max, canSwitch);
+        // Like the binoculars: the frame fills a screen-sized canvas on the CPU (about 20 ms and 30 MB of buffers at
+        // 2560x1440), so it is drawn under the loading screen and again only when the screen, the language or the controls
+        // change; the count, which changes with every photo, has a small canvas of its own.
+        this.drawViewfinderFrame(w, h, canSwitch);
+        this.drawViewfinderCount(w, h, count, max);
+    }
+
+    /// <summary>Where the viewfinder's frame sits on a w x h screen: the middle 4:3, and the margin of its corner marks.</summary>
+    private static (double fx, double fy, double fw, double fh, double m) finderBox(int w, int h)
+    {
+        double fw = Math.Min(w, h * 4.0 / 3.0), fh = Math.Min(h, fw * 3.0 / 4.0);
+        return ((w - fw) / 2.0, (h - fh) / 2.0, fw, fh, Math.Max(18, fh * 0.05));
+    }
+
+    /// <summary>The photo count, right-aligned along the top inside the frame, on its own small canvas.</summary>
+    private void drawViewfinderCount(int w, int h, int count, int max)
+    {
+        const int TW = 160, TH = 32, BASE = 22, PAD = 4;
+        if (this.finderText.Width != TW) this.finderText.Width = TW;
+        if (this.finderText.Height != TH) this.finderText.Height = TH;
+        var (fx, fy, fw, _, m) = finderBox(w, h);
+        var ve = this.finderText.ve;
+        if (ve != null)
+        {
+            ve.pickingMode = UnityEngine.UIElements.PickingMode.Ignore;
+            ve.style.position = UnityEngine.UIElements.Position.Absolute;
+            // the text's right end and baseline where the full-screen drawing had them
+            ve.style.left = (float)(fx + fw - m - 6 - (TW - PAD));
+            ve.style.top = (float)(fy + m + 28 - BASE);
+            ve.style.width = TW;
+            ve.style.height = TH;
+        }
+        var t = this.finderText.getContext("2d");
+        t.clearRect(0, 0, TW, TH);
+        t.font = "600 16px \"Trebuchet MS\", sans-serif";
+        t.textAlign = "right";
+        t.fillStyle = "rgba(255,248,230,0.95)";
+        t.fillText($"{count} / {max}", TW - PAD, BASE);
+    }
+
+    /// <summary>Draws the viewfinder's frame now, hidden, under the loading screen (see setViewfinder).</summary>
+    public void prepareViewfinder()
+    {
+        this.drawViewfinderFrame((int)Page.Width, (int)Page.Height, true);
+        UiCanvas.SyncAll();
     }
 
     // drawn apart from setViewfinder: its legend's lambda captures the canvas, and C# makes the object holding a captured
     // variable when the method holding it starts, so it was made every frame even with the camera put away
-    private void drawViewfinder(int w, int h, int count, int max, bool canSwitch)
+    private void drawViewfinderFrame(int w, int h, bool canSwitch)
     {
+        var frameKey = $"{Loc.Current}|{pad.on}|{w}x{h}|{canSwitch}";
+        if (frameKey == this.finderFrameKey) return;
+        this.finderFrameKey = frameKey;
         if (this.finder.Width != w) this.finder.Width = w;
         if (this.finder.Height != h) this.finder.Height = h;
         var g = this.finder.getContext("2d");
         g.clearRect(0, 0, w, h);
-        double fw = Math.Min(w, h * 4.0 / 3.0), fh = Math.Min(h, fw * 3.0 / 4.0);
-        double fx = (w - fw) / 2.0, fy = (h - fh) / 2.0;
+        var (fx, fy, fw, fh, m) = finderBox(w, h);
         // outside the frame is not in the photo
         g.fillStyle = "rgba(8,8,10,0.55)";
         if (fx > 0)
@@ -1715,7 +1765,7 @@ public class UIManager
             g.fillRect(fx, fy + fh, fw, h - fy - fh);
         }
         // corner marks just inside the frame
-        double m = Math.Max(18, fh * 0.05), len = Math.Max(26, fh * 0.07);
+        double len = Math.Max(26, fh * 0.07);
         g.strokeStyle = "rgba(255,255,255,0.9)";
         g.lineWidth = 3;
         g.beginPath();
@@ -1734,15 +1784,11 @@ public class UIManager
         g.lineWidth = 1.5;
         g.strokeStyle = "rgba(255,255,255,0.75)";
         g.strokeRect(w / 2.0 - q, h / 2.0 - q, q * 2, q * 2);
-        // a red dot and the photo count, along the top inside the frame
+        // a red dot along the top inside the frame (the photo count opposite it is drawn by drawViewfinderCount)
         g.beginPath();
         g.fillStyle = "#e5483a";
         g.arc(fx + m + 14, fy + m + 22, 6, 0, Math.PI * 2);
         g.fill();
-        g.font = "600 16px \"Trebuchet MS\", sans-serif";
-        g.textAlign = "right";
-        g.fillStyle = "rgba(255,248,230,0.95)";
-        g.fillText($"{count} / {max}", fx + fw - m - 6, fy + m + 28);
         // legend: how to take a photo and how to put the camera down
         var items = pad.on
             ? new string[][] { new[] { "RT", Loc.T("cam.take") }, new[] { "LT", Loc.T("cam.lower") }, new[] { "LB / RB", Loc.T("binoc.switch") } }

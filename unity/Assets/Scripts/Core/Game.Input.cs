@@ -450,7 +450,9 @@ public partial class Game
     /// </summary>
     private List<(double x, double z, double r)> rainKeep()
     {
-        var keep = new List<(double x, double z, double r)>();
+        // one list, refilled: asked every frame while it rains, a new one each time was about 3 KB of garbage a frame
+        var keep = rainKeepList;
+        keep.Clear();
         foreach (var it in spawner.items)
         {
             if (it.def.id == "captain_chest" && it.revealed) keep.Add((it.x, it.z, 2.8));
@@ -458,6 +460,7 @@ public partial class Game
         }
         return keep;
     }
+    private readonly List<(double x, double z, double r)> rainKeepList = new List<(double x, double z, double r)>();
 
     private bool cursorSteer => !locked && !usingPad && lockFailed;
 

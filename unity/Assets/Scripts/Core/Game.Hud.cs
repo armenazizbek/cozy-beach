@@ -92,7 +92,8 @@ public partial class Game
     {
         guideLine = null;
         bool finderOn = holdingCamera && camView && gameState == "EXPLORE" && started && !paused && !driving && hammock == null;
-        ui.setViewfinder(finderOn, state.photos.Count, Photos.MAX_PHOTOS, canSwitch: !underground);
+        using (NativeRender.FrameStats.Time("finder"))
+            ui.setViewfinder(finderOn, state.photos.Count, Photos.MAX_PHOTOS, canSwitch: !underground);
         ui.tickFlash();
         if (islands[2].lighthouse?.introActive == true)
         {

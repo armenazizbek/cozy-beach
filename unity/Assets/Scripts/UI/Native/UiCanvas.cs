@@ -14,7 +14,6 @@ public sealed class UiCanvas : UiNode
     public readonly TexturePainter painter;
     private Texture2D tex;
     private int uploaded = -1;
-    private byte[] buf;
     private VisualElement target;
 
     private static readonly HashSet<UiCanvas> onPanel = new HashSet<UiCanvas>();
@@ -97,10 +96,8 @@ public sealed class UiCanvas : UiNode
             };
             (target ?? ve).style.backgroundImage = new StyleBackground(tex);
         }
-        int len = w * h * 4;
-        if (buf == null || buf.Length != len) buf = new byte[len];
-        painter.CopyUnityRGBA(true, buf);
-        tex.SetPixelData(buf, 0);
+        // straight into the texture's own pixels: no managed copy of a full-screen picture kept between uploads
+        painter.CopyUnityRGBA(true, tex.GetPixelData<byte>(0).AsSpan());
         tex.Apply(false, false);
     }
 }

@@ -78,13 +78,49 @@ namespace NativeRender
         /// <summary>Times a named part of the game's frame: <c>using (FrameStats.Time("dog")) updateDog(dt, t);</c></summary>
         public static Section Time(string name) => new Section(name);
 
+        /// <summary>
+        /// A Unity Profiler marker for each named part, so a Profiler capture shows the game's own parts (hover, birds, range...)
+        /// instead of one GameHost.Update block. Begin/End are compiled out of release builds.
+        /// </summary>
+        private static readonly Dictionary<string, Unity.Profiling.ProfilerMarker> markers = new Dictionary<string, Unity.Profiling.ProfilerMarker>();
+
+        /// <summary>
+        /// In a development build, room for the Profiler to queue its data: loading at 240 fps filled Unity's default 128 MB and
+        /// the player stopped sending ("not able to send data ... fast enough"), so the first half minute was never recorded.
+        /// </summary>
+        [UnityEngine.RuntimeInitializeOnLoadMethod(UnityEngine.RuntimeInitializeLoadType.BeforeSceneLoad)]
+        private static void RoomForProfiler()
+        {
+            if (UnityEngine.Debug.isDebugBuild && !UnityEngine.Application.isEditor)
+                UnityEngine.Profiling.Profiler.maxUsedMemory = 512 * 1024 * 1024;
+        }
+
+        private static Unity.Profiling.ProfilerMarker Marker(string name)
+        {
+            if (!markers.TryGetValue(name, out var m))
+            {
+                m = new Unity.Profiling.ProfilerMarker(Unity.Profiling.ProfilerCategory.Scripts, "Game." + name);
+                markers[name] = m;
+            }
+            return m;
+        }
+
         public readonly struct Section : System.IDisposable
         {
             private readonly string name;
             private readonly long t0, a0;
-            public Section(string name) { this.name = name; t0 = Ticks(); a0 = Allocated(); }
+            private readonly Unity.Profiling.ProfilerMarker marker;
+            public Section(string name)
+            {
+                this.name = name;
+                marker = Marker(name);
+                marker.Begin();
+                t0 = Ticks();
+                a0 = Allocated();
+            }
             public void Dispose()
             {
+                marker.End();
                 long bytes = Allocated() - a0;
                 if (bytes > 0)
                 {

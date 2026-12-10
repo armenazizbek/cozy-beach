@@ -27,6 +27,13 @@ namespace NativeRender
 
     public enum ShadowMapType { BasicShadowMap = 0, PCFShadowMap = 1, PCFSoftShadowMap = 2, VSMShadowMap = 3 }
 
+    /// <summary>One pixel of an RGB24 texture, for writing its raw data directly.</summary>
+    internal readonly struct Rgb24
+    {
+        public readonly byte r, g, b;
+        public Rgb24(byte r, byte g, byte b) { this.r = r; this.g = g; this.b = b; }
+    }
+
     public class ShadowMapSettings
     {
         public bool enabled;
@@ -134,6 +141,7 @@ namespace NativeRender
             frame?.Invoke();
             FrameStats.tickMs += FrameStats.Ms(t0);
             FrameStats.frames++;
+            using var camerasSection = FrameStats.Time("cameras");
             foreach (var c in known)
             {
                 if (c == null) continue;
@@ -283,28 +291,22 @@ namespace NativeRender
                     done(null);
                     return;
                 }
-                var src = r.GetData<byte>().ToArray();
-                var px = new byte[cw * ch * 3];
-                for (int i = 0, o = 0; o < px.Length; i += 4, o += 3)
-                {
-                    px[o] = src[i];
-                    px[o + 1] = src[i + 1];
-                    px[o + 2] = src[i + 2];
-                }
-                if (tint.HasValue && tintAmount > 0)
-                {
-                    // a colour the page lays over the view (the blue of being underwater), mixed in the way the page mixes it
-                    int keep = Mathf.RoundToInt((1 - tintAmount) * 256), add = 256 - keep;
-                    int tr = tint.Value.r * add, tg = tint.Value.g * add, tb = tint.Value.b * add;
-                    for (int i = 0; i + 2 < px.Length; i += 3)
-                    {
-                        px[i] = (byte)((px[i] * keep + tr) >> 8);
-                        px[i + 1] = (byte)((px[i + 1] * keep + tg) >> 8);
-                        px[i + 2] = (byte)((px[i + 2] * keep + tb) >> 8);
-                    }
-                }
+                // straight from the GPU's copy into the photo's own pixels: copying both into C# arrays first made about
+                // 9 MB of garbage per photo
+                var src = r.GetData<Color32>();
                 var photo = new Texture2D(cw, ch, TextureFormat.RGB24, false, false) { wrapMode = TextureWrapMode.Clamp };
-                photo.LoadRawTextureData(px);
+                var dst = photo.GetRawTextureData<Rgb24>();
+                // a colour the page lays over the view (the blue of being underwater), mixed in the way the page mixes it
+                bool tinted = tint.HasValue && tintAmount > 0;
+                int keep = tinted ? Mathf.RoundToInt((1 - tintAmount) * 256) : 256, add = 256 - keep;
+                int tr = tinted ? tint.Value.r * add : 0, tg = tinted ? tint.Value.g * add : 0, tb = tinted ? tint.Value.b * add : 0;
+                for (int i = 0; i < dst.Length; i++)
+                {
+                    var c = src[i];
+                    dst[i] = tinted
+                        ? new Rgb24((byte)((c.r * keep + tr) >> 8), (byte)((c.g * keep + tg) >> 8), (byte)((c.b * keep + tb) >> 8))
+                        : new Rgb24(c.r, c.g, c.b);
+                }
                 photo.Apply();
                 done(photo);
             }

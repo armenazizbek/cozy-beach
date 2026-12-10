@@ -1964,6 +1964,7 @@ public class AutoShot : MonoBehaviour
             game.smokeTestLook(Math.PI / 2, -0.05);
             yield return Wait(2);
             yield return Measure("perf: camp by day, standing");
+            MemoryReport("perf: memory at the camp");
             game.input.held.Add("KeyW");
             yield return Wait(1);
             yield return Measure("perf: beach, walking");
@@ -1976,6 +1977,15 @@ public class AutoShot : MonoBehaviour
             yield return Measure("perf: binoculars, just raised");
             yield return Wait(2);
             yield return Measure("perf: binoculars, held");
+            game.smokeTestBinoculars(false);
+            // the camera: raised to the eye, then a photo taken (the viewfinder's count changes with it)
+            game.smokeTestRaiseCamera();
+            yield return Measure("perf: camera, just raised");
+            game.smokeTestTakePhoto();
+            yield return Measure("perf: camera, photo taken");
+            // the frame drawn once under the loading screen, the count on its own small canvas: both must still line up
+            yield return Shot("perf-viewfinder.png");
+            game.smokeTestLowerCamera();
             game.smokeTestBinoculars(false);
             // rain at the camp
             game.smokeTestDogRain("rain");
@@ -2014,6 +2024,7 @@ public class AutoShot : MonoBehaviour
             game.smokeTestGo("underground");
             yield return Wait(3);
             yield return Measure("perf: underground");
+            MemoryReport("perf: memory at the end of the tour");
             game.smokeTestGo("surface");
             Quit(0);
             yield break;
@@ -4870,6 +4881,43 @@ public class AutoShot : MonoBehaviour
     {
         float end = Now + seconds;
         while (Now < end) yield return null;
+    }
+
+    /// <summary>
+    /// What the game holds in memory now: Unity's totals, the managed heap, the graphics driver, and the largest textures,
+    /// meshes and sounds (their sizes are known in development builds only). For the perf tour; on the Deck the CPU and the
+    /// GPU share its 16 GB.
+    /// </summary>
+    private static void MemoryReport(string label)
+    {
+        const double MB = 1024.0 * 1024.0;
+        string Top<T>(int n) where T : UnityEngine.Object
+        {
+            var all = Resources.FindObjectsOfTypeAll<T>();
+            long sum = 0;
+            var sized = new System.Collections.Generic.List<(string name, long bytes)>(all.Length);
+            foreach (var o in all)
+            {
+                long b = UnityEngine.Profiling.Profiler.GetRuntimeMemorySizeLong(o);
+                sum += b;
+                string name = string.IsNullOrEmpty(o.name) ? "(unnamed)" : o.name;
+                if (o is Texture t) name += $" {t.width}x{t.height}";
+                sized.Add((name, b));
+            }
+            sized.Sort((a, b) => b.bytes.CompareTo(a.bytes));
+            return $"{typeof(T).Name} {all.Length} = {sum / MB:0.0} MB; largest: " +
+                   string.Join(", ", sized.Take(n).Select(x => $"{x.name} {x.bytes / MB:0.0}"));
+        }
+        Debug.Log($"[AutoShot] {label}: Unity used {UnityEngine.Profiling.Profiler.GetTotalAllocatedMemoryLong() / MB:0} MB " +
+                  $"(reserved {UnityEngine.Profiling.Profiler.GetTotalReservedMemoryLong() / MB:0}), managed heap " +
+                  $"{UnityEngine.Profiling.Profiler.GetMonoUsedSizeLong() / MB:0} of {UnityEngine.Profiling.Profiler.GetMonoHeapSizeLong() / MB:0} MB, " +
+                  $"graphics driver {UnityEngine.Profiling.Profiler.GetAllocatedMemoryForGraphicsDriver() / MB:0} MB, " +
+                  $"textures {Texture.totalTextureMemory / MB:0} MB; GameObjects {Resources.FindObjectsOfTypeAll<GameObject>().Length}");
+        Debug.Log($"[AutoShot] {label}, textures: {Top<Texture2D>(12)}");
+        Debug.Log($"[AutoShot] {label}, render textures: {Top<RenderTexture>(8)}");
+        Debug.Log($"[AutoShot] {label}, meshes: {Top<Mesh>(10)}");
+        Debug.Log($"[AutoShot] {label}, sounds: {Top<AudioClip>(6)}");
+        Debug.Log($"[AutoShot] {label}, materials: {Resources.FindObjectsOfTypeAll<Material>().Length}, shaders: {Resources.FindObjectsOfTypeAll<Shader>().Length}");
     }
 
     private static IEnumerator Measure(string label, float seconds = 3, int parts = 14)

@@ -72,6 +72,8 @@ public class Ecology
     internal const int BODY = 0, ARM = 17, EYE = 23, CRAB_BONE_COUNT = 25;
     internal static int hipBone(int side, int i) => 1 + ((side < 0 ? 0 : 4) + i) * 2;
     internal static int clawBone(int side) => ARM + (side < 0 ? 0 : 3);
+    /// <summary>left and right, shared: `new[] { -1, 1 }` in Pose made three arrays for every nearby crab every frame</summary>
+    private static readonly int[] Sides = { -1, 1 };
 
     /// <summary>where the legs leave the shell, front to back, and how far each one reaches forward or back</summary>
     private static readonly double[] LEG_Z = { 0.07, 0.025, -0.025, -0.075 }, LEG_REACH = { 0.07, 0.025, -0.025, -0.08 };
@@ -294,7 +296,7 @@ public class Ecology
         B[BODY].localRotation = GameSpace.Euler(0, 0, c.rock);
         // the legs: four at a time, alternating (the first and third on one side with the second and fourth on the other),
         // each lifted, swung and set down again; standing still, they settle and shift now and then
-        foreach (var s in new[] { -1, 1 })
+        foreach (var s in Sides)
             for (int i = 0; i < 4; i++)
             {
                 int h = hipBone(s, i);
@@ -309,7 +311,7 @@ public class Ecology
                 B[h + 1].localRotation = GameSpace.Euler(0, 0, -s * (lift * 0.7 + Math.Max(0, dig) * 0.6 + 0.9 * tuck));
             }
         // the claws: held low and in front, nibbling now and then; up and open, ready to pinch, when somebody comes close
-        foreach (var s in new[] { -1, 1 })
+        foreach (var s in Sides)
         {
             int cb = clawBone(s);
             double up = c.threat;
@@ -321,7 +323,7 @@ public class Ecology
             B[cb + 2].localRotation = GameSpace.Euler(-open, 0, 0);
         }
         // the eyes: up on their stalks, with a twitch now and then; hiding, they stand up out of the sand
-        foreach (var s in new[] { -1, 1 })
+        foreach (var s in Sides)
         {
             int eb = EYE + (s < 0 ? 0 : 1);
             double twitch = Math.Sin(t * 3.1 + c.phase * 2 + s) > 0.96 ? 0.25 : 0;

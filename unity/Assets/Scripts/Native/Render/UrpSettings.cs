@@ -199,13 +199,27 @@ namespace NativeRender
             ApplyGlow();
         }
 
+        /// <summary>
+        /// The glow on, as at night, while the loading screen draws the world (true), then as the time of day has it again
+        /// (false). By day the glow is off and URP skips it, so its shaders were compiled at the first dusk: 9 programs and
+        /// about 4.5 ms in one frame.
+        /// </summary>
+        public static void WarmUpGlow(bool on)
+        {
+            if (on) EnsureGrade();
+            warmingGlow = on;
+            ApplyGlow();
+        }
+        private static bool warmingGlow;
+
         private static void ApplyGlow()
         {
             if (bloom == null) return;
             gradeVolume.enabled = Grade;
-            bloom.threshold.value = Mathf.Lerp(0.95f, 0.72f, glowNight);
+            float night = warmingGlow ? 1f : glowNight;
+            bloom.threshold.value = Mathf.Lerp(0.95f, 0.72f, night);
             // by day the white sand is as bright as any lamp, so there is no glow: it would only haze the sand
-            bloom.intensity.value = Mathf.Lerp(0f, 0.65f, glowNight * glowNight);
+            bloom.intensity.value = Mathf.Lerp(0f, 0.65f, night * night);
             bloom.downscale.value = cheapGlow ? BloomDownscaleMode.Quarter : BloomDownscaleMode.Half;
             bloom.maxIterations.value = cheapGlow ? 4 : 6;
         }
@@ -267,7 +281,10 @@ namespace NativeRender
             var data = cam.GetUniversalAdditionalCameraData();
             var stack = data != null && data.renderType == CameraRenderType.Base ? data.cameraStack : null;
             if (stack == null || stack.Count == 0) return;
-            stack.RemoveAll(c => c == null || !stacked.Contains(c));
+            // a loop, not RemoveAll with a lambda: the lambda's capture of `stacked` made an object on every call, for every
+            // camera every frame, even when the stack was empty
+            for (int i = stack.Count - 1; i >= 0; i--)
+                if (stack[i] == null || !stacked.Contains(stack[i])) stack.RemoveAt(i);
         }
 
         public static void RenderTo(UnityEngine.Camera cam, RenderTexture rt)

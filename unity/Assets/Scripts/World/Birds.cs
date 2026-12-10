@@ -88,22 +88,24 @@ public class Birds
         var B = g.boneT;
         // parts a gull does not have out just now are shrunk away on their bones: the open wings while it stands, the
         // folded ones while it flies, the legs once tucked up in flight
-        void show(int b, bool on)
+        // static, and the sides a shared array: a capturing local function and `new[] { -1, 1 }` made objects for every
+        // gull every frame (about 1.6 KB a frame of garbage for the flock)
+        static void show(UnityEngine.Transform[] B, int b, bool on)
         {
             float k = on ? 1 : 0;
             if (B[b].localScale.x != k) B[b].localScale = new UnityEngine.Vector3(k, k, k);
         }
-        foreach (var s in new[] { -1, 1 })
+        foreach (var s in Sides)
         {
-            show(wingBone(s), !g.grounded);
-            show(FOLD + side(s), g.grounded);
-            show(hipBone(s), g.legsOut);
+            show(B, wingBone(s), !g.grounded);
+            show(B, FOLD + side(s), g.grounded);
+            show(B, hipBone(s), g.legsOut);
         }
         if (!g.grounded)
         {
             // the inner wing beats; the outer wing follows a moment behind, so the wing bends through each stroke
             double bend = Math.Max(-0.6, Math.Min(0.6, (g.hand - g.wing) * 1.3));
-            foreach (var s in new[] { -1, 1 })
+            foreach (var s in Sides)
             {
                 B[wingBone(s)].localRotation = GameSpace.Euler(0, 0, s * g.wing);
                 B[wingBone(s) + 1].localRotation = GameSpace.Euler(0, 0, s * bend);
@@ -127,11 +129,11 @@ public class Birds
         B[TAIL].localRotation = GameSpace.Euler(0.3 * flick - 0.15 * g.peck, Math.Sin(g.gait) * 0.12 * w, 0);
         // a shuffle of the folded wings: lifted a little off the back and settled again
         double shuffle = g.shuffle > 0 ? Math.Sin(Math.PI * g.shuffle / SHUFFLE) : 0;
-        foreach (var s in new[] { -1, 1 })
+        foreach (var s in Sides)
             B[FOLD + side(s)].localRotation = GameSpace.Euler(-0.1 * shuffle, -s * 0.22 * shuffle, s * 0.3 * shuffle);
         // the legs step in turn: one swings forward with the foot lifted and its toes hanging, while the other pushes back on
         // the sand; in flight they are tucked away
-        foreach (var s in new[] { -1, 1 })
+        foreach (var s in Sides)
         {
             double ph = g.gait + (s > 0 ? Math.PI : 0);
             double swing = Math.Sin(ph) * 0.5 * w;
@@ -152,6 +154,7 @@ public class Birds
     // inner part meets the hand.
 
     private const int BODY = 0, HEAD = 1, TAIL = 2, FOLD = 3, HIP = 5, WING = 9, GULL_BONE_COUNT = 13;
+    private static readonly int[] Sides = { -1, 1 };
     private static int side(int s) => s < 0 ? 0 : 1;
     private static int hipBone(int s) => HIP + side(s) * 2;
     private static int wingBone(int s) => WING + side(s) * 2;

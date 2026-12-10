@@ -131,8 +131,11 @@ public class TexturePainter
         return o;
     }
 
-    /// <summary>The same, into a buffer the caller keeps (at least width * height * 4 bytes), so repeated uploads allocate nothing.</summary>
-    internal void CopyUnityRGBA(bool flipY, byte[] o)
+    /// <summary>
+    /// The same, into memory the caller keeps (at least width * height * 4 bytes): the texture's own pixel data, so an upload
+    /// neither allocates nor keeps a second copy of the picture.
+    /// </summary>
+    internal void CopyUnityRGBA(bool flipY, Span<byte> o)
     {
         for (int y = 0; y < _h; y++)
         {
@@ -745,8 +748,10 @@ public class CanvasRenderingContext2D
 
     // ------------------------------------------------------------------ the rasteriser
 
-    private float[] covBuf;
-    private float[] blurBuf, blurTmp;
+    // scratch for one fill at a time, so one per thread rather than one per canvas: each canvas kept a float for every pixel
+    // it ever filled (41 MB over the game's canvases, two of them full-screen)
+    [ThreadStatic] private static float[] covBuf;
+    [ThreadStatic] private static float[] blurBuf, blurTmp;
     private readonly List<(double x0, double y0, double x1, double y1, int dir)> edgesScratch = new List<(double x0, double y0, double x1, double y1, int dir)>();
     private readonly List<(double x, int dir)> xsScratch = new List<(double x, int dir)>(32);
     private readonly List<int> activeScratch = new List<int>(32);

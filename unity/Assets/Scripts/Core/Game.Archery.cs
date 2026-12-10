@@ -208,6 +208,8 @@ public partial class Game
     /// the score to reach, the arrows left, the best ever on the level, and what the last arrow did. While nobody shoots it
     /// shows the first level, where every visit starts. Painted again only when something on it changes.
     /// </summary>
+    private int archeryBoardKey = int.MinValue;
+
     private void updateArcheryBoard()
     {
         bool on = archeryOn;
@@ -215,6 +217,12 @@ public partial class Game
         var l = Archery.LEVELS[lv];
         var bestAt = state.data.archeryBest;
         int best = bestAt != null && lv < bestAt.Length ? bestAt[lv] : 0;
+        // the board's lines were written out every frame (about 750 bytes of garbage) only for showBoard to find them
+        // unchanged: they are written now only when something on the board changes, as the volleyball board's are
+        int footKind = !on ? 0 : archery.phase == "clear" ? 1 : archery.phase == "again" ? 2 : archery.sinceLanded < 2.5 ? 10 + archery.lastRing : 0;
+        int key = HashCode.Combine(on, lv, on ? archery.score : 0, on ? archery.arrowsLeft : l.arrows, best, footKind, Loc.Current);
+        if (key == archeryBoardKey) return;
+        archeryBoardKey = key;
         string foot;
         if (!on) foot = Loc.T("archery.target." + (lv + 1));
         else if (archery.phase == "clear") foot = Loc.T("archery.cleared");

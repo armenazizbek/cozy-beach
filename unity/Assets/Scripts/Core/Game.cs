@@ -972,6 +972,7 @@ public partial class Game
         if (!AutoShot.Active && (Platform.IsSteamDeck || UnityEngine.InputSystem.Gamepad.current != null)) setUsingPad(true);
         // drawn after the controller is known, so its legend shows the right buttons and the first raise has nothing to draw
         ui.prepareBinoculars();
+        ui.prepareViewfinder();
         if (openingAfterLoad)
         {
             openingAfterLoad = false;
@@ -1007,6 +1008,8 @@ public partial class Game
             // the world was built in the first 70% of the bar (GameHost); getting it ready to draw is the rest
             LoadingScreen.Progress(0.7 + 0.3 * n / steps);
         }
+        // the night's glow on while each place is drawn, so its shaders are made now and not at the first dusk
+        NativeRender.UrpSettings.WarmUpGlow(true);
         for (int i = 0; i < places.Length; i++)
         {
             var p = places[i];
@@ -1019,6 +1022,7 @@ public partial class Game
             done(i + 1);
             yield return null;
         }
+        NativeRender.UrpSettings.WarmUpGlow(false);
         // the last place was the camp as it stands at the start
         under.group.visible = false;
         cellar.group.visible = false;
@@ -1085,6 +1089,32 @@ public partial class Game
             foreach (var o in unculled) o.frustumCulled = true;
             foreach (var o in dark) o.visible = true;
         }
+        uploadSwitchedOffMeshes();
+        MeshKit.TrimScratch();
+    }
+
+    /// <summary>
+    /// The draw above reaches only what the scene shows; meshes on switched-off GameObjects (the world under the sea, the
+    /// cellar, the parts drawn natively) were sent to the GPU the first time they were seen: about 800 meshes and 1,700 GPU
+    /// buffers in the first frame of a dive (15 ms on the render thread), and some 570 with the first photo. Sent now instead.
+    /// </summary>
+    private static void uploadSwitchedOffMeshes()
+    {
+        var watch = System.Diagnostics.Stopwatch.StartNew();
+        var meshes = new HashSet<UnityEngine.Mesh>();
+        foreach (var mf in UnityEngine.Object.FindObjectsByType<UnityEngine.MeshFilter>(UnityEngine.FindObjectsInactive.Include, UnityEngine.FindObjectsSortMode.None))
+            if (mf.sharedMesh != null) meshes.Add(mf.sharedMesh);
+        foreach (var sr in UnityEngine.Object.FindObjectsByType<UnityEngine.SkinnedMeshRenderer>(UnityEngine.FindObjectsInactive.Include, UnityEngine.FindObjectsSortMode.None))
+            if (sr.sharedMesh != null) meshes.Add(sr.sharedMesh);
+        int sent = 0;
+        foreach (var mesh in meshes)
+        {
+            // a mesh that is not readable lives on the GPU already; the others keep their CPU copy (picking, range finder)
+            if (!mesh.isReadable || mesh.vertexCount == 0) continue;
+            mesh.UploadMeshData(false);
+            sent++;
+        }
+        UnityEngine.Debug.Log($"[Game] sent {sent} of {meshes.Count} meshes to the GPU in {watch.ElapsedMilliseconds} ms");
     }
 
     /// <summary>
