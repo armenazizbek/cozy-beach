@@ -66,21 +66,31 @@ public partial class Game
             audio.error();
             return;
         }
-        dig.dig(hit.x, hit.z, beach, state);
+        // the dig itself happens as the tool in hand bites into the sand: a moment into the trowel's and the shovel's own
+        // swings, at once with the scoop
+        double hx = hit.x, hz = hit.z;
+        int which = DigTool.toolOf(state.tier("digging"));
+        view.doDig(state.tier("digging"));
+        dig.after(DigTool.BITE[which], () => digNow(hx, hz));
+    }
+
+    /// <summary>One dig at (x, z): the hole, the crunch, and whatever it turns up.</summary>
+    private void digNow(double x, double z)
+    {
+        dig.dig(x, z, beach, state);
         tidyGrateGround();
         // a crab that dug itself in here comes flying out, offended
-        if (ecology.digOut(hit.x, hit.z, state.digRadius + 0.45))
+        if (ecology.digOut(x, z, state.digRadius + 0.45))
         {
             state.data.crabsDug++;
             if (state.data.crabsDug >= 3) achievements.unlock("CRAB_CATCHER");
         }
         discover("dig_first");
-        if (!holes.Any(h => JS.Hypot(h[0] - hit.x, h[1] - hit.z) < 0.9)) holes.Add(new[] { hit.x, hit.z });
-        view.doSwing();
+        if (!holes.Any(h => JS.Hypot(h[0] - x, h[1] - z) < 0.9)) holes.Add(new[] { x, z });
         audio.crunch();
         rumble("scoop", 0.16, 0.06, 0.09);
         // a find a little to the side of the scoop (just past its edge, even) comes up in the middle of the hole once it is deep enough
-        var fresh = spawner.checkReveals(hit.x, hit.z, state.digRadius + 0.35);
+        var fresh = spawner.checkReveals(x, z, state.digRadius + 0.35);
         grass.trimDug();
         if (fresh.Count > 0) rumble("find revealed", 0.1, 0.28, 0.18);
         foreach (var it in fresh)

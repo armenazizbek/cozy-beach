@@ -980,6 +980,11 @@ public class ViewModel
         t0.rotation.z = 0.3;
         t0.updateMatrix();
         g.add(t0);
+        // the tool in the fist, kept with where it rests and where the fist is, so a dig can tip it at the wrist
+        digTool = t0;
+        digToolAt.copy(t0.position);
+        digToolTurn.copy(t0.quaternion);
+        digWrist.copy(v(0, 0, 0.015).applyMatrix4(t0.matrix));
         g.add(trowelHand);
         armOn(trowelHand, v(0, 0, 0.015).applyMatrix4(t0.matrix), v(0, 0, -1).transformDirection(t0.matrix), v(0.56, -0.68, 0.25), 1, 0.021, 1, BARE, HANDSHAKE);
         // the shovel is a two-handed tool: the right hand closes on the cross bar of the D-grip at the end of the shaft, in
@@ -2359,6 +2364,128 @@ public class ViewModel
 
     public void doSwing() => swing = 1;
 
+    /// <summary>
+    /// The trowel's and the shovel's own swings, as keys: how far through the swing; the arm moved by x, y, z and turned
+    /// about x, y, z at the shoulder (DIG_PIVOT); and the tool tipped at the wrist about x, y, z (the fist stays shut on
+    /// it). These sit close to the eye, so a few centimetres is a lot on screen. The trowel is quick and light: cocked
+    /// back, stabbed in, and flicked over to the right. The shovel, held in both hands, is heavy: lifted, driven down,
+    /// levered, then heaved up and swung over to the left. The scoop has none: it keeps the plain push forward (swing).
+    /// Their timing matches DigTool.SWING and DigTool.BITE.
+    /// </summary>
+    private static readonly double[][][] DIG_KEYS =
+    {
+        new[]
+        {
+            new[] { 0.0, 0, 0, 0, 0, 0, 0, 0, 0, 0 },
+            new[] { 0.16, 0, 0.008, 0.02, 0.02, 0, 0, 0.25, 0, 0 },
+            new[] { 0.32, 0, -0.02, -0.07, -0.03, 0, 0, -0.5, 0.05, 0 },
+            new[] { 0.45, 0, -0.016, -0.05, -0.025, 0, 0, -0.35, 0, 0 },
+            new[] { 0.6, 0.025, 0.02, -0.02, 0.03, -0.04, 0, 0.15, -0.3, -0.5 },
+            new[] { 0.78, 0.008, 0.006, 0, 0, 0, 0, 0.03, -0.08, -0.12 },
+            new[] { 1.0, 0, 0, 0, 0, 0, 0, 0, 0, 0 },
+        },
+        null,
+        new[]
+        {
+            new[] { 0.0, 0, 0, 0, 0, 0, 0, 0, 0, 0 },
+            new[] { 0.2, 0, 0.025, 0.035, 0.08, 0, 0, 0, 0, 0 },
+            new[] { 0.34, 0, -0.03, -0.07, -0.1, 0, 0, 0, 0, 0 },
+            new[] { 0.46, 0, -0.025, -0.05, -0.06, 0, 0, 0, 0, 0 },
+            new[] { 0.56, 0, 0.012, -0.02, 0.04, 0.03, 0.02, 0, 0, 0 },
+            new[] { 0.7, -0.035, 0.025, -0.015, 0.03, 0.1, 0.1, 0, 0, 0 },
+            new[] { 0.84, -0.01, 0.008, 0, 0.01, 0.03, 0.03, 0, 0, 0 },
+            new[] { 1.0, 0, 0, 0, 0, 0, 0, 0, 0, 0 },
+        },
+    };
+    private const int DIG_CH = 9;
+    /// <summary>where each tool's swing turns: the right shoulder for the trowel, between the shoulders for the two-handed shovel (the scoop's is not used)</summary>
+    private static readonly THREE.Vector3[] DIG_PIVOT = { v(0.56, -0.68, 0.25), v(0.56, -0.68, 0.25), v(0.15, -0.8, 0.22) };
+    /// <summary>how far through a dig the tool in hand is (1: at rest), and how long its swing takes</summary>
+    private double digT = 1, digLen = 0.42;
+    private int digWhich;
+    /// <summary>the pose of the tool now, and where it was when the last dig began (a quick second click starts from there, not from rest)</summary>
+    private readonly double[] digPose = new double[DIG_CH], digFrom = new double[DIG_CH], digKey = new double[DIG_CH];
+    private double digBlend = 1;
+    private readonly THREE.Quaternion digQ = new THREE.Quaternion();
+    private readonly THREE.Vector3 digV = new THREE.Vector3();
+    private readonly THREE.Euler digE = new THREE.Euler();
+    /// <summary>the digging tools in the fist (all three are in it): where it rests, how it is turned at rest, and the fist</summary>
+    private THREE.Group digTool;
+    private readonly THREE.Vector3 digToolAt = new THREE.Vector3(), digWrist = new THREE.Vector3();
+    private readonly THREE.Quaternion digToolTurn = new THREE.Quaternion();
+    private bool digAtRest = true;
+
+    /// <summary>A dig with the tool of this digging tier: its own swing begins.</summary>
+    public void doDig(int tier)
+    {
+        digWhich = DigTool.toolOf(tier);
+        if (digWhich == 1)
+        {
+            // the scoop: the plain push forward and down (a swing of the other tools still going stops where it is)
+            swing = 1;
+            digT = digBlend = 1;
+            return;
+        }
+        digLen = DigTool.SWING[digWhich];
+        Array.Copy(digPose, digFrom, DIG_CH);
+        digBlend = digT < 1 ? 0 : 1;
+        digT = 0;
+    }
+
+    /// <summary>The tool's pose `p` of the way through its swing (Catmull-Rom through the keys), into `o`.</summary>
+    private static void digPoseAt(int which, double p, double[] o)
+    {
+        var keys = DIG_KEYS[which];
+        int n = keys.Length, j = 0;
+        while (j < n - 2 && p > keys[j + 1][0]) j++;
+        double u = Math.Min(1, Math.Max(0, (p - keys[j][0]) / (keys[j + 1][0] - keys[j][0])));
+        double u2 = u * u, u3 = u2 * u;
+        var k0 = keys[Math.Max(0, j - 1)];
+        var k1 = keys[j];
+        var k2 = keys[j + 1];
+        var k3 = keys[Math.Min(n - 1, j + 2)];
+        for (int c = 0; c < DIG_CH; c++)
+        {
+            double a = k0[c + 1], b = k1[c + 1], cc = k2[c + 1], d = k3[c + 1];
+            o[c] = 0.5 * (2 * b + (cc - a) * u + (2 * a - 5 * b + 4 * cc - d) * u2 + (3 * b - a - 3 * cc + d) * u3);
+        }
+    }
+
+    /// <summary>Moves the tool in hand (and the arms on it) through its dig.</summary>
+    private void poseDig(double dt)
+    {
+        if (digT >= 1 && digBlend >= 1)
+        {
+            if (digAtRest) return;
+            Array.Clear(digPose, 0, DIG_CH);
+            digAtRest = true;
+        }
+        else
+        {
+            digAtRest = false;
+            digT = Math.Min(1, digT + dt / digLen);
+            digBlend = Math.Min(1, digBlend + dt / 0.08);
+            digPoseAt(digWhich, digT, digKey);
+            double b = digBlend * digBlend * (3 - 2 * digBlend);
+            for (int c = 0; c < DIG_CH; c++) digPose[c] = digFrom[c] + (digKey[c] - digFrom[c]) * b;
+        }
+        // the arm turned at the shoulder (the pivot stays put), then moved
+        var pivot = DIG_PIVOT[digWhich];
+        trowel.rotation.set(digPose[3], digPose[4], digPose[5]);
+        digQ.setFromEuler(trowel.rotation);
+        digV.copy(pivot).applyQuaternion(digQ);
+        trowel.position.set(pivot.x - digV.x + digPose[0], pivot.y - digV.y + digPose[1], pivot.z - digV.z + digPose[2]);
+        // the tool tipped about the fist that holds it
+        if (digTool == null) return;
+        digQ.setFromEuler(digE.set(digPose[6], digPose[7], digPose[8]));
+        digV.copy(digToolAt).sub(digWrist).applyQuaternion(digQ).add(digWrist);
+        digTool.position.copy(digV);
+        digTool.quaternion.copy(digQ).multiply(digToolTurn);
+    }
+
+    /// <summary>How far down into the sand the tool in hand is through its dig (0..1), for the shadow body's arms.</summary>
+    private double digDown => Math.Min(1, Math.Max(0, -digPose[1] / 0.09));
+
     /// <summary>Volleyball: the arms swing up together for a bump.</summary>
     public void doBump() => bumpT = 1;
 
@@ -2394,11 +2521,12 @@ public class ViewModel
         // underwater the hands always drift a little, and sway wider and slower when kicking
         double sw = swim ? 0.5 + moving : moving;
         double amp = swim ? 2.6 : 1;
-        // the trowel stabs forward and a little down, so it stays in view through the dig
-        bool dig = tool == 2;
-        root.position.set(Math.Cos(bob * 0.5) * 0.012 * sw * amp, 0.2 + Math.Sin(bob) * 0.014 * sw * amp - s * (dig ? 0.03 : 0.06), 0.1 + s * (dig ? -0.08 : 0.1));
+        // the scoop stabs forward and a little down, so it stays in view through the dig (the trowel and the shovel swing their own way, DIG_KEYS)
+        bool scoopPush = tool == 2 && digWhich == 1;
+        root.position.set(Math.Cos(bob * 0.5) * 0.012 * sw * amp, 0.2 + Math.Sin(bob) * 0.014 * sw * amp - s * (scoopPush ? 0.03 : 0.06), 0.1 + s * (scoopPush ? -0.08 : 0.1));
         // the net sweeps forward and down through the water
-        root.rotation.x = dig ? -s * 0.12 : tool == 11 ? -s * 0.45 : Math.Sin(bob * 0.5) * 0.01 * sw * amp;
+        root.rotation.x = scoopPush ? -s * 0.12 : tool == 11 ? -s * 0.45 : Math.Sin(bob * 0.5) * 0.01 * sw * amp;
+        if (tool == 2) poseDig(dt);
         root.rotation.z = Math.Cos(bob * 0.5) * 0.01 * sw * amp;
         // the detector's coil turns on its bolt to lie along the ground, now that the hands are where they will be drawn
         if (tool == 1) levelCoil(dt, pitch);
@@ -2504,6 +2632,6 @@ public class ViewModel
         legs[0].rotation.x = stride;
         legs[1].rotation.x = -stride;
         // the arms swing against the legs, or hold whatever is in the hands
-        poseShadow(dt, stride, s);
+        poseShadow(dt, stride, tool == 2 && digWhich != 1 ? digDown : s);
     }
 }

@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using static Beach;
 
 // Port of src/mechanics/DigTool.ts
@@ -7,6 +8,30 @@ public class DigTool
 {
     private static readonly THREE.Color SAND_DRY = new THREE.Color("#e6ccb2");
     private static readonly THREE.Color SAND_WET = new THREE.Color("#9c7a56");
+
+    // The trowel and the shovel each have their own swing in the hand (ViewModel.DIG_KEYS); the scoop keeps the plain
+    // push. For the trowel, the scoop and the shovel: how long the swing takes, and how far into it the tool bites into the
+    // sand, which is when the dig happens.
+    public static readonly double[] SWING = { 0.42, 0.25, 0.85 };
+    public static readonly double[] BITE = { 0.126, 0, 0.28 };
+
+    /// <summary>Which of the three tools a digging tier is (0 trowel, 1 scoop, 2 shovel).</summary>
+    public static int toolOf(int tier) => Math.Min(2, Math.Max(0, tier - 1));
+
+    /// <summary>Things to do a moment from now (a dig, as the tool bites), and in how many seconds.</summary>
+    private sealed class Later
+    {
+        public double t;
+        public Action act;
+    }
+    private readonly List<Later> later = new List<Later>();
+
+    /// <summary>Does `act` in `seconds` (at once when 0).</summary>
+    public void after(double seconds, Action act)
+    {
+        if (seconds <= 0) act();
+        else later.Add(new Later { t = seconds, act = act });
+    }
 
     public readonly THREE.Group group = new THREE.Group();
     public readonly THREE.Mesh ring;
@@ -89,6 +114,14 @@ public class DigTool
 
     public void update(double dt)
     {
+        for (int i = later.Count - 1; i >= 0; i--)
+        {
+            var l = later[i];
+            l.t -= dt;
+            if (l.t > 0) continue;
+            later.RemoveAt(i);
+            l.act();
+        }
         swing = Math.Max(0, swing - dt * 4);
         tool.rotation.x = -swing * 0.7;
         tool.position.y = -swing * 0.08;

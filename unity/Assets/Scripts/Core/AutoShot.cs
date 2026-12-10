@@ -1216,7 +1216,8 @@ public class AutoShot : MonoBehaviour
                 string s = game.smokeTestDeepDig(digAt);
                 Debug.Log($"[AutoShot] deep scoop {i + 1}: " + s);
                 yield return Wait(0.7f);
-                if (s.Contains("revealed True")) break;
+                // a find comes up as the tool bites into the sand, a moment after the click
+                if (s.Contains("revealed True") || game.smokeTestDeepDig("status").Contains("revealed True")) break;
             }
             yield return Wait(1.5f);
             Debug.Log("[AutoShot] deep after: " + game.smokeTestDeepDig("status"));
@@ -1804,6 +1805,29 @@ public class AutoShot : MonoBehaviour
                 yield return Wait(1.2f);
                 yield return Shot($"28-digtool-{tier}.png");
             }
+        }
+
+        // -autoshot-diganim: each digging tool's swing, frame by frame (with -autoshot-fixedstep a picture every third frame,
+        // 1/20 s apart), from the click until the thrown sand has settled, then two more digs in the same hole and a look at
+        // it. Pictures 30-dig-<tier>-<frame>.png and 30-dig-<tier>-hole.png
+        if (Array.IndexOf(args, "-autoshot-diganim") >= 0)
+        {
+            for (int tier = 1; tier <= 3; tier++)
+            {
+                Debug.Log("[AutoShot] " + game.smokeTestDigAnim(tier, "stand"));
+                yield return Wait(1.5f);
+                yield return Shot($"30-dig-{tier}-00.png");
+                Debug.Log($"[AutoShot] dig {tier}: " + game.smokeTestDigAnim(tier, "dig"));
+                for (int f = 1; f <= 28; f++) yield return Shot($"30-dig-{tier}-{f:00}.png");
+                for (int k = 0; k < 2; k++)
+                {
+                    Debug.Log($"[AutoShot] dig {tier} again: " + game.smokeTestDigAnim(tier, "dig"));
+                    yield return Wait(1.6f);
+                }
+                yield return Shot($"30-dig-{tier}-hole.png");
+            }
+            Quit(0);
+            yield break;
         }
 
         // -autoshot-shop: the pictures beside everything the camp sells

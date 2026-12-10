@@ -2485,6 +2485,29 @@ public partial class Game
 
     internal string smokeTestSipWarmth() => $"warmth {state.data.warmth:0.0}/{state.maxWarmth:0.0}, sipping {sip != null}";
 
+    /// <summary>
+    /// For the -autoshot-diganim test: "stand" takes the digging tool of a tier in hand (1 trowel, 2 scoop, 3 shovel) on its
+    /// own patch of open sand in late-morning light, looking down at the sand a couple of metres ahead; "dig" digs where the
+    /// view points, as a click does. Says how deep the sand there is dug.
+    /// </summary>
+    internal string smokeTestDigAnim(int tier, string step)
+    {
+        if (step == "stand")
+        {
+            smokeHour = 0.4;
+            state.data.tiers["digging"] = tier;
+            state.emit();
+            selectSlot(2);
+            smokeTestStandAt(-16 + tier * 8, 6, Math.PI, -0.62);
+            return $"digging tier {state.tier("digging")}, tool {tool}";
+        }
+        state.data.warmth = state.maxWarmth;
+        if (toolHit == null) return "nothing under the view";
+        double x = toolHit.x, z = toolHit.z;
+        tryDig(toolHit);
+        return $"dug at {x:0.00}, {z:0.00}: {beach.depthAt(x, z):0.00} m deep, drawn {beach.restAt(x, z) - beach.heightAt(x, z):0.00} m";
+    }
+
     /// <summary>For the -autoshot-digtools test: the digging tool of a tier in hand (1 trowel, 2 scoop, 3 shovel), on open sand.</summary>
     internal string smokeTestDigTool(int tier)
     {
