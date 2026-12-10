@@ -94,12 +94,15 @@ public partial class Game
             camera.fov = baseFov;
             camera.updateProjectionMatrix();
             view.group.visible = true;
-            view.proxy.visible = true;
+            // at the wheel the tools stay put away, as enterVehicle left them: the game starts the intro on foot, but the
+            // performance tour starts it from the boat, and the detector came back over the boat's view
+            int held = driving ? 0 : tool;
+            view.proxy.visible = !driving;
             ui.setMode("EXPLORE");
-            ui.setTool(tool);
-            view.setTool(tool);
-            detector.setActive(tool == 1);
-            dig.setActive(tool == 2);
+            ui.setTool(held);
+            view.setTool(held);
+            detector.setActive(held == 1);
+            dig.setActive(held == 2);
             ui.toast(Loc.T("toast.lighthouse_shines"));
             autoSave();
             grabMouse();

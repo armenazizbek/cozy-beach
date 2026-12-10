@@ -970,6 +970,8 @@ public partial class Game
         // a controller already connected (always so on a Steam Deck): the menus show its buttons from the first screen, not the
         // keyboard's. Asked only now the loading is over, so the cursor is not hidden over the loading screen.
         if (!AutoShot.Active && (Platform.IsSteamDeck || UnityEngine.InputSystem.Gamepad.current != null)) setUsingPad(true);
+        // drawn after the controller is known, so its legend shows the right buttons and the first raise has nothing to draw
+        ui.prepareBinoculars();
         if (openingAfterLoad)
         {
             openingAfterLoad = false;
@@ -1027,6 +1029,9 @@ public partial class Game
         campModal.photos = photos;
         done(places.Length + 1);
         yield return null;
+        // the binoculars' range finder needs a collider for whatever it looks at: their cooking is done now, on the worker threads
+        var bake = Picking.BakeDrawn(RangeRoots());
+        while (bake.MoveNext()) yield return bake.Current;
         sendEverythingToGpu();
         done(steps);
     }

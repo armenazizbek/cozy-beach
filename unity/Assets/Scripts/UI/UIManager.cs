@@ -1562,6 +1562,22 @@ public class UIManager
         // frame while looking around; drawn on the CPU here, that stuttered. The lenses, reticle and legend are redrawn only
         // when the screen or the controls change, and the readout has a small canvas of its own.
         this.drawBinocReadout(zoom, range, w, h);
+        this.drawBinocFrame(w, h);
+    }
+
+    /// <summary>
+    /// Draws the binoculars' frame now, hidden, under the loading screen. It fills a canvas the size of the screen on the CPU
+    /// (about 50 ms and 30 MB of buffers at 2560x1440), which froze the game the first time the binoculars were raised.
+    /// </summary>
+    public void prepareBinoculars()
+    {
+        this.drawBinocFrame((int)Page.Width, (int)Page.Height);
+        UiCanvas.SyncAll();
+    }
+
+    // the lenses, reticle and legend: redrawn only when the screen, the language or the controls change
+    private void drawBinocFrame(int w, int h)
+    {
         var frameKey = $"{Loc.Current}|{pad.on}|{w}x{h}";
         if (frameKey == this.binocFrameKey) return;
         this.binocFrameKey = frameKey;

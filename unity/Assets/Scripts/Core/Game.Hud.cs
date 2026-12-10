@@ -241,8 +241,10 @@ public partial class Game
             return;
         }
         bool binoc = tool == 5 && binocView && gameState == "EXPLORE";
-        if (binoc) updateRange();
-        ui.setBinoculars(binoc, binoc ? $"x{JS.ToFixed(baseFov / camera.fov, 0)}" : "", binoc ? rangeText : "");
+        if (binoc)
+            using (NativeRender.FrameStats.Time("range")) updateRange();
+        using (NativeRender.FrameStats.Time("binoc"))
+            ui.setBinoculars(binoc, binoc ? $"x{JS.ToFixed(baseFov / camera.fov, 0)}" : "", binoc ? rangeText : "");
         if (binoc || finderOn || sip != null)
         {
             ui.setHint(null);

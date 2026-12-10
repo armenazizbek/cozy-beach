@@ -270,6 +270,49 @@ public static class Picking
     private static readonly Dictionary<MeshRenderer, Matrix4x4> drawnPose = new Dictionary<MeshRenderer, Matrix4x4>();
     private static Transform drawnRoot;
 
+    /// <summary>Unity's own cooking for a mesh collider, named so the meshes can be baked ahead with exactly the same.</summary>
+    private const MeshColliderCookingOptions DrawnCooking = MeshColliderCookingOptions.CookForFasterSimulation |
+        MeshColliderCookingOptions.EnableMeshCleaning | MeshColliderCookingOptions.WeldColocatedVertices | MeshColliderCookingOptions.UseFastMidphase;
+
+    private struct BakeJob : Unity.Jobs.IJobParallelFor
+    {
+        [Unity.Collections.ReadOnly] public Unity.Collections.NativeArray<int> meshes;
+        public void Execute(int i) => Physics.BakeMesh(meshes[i], false, DrawnCooking);
+    }
+
+    /// <summary>
+    /// Cooks the collision data of every mesh under `roots` on the worker threads, under the loading screen. The mesh keeps
+    /// it, so the collider <see cref="NearestDrawn"/> makes later costs nothing: cooking the island's mesh there, the first
+    /// time the binoculars' range finder crossed it, froze that first look (about 30 ms at 2560x1440).
+    /// </summary>
+    public static System.Collections.IEnumerator BakeDrawn(IEnumerable<Transform> roots)
+    {
+        var watch = System.Diagnostics.Stopwatch.StartNew();
+        var ids = new HashSet<int>();
+        var filters = new List<MeshFilter>();
+        foreach (var r in roots)
+        {
+            if (r == null) continue;
+            // hidden ones too: what is shown later (by night, after a purchase) is looked at as well
+            r.GetComponentsInChildren(true, filters);
+            foreach (var mf in filters)
+            {
+                var mesh = mf.sharedMesh;
+                if (mesh == null || !mesh.isReadable || mesh.vertexCount == 0 || mesh.GetTopology(0) != MeshTopology.Triangles) continue;
+                if (mf.GetComponent<MeshRenderer>() == null) continue;
+                ids.Add(mesh.GetInstanceID());
+            }
+        }
+        var meshes = new Unity.Collections.NativeArray<int>(ids.Count, Unity.Collections.Allocator.Persistent);
+        int k = 0;
+        foreach (var id in ids) meshes[k++] = id;
+        var job = Unity.Jobs.IJobParallelForExtensions.Schedule(new BakeJob { meshes = meshes }, meshes.Length, 1);
+        while (!job.IsCompleted) yield return null;
+        job.Complete();
+        meshes.Dispose();
+        Debug.Log($"[Picking] cooked {ids.Count} meshes for the range finder in {watch.ElapsedMilliseconds} ms");
+    }
+
     /// <summary>
     /// How far along a ray (in the game's world) the nearest drawn mesh under `roots` is, past `near` metres; null when none
     /// is hit. It looks at the GameObjects themselves, with a collider on the <see cref="Layer"/> layer for each shown mesh
@@ -305,6 +348,8 @@ public static class Picking
                     go.layer = Layer;
                     go.transform.SetParent(drawnRoot, false);
                     col = go.AddComponent<MeshCollider>();
+                    // as baked ahead (BakeDrawn): the cooked data is only reused when the options match
+                    col.cookingOptions = DrawnCooking;
                     col.sharedMesh = mesh;
                     drawnColliders[mr] = col;
                     drawnOf[col] = mr;

@@ -2002,6 +2002,8 @@ public class AutoShot : MonoBehaviour
             game.smokeTestBoatAt(Beach.EMBER.x + 40, Beach.EMBER.z - 70, Math.Atan2(40, -70));
             yield return Wait(3);
             yield return Measure("perf: lighthouse and ships at night");
+            // what was measured, after it: the boat's view with nothing in the hands (the detector once came back here)
+            yield return Shot("perf-lighthouse-night.png");
             game.smokeTestTower("day");
             // under the sea, and in the room under the dunes
             game.smokeTestGo("dive");
