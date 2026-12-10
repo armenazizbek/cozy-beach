@@ -592,6 +592,62 @@ public class AutoShot : MonoBehaviour
             yield break;
         }
 
+        // -autoshot-camp-props: the workbench from a step back and close up, the journal and the radio on it close up and
+        // from the side, the photo board (four photos pinned to it first) and the Lost & Found board from a step back and close
+        // up, in the morning and in the late afternoon (when the radio plays), with the HUD and the hands hidden
+        // (`53-<prop>-<view>-h<hour>.png`). Then quit
+        if (Array.IndexOf(args, "-autoshot-camp-props") >= 0)
+        {
+            var ui = UiRoot.Root;
+            if (ui != null) ui.style.display = UnityEngine.UIElements.DisplayStyle.None;
+            game.smokeTestRaiseCamera();
+            yield return Wait(1.5f);
+            foreach (var yaw in new[] { 0.0, Math.PI, Math.PI / 2, -Math.PI / 2 })
+            {
+                game.smokeTestLook(yaw, -0.05);
+                yield return Wait(0.8f);
+                game.smokeTestTakePhoto();
+                yield return Wait(0.8f);
+            }
+            game.smokeTestLowerCamera();
+            // where Camp builds each of them (in the camp's own space) and the way its front faces
+            var props = new (string name, double x, double z, double rot, double y, (string, double)[] views)[]
+            {
+                ("bench", 3.7, 0.8, -0.5, 1.1, new[] { ("far", 3.2), ("close", 1.6) }),
+                // the journal lies at the middle of the bench, a little to the front
+                ("journal", 3.7 + Math.Sin(-0.5) * 0.12, 0.8 + Math.Cos(-0.5) * 0.12, -0.5, 1.06, new[] { ("close", 0.75), ("side", 0.6) }),
+                // the radio stands at the right-hand end of the bench, turned a little toward the front
+                ("radio", 4.39, 1.04, -0.35, 1.2, new[] { ("close", 0.8), ("side", 0.7) }),
+                ("photos", -3.4, -2.8, 0.53, 1.7, new[] { ("far", 3.2), ("close", 1.6) }),
+                ("board", -4.7, 1.2, 0.9, 1.7, new[] { ("far", 3.2), ("close", 1.6) }),
+            };
+            foreach (double hour in new[] { 0.3, 0.62 })
+            {
+                // the radio plays in the late afternoon, so its light and its lit scale show
+                game.camp.setRadio(hour > 0.5);
+                foreach (var p in props)
+                {
+                    foreach (var (view, dist) in p.views)
+                    {
+                        // "side" looks from 45 degrees round to the right
+                        double look = p.rot + (view == "side" ? 0.8 : 0);
+                        double px = p.x + Math.Sin(look) * dist, pz = Beach.CAMP_Z + p.z + Math.Cos(look) * dist;
+                        // the eye is about 1.6 m up
+                        double pitch = Math.Atan2(p.y - 1.6, dist);
+                        Debug.Log("[AutoShot] " + game.smokeTestHour(hour, px, pz, look, pitch));
+                        yield return Wait(1.2f);
+                        game.view.group.visible = false;
+                        yield return null;
+                        yield return Shot($"53-{p.name}-{view}-h{hour:0.00}.png");
+                    }
+                }
+            }
+            if (ui != null) ui.style.display = UnityEngine.UIElements.DisplayStyle.Flex;
+            game.smokeHour = null;
+            Quit(0);
+            yield break;
+        }
+
         // -autoshot-hands: the hands, the main tools in them and the player's own shadow, with the HUD hidden and the clock
         // held in mid-afternoon: each tool in the hands on open sand (`60-hands-<tool>.png`); the detector's coil lying along
         // the ground whichever way the player looks, and on a slope (`60-coil-<view>.png`); the shadow with each of them,

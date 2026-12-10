@@ -239,6 +239,10 @@ court and looks at it from the side, from in front or from behind (`37-fig-<pose
 has a ball lobbed to the net and spiked, as the game shows it (`37-fig-spike-live-<n>.png`); `-autoshot-volley-board`
 photographs the scoreboard (`36-board-*`).
 
+Add `-autoshot-camp-props` to photograph the camp's workbench, the journal and the radio on it (close up and from the
+side), the photo board (four photos are taken first, so it has some pinned) and the Lost & Found board, in the morning
+and in the late afternoon, when the radio plays, with the HUD and the hands hidden (`53-<prop>-<view>-h<hour>.png`).
+
 ## How the port is laid out
 
 The TypeScript was written against Three.js, and nearly every model, texture and sound is made in code. Rather than redesign it,

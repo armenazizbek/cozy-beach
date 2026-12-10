@@ -210,6 +210,8 @@ public class Camp
     private readonly THREE.Group radio = new THREE.Group();
     private readonly THREE.MeshStandardMaterial radioLed = new THREE.MeshStandardMaterial { color = 0x401010, emissive = 0xff3a2a, emissiveIntensity = 0 };
     private readonly THREE.Group radioAntenna = new THREE.Group();
+    /// <summary>the radio's tuning scale, lit warmly from behind while it plays</summary>
+    private readonly THREE.MeshStandardMaterial radioDial = new THREE.MeshStandardMaterial { color = 0xffffff, roughness = 0.35, emissive = 0xffc060, emissiveIntensity = 0 };
     /// <summary>the flying disc from the shop, lying on the workbench while nobody is throwing it</summary>
     private readonly THREE.Group benchDisc = new THREE.Group();
     private bool radioOn = false;
@@ -420,15 +422,40 @@ public class Camp
     private void buildBench()
     {
         var g = new THREE.Group();
-        var top = box(2.2, 0.12, 1.0, wood(0x8a6240), 0, 1.0, 0);
-        g.add(top);
+        var dark = wood(0x5e4128);
+        // the top: five planks of slightly different wood with thin gaps between, held at each end by a darker cleat; its
+        // face stays 1.06 m up, where the radio, the journal and the disc stand
+        var plankTones = new[] { 0x8a6240, 0x93694a, 0x845d3c, 0x8f6644, 0x87603e };
+        for (int i = 0; i < plankTones.Length; i++)
+            g.add(box(1.96, 0.07, 0.188, wood(plankTones[i]), 0, 1.025, -0.4 + i * 0.2));
+        foreach (var sx in new[] { -1, 1 }) g.add(box(0.12, 0.08, 1.0, wood(0x6e4c30), sx * 1.04, 1.02, 0));
+        // a thin board under each set of planks, out of sight, so the sun does not shine through the gaps in dotted lines
+        g.add(box(1.96, 0.01, 0.98, dark, 0, 0.985, 0));
+        // the legs, joined under the top by a rail all round, and low down by a stretcher at each end
         foreach (var sx in new[] { -1, 1 })
         foreach (var sz in new[] { -0.38, 0.38 })
-            g.add(box(0.12, 1.0, 0.12, wood(0x5e4128), sx * 0.95, 0.5, sz));
-        g.add(box(2.0, 0.08, 0.7, wood(0x5e4128), 0, 0.35, 0));
-        // back shelf for trophies
-        g.add(box(2.2, 0.08, 0.4, wood(0x7a5538), 0, 2.0, -0.4));
-        g.add(box(0.08, 1.0, 0.08, wood(0x5e4128), -1.0, 1.5, -0.55), box(0.08, 1.0, 0.08, wood(0x5e4128), 1.0, 1.5, -0.55));
+            g.add(box(0.12, 0.99, 0.12, dark, sx * 0.95, 0.495, sz));
+        foreach (var sz in new[] { -0.38, 0.38 }) g.add(box(1.78, 0.1, 0.05, dark, 0, 0.93, sz));
+        foreach (var sx in new[] { -1, 1 })
+        {
+            g.add(box(0.05, 0.1, 0.64, dark, sx * 0.95, 0.93, 0));
+            g.add(box(0.06, 0.06, 0.64, dark, sx * 0.95, 0.3, 0));
+        }
+        // the lower shelf: three slats on the stretchers
+        for (int i = 0; i < 3; i++) g.add(box(1.9, 0.04, 0.2, wood(i == 1 ? 0x6a4a2e : 0x5e4128), 0, 0.35, -0.22 + i * 0.22));
+        g.add(box(1.9, 0.006, 0.64, dark, 0, 0.327, 0));
+        // back shelf for trophies: two planks with a low rail behind them, on posts with a bracket under each end
+        var back = wood(0x7a5538);
+        g.add(box(2.2, 0.08, 0.19, back, 0, 2.0, -0.3), box(2.2, 0.08, 0.19, wood(0x725033), 0, 2.0, -0.5));
+        g.add(box(2.2, 0.08, 0.03, dark, 0, 2.08, -0.585));
+        g.add(box(2.18, 0.006, 0.38, dark, 0, 1.963, -0.4));
+        g.add(box(0.08, 1.0, 0.08, dark, -1.0, 1.5, -0.55), box(0.08, 1.0, 0.08, dark, 1.0, 1.5, -0.55));
+        foreach (var sx in new[] { -1, 1 })
+        {
+            var brace = box(0.05, 0.33, 0.05, dark, sx * 1.0, 1.83, -0.45);
+            brace.rotation.x = 0.66;
+            g.add(brace);
+        }
         shelf.position.set(0, 2.04, -0.4);
         g.add(shelf);
         g.position.set(3.7, 0, 0.8);
@@ -447,35 +474,78 @@ public class Camp
         group.add(g);
     }
 
-    /// <summary>A chunky retro radio on the workbench. Click it to play music.</summary>
+    /// <summary>
+    /// A chunky retro radio on the workbench (click it to play music): a rounded coral case on four little feet, a cream
+    /// front in a chrome edge with a round speaker grille, a tuning scale with a red needle, two knobs and the light that
+    /// shows it is on, a carrying handle on chrome lugs, and the aerial.
+    /// </summary>
     private void buildRadio(THREE.Group bench)
     {
         var r = radio;
         var shell = new THREE.MeshStandardMaterial { color = 0xd9704a, roughness = 0.5 };
         var cream = new THREE.MeshStandardMaterial { color = 0xf3ead2, roughness = 0.6 };
         var dark = new THREE.MeshStandardMaterial { color = 0x2b2420, roughness = 0.8 };
-        r.add(box(0.56, 0.3, 0.2, shell, 0, 0.15, 0));
-        r.add(box(0.5, 0.24, 0.02, cream, 0, 0.15, 0.105));
-        for (int i = 0; i < 6; i++) r.add(box(0.2, 0.02, 0.012, dark, -0.12, 0.07 + i * 0.035, 0.12));
-        r.add(box(0.17, 0.07, 0.012, dark, 0.14, 0.23, 0.12));
-        r.add(box(0.012, 0.07, 0.014, new THREE.MeshStandardMaterial { color = 0xffd25a, emissive = 0xffa020, emissiveIntensity = 0.4 }, 0.12, 0.23, 0.125));
-        foreach (var kx in new[] { 0.09, 0.2 })
+        var chrome = new THREE.MeshStandardMaterial { color = 0xd5d9dd, metalness = 0.8, roughness = 0.3 };
+        // the case stands on four little rubber feet
+        const double foot = 0.016, mid = foot + 0.15, face = 0.105;
+        foreach (var fx in new[] { -0.22, 0.22 })
+        foreach (var fz in new[] { -0.065, 0.065 })
         {
-            var knob = cyl(0.032, 0.032, 0.03, dark, 12);
-            knob.rotation.x = Math.PI / 2;
-            knob.position.set(kx, 0.1, 0.13);
-            r.add(knob);
+            var f = cyl(0.018, 0.02, foot, dark, 10);
+            f.position.set(fx, foot / 2, fz);
+            r.add(f);
         }
-        var led = new THREE.Mesh(new THREE.SphereGeometry(0.016, 8, 6), radioLed);
-        led.position.set(0.23, 0.2, 0.125);
+        var body = new THREE.Mesh(new THREE.RoundedBoxGeometry(0.56, 0.3, 0.2, 3, 0.035), shell) { castShadow = true, receiveShadow = true };
+        body.position.y = mid;
+        r.add(body);
+        // the front: a cream panel in a thin chrome edge
+        var rim = new THREE.Mesh(new THREE.RoundedBoxGeometry(0.508, 0.248, 0.02, 2, 0.012), chrome) { receiveShadow = true };
+        rim.position.set(0, mid, face - 0.012);
+        var panel = new THREE.Mesh(new THREE.RoundedBoxGeometry(0.496, 0.236, 0.02, 2, 0.01), cream) { receiveShadow = true };
+        panel.position.set(0, mid, face - 0.009);
+        r.add(rim, panel);
+        // the speaker: a round grille of little holes in a chrome ring
+        var grille = new THREE.Mesh(new THREE.CircleGeometry(0.085, 28), new THREE.MeshStandardMaterial { color = 0xffffff, map = paintRadioGrille(), roughness = 0.7 }) { receiveShadow = true };
+        grille.position.set(-0.115, mid, face + 0.0015);
+        var ring = new THREE.Mesh(new THREE.TorusGeometry(0.088, 0.007, 6, 28), chrome) { castShadow = true };
+        ring.position.set(-0.115, mid, face + 0.002);
+        r.add(grille, ring);
+        // the tuning scale behind its glass, with the needle on it
+        radioDial.map = paintRadioDial();
+        var dial = new THREE.Mesh(new THREE.PlaneGeometry(0.17, 0.068), radioDial);
+        dial.position.set(0.12, mid + 0.06, face + 0.0015);
+        r.add(dial);
+        r.add(box(0.182, 0.006, 0.01, chrome, 0.12, mid + 0.097, face + 0.003), box(0.182, 0.006, 0.01, chrome, 0.12, mid + 0.023, face + 0.003));
+        foreach (var sx in new[] { -1, 1 }) r.add(box(0.006, 0.08, 0.01, chrome, 0.12 + sx * 0.088, mid + 0.06, face + 0.003));
+        r.add(box(0.004, 0.06, 0.003, new THREE.MeshStandardMaterial { color = 0xd93a2a, roughness = 0.5 }, 0.12, mid + 0.06, face + 0.004));
+        // two knobs, each on a chrome skirt and with a line to show where it is turned
+        foreach (var (kx, turn) in new[] { (0.07, 0.6), (0.17, -0.9) })
+        {
+            var skirt = cyl(0.036, 0.038, 0.008, chrome, 16);
+            skirt.rotation.x = Math.PI / 2;
+            skirt.position.set(kx, mid - 0.05, face + 0.004);
+            var knob = cyl(0.026, 0.03, 0.03, dark, 16);
+            knob.rotation.x = Math.PI / 2;
+            knob.position.set(kx, mid - 0.05, face + 0.02);
+            var line = new THREE.Group();
+            line.add(box(0.005, 0.02, 0.003, cream, 0, 0.012, 0));
+            line.position.set(kx, mid - 0.05, face + 0.036);
+            line.rotation.z = turn;
+            r.add(skirt, knob, line);
+        }
+        // the light that glows while the radio plays, between the knobs
+        var led = new THREE.Mesh(new THREE.SphereGeometry(0.012, 8, 6), radioLed);
+        led.position.set(0.12, mid - 0.05, face + 0.006);
         r.add(led);
-        var handle = new THREE.Mesh(new THREE.TorusGeometry(0.12, 0.012, 6, 14, Math.PI), dark);
-        handle.position.set(0, 0.3, 0);
+        // the carrying handle, on a chrome lug at each end
+        var handle = new THREE.Mesh(new THREE.TorusGeometry(0.12, 0.012, 6, 14, Math.PI), new THREE.MeshStandardMaterial { color = 0x4a3020, roughness = 0.7 }) { castShadow = true };
+        handle.position.set(0, mid + 0.16, 0);
         r.add(handle);
-        // the aerial pivots at its foot, which sits in a small socket on the shell, so it reads as part of the radio
+        foreach (var lx in new[] { -0.12, 0.12 }) r.add(box(0.034, 0.02, 0.04, chrome, lx, mid + 0.155, 0));
+        // the aerial pivots at its foot, which sits in a small socket on the case, so it reads as part of the radio
         var metal = new THREE.MeshStandardMaterial { color = 0xc9ced3, metalness = 0.8, roughness = 0.3 };
-        var socket = cyl(0.022, 0.028, 0.03, dark, 10);
-        socket.position.set(0.2, 0.312, -0.05);
+        var socket = cyl(0.022, 0.028, 0.03, chrome, 10);
+        socket.position.set(0.2, mid + 0.162, -0.05);
         r.add(socket);
         var rod = cyl(0.006, 0.006, 0.5, metal, 6);
         rod.position.y = 0.23;
@@ -484,13 +554,57 @@ public class Camp
         var stub = cyl(0.011, 0.011, 0.05, metal, 8);
         stub.position.y = 0.01;
         radioAntenna.add(rod, tip, stub);
-        radioAntenna.position.set(0.2, 0.32, -0.05);
+        radioAntenna.position.set(0.2, mid + 0.17, -0.05);
         radioAntenna.rotation.z = -0.35;
         r.add(radioAntenna);
         r.position.set(0.72, 1.06, -0.12);
         r.rotation.y = 0.15;
         mark(r, "radio", 0.4, 0.2);
         bench.add(r);
+    }
+
+    /// <summary>The radio's speaker grille: rows of little dark holes in cream, packed like a honeycomb.</summary>
+    private static THREE.CanvasTexture paintRadioGrille()
+    {
+        var cv = new TexturePainter(128, 128);
+        var c = cv.getContext("2d");
+        c.fillStyle = "#efe4c8";
+        c.fillRect(0, 0, 128, 128);
+        c.fillStyle = "#3a2e28";
+        for (int row = 0; row < 14; row++)
+        for (int col = 0; col < 14; col++)
+        {
+            c.beginPath();
+            c.arc(6 + col * 9 + (row % 2) * 4.5, 6 + row * 9, 2.6, 0, Math.PI * 2);
+            c.fill();
+        }
+        return new THREE.CanvasTexture(cv) { colorSpace = THREE.ColorSpace.SRGBColorSpace, anisotropy = 4 };
+    }
+
+    /// <summary>The radio's tuning scale: warm glass with the band's numbers over a row of ticks.</summary>
+    private static THREE.CanvasTexture paintRadioDial()
+    {
+        var cv = new TexturePainter(320, 128);
+        var c = cv.getContext("2d");
+        c.fillStyle = "#f4dfa0";
+        c.fillRect(0, 0, 320, 128);
+        c.fillStyle = c.strokeStyle = "#4a3020";
+        c.lineWidth = 3;
+        c.beginPath();
+        c.moveTo(28, 84);
+        c.lineTo(292, 84);
+        c.stroke();
+        for (int i = 0; i <= 20; i++)
+        {
+            double x = 30 + i * 13;
+            c.fillRect(x - 1.5, i % 4 == 0 ? 64 : 74, 3, i % 4 == 0 ? 20 : 10);
+        }
+        c.font = "bold 26px Georgia, serif";
+        c.textAlign = "center";
+        c.textBaseline = "middle";
+        string[] marks = { "88", "92", "96", "100", "104", "108" };
+        for (int i = 0; i < marks.Length; i++) c.fillText(marks[i], 30 + i * 52, 38);
+        return new THREE.CanvasTexture(cv) { colorSpace = THREE.ColorSpace.SRGBColorSpace, anisotropy = 4 };
     }
 
     // ---------------------------------------------------------------- decorations
@@ -931,19 +1045,77 @@ public class Camp
         return new THREE.CanvasTexture(cv) { colorSpace = THREE.ColorSpace.SRGBColorSpace, anisotropy = 4 };
     }
 
+    /// <summary>the painted face of a board's sign, in metres (the sign's wooden frame is a little larger)</summary>
+    private const double BANNER_W = 1.7, BANNER_H = 0.3;
+    /// <summary>
+    /// The face of a board's sign: cream, with a thin brown line round it and the title in dark brown letters.
+    /// </summary>
+    private static THREE.CanvasTexture paintBanner(string text)
+    {
+        const int W = 1024;
+        int H = (int)Math.Round(W * BANNER_H / BANNER_W);
+        var cv = new TexturePainter(W, H);
+        var c = cv.getContext("2d");
+        c.fillStyle = "#f6efe0";
+        c.fillRect(0, 0, W, H);
+        c.strokeStyle = "#5e4128";
+        c.lineWidth = 5;
+        c.beginPath();
+        c.roundRect(14, 14, W - 28, H - 28, 16);
+        c.stroke();
+        int size = 88;
+        c.font = $"bold {size}px Georgia, serif";
+        while (c.measureText(text).width > W - 140 && size > 30)
+        {
+            size -= 4;
+            c.font = $"bold {size}px Georgia, serif";
+        }
+        c.textAlign = "center";
+        c.textBaseline = "middle";
+        c.fillStyle = "#4a3020";
+        c.fillText(text, W / 2.0, H / 2.0 + 4);
+        return new THREE.CanvasTexture(cv) { colorSpace = THREE.ColorSpace.SRGBColorSpace, anisotropy = 4 };
+    }
+
+    /// <summary>
+    /// A board's sign, standing in front of its top beam: the painted face in a dark wooden frame, a narrow plank over it
+    /// like a little roof, and a brass bolt at each end. `y` is the height of the sign's middle.
+    /// </summary>
+    private static THREE.Group buildBanner(THREE.MeshStandardMaterial face, double y)
+    {
+        var s = new THREE.Group();
+        var dark = wood(0x4e3420);
+        s.add(box(BANNER_W + 0.14, BANNER_H + 0.1, 0.05, dark, 0, 0, 0));
+        s.add(box(BANNER_W + 0.3, 0.045, 0.11, wood(0x5e4128), 0, BANNER_H / 2 + 0.07, 0.01));
+        var plate = new THREE.Mesh(new THREE.PlaneGeometry(BANNER_W, BANNER_H), face);
+        plate.position.z = 0.026;
+        plate.receiveShadow = true;
+        s.add(plate);
+        var brass = new THREE.MeshStandardMaterial { color = 0xc9a24a, metalness = 0.6, roughness = 0.4 };
+        foreach (var sx in new[] { -1, 1 })
+        {
+            var bolt = new THREE.Mesh(new THREE.SphereGeometry(0.018, 10, 6), brass);
+            bolt.position.set(sx * (BANNER_W / 2 + 0.035), 0, 0.026);
+            bolt.scale.z = 0.5;
+            s.add(bolt);
+        }
+        s.position.set(0, y, 0.13);
+        return s;
+    }
+
     public void refreshLocale(int signIdx)
     {
         setSignText(Loc.SignText(signIdx, StateManager.SIGN_TEXTS[Math.Max(0, Math.Min(StateManager.SIGN_TEXTS.Length - 1, signIdx))]));
         if (boardTitleMat != null)
         {
             boardTitleMat.map?.dispose();
-            boardTitleMat.map = paintBoardPlate(Loc.T("world.lost_and_found", "LOST & FOUND"));
+            boardTitleMat.map = paintBanner(Loc.T("world.lost_and_found", "LOST & FOUND"));
             boardTitleMat.needsUpdate = true;
         }
         if (photoTitleMat != null)
         {
             photoTitleMat.map?.dispose();
-            photoTitleMat.map = paintBoardPlate(Loc.T("world.photos", "PHOTOS"));
+            photoTitleMat.map = paintBanner(Loc.T("world.photos", "PHOTOS"));
             photoTitleMat.needsUpdate = true;
         }
         if (shopSignMat != null)
@@ -1495,23 +1667,120 @@ public class Camp
     /// <summary>The red flag stands up while there is unread mail.</summary>
     public void setMailNew(bool on) => mailNew = on;
 
-    /// <summary>The camp journal: a closed book lying on the workbench beside the radio.</summary>
+    /// <summary>
+    /// The camp journal, lying closed on the workbench beside the radio: a leather-bound book whose boards stand a little
+    /// proud of the pages, with a rounded spine and two raised bands across it, brass corners, a gold-tooled border and
+    /// compass rose on the front, a strap round it, and the ribbon marker hanging out at the foot. The spine is to the left
+    /// (-x) and the head of the book away from the player (-z).
+    /// </summary>
     private void buildBook(THREE.Group bench)
     {
         var b = new THREE.Group();
-        var pages = new THREE.MeshStandardMaterial { color = 0xf1e6c8, roughness = 0.9 };
-        var gold = new THREE.MeshStandardMaterial { color = 0xd6a94a, metalness = 0.6, roughness = 0.4 };
-        b.add(box(0.37, 0.02, 0.27, bookCover, 0, 0.01, 0));
-        b.add(box(0.33, 0.05, 0.245, pages, 0.012, 0.045, 0));
-        b.add(box(0.37, 0.02, 0.27, bookCover, 0, 0.08, 0));
-        b.add(box(0.03, 0.09, 0.27, bookCover, -0.175, 0.045, 0));
-        b.add(box(0.2, 0.004, 0.12, gold, 0.02, 0.092, 0));
-        // a ribbon marker hanging out of the bottom
-        b.add(box(0.025, 0.004, 0.09, new THREE.MeshStandardMaterial { color = 0xe0b04a, roughness = 0.6 }, 0.1, 0.002, 0.17));
+        const double coverT = 0.016, pagesH = 0.058, top = coverT * 2 + pagesH;
+        const double left = -0.165, right = 0.182, halfD = 0.13;
+        // the boards, both in the cover's leather (which glows while there are unread pages)
+        b.add(box(right - left, coverT, halfD * 2, bookCover, (left + right) / 2, coverT / 2, 0));
+        b.add(box(right - left, coverT, halfD * 2, bookCover, (left + right) / 2, top - coverT / 2, 0));
+        // the block of pages, set in from the boards' edges, with the leaves showing as fine lines along its sides
+        var pages = new THREE.MeshStandardMaterial { color = 0xffffff, map = paintPageEdges(), roughness = 0.9 };
+        b.add(box(0.33, pagesH, 0.24, pages, left + 0.165 + 0.004, coverT + pagesH / 2, 0));
+        // the spine: half a round, from the head to the foot, and two bands standing out from it
+        var spineGeo = new THREE.CylinderGeometry(top / 2, top / 2, halfD * 2, 14, 1, false, Math.PI, Math.PI);
+        var spine = new THREE.Mesh(spineGeo, bookCover) { castShadow = true, receiveShadow = true };
+        spine.rotation.x = Math.PI / 2;
+        spine.position.set(left, top / 2, 0);
+        b.add(spine);
+        foreach (var bz in new[] { -0.08, 0.08 })
+        {
+            var band = new THREE.Mesh(new THREE.CylinderGeometry(top / 2 + 0.004, top / 2 + 0.004, 0.014, 14, 1, false, Math.PI, Math.PI), bookCover) { castShadow = true };
+            band.rotation.x = Math.PI / 2;
+            band.position.set(left, top / 2, bz);
+            b.add(band);
+        }
+        // the gold tooling on the front board: a double border and a compass rose, left of the strap
+        var tooling = new THREE.Mesh(new THREE.PlaneGeometry(0.25, 0.22),
+            new THREE.MeshStandardMaterial { color = 0xd6a94a, map = paintCoverTooling(), alphaTest = 0.5, metalness = 0.6, roughness = 0.4 });
+        tooling.rotation.x = -Math.PI / 2;
+        tooling.position.set(-0.03, top + 0.0006, 0);
+        tooling.receiveShadow = true;
+        b.add(tooling);
+        // brass corners on the two outer corners of each board
+        var brass = new THREE.MeshStandardMaterial { color = 0xc9a24a, metalness = 0.6, roughness = 0.4 };
+        const double cornerA = 0.032;
+        foreach (var cz in new[] { -1, 1 })
+        foreach (var cy in new[] { 0.0, top - coverT })
+        {
+            var tri = new THREE.Shape();
+            double x = right + 0.0015, z = cz * (halfD + 0.0015);
+            // the shape's y turns into -z once it is laid flat
+            tri.moveTo(x, -z);
+            tri.lineTo(x - cornerA, -z);
+            tri.lineTo(x, -z + cz * cornerA);
+            tri.closePath();
+            var geo = new THREE.ExtrudeGeometry(tri, new THREE.ExtrudeGeometryOptions { depth = coverT + 0.003, bevelEnabled = false });
+            geo.rotateX(-Math.PI / 2);
+            var corner = new THREE.Mesh(geo, brass) { castShadow = true, receiveShadow = true };
+            corner.position.y = cy - 0.0015;
+            b.add(corner);
+        }
+        // the strap: over the front board and down the head and the foot of the book
+        var strap = new THREE.MeshStandardMaterial { color = 0x3a2418, roughness = 0.8 };
+        const double strapX = 0.13;
+        b.add(box(0.024, 0.004, halfD * 2 + 0.008, strap, strapX, top + 0.002, 0));
+        foreach (var sz in new[] { -1, 1 }) b.add(box(0.024, top + 0.004, 0.004, strap, strapX, top / 2, sz * (halfD + 0.002)));
+        // the ribbon marker, coming out from between the pages at the foot and lying on the bench
+        var ribbon = new THREE.MeshStandardMaterial { color = 0xe0b04a, roughness = 0.6 };
+        b.add(box(0.022, 0.04, 0.003, ribbon, 0.04, 0.025, 0.1215));
+        b.add(box(0.022, 0.003, 0.07, ribbon, 0.04, 0.0015, 0.155));
         b.position.set(-0.05, 1.06, 0.12);
         b.rotation.y = -0.3;
         mark(b, "book", 0.32, 0.12);
         bench.add(b);
+    }
+
+    /// <summary>The edges of the journal's pages: cream, with the leaves as fine lines running along them.</summary>
+    private static THREE.CanvasTexture paintPageEdges()
+    {
+        var cv = new TexturePainter(64, 64);
+        var c = cv.getContext("2d");
+        c.fillStyle = "#f1e6c8";
+        c.fillRect(0, 0, 64, 64);
+        c.fillStyle = "#d8c9a2";
+        for (int y = 3; y < 64; y += 5) c.fillRect(0, y, 64, 1);
+        return new THREE.CanvasTexture(cv) { colorSpace = THREE.ColorSpace.SRGBColorSpace };
+    }
+
+    /// <summary>The gold tooling on the journal's cover, in white on nothing (the material makes it gold): a double border and a compass rose.</summary>
+    private static THREE.CanvasTexture paintCoverTooling()
+    {
+        const int W = 512, H = 450;
+        var cv = new TexturePainter(W, H);
+        var c = cv.getContext("2d");
+        c.clearRect(0, 0, W, H);
+        c.strokeStyle = c.fillStyle = "#ffffff";
+        c.lineWidth = 7;
+        c.strokeRect(18, 18, W - 36, H - 36);
+        c.lineWidth = 3;
+        c.strokeRect(36, 36, W - 72, H - 72);
+        // the compass rose: a ring, then four long points and four short ones between them
+        double cx = W / 2.0, cy = H / 2.0;
+        c.lineWidth = 5;
+        c.beginPath();
+        c.arc(cx, cy, 70, 0, Math.PI * 2);
+        c.stroke();
+        void point(double a, double len, double half)
+        {
+            c.beginPath();
+            c.moveTo(cx + Math.Sin(a) * len, cy - Math.Cos(a) * len);
+            c.lineTo(cx + Math.Sin(a + Math.PI / 2) * half, cy - Math.Cos(a + Math.PI / 2) * half);
+            c.lineTo(cx, cy);
+            c.lineTo(cx + Math.Sin(a - Math.PI / 2) * half, cy - Math.Cos(a - Math.PI / 2) * half);
+            c.closePath();
+            c.fill();
+        }
+        for (int i = 0; i < 4; i++) point(i * Math.PI / 2, 120, 22);
+        for (int i = 0; i < 4; i++) point(Math.PI / 4 + i * Math.PI / 2, 62, 14);
+        return new THREE.CanvasTexture(cv) { colorSpace = THREE.ColorSpace.SRGBColorSpace, anisotropy = 4 };
     }
 
     /// <summary>The book glows softly while it holds pages the player has not read yet.</summary>
@@ -1584,26 +1853,65 @@ public class Camp
     {
         var g = new THREE.Group();
         foreach (var sx in new[] { -0.85, 0.85 }) g.add(box(0.12, 2.2, 0.12, wood(0x5e4128), sx, 1.1, 0));
-        g.add(box(2.0, 1.3, 0.08, wood(0xb38a5a), 0, 1.5, 0.04));
+        // the cork in a dark wooden frame, like the photo board's
+        g.add(box(2.16, 1.46, 0.08, wood(0x5e4128), 0, 1.5, 0.0));
+        g.add(box(2.0, 1.3, 0.04, wood(0xb38a5a), 0, 1.5, 0.05));
         g.add(box(2.2, 0.12, 0.2, wood(0x5e4128), 0, 2.25, 0));
+        // the notes people left, each written on and held by a pin
+        var writing = paintNoteWriting();
         var colors = new[] { 0xfff3a8, 0xffc9d6, 0xc9f0ff, 0xd6ffc9 };
+        var pins = new[] { 0xd94b3e, 0x2f6f8a, 0xe3a43b, 0x4a8a5a };
         for (int i = 0; i < colors.Length; i++)
         {
-            var note = new THREE.Mesh(new THREE.PlaneGeometry(0.4, 0.4), new THREE.MeshStandardMaterial { color = colors[i], roughness = 0.9, side = THREE.Side.DoubleSide });
-            note.position.set(-0.65 + i % 2 * 0.55 + (i > 1 ? 0.5 : 0), 1.75 - Math.Floor(i / 2.0) * 0.55, 0.1);
+            var note = new THREE.Group();
+            var paper = new THREE.Mesh(new THREE.PlaneGeometry(0.4, 0.4), new THREE.MeshStandardMaterial { color = colors[i], map = writing, roughness = 0.9, side = THREE.Side.DoubleSide });
+            paper.receiveShadow = true;
+            var pin = new THREE.Mesh(new THREE.SphereGeometry(0.022, 10, 8), new THREE.MeshStandardMaterial { color = pins[i], roughness = 0.4 });
+            pin.position.set(0, 0.16, 0.02);
+            pin.castShadow = true;
+            note.add(paper, pin);
+            note.position.set(-0.65 + i % 2 * 0.55 + (i > 1 ? 0.5 : 0), 1.75 - Math.Floor(i / 2.0) * 0.55, 0.08);
             note.rotation.z = (JS.Random() - 0.5) * 0.3;
             g.add(note);
         }
-        // the title, painted on a cream plate along the top beam
-        var tex = paintBoardPlate(Loc.T("world.lost_and_found", "LOST & FOUND"));
-        boardTitleMat = new THREE.MeshStandardMaterial { map = tex, roughness = 1 };
-        var title = new THREE.Mesh(new THREE.PlaneGeometry(1.8, 0.2625), boardTitleMat);
-        title.position.set(0, 2.25, 0.105);
-        g.add(title);
+        // the title, painted on a sign along the top beam
+        boardTitleMat = new THREE.MeshStandardMaterial { map = paintBanner(Loc.T("world.lost_and_found", "LOST & FOUND")), roughness = 1 };
+        g.add(buildBanner(boardTitleMat, 2.3));
         g.position.set(-4.7, 0, 1.2);
         g.rotation.y = 0.9;
         mark(g, "board");
         group.add(g);
+    }
+
+    /// <summary>A few lines of handwriting in grey on white, for the notes on the Lost &amp; Found board (the note's colour tints it).</summary>
+    private static THREE.CanvasTexture paintNoteWriting()
+    {
+        var cv = new TexturePainter(128, 128);
+        var c = cv.getContext("2d");
+        c.fillStyle = "#ffffff";
+        c.fillRect(0, 0, 128, 128);
+        c.strokeStyle = "#7a7268";
+        c.lineCap = "round";
+        c.lineJoin = "round";
+        // a heading, then four lines of smaller writing: words of different lengths, each a gently wavering stroke
+        var rnd = new Random(7);
+        var lines = new (double y, double len, double w)[] { (34, 66, 4), (58, 90, 2.5), (74, 84, 2.5), (90, 92, 2.5), (106, 50, 2.5) };
+        foreach (var (y, len, w) in lines)
+        {
+            c.lineWidth = w;
+            double x = 64 - len / 2, end = x + len;
+            while (x < end - 6)
+            {
+                double word = Math.Min(10 + rnd.NextDouble() * 18, end - x);
+                c.beginPath();
+                c.moveTo(x, y);
+                for (double u = x; u < x + word; u += 5)
+                    c.quadraticCurveTo(u + 2.5, y + (rnd.NextDouble() - 0.5) * 3, Math.Min(u + 5, x + word), y + (rnd.NextDouble() - 0.5) * 1.2);
+                c.stroke();
+                x += word + 6;
+            }
+        }
+        return new THREE.CanvasTexture(cv) { colorSpace = THREE.ColorSpace.SRGBColorSpace, anisotropy = 4 };
     }
 
     /// <summary>where the photo board stands in the camp, and which way it faces</summary>
@@ -1644,12 +1952,9 @@ public class Camp
             g.add(slot);
             photoSlots.Add((slot, pic));
         }
-        // the title, painted on a cream plate along the top beam, like the Lost & Found board
-        var tex = paintBoardPlate(Loc.T("world.photos", "PHOTOS"));
-        photoTitleMat = new THREE.MeshStandardMaterial { map = tex, roughness = 1 };
-        var title = new THREE.Mesh(new THREE.PlaneGeometry(1.8, 0.2625), photoTitleMat);
-        title.position.set(0, 2.25, 0.105);
-        g.add(title);
+        // the title, painted on a sign along the top beam, like the Lost & Found board's
+        photoTitleMat = new THREE.MeshStandardMaterial { map = paintBanner(Loc.T("world.photos", "PHOTOS")), roughness = 1 };
+        g.add(buildBanner(photoTitleMat, 2.3));
         g.position.set(PHOTO_AT.x, 0, PHOTO_AT.z);
         g.rotation.y = PHOTO_AT.rot;
         mark(g, "photos", 1.2, 1.4);
@@ -2038,6 +2343,7 @@ public class Camp
         if (lightsGroup.visible)
             for (int i = 0; i < bulbs.Count; i++) bulbs[i].emissiveIntensity = 0.15 + night * (1.5 + Math.Sin(t * 2.2 + i * 1.7) * 0.35);
         radioLed.emissiveIntensity = radioOn ? 1.2 + Math.Sin(t * 6) * 0.5 : 0;
+        radioDial.emissiveIntensity = radioOn ? 0.45 : 0;
         bookCover.emissiveIntensity = bookNew ? 0.4 + Math.Sin(t * 3) * 0.25 : 0;
         double flagTarget = mailNew ? 0 : -Math.PI / 2;
         mailFlag.rotation.z += (flagTarget - mailFlag.rotation.z) * Math.Min(1, dt * 5);
