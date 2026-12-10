@@ -129,7 +129,22 @@ public partial class Game
             state.data.ownsDiveGear = true;
             enterDive();
         }
-        else if (where == "underground") enterUnderground();
+        else if (where == "underground")
+        {
+            // the way down is the hatch, on foot: a tour that comes from the boat steps ashore first (it went down still at
+            // the wheel, and the boat's controls stayed in the hint row under the dunes). The boat stays where it was
+            if (vehicle != null)
+            {
+                double bx = boat.x, bz = boat.z;
+                var l = landingSpot();
+                boat.x = l.x;
+                boat.z = l.z;
+                exitVehicle();
+                boat.x = bx;
+                boat.z = bz;
+            }
+            enterUnderground();
+        }
         else if (diving) leaveDive();
         else if (underground) leaveUnderground();
     }

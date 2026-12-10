@@ -679,16 +679,37 @@ public class ViewModel
         onFace(new THREE.BoxGeometry(0.114, 0.003, 0.066), rubber, 0, 0.018, 0.0005);
         screenMat = new THREE.MeshStandardMaterial { color = 0x0c1a12, emissive = 0x39ff88, emissiveIntensity = 0.06 };
         onFace(new THREE.BoxGeometry(0.098, 0.004, 0.052), screenMat, 0, 0.018, 0.0012);
-        // the signal's wave on that screen, as the HUD shows it: a thin ribbon just above the glass, rewritten with the HUD's
-        // line (setWave). In the screen's frame x runs across it, y out of it and z down it
-        waveMat = new THREE.MeshBasicMaterial { color = 0x4a7a5e, side = THREE.Side.DoubleSide };
-        // made flat along the middle of the glass (the HUD's 61 points), so the mesh has its full size from the start
+        // the screen shows what the HUD's signal panel shows: its dark face with the grid and the label (a picture, drawn
+        // again only when the label changes), and over it the wave with its glow, three ribbons as wide and as strong as the
+        // panel's three strokes, rewritten with the panel's line (setWave). In the screen's frame x runs across it, y out of
+        // it and z down it
+        screenGrid = new TexturePainter(FACE_PX_W, FACE_PX_H);
+        var gc = screenGrid.getContext("2d");
+        gc.fillStyle = "#0b1a14";
+        gc.fillRect(0, 0, FACE_PX_W, FACE_PX_H);
+        gc.strokeStyle = "rgba(120,255,170,0.12)";
+        gc.lineWidth = 2;
+        for (double x = 0; x < FACE_PX_W; x += FACE_PX_W / 10.0) { gc.beginPath(); gc.moveTo(x, 0); gc.lineTo(x, FACE_PX_H); gc.stroke(); }
+        for (double y = 0; y < FACE_PX_H; y += FACE_PX_H / 4.0) { gc.beginPath(); gc.moveTo(0, y); gc.lineTo(FACE_PX_W, y); gc.stroke(); }
+        screenFace = new TexturePainter(FACE_PX_W, FACE_PX_H);
+        screenFace.getContext("2d").drawImage(screenGrid, 0, 0);
+        screenTex = new THREE.CanvasTexture(screenFace);
+        onFace(new THREE.PlaneGeometry(WAVE_W, WAVE_H).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial { map = screenTex }, 0, 0.018, 0.0033);
+        // made flat along the middle of the glass (the panel's 61 points), so the meshes have their full size from the start
         var flat = new UnityEngine.Vector2[61];
         for (int i = 0; i < flat.Length; i++) flat[i] = new UnityEngine.Vector2(i * 4, 42);
-        onFace(new THREE.BufferGeometry(), waveMat, 0, 0.018, 0.0012 + 0.0021);
-        waveRibbon = (THREE.Mesh)g.children[g.children.Count - 1];
-        waveRibbon.frustumCulled = false;
-        setWave(flat, 240, 84, new UnityEngine.Color(0.29f, 0.48f, 0.37f), int.MinValue);
+        for (int r = 0; r < WAVE_STROKES.Length; r++)
+        {
+            var (_, alpha) = WAVE_STROKES[r];
+            var mat = new THREE.MeshBasicMaterial { color = 0x4a7a5e, side = THREE.Side.DoubleSide, transparent = alpha < 1, opacity = alpha, depthWrite = alpha >= 1 };
+            onFace(new THREE.BufferGeometry(), mat, 0, 0.018, 0.0034 + r * 0.0001);
+            var m = (THREE.Mesh)g.children[g.children.Count - 1];
+            m.frustumCulled = false;
+            m.renderOrder = 6 + r;
+            waveRibbons[r] = m;
+            waveMats[r] = mat;
+        }
+        setWave(flat, 240, 84, new UnityEngine.Color(0.29f, 0.48f, 0.37f), int.MinValue, null);
         foreach (var kx in new[] { -0.036, 0.036 }) onFace(new THREE.CylinderGeometry(0.0125, 0.0135, 0.014, 12), yellow, kx, -0.034, 0.006);
         ledMat = new THREE.MeshStandardMaterial { color = 0x401010, emissive = 0xff3030, emissiveIntensity = 0.1 };
         onFace(new THREE.SphereGeometry(0.0095, 10, 8), ledMat, 0, -0.034, 0.003);
@@ -872,56 +893,79 @@ public class ViewModel
     }
 
     private THREE.MeshStandardMaterial screenMat = new THREE.MeshStandardMaterial();
-    private THREE.MeshBasicMaterial waveMat = new THREE.MeshBasicMaterial();
-    private THREE.Mesh waveRibbon;
-    private float[] wavePos;
+    /// <summary>the screen's face: the panel's grid (drawn once) and the face shown, the grid with the label on it</summary>
+    private TexturePainter screenGrid, screenFace;
+    private THREE.CanvasTexture screenTex;
+    private string screenLabel = "";
+    private readonly THREE.Mesh[] waveRibbons = new THREE.Mesh[3];
+    private readonly THREE.MeshBasicMaterial[] waveMats = new THREE.MeshBasicMaterial[3];
+    private float[][] wavePos = new float[3][];
     private int waveSerial = -1;
-    /// <summary>the wave's room on the screen (the glass is 0.098 by 0.052) and the ribbon's half width</summary>
-    private const float WAVE_W = 0.088f, WAVE_H = 0.044f, WAVE_HALF = 0.00055f;
+    /// <summary>the glass (0.098 by 0.052) and the picture of the panel's face on it, in pixels</summary>
+    private const float WAVE_W = 0.098f, WAVE_H = 0.052f;
+    private const int FACE_PX_W = 392, FACE_PX_H = 208;
+    /// <summary>the panel's three strokes, glow first: their widths in the panel's pixels and how strong each is</summary>
+    private static readonly (float width, float alpha)[] WAVE_STROKES = { (5.5f, 0.05f), (3.5f, 0.09f), (2f, 1f) };
 
     /// <summary>
-    /// The HUD's wave, drawn again on the detector's own screen: each point becomes a pair of vertices either side of the
-    /// line, so the line keeps its width where it climbs. Only when the HUD made new points (about 30 times a second).
+    /// The HUD's signal panel, drawn again on the detector's own screen: the label onto the face's picture when it changes,
+    /// and the line as three ribbons (each point a pair of vertices either side of it, so it keeps its width where it
+    /// climbs). Only when the panel made new points (about 30 times a second).
     /// </summary>
-    public void setWave(IReadOnlyList<UnityEngine.Vector2> pts, float w, float h, UnityEngine.Color color, int serial)
+    public void setWave(IReadOnlyList<UnityEngine.Vector2> pts, float w, float h, UnityEngine.Color color, int serial, string label)
     {
-        if (waveRibbon == null || serial == waveSerial || pts.Count < 2 || w <= 0 || h <= 0) return;
+        if (waveRibbons[0] == null || serial == waveSerial || pts.Count < 2 || w <= 0 || h <= 0) return;
         waveSerial = serial;
-        var geo = waveRibbon.geometry;
+        if (label != null && label != screenLabel)
+        {
+            screenLabel = label;
+            var c = screenFace.getContext("2d");
+            c.drawImage(screenGrid, 0, 0);
+            // the panel's 12 px label in its 84 px height, at the same place
+            c.fillStyle = "rgba(160,255,200,0.7)";
+            c.font = "26px monospace";
+            c.fillText(label, 6.0 * FACE_PX_W / 240, 12.0 * FACE_PX_H / 84);
+            screenTex.needsUpdate = true;
+        }
         int n = pts.Count;
-        if (wavePos == null || wavePos.Length != n * 6)
-        {
-            wavePos = new float[n * 6];
-            var idx = new int[(n - 1) * 6];
-            for (int i = 0; i < n - 1; i++)
-            {
-                int a = i * 2, o = i * 6;
-                // both sides of each quad, so the ribbon shows whichever way the slanted screen is turned
-                idx[o] = a; idx[o + 1] = a + 1; idx[o + 2] = a + 2;
-                idx[o + 3] = a + 1; idx[o + 4] = a + 3; idx[o + 5] = a + 2;
-            }
-            geo.setAttribute("position", new THREE.Float32BufferAttribute(wavePos, 3));
-            geo.setIndex(idx);
-        }
         float sx = WAVE_W / w, sz = WAVE_H / h;
-        for (int i = 0; i < n; i++)
+        // one of the panel's pixels on the glass, for the strokes' widths
+        float px = (sx + sz) / 2;
+        for (int r = 0; r < waveRibbons.Length; r++)
         {
-            var p = pts[i];
-            var pa = pts[Math.Max(0, i - 1)];
-            var pb = pts[Math.Min(n - 1, i + 1)];
-            float tx = (pb.x - pa.x) * sx, tz = (pb.y - pa.y) * sz;
-            float len = Math.Max(1e-6f, (float)Math.Sqrt(tx * tx + tz * tz));
-            float nx = -tz / len * WAVE_HALF, nz = tx / len * WAVE_HALF;
-            float x = p.x * sx - WAVE_W / 2, z = p.y * sz - WAVE_H / 2;
-            int o = i * 6;
-            wavePos[o] = x + nx; wavePos[o + 1] = 0; wavePos[o + 2] = z + nz;
-            wavePos[o + 3] = x - nx; wavePos[o + 4] = 0; wavePos[o + 5] = z - nz;
+            var geo = waveRibbons[r].geometry;
+            var pos = wavePos[r];
+            if (pos == null || pos.Length != n * 6)
+            {
+                pos = wavePos[r] = new float[n * 6];
+                var idx = new int[(n - 1) * 6];
+                for (int i = 0; i < n - 1; i++)
+                {
+                    int a = i * 2, o = i * 6;
+                    idx[o] = a; idx[o + 1] = a + 1; idx[o + 2] = a + 2;
+                    idx[o + 3] = a + 1; idx[o + 4] = a + 3; idx[o + 5] = a + 2;
+                }
+                geo.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+                geo.setIndex(idx);
+            }
+            float half = WAVE_STROKES[r].width * px / 2;
+            for (int i = 0; i < n; i++)
+            {
+                var p = pts[i];
+                var pa = pts[Math.Max(0, i - 1)];
+                var pb = pts[Math.Min(n - 1, i + 1)];
+                float tx = (pb.x - pa.x) * sx, tz = (pb.y - pa.y) * sz;
+                float len = Math.Max(1e-6f, (float)Math.Sqrt(tx * tx + tz * tz));
+                float nx = -tz / len * half, nz = tx / len * half;
+                float x = p.x * sx - WAVE_W / 2, z = p.y * sz - WAVE_H / 2;
+                int o = i * 6;
+                pos[o] = x + nx; pos[o + 1] = 0; pos[o + 2] = z + nz;
+                pos[o + 3] = x - nx; pos[o + 4] = 0; pos[o + 5] = z - nz;
+            }
+            geo.attributes.position.needsUpdate = true;
+            var m = waveMats[r];
+            if (m.color.r != color.r || m.color.g != color.g || m.color.b != color.b) m.color.setRGB(color.r, color.g, color.b);
         }
-        geo.attributes.position.needsUpdate = true;
-        // brighter than on the HUD: the HUD's quiet line is a dim green on its dark panel, and this one is lit glass in daylight
-        color = UnityEngine.Color.Lerp(color, UnityEngine.Color.white, 0.35f);
-        color = new UnityEngine.Color(Math.Min(1f, color.r * 1.25f), Math.Min(1f, color.g * 1.25f), Math.Min(1f, color.b * 1.25f));
-        if (waveMat.color.r != color.r || waveMat.color.g != color.g || waveMat.color.b != color.b) waveMat.color.setRGB(color.r, color.g, color.b);
     }
     private THREE.MeshStandardMaterial ledMat = new THREE.MeshStandardMaterial();
     private double signal = 0;

@@ -265,6 +265,8 @@ public class DetectorTool
     public float WaveW => waveW;
     public float WaveH => waveH;
     public UnityEngine.Color WaveColor => waveColor;
+    /// <summary>the panel's label as last drawn (SIGNAL, COIN / METAL, NO SIGNAL...)</summary>
+    public string WaveLabel => labelText;
     public int WaveSerial { get; private set; }
 
     public void drawWaveform(CanvasRenderingContext2D ctx, double w, double h, double t, int tier)

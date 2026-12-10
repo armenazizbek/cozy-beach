@@ -314,7 +314,7 @@ public partial class Game
                 using (NativeRender.FrameStats.Time("waveform"))
                 {
                     detector.drawWaveform(ui.waveCanvas.getContext("2d"), 240, 84, t, state.tier("detector"));
-                    view.setWave(detector.WavePoints, detector.WaveW, detector.WaveH, detector.WaveColor, detector.WaveSerial);
+                    view.setWave(detector.WavePoints, detector.WaveW, detector.WaveH, detector.WaveColor, detector.WaveSerial, detector.WaveLabel);
                 }
                 bool canVibrate = started && !transitioning && !seated && !fireside && hammock == null && opening == null
                     && islands[2].lighthouse?.introActive != true && usingPad && settings.vibration && !AutoShot.Active;

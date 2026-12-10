@@ -2037,6 +2037,7 @@ public class AutoShot : MonoBehaviour
             game.smokeTestGo("underground");
             yield return Wait(3);
             yield return Measure("perf: underground");
+            Debug.Log("[AutoShot] underground, the hint row: " + game.smokeTestHint());
             MemoryReport("perf: memory at the end of the tour");
             game.smokeTestGo("surface");
             Quit(0);
