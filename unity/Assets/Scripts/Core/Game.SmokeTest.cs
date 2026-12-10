@@ -1565,6 +1565,36 @@ public partial class Game
 
     internal void smokeTestRainStop() => state.data.lighting = "cycle";
 
+    /// <summary>
+    /// For the -autoshot-umbrella test: "dry" or "rain" sets the weather (the day cycle, or held rain); "far" stands the
+    /// player 6 m in front of the hammock, a little to one side, looking at it; "under" stands them under the open umbrella
+    /// just in front of the hammock, looking out; "lie" lies down in the hammock and "up" gets up again. Returns what the umbrella
+    /// and the rain are doing.
+    /// </summary>
+    internal string smokeTestUmbrella(string what)
+    {
+        var h = camp.hammockSpot();
+        double fx = h.exitX - h.x, fz = h.exitZ - h.z, fl = Math.Sqrt(fx * fx + fz * fz);
+        fx /= fl; fz /= fl;
+        void look(double px, double pz, double tx, double tz, double pitch)
+        {
+            player.x = px;
+            player.z = pz;
+            player.yaw = Math.Atan2(-(tx - px), -(tz - pz));
+            player.pitch = pitch;
+        }
+        switch (what)
+        {
+            case "dry": state.data.lighting = "cycle"; break;
+            case "rain": state.data.lighting = "rain"; break;
+            case "far": look(h.x + fx * 6 - fz * 2, h.z + fz * 6 + fx * 2, h.x, h.z, 0.05); break;
+            case "under": look(h.x + fx * 0.6 - fz * 0.4, h.z + fz * 0.6 + fx * 0.4, h.x + fx * 6 - fz * 3, h.z + fz * 6 + fx * 3, 0.2); break;
+            case "lie": enterHammock(); break;
+            case "up": leaveHammock(false); break;
+        }
+        return $"{what}: rain {rain.amount:0.00}, under the umbrella {camp.underUmbrella(camera.position.x, camera.position.z)}, eye at {camera.position.x:0.0}, {camera.position.y:0.00}, {camera.position.z:0.0}";
+    }
+
     /// <summary>For the -autoshot-rain test: stands at the water's edge, looking out to sea over the wet sand, to see the drops splash on both.</summary>
     internal void smokeTestRainShore()
     {

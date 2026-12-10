@@ -592,6 +592,35 @@ public class AutoShot : MonoBehaviour
             yield break;
         }
 
+        // -autoshot-umbrella: the umbrella behind the hammock furled on a dry day, half open as the rain starts and open in
+        // it, from in front of the hammock; then the view from lying in the hammock under it, and standing under it looking
+        // out (`54-umbrella-<view>.png`), with the HUD and the hands hidden. Then quit
+        if (Array.IndexOf(args, "-autoshot-umbrella") >= 0)
+        {
+            var ui = UiRoot.Root;
+            if (ui != null) ui.style.display = UnityEngine.UIElements.DisplayStyle.None;
+            foreach (var (step, wait, shot) in new[]
+            {
+                ("dry", 0.1f, null), ("far", 2f, "furled"),
+                ("rain", 1.3f, "opening"), ("far", 6f, "open"),
+                ("lie", 3f, "hammock"), ("up", 1f, null),
+                ("under", 2f, "under"),
+                ("dry", 1.5f, "closing"), ("far", 8f, "furled-again"),
+            })
+            {
+                Debug.Log("[AutoShot] umbrella " + game.smokeTestUmbrella(step));
+                yield return Wait(wait);
+                if (shot == null) continue;
+                game.view.group.visible = false;
+                yield return null;
+                Debug.Log("[AutoShot] umbrella shot " + shot + ": " + game.smokeTestUmbrella("status"));
+                yield return Shot($"54-umbrella-{shot}.png");
+            }
+            if (ui != null) ui.style.display = UnityEngine.UIElements.DisplayStyle.Flex;
+            Quit(0);
+            yield break;
+        }
+
         // -autoshot-camp-props: the workbench from a step back and close up, the journal and the radio on it close up and
         // from the side, the photo board (four photos pinned to it first) and the Lost & Found board from a step back and close
         // up, in the morning and in the late afternoon (when the radio plays), with the HUD and the hands hidden

@@ -532,11 +532,14 @@ public partial class Game
         coveNets.Place();
         yield return LoadSlice.MayPause;
         rain.buildShelter(OldHouse.X, OldHouse.Z, (x, z) => oldHouse.covers(x, z, 1.1));
+        // shelter 1: the umbrella over the hammock, once it is open (hardly a lean, it has no walls)
+        var (ux, uz) = camp.umbrellaCentre();
+        rain.buildShelter(ux, uz, (x, z) => JS.Hypot(x - ux, z - uz) < Camp.UMBRELLA_R, 0.1);
         yield return LoadSlice.MayPause;
-        // the drops splash on the sand or the sea, wherever is higher, but not under the old house's roof
+        // the drops splash on the sand or the sea, wherever is higher, but not under the old house's roof or the open umbrella
         rain.groundAt = (x, z) =>
         {
-            if (oldHouse.covers(x, z, 1.1)) return (double.NaN, false);
+            if (oldHouse.covers(x, z, 1.1) || camp.underUmbrella(x, z)) return (double.NaN, false);
             double b = beach.heightAt(x, z), w = ocean != null ? ocean.heightAt(x, z) : double.NegativeInfinity;
             return w > b ? (w, true) : (b, false);
         };

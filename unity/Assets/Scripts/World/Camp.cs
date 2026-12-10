@@ -120,7 +120,8 @@ public class Camp
         // what moves each frame
         foreach (var f in flames) posed.Add((f, Got(f)));
         foreach (var f in tikiFlames) posed.Add((f, Got(f)));
-        foreach (var o in new THREE.Object3D[] { mailFlag, hammockCloth, radioAntenna, fireLight }) posed.Add((o, Got(o)));
+        foreach (var o in new THREE.Object3D[] { mailFlag, hammockCloth, radioAntenna, fireLight, umbrellaHead }) posed.Add((o, Got(o)));
+        foreach (var p in umbrellaPanels) posed.Add((p, Got(p)));
         // what switches on and off
         foreach (var o in new THREE.Object3D[] { rugGroup, lightsGroup, signGroup, fireLight, lanternLight, camperLight, hatchLight, benchDisc })
             switched.Add((o, Got(o)));
@@ -259,6 +260,7 @@ public class Camp
         buildPhotoBoard();
         buildPost();
         buildHammock();
+        buildUmbrella();
         buildCamper();
         lanternGlass = new THREE.Mesh();
         lanternLight = new THREE.PointLight(0xffc874, 0, 12, 2);
@@ -280,6 +282,7 @@ public class Camp
             var h = hammockAt;
             solid(h.x + Math.Cos(h.rot) * 1.7 * s, h.z - Math.Sin(h.rot) * 1.7 * s, 0.25);
         }
+        solid(umbrellaGroup.position.x, umbrellaGroup.position.z, 0.15); // the umbrella's pole, behind the hammock
 
         fireLight = new THREE.PointLight(0xff8a3a, 20, 14, 2);
         fireLight.position.set(0, 0.9, 0);
@@ -1310,7 +1313,7 @@ public class Camp
     /// <summary>Welds the fixed parts of each prop together; what moves or lights up on its own stays separate.</summary>
     private void weldProps()
     {
-        var keep = new HashSet<THREE.Object3D>(flames.Cast<THREE.Object3D>().Concat(tikiFlames).Concat(new THREE.Object3D[] { mailFlag, radioAntenna, hammockCloth, lanternGlass, shelf, gearHolder })
+        var keep = new HashSet<THREE.Object3D>(flames.Cast<THREE.Object3D>().Concat(tikiFlames).Concat(new THREE.Object3D[] { mailFlag, radioAntenna, hammockCloth, lanternGlass, shelf, gearHolder, umbrellaHead })
             .Concat(photoSlots.Select(p => (THREE.Object3D)p.slot)));
         foreach (var prop in group.children.ToList().Concat(new THREE.Object3D[] { radio, hammockCloth }))
         {
@@ -1560,6 +1563,115 @@ public class Camp
         g.rotation.y = hammockAt.rot;
         mark(g, "hammock", 1.3, 0.9);
         group.add(g);
+    }
+
+    // ---------------------------------------------------------------- the umbrella over the hammock
+
+    private readonly THREE.Group umbrellaGroup = new THREE.Group();
+    /// <summary>the top of the pole, from the tilt joint up: it leans out over the hammock as the umbrella opens</summary>
+    private readonly THREE.Group umbrellaHead = new THREE.Group();
+    /// <summary>the canopy's panels, each hinged at the top of the pole: they fold out to open the umbrella</summary>
+    private readonly List<THREE.Mesh> umbrellaPanels = new List<THREE.Mesh>();
+    /// <summary>0 furled .. 1 open, and whether it is opening (while it rains) or folding away</summary>
+    private double umbrellaOpen = 0;
+    private bool umbrellaWanted = false, umbrellaPosed = false;
+    /// <summary>seconds to open or to fold away</summary>
+    private const double UMBRELLA_TIME = 2.5;
+    /// <summary>the pole's tilt joint, the length of the top of the pole, how far it leans when open, and the ribs' length</summary>
+    private const double UMB_JOINT = 2.25, UMB_TOP = 0.95, UMB_TILT = 0.3, UMB_RIB = 2.0;
+    /// <summary>how far the ribs fold out from the pole: open, and furled against it</summary>
+    private const double UMB_OPEN = 1.26, UMB_SHUT = 0.08;
+    private const int UMB_PANELS = 8;
+    /// <summary>the open canopy's reach from its middle, seen from above</summary>
+    public static readonly double UMBRELLA_R = UMB_RIB * Math.Sin(UMB_OPEN);
+
+    /// <summary>
+    /// A big beach umbrella planted behind the middle of the hammock, its canopy in coral and cream panels. It stands furled
+    /// on dry days; when rain comes it leans out over the hammock and opens (see <see cref="setRain"/>), so whoever lies
+    /// there stays dry while the night passes.
+    /// </summary>
+    private void buildUmbrella()
+    {
+        var g = umbrellaGroup;
+        var pole = wood(0x8a6240);
+        var brass = new THREE.MeshStandardMaterial { color = 0xc9a24a, metalness = 0.6, roughness = 0.4 };
+        var low = cyl(0.028, 0.032, UMB_JOINT, pole, 10);
+        low.position.y = UMB_JOINT / 2;
+        var collar = cyl(0.05, 0.06, 0.06, wood(0x5e4128), 10);
+        collar.position.y = 0.03;
+        var joint = new THREE.Mesh(new THREE.SphereGeometry(0.04, 10, 8), brass) { castShadow = true };
+        joint.position.y = UMB_JOINT;
+        g.add(low, collar, joint);
+        // the top of the pole, the hub and a little finial, and the panels hinged round the hub
+        var top = cyl(0.025, 0.028, UMB_TOP, pole, 10);
+        top.position.y = UMB_TOP / 2;
+        var hub = cyl(0.045, 0.05, 0.06, brass, 10);
+        hub.position.y = UMB_TOP;
+        var finial = new THREE.Mesh(new THREE.SphereGeometry(0.035, 10, 8), brass) { castShadow = true };
+        finial.position.y = UMB_TOP + 0.06;
+        umbrellaHead.add(top, hub, finial);
+        // each panel a triangle from the hub down its rib, wide enough that neighbours meet edge to edge when open
+        double w = 2 * UMB_RIB * Math.Sin(UMB_OPEN) * Math.Tan(Math.PI / UMB_PANELS);
+        var tri = new THREE.BufferGeometry();
+        // wound so its front faces up and out once folded open
+        tri.setAttribute("position", new THREE.BufferAttribute(new float[] { 0, 0, 0, (float)(-w / 2), (float)-UMB_RIB, 0, (float)(w / 2), (float)-UMB_RIB, 0 }, 3));
+        tri.computeVertexNormals();
+        var colours = new[] { new THREE.MeshStandardMaterial { color = 0xd9704a, roughness = 0.8, side = THREE.Side.DoubleSide }, new THREE.MeshStandardMaterial { color = 0xf3ead2, roughness = 0.8, side = THREE.Side.DoubleSide } };
+        var rib = wood(0x5e4128);
+        for (int i = 0; i < UMB_PANELS; i++)
+        {
+            var round = new THREE.Group();
+            round.rotation.y = (i + 0.5) * Math.PI * 2 / UMB_PANELS;
+            round.position.y = UMB_TOP;
+            var panel = new THREE.Mesh(tri, colours[i % 2]) { castShadow = true, receiveShadow = true };
+            var r = cyl(0.008, 0.008, UMB_RIB, rib, 5);
+            r.position.set(0, -UMB_RIB / 2, -0.012);
+            panel.add(r);
+            round.add(panel);
+            umbrellaHead.add(round);
+            umbrellaPanels.Add(panel);
+        }
+        umbrellaHead.position.y = UMB_JOINT;
+        g.add(umbrellaHead);
+        // behind the middle of the hammock, the way it faces, so the canopy leans out over it
+        var h = hammockAt;
+        g.position.set(h.x + Math.Sin(h.rot) * -0.7, 0, h.z + Math.Cos(h.rot) * -0.7);
+        g.rotation.y = h.rot;
+        poseUmbrella();
+        group.add(g);
+    }
+
+    /// <summary>Folds the panels and leans the top of the pole to match how far open the umbrella is.</summary>
+    private void poseUmbrella()
+    {
+        umbrellaPosed = true;
+        double e = umbrellaOpen * umbrellaOpen * (3 - 2 * umbrellaOpen);
+        double fold = UMB_SHUT + (UMB_OPEN - UMB_SHUT) * e;
+        umbrellaHead.rotation.x = UMB_TILT * e;
+        foreach (var p in umbrellaPanels)
+        {
+            // folded out about the hinge at the hub; narrower as it folds in, so the furled panels lie round the pole
+            p.rotation.x = -fold;
+            p.scale.x = Math.Sin(fold) / Math.Sin(UMB_OPEN);
+        }
+    }
+
+    /// <summary>Opens the umbrella over the hammock while it rains (true), and folds it away when the rain stops.</summary>
+    public void setRain(bool raining) => umbrellaWanted = raining;
+
+    /// <summary>Whether (x, z), in the world, is under the open umbrella's canopy (with a little margin inside its edge).</summary>
+    public bool underUmbrella(double x, double z)
+    {
+        if (umbrellaOpen < 0.7) return false;
+        var (cx, cz) = umbrellaCentre();
+        return JS.Hypot(x - cx, z - cz) < UMBRELLA_R * 0.85;
+    }
+
+    /// <summary>The middle of the open umbrella's canopy, in the world (x, z).</summary>
+    public (double x, double z) umbrellaCentre()
+    {
+        double reach = Math.Sin(UMB_TILT) * UMB_TOP, rot = hammockAt.rot;
+        return (umbrellaGroup.position.x + Math.Sin(rot) * reach, CAMP_Z + umbrellaGroup.position.z + Math.Cos(rot) * reach);
     }
 
     /// <summary>World position and facing of someone lying in the hammock, and a spot to stand when getting out.</summary>
@@ -2349,6 +2461,10 @@ public class Camp
         mailFlag.rotation.z += (flagTarget - mailFlag.rotation.z) * Math.Min(1, dt * 5);
         // the hammock rocks gently, a little more when someone is lying in it
         hammockCloth.rotation.x = Math.Sin(t * 0.9) * (hammockOccupied ? 0.05 : 0.018);
+        // the umbrella opens over the hammock while it rains and folds away again once it stops
+        double was = umbrellaOpen;
+        umbrellaOpen = Math.Max(0, Math.Min(1, umbrellaOpen + (umbrellaWanted ? dt : -dt) / UMBRELLA_TIME));
+        if (umbrellaOpen != was || !umbrellaPosed) poseUmbrella();
         radioAntenna.rotation.z = -0.35 + (radioOn ? Math.Sin(t * 5) * 0.03 : 0);
         camperLight.intensity = lanternOn ? 6 : 0.8;
         hatchLight.intensity = lanternOn ? 1.5 : 0.25;

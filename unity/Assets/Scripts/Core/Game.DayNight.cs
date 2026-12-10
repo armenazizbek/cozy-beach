@@ -90,11 +90,15 @@ public partial class Game
             rain.amount = 0;
             wasRaining = false;
         }
-        // under the sea and in the cellar there is no rain to see; under the old house's roof it falls outside, past
-        // the door and the windows, and not around the player
+        // the umbrella by the hammock opens while it rains
+        camp.setRain(raining);
+        // under the sea and in the cellar there is no rain to see; under the old house's roof (shelter 0) it falls
+        // outside, past the door and the windows, and not around the player; under the open umbrella (shelter 1) it falls
+        // all round its canopy
+        bool underUmbrella = camp.underUmbrella(camera.position.x, camera.position.z) && camera.position.y < Beach.CAMP_Y + 2.4;
         string rainWhere = diving || underground || camera.position.y < -0.15 ? "none"
-            : oldHouse.contains(camera.position.x, camera.position.z) ? "shelter" : "open";
-        rain.update(dt, raining ? 1 : 0, camera.position, rainWhere);
+            : oldHouse.contains(camera.position.x, camera.position.z) || underUmbrella ? "shelter" : "open";
+        rain.update(dt, raining ? 1 : 0, camera.position, rainWhere, underUmbrella ? 1 : 0);
         // ...but it comes in through the hole in the roof, and gathers on the floor away from the dog
         oldHouse.updateWater(dt, time, rain.amount, dog.x, dog.z);
         if (raining != wasRaining)

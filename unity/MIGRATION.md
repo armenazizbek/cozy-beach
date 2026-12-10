@@ -243,6 +243,11 @@ Add `-autoshot-camp-props` to photograph the camp's workbench, the journal and t
 side), the photo board (four photos are taken first, so it has some pinned) and the Lost & Found board, in the morning
 and in the late afternoon, when the radio plays, with the HUD and the hands hidden (`53-<prop>-<view>-h<hour>.png`).
 
+Add `-autoshot-umbrella` to photograph the umbrella behind the hammock (`54-umbrella-<view>.png`): furled on a dry day,
+opening as rain is held on and open in it, the view from lying in the hammock under it and from standing under it (the log
+says whether the eye counts as under it, which keeps the rain off), then folding away once the day cycle brings the dry
+weather back.
+
 ## How the port is laid out
 
 The TypeScript was written against Three.js, and nearly every model, texture and sound is made in code. Rather than redesign it,

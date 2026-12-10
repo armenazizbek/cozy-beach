@@ -40,11 +40,20 @@ public class Rain
     /// <summary>0 for ordinary rain; 1 for a storm, when it comes down harder and is blown almost sideways</summary>
     public double gale = 0;
     private readonly THREE.LineSegments lines;
-    /// <summary>rain around a shelter (the old house), fixed in the world with a hole where the roof is, so a player
-    /// indoors sees it come down past the door and the windows and not inside the room</summary>
-    private THREE.LineSegments shelterLines;
-    private readonly THREE.Group shelterGroup = new THREE.Group();
-    private double shelterX, shelterZ;
+    /// <summary>
+    /// rain around a shelter (the old house, the umbrella by the hammock), fixed in the world with a hole where the roof is,
+    /// so a player under it sees the rain come down all round and not on them
+    /// </summary>
+    private sealed class Shelter
+    {
+        public readonly THREE.Group group = new THREE.Group();
+        public THREE.LineSegments lines;
+        public double x, z;
+        /// <summary>how much of the wind's lean the drops keep here: little, or a drop blown sideways ends up under the roof</summary>
+        public double lean;
+        public UnityEngine.Transform t, linesT;
+    }
+    private readonly List<Shelter> shelters = new List<Shelter>();
     private readonly THREE.LineBasicMaterial mat = new THREE.LineBasicMaterial { color = 0xcfe0ee, transparent = true, opacity = 0, depthWrite = false, fog = false };
 
     // ---------------------------------------------------------------- splashes where the drops land
@@ -109,13 +118,14 @@ public class Rain
 
     /// <summary>
     /// Builds the rain seen from under a roof: drops all round (x, z) out to the edge of the rain box, but none where
-    /// <paramref name="covered"/> says the roof is. Add <see cref="shelter"/> to the scene beside <see cref="group"/>.
+    /// <paramref name="covered"/> says the roof is. Shelters are numbered in the order they are built (see update); all of
+    /// them must be built before <see cref="Place"/>.
     /// </summary>
-    public THREE.Group buildShelter(double x, double z, Func<double, double, bool> covered)
+    public THREE.Group buildShelter(double x, double z, Func<double, double, bool> covered, double lean = 0.25)
     {
         const double STREAK = 0.75;
-        shelterX = x;
-        shelterZ = z;
+        var sh = new Shelter { x = x, z = z, lean = lean };
+        shelters.Add(sh);
         var pts = new List<float>(DROPS * 12);
         int made = 0;
         for (int tries = 0; made < DROPS && tries < DROPS * 8; tries++)
@@ -132,16 +142,17 @@ public class Rain
         }
         var geo = new THREE.BufferGeometry();
         geo.setAttribute("position", new THREE.BufferAttribute(pts.ToArray(), 3));
-        shelterLines = new THREE.LineSegments(geo, mat) { frustumCulled = false, visible = false };
-        shelterGroup.add(shelterLines);
-        return shelterGroup;
+        sh.lines = new THREE.LineSegments(geo, mat) { frustumCulled = false, visible = false };
+        sh.group.add(sh.lines);
+        return sh.group;
     }
 
     /// <summary>Eases toward `target` and moves the rain. `cam` is where the rain should fall around.</summary>
-    /// <param name="where">"open": falls round the camera; "shelter": the camera is under the roof built by
-    /// <see cref="buildShelter"/>, so it falls round that instead; "none": not seen at all (under the sea, in the cellar)</param>
-    /// <summary>The rain's GameObjects, once placed: the group that follows the camera and its streaks, and the same round the shelter.</summary>
-    private UnityEngine.Transform rainT, linesT, shelterT, shelterLinesT;
+    /// <param name="where">"open": falls round the camera; "shelter": the camera is under the roof of shelter number
+    /// <paramref name="shelter"/> (built by <see cref="buildShelter"/>), so it falls round that instead; "none": not seen at
+    /// all (under the sea, in the cellar)</param>
+    /// <summary>The rain's GameObjects, once placed: the group that follows the camera and its streaks.</summary>
+    private UnityEngine.Transform rainT, linesT;
 
     /// <summary>
     /// Puts the rain into the world as native objects (after <see cref="buildShelter"/>), once. update moves them itself
@@ -152,11 +163,11 @@ public class Rain
         var live = Realizer.Realize(group, World.Land, World.Layer);
         rainT = live.root;
         linesT = live[lines];
-        if (shelterLines != null)
+        foreach (var sh in shelters)
         {
-            var sl = Realizer.Realize(shelterGroup, World.Land, World.Layer);
-            shelterT = sl.root;
-            shelterLinesT = sl[shelterLines];
+            var sl = Realizer.Realize(sh.group, World.Land, World.Layer);
+            sh.t = sl.root;
+            sh.linesT = sl[sh.lines];
         }
         var sp = Realizer.Realize(splashGroup, World.Land, World.Layer);
         splashT = sp.root;
@@ -164,12 +175,13 @@ public class Rain
         splashMesh = splashLinesT?.GetComponent<UnityEngine.MeshFilter>()?.sharedMesh;
     }
 
-    public void update(double dt, double target, THREE.Vector3 cam, string where = "open")
+    public void update(double dt, double target, THREE.Vector3 cam, string where = "open", int shelter = 0)
     {
-        Fall(dt, target, cam, where);
+        Fall(dt, target, cam, where, shelter);
         if (rainT == null) return;
         Pose(rainT, linesT, group, lines);
-        if (shelterT != null) Pose(shelterT, shelterLinesT, shelterGroup, shelterLines);
+        foreach (var sh in shelters)
+            if (sh.t != null) Pose(sh.t, sh.linesT, sh.group, sh.lines);
         MaterialKit.Push(mat, MaterialKit.On.Line);
         Splash(dt, cam, where);
         if (splashLinesT != null)
@@ -270,14 +282,14 @@ public class Rain
         l.localPosition = GameSpace.V(0, ld.position.y, 0);
     }
 
-    private void Fall(double dt, double target, THREE.Vector3 cam, string where)
+    private void Fall(double dt, double target, THREE.Vector3 cam, string where, int shelter)
     {
         amount += (target - amount) * Math.Min(1, dt * 0.35);
         if (Math.Abs(amount - target) < 0.002) amount = target;
         bool on = amount > 0.01;
-        bool sheltered = where == "shelter" && shelterLines != null;
+        var under = where == "shelter" && shelter >= 0 && shelter < shelters.Count ? shelters[shelter] : null;
         lines.visible = on && where == "open";
-        if (shelterLines != null) shelterLines.visible = on && sheltered;
+        foreach (var sh in shelters) sh.lines.visible = on && sh == under;
         if (!on) return;
         mat.opacity = amount * (0.5 + gale * 0.25);
         double fall = 22 + gale * 10, slant = 3 + gale * 15;
@@ -286,12 +298,12 @@ public class Rain
         phase = (phase + Math.Sqrt(fall * fall + slant * slant) * dt) % HEIGHT;
         lines.position.y = -phase;
         group.position.set(cam.x, cam.y - 4, cam.z);
-        if (sheltered)
+        if (under != null)
         {
-            // hardly any lean here: a drop blown far sideways would end up inside the room
-            shelterGroup.rotation.z = group.rotation.z * 0.25;
-            shelterLines.position.y = -phase;
-            shelterGroup.position.set(shelterX, cam.y - 4, shelterZ);
+            // hardly any lean here: a drop blown far sideways would end up under the roof
+            under.group.rotation.z = group.rotation.z * under.lean;
+            under.lines.position.y = -phase;
+            under.group.position.set(under.x, cam.y - 4, under.z);
         }
     }
 }
