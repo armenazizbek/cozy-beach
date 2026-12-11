@@ -21,3 +21,6 @@ videos/
 # gameplay videos and photos for YouTube, TikTok and Steam (media/README.md says how they are made): kept on disk only
 media/videos/
 media/photos/
+
+# the Steam App ID file for running outside Steam (STEAM.md): local only, never committed or shipped
+steam_appid.txt
