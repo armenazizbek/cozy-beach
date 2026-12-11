@@ -133,8 +133,13 @@ public class Telescope
             return m;
         }
         put(new THREE.CylinderGeometry(0.085, 0.07, 1.0, 16), brass, 0.25);
+        // the dew cap, open at the front with the lens down inside it: a wall with an outside and a blackened inside (with
+        // only its outside, its far side was missing whenever one looked into it), and a rolled lip round its mouth
         put(new THREE.CylinderGeometry(0.1, 0.095, 0.2, 16, 1, true), darkBrass, 0.82);
-        put(new THREE.CircleGeometry(0.088, 16), glass, 0.76).rotation.x = -Math.PI / 2;
+        var hood = new THREE.MeshStandardMaterial { color = 0x1e160e, roughness = 0.9, side = THREE.Side.BackSide };
+        put(new THREE.CylinderGeometry(0.094, 0.089, 0.2, 16, 1, true), hood, 0.82);
+        put(new THREE.TorusGeometry(0.097, 0.0045, 6, 18), darkBrass, 0.92).rotation.x = Math.PI / 2;
+        put(new THREE.CircleGeometry(0.089, 16), glass, 0.76).rotation.x = -Math.PI / 2;
         put(new THREE.CylinderGeometry(0.081, 0.078, 0.2, 16), leather, 0.05);
         foreach (var ry in new[] { 0.62, 0.38, -0.08 }) put(new THREE.TorusGeometry(0.084, 0.012, 6, 18), darkBrass, ry).rotation.x = Math.PI / 2;
         put(new THREE.CylinderGeometry(0.056, 0.056, 0.3, 14), brass, -0.38);

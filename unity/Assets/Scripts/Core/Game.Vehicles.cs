@@ -380,8 +380,21 @@ public partial class Game
     private const double HAUL_REACH = 2.7;
     /// <summary>where along the boat the player can stand at the rail to lift one</summary>
     private const double HAUL_Z_MIN = -0.15, HAUL_Z_MAX = 1.7;
-    /// <summary>how far a chest held in front of the player is ahead of the eye and below it</summary>
-    private const double CARRY_AHEAD = 0.5, CARRY_DOWN = 0.85;
+    /// <summary>how far out past the rail the eye is while the player leans over the side to take hold</summary>
+    private const double LEAN_OUT = 0.25;
+    /// <summary>
+    /// how far a chest held in front of the player is ahead of the eye and below it, and how much higher it is lifted on the
+    /// way to its place: over the backs of the helm seats and any chest already aboard, with the hands and arms on it. It
+    /// stays up there until it is over its place, and only then comes down into it.
+    /// </summary>
+    private const double CARRY_AHEAD = 0.5, CARRY_DOWN = 0.85, CARRY_OVER = 0.35;
+    /// <summary>
+    /// how far aft of a place by the side a chest is carried and starts down, before it slides forward into it: the hands
+    /// on its ends have just room between the helm seat's back and the stern bench, but not both at the same height. Aft,
+    /// the front hand clears the top of the seat back as it goes past it; lower down the chest has come forward, so the
+    /// back hand's fingers clear the front of the bench below its cushion.
+    /// </summary>
+    private const double SET_BACK = 0.05;
     /// <summary>how far the tool is still lowered after a lift (1 = all the way), while the chest's lid is up</summary>
     private double chestShow = 0;
 
@@ -479,9 +492,9 @@ public partial class Game
         // where the player stands to set it down: inboard of a place by the side, facing out to it; before the bench, facing aft
         bool bench = h.slot == 2;
         double sx = bench ? 0 : Math.Sign(slot.x) * 0.04, sz = bench ? slot.z - 0.58 : slot.z;
-        // bent out over the rail looking down at it (the arms going down past the hull); straightened up with it resting on
-        // the rail; stepped back; bent to set it down
-        var lean = hKneel.set(s * (hb + 0.04), wy + 1.42, h.zc);
+        // bent out over the rail looking down at it, the head out past the hull so the arms go down to it clear of the rail;
+        // straightened up with it resting on the rail; stepped back; bent to set it down
+        var lean = hKneel.set(s * (hb + LEAN_OUT), wy + 1.42, h.zc);
         var up = hStand.set(s * (hb - 0.6), 1.82, h.zc);
         if (t < H_RAIL) eye.copy(h.eye0).lerp(lean, beat(t, 0, H_RAIL));
         else if (t < H_GRAB) eye.copy(lean).add(hW.set(s * 0.03, -0.04, 0).multiplyScalar(beat(t, H_RAIL, H_GRAB)));
@@ -549,7 +562,8 @@ public partial class Game
         if (t >= H_LIFT)
         {
             // held in front, its front to the player, walked back and set down in its place
-            var carried = hCarry.set(eye.x - Math.Sin(yawL) * CARRY_AHEAD, eye.y - CARRY_DOWN, eye.z - Math.Cos(yawL) * CARRY_AHEAD);
+            double over = CARRY_OVER * Math.Sin(Math.PI / 2 * beat(t, H_LIFT, H_LIFT + 0.45));
+            var carried = hCarry.set(eye.x - Math.Sin(yawL) * CARRY_AHEAD, eye.y - CARRY_DOWN + over, eye.z - Math.Cos(yawL) * CARRY_AHEAD);
             var qCarried = hQc.setFromAxisAngle(UP_Y, yawL);
             if (t < H_CARRY)
             {
@@ -563,6 +577,7 @@ public partial class Game
                 chest.copy(carried).lerp(hSlotAt.set(slot.x, slot.y, slot.z), e);
                 q.copy(qCarried).slerp(hQs.setFromAxisAngle(UP_Y, slot.yaw), e);
             }
+            if (h.slot != 2) chest.z += SET_BACK * (t < H_CARRY ? beat(t, H_LIFT + 0.45, H_CARRY) : 1 - beat(beat(t, H_CARRY, H_SET), 0.35, 0.65));
         }
 
         // into the world: the chest, the camera and the player's feet on the deck
@@ -615,7 +630,7 @@ public partial class Game
         }
 
         // the hands: down to its ends as the player leans over, on it all the way to its place, then let go
-        double reach = t < H_GRAB ? beat(t, H_RAIL - 0.45, H_GRAB) : t < H_SET ? 1 : 1 - beat(t, H_SET, H_END);
+        double reach = t < H_GRAB ? beat(t, H_RAIL - 0.3, H_GRAB) : t < H_SET ? 1 : 1 - beat(t, H_SET, H_END);
         // (the tool stays down after it, while the lid is up: see chestShow)
         double dip = beat(t, 0, 0.35);
         camera.updateMatrixWorld(true);

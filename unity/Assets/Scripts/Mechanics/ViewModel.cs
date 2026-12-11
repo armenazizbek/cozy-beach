@@ -476,7 +476,18 @@ public class ViewModel
     private THREE.Mesh haulHandL, haulHandR;
     /// <summary>how far up the arm the sleeve starts, and where it ends (past where the bare forearm does)</summary>
     private const double HAUL_SLEEVE_FROM = 0.4, HAUL_ARM = 1.2;
-    private static readonly THREE.Vector3 HAUL_SHOULDER = v(0.21, -0.4, 0.12), HAUL_REST = v(0.34, -0.95, -0.12);
+    private static readonly THREE.Vector3 HAUL_SHOULDER = v(0.21, -0.4, 0.12);
+    /// <summary>
+    /// how far behind the shoulder a hand starts its reach (out of sight), and how far out past the chest's end it swings
+    /// near the last of the way, so it comes round the end instead of through the lid's corner
+    /// </summary>
+    private const double HAUL_BEHIND = 0.15, HAUL_SWING = 0.05;
+    /// <summary>
+    /// how far (radians) each hand is turned flatter onto the wood than the bend of the open hand's wrist would lie: less of
+    /// a gap under the fingers, so they stand out less past the chest's ends (a chest set down by the side has only a few
+    /// centimetres to the helm seat's back and to the stern bench), for a forearm that leans out a little more
+    /// </summary>
+    private const double HAUL_FLAT = 0.2;
 
     private void buildHaulArms()
     {
@@ -496,8 +507,8 @@ public class ViewModel
     }
 
     /// <summary>
-    /// Poses the two arms on a chest being lifted: each hand reaches from below the view (`reach` 0) to lie flat against one
-    /// end of it (`reach` 1), the palm on `palm` and the back of the hand toward `out` (world points and directions, the
+    /// Poses the two arms on a chest being lifted: each hand reaches out from behind the shoulder (`reach` 0) to lie flat
+    /// against one end of it (`reach` 1), the palm on `palm` and the back of the hand toward `out` (world points and directions, the
     /// chest's right end first). `dip` (0..1) takes whatever is in the hands down out of the way. The camera's world matrix
     /// must be up to date, and this runs after update. A negative `dip` puts the arms away.
     /// </summary>
@@ -519,12 +530,16 @@ public class ViewModel
         var target = arm.worldToLocal(palmWorld.clone());
         var up = target.clone().sub(arm.worldToLocal(palmWorld.clone().sub(outWorld))).normalize();
         double e = ease(reach);
-        // the middle of the hand just off the wood, or down below the view while the arm comes and goes (a little out to
-        // the side on the way, so the hand comes round the end instead of through it)
-        var palm = HAUL_REST.clone().lerp(target.clone().addScaledVector(up, 0.03), e).addScaledVector(up, 0.08 * Math.Sin(Math.PI * e));
-        var toShoulder = HAUL_SHOULDER.clone().sub(palm);
+        // the middle of the hand just off the wood; while the arm comes and goes it reaches out along its own line from the
+        // shoulder and draws back along it, so the hand never cuts through what lies between the player and the chest (a
+        // seat, the boat's side, a chest already set down), as it did coming straight from below the view: with the eye
+        // bent down over the side, "below the view" was inside the boat
+        var onWood = target.clone().addScaledVector(up, 0.03);
+        var toShoulder = HAUL_SHOULDER.clone().sub(onWood);
         if (toShoulder.lengthSq() < 1e-6) toShoulder.set(0, 0, 1);
         toShoulder.normalize();
+        var palm = HAUL_SHOULDER.clone().addScaledVector(toShoulder, HAUL_BEHIND).lerp(onWood, e)
+            .addScaledVector(up, HAUL_SWING * Math.Sin(Math.PI * e * e * e));
         // the forearm runs back to the shoulder; the hand is turned about it so its back faces out, the palm on the wood
         var F = Hand.openArmDir;
         var yl = v(0, 1, 0).addScaledVector(F, -F.y).normalize();
@@ -534,10 +549,39 @@ public class ViewModel
         ut.normalize();
         var xt = ut.clone().cross(toShoulder).normalize();
         var rot = new THREE.Matrix4().makeBasis(xt, ut, toShoulder).multiply(new THREE.Matrix4().makeBasis(xl, yl, F).transpose());
-        var q = new THREE.Quaternion().setFromRotationMatrix(rot);
+        var q = new THREE.Quaternion().setFromRotationMatrix(rot).premultiply(new THREE.Quaternion().setFromAxisAngle(xt, -HAUL_FLAT));
         // the hand's origin is its wrist: set it back from the palm, along the fingers
         hand.position.copy(palm).addScaledVector(v(0, 0, -1).applyQuaternion(q), -0.07);
         hand.quaternion.copy(q);
+    }
+
+    /// <summary>
+    /// For the tests: the two lifting arms as lines of world points, while they show. Each arm gives five: along its middle
+    /// and along its four sides, each from the fingertips through the palm and the wrist, up the forearm and the sleeve to
+    /// `along` metres from the wrist.
+    /// </summary>
+    internal void haulArmLines(List<List<THREE.Vector3>> into, double along = 0.9)
+    {
+        var A = Hand.openArmDir;
+        // across the arm toward the back of the hand
+        var n = v(1, 0, 0).cross(A).normalize().negate();
+        foreach (var (arm, hand) in new[] { (haulArmR, haulHandR), (haulArmL, haulHandL) })
+        {
+            if (!arm.visible) continue;
+            hand.updateMatrixWorld(true);
+            // the hand lies palm down along -z from the wrist, about 8 cm across, its palm 3 cm under the bones and its
+            // back 1.5 cm over them; the arm runs back along A, about 3.5 cm round
+            foreach (var (ox, palmY, armY) in new[] { (0.0, 0.0, 0.0), (0.035, 0.0, 0.0), (-0.035, 0.0, 0.0), (0.0, 0.015, 0.035), (0.0, -0.028, -0.035) })
+            {
+                var line = new List<THREE.Vector3>();
+                for (double d = -0.16; d <= along + 1e-9; d += 0.02)
+                {
+                    var p = d < 0 ? v(ox, palmY, d) : A.clone().multiplyScalar(d).add(v(ox, 0, 0)).addScaledVector(n, armY);
+                    line.Add(hand.localToWorld(p));
+                }
+                into.Add(line);
+            }
+        }
     }
 
     public ViewModel()

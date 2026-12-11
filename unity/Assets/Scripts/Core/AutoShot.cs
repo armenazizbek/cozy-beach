@@ -1877,7 +1877,7 @@ public class AutoShot : MonoBehaviour
         // -autoshot-seachest: a chest adrift seen from the deck; the boat stopped beside it, F, and the lift frame by frame
         // (leaning over the rail, both hands on its ends, up out of the water over the rail, stepped back and set down), the lid
         // opening on the gold and shutting again; the hull running at another one pushes it aside instead of taking it; the
-        // other two lifted aboard (the bench, then the far side); the three of them in the cockpit, from the deck and from
+        // other two lifted aboard (the far side, then the bench); the three of them in the cockpit, from the deck and from
         // behind the boat. Best with -autoshot-fixedstep. Then quit: it is a short test
         // -autoshot-shore: the boat run at the beach on full throttle and held there, then steered along it still pressed on, then
         // let drift in slowly; every frame logged: how often it changes its way to and from the beach (a boat that shakes on
@@ -1937,6 +1937,49 @@ public class AutoShot : MonoBehaviour
         }
         if (Array.IndexOf(args, "-autoshot-seachest") >= 0)
         {
+            // every frame of a lift, until `until` seconds into it: where the arms go into the boat, if anywhere. At the end
+            // of the lift the log gives how many frames they did, and each spell of it: from when to when, which arm went into
+            // what, and the first place it did
+            var clips = new System.Text.StringBuilder();
+            int clipFrames = 0;
+            string spell = null, spellFirst = null;
+            float spellFrom = 0, spellTo = 0;
+            void endSpell()
+            {
+                if (spell != null) clips.Append($"\n    {spellFrom:0.00}-{spellTo:0.00} s: {spellFirst}");
+                spell = null;
+            }
+            IEnumerator watchLift(float from, float until)
+            {
+                while (Now - from < until)
+                {
+                    string clip = game.smokeTestHaulClip();
+                    float t = Now - from;
+                    if (clip == "") endSpell();
+                    else
+                    {
+                        clipFrames++;
+                        // the same arm into the same kind of thing as the frame before continues the spell
+                        string what = clip.Substring(0, clip.IndexOf(' ')) + (clip.Contains("into the chest") ? " chest" : " boat");
+                        if (what != spell)
+                        {
+                            endSpell();
+                            spell = what;
+                            spellFirst = clip;
+                            spellFrom = t;
+                        }
+                        spellTo = t;
+                    }
+                    yield return null;
+                }
+            }
+            void logLift(string who)
+            {
+                endSpell();
+                Debug.Log($"[AutoShot] {who}: the arms went into the boat in {clipFrames} frame(s){(clipFrames > 0 ? ":" + clips : "")}");
+                clips.Clear();
+                clipFrames = 0;
+            }
             game.smokeTestFire("light:day");
             Debug.Log("[AutoShot] " + game.smokeTestChest("near:0"));
             Debug.Log("[AutoShot] " + game.smokeTestChest("tool:4"));
@@ -1950,13 +1993,16 @@ public class AutoShot : MonoBehaviour
             yield return Shot("60-chest-beside.png");
             game.smokeTestFire("key:KeyF");
             float lift0 = Now;
-            foreach (var at in new[] { 0.4f, 0.8f, 1.05f, 1.35f, 1.65f, 1.95f, 2.4f, 2.9f, 3.3f, 3.75f })
+            foreach (var at in new[] { 0.4f, 0.5f, 0.6f, 0.7f, 0.8f, 1.05f, 1.35f, 1.65f, 1.95f, 2.4f, 2.9f, 3.1f, 3.3f, 3.45f, 3.55f, 3.65f, 3.75f })
             {
-                while (Now - lift0 < at) yield return null;
+                yield return watchLift(lift0, at);
                 Debug.Log($"[AutoShot] lifting {at:0.00}: " + game.smokeTestChest());
+                Debug.Log($"[AutoShot] arms at {at:0.00}: " + game.smokeTestHaulClip(true));
                 yield return Shot($"60-chest-lift-{Mathf.RoundToInt(at * 100):000}.png");
             }
-            yield return Wait(1.0f);
+            yield return watchLift(lift0, 4f);
+            logLift("chest 0");
+            yield return Wait(0.75f);
             Debug.Log("[AutoShot] opened: " + game.smokeTestChest());
             yield return Shot("60-chest-open.png");
             yield return Wait(3.4f);
@@ -1972,9 +2018,16 @@ public class AutoShot : MonoBehaviour
                 yield return Wait(1f);
                 Debug.Log($"[AutoShot] beside chest {i}: " + game.smokeTestChest());
                 game.smokeTestFire("key:KeyF");
-                yield return Wait(2.6f);
+                float from = Now;
+                yield return watchLift(from, 0.6f);
+                yield return Shot($"60-chest-{i}-reach.png");
+                yield return watchLift(from, 2.6f);
                 yield return Shot($"60-chest-{i}-carry.png");
-                yield return Wait(1.6f);
+                yield return watchLift(from, 3.5f);
+                yield return Shot($"60-chest-{i}-letgo.png");
+                yield return watchLift(from, 4f);
+                logLift($"chest {i}");
+                yield return Wait(0.2f);
                 yield return Shot($"60-chest-{i}-down.png");
                 yield return Wait(4.6f);
                 Debug.Log($"[AutoShot] chest {i} aboard: " + game.smokeTestChest());
@@ -2753,11 +2806,18 @@ public class AutoShot : MonoBehaviour
             game.smokeTestScope("scrub");
             yield return Wait(0.5f);
             yield return Shot("27-telescope-cleaning.png");
+            // its front turned toward the eye, to see into the dew cap with the lens at the bottom of it
+            game.smokeTestScope("turn:1.0:0.3");
+            yield return Wait(0.8f);
+            yield return Shot("27-telescope-cleaning-lens.png");
             game.smokeTestScope("cleaned");
             // the tube's bath in the basin takes four seconds before the card says it is clean
             yield return Wait(4.6f);
             Debug.Log("[AutoShot] brushed: " + game.smokeTestScope("status"));
             yield return Shot("27-telescope-cleaned.png");
+            game.smokeTestScope("turn:0.5:0");
+            yield return Wait(0.8f);
+            yield return Shot("27-telescope-cleaned-lens.png");
             game.smokeTestScope("done");
             yield return Wait(1.5f);
             Debug.Log("[AutoShot] back: " + game.smokeTestScope("walk"));

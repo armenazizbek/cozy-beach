@@ -71,8 +71,8 @@ public class SeaTreasure
     /// </summary>
     public static readonly (double x, double y, double z, double yaw)[] SLOTS =
     {
-        (-0.55, Boat.FLOOR_Y + HALF_B, 1.27, Math.PI / 2),
-        (0.55, Boat.FLOOR_Y + HALF_B, 1.27, -Math.PI / 2),
+        (-0.55, Boat.FLOOR_Y + HALF_B, 1.28, Math.PI / 2),
+        (0.55, Boat.FLOOR_Y + HALF_B, 1.28, -Math.PI / 2),
         (0, 0.88 + HALF_B, 1.9, Math.PI),
     };
 
@@ -351,11 +351,15 @@ public class SeaTreasure
     /// <summary>Whether a place aboard has a chest in it (or one on its way there).</summary>
     public bool slotTaken(int slot) => chests.Any(c => c.slot == slot);
 
-    /// <summary>The place aboard for a chest lifted over the side `side` (+1 starboard): that side's, else the bench, else the other side's.</summary>
+    /// <summary>
+    /// The place aboard for a chest lifted over the side `side` (+1 starboard): that side's, else the other side's, else the
+    /// bench. The bench comes last: a chest on it stands out over the ends of the places by the sides, so hands setting one
+    /// down there would go in under it.
+    /// </summary>
     public int freeSlot(int side)
     {
         int near = side > 0 ? 1 : 0, far = side > 0 ? 0 : 1;
-        foreach (int s in new[] { near, 2, far }) if (!slotTaken(s)) return s;
+        foreach (int s in new[] { near, far, 2 }) if (!slotTaken(s)) return s;
         return near;
     }
 

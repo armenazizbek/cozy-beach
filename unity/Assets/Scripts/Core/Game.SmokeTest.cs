@@ -1914,6 +1914,101 @@ public partial class Game
             $"look {player.yaw - boat.heading:0.00},{player.pitch:0.00}, prompt '{interaction?.label}' / '{interaction2?.label}', coins {state.data.coins}, left {treasure.remaining}";
     }
 
+    private readonly List<List<THREE.Vector3>> clipLines = new List<List<THREE.Vector3>>();
+    private readonly THREE.Raycaster clipRay = new THREE.Raycaster();
+    private readonly List<THREE.Intersection> clipHits = new List<THREE.Intersection>();
+
+    /// <summary>
+    /// For -autoshot-seachest: whether the arms lifting a chest go into the boat (its hull, rail, seats, console) or into a
+    /// chest already aboard now (not the one in hand, set down before they let go). It all happens in the boat's own space,
+    /// where the boat's description stands (only its GameObjects are moved). Each line along an arm (ViewModel.haulArmLines)
+    /// is tried against the boat's surfaces, and point by point against the chests aboard (boxes round their bodies and
+    /// shut lids). Only what is in the picture counts. The first place found is given: which arm (both show together, the
+    /// right one's lines first) and where its palm is, how far from its wrist (minus: toward the fingertips), what it goes
+    /// into, and where. "" while they are clear or put away. With `where` it says instead whether the test can see the boat at all (a ray down onto the cockpit
+    /// floor) and where the palms, wrists and forearms are.
+    /// </summary>
+    internal string smokeTestHaulClip(bool where = false)
+    {
+        clipLines.Clear();
+        view.haulArmLines(clipLines);
+        foreach (var line in clipLines) foreach (var p in line) boat.toLocal(p);
+        var targets = new List<THREE.Object3D> { boat.group };
+        bool shown(THREE.Object3D o)
+        {
+            for (; o != null; o = o.parent) if (!o.visible) return false;
+            return true;
+        }
+        if (where)
+        {
+            clipRay.set(new THREE.Vector3(0, 1.5, 1.0), new THREE.Vector3(0, -1, 0));
+            clipRay.near = 0;
+            clipRay.far = 3;
+            clipHits.Clear();
+            clipRay.intersectObjects(targets, true, clipHits);
+            var w = new System.Text.StringBuilder(FormattableString.Invariant($"floor ray: {clipHits.Count} hit(s){(clipHits.Count > 0 ? FormattableString.Invariant($", first {clipHits[0].point.y:0.00} m up") : "")}"));
+            for (int li = 0; li < clipLines.Count; li += 5)
+            {
+                var line = clipLines[li];
+                THREE.Vector3 at(double d) => line[(int)Math.Round((d + 0.16) / 0.02)];
+                var (p, wr, f) = (at(-0.08), at(0), at(0.4));
+                w.Append(FormattableString.Invariant($"; {(li < 5 ? "right" : "left")} palm {p.x:0.00},{p.y:0.00},{p.z:0.00} wrist {wr.x:0.00},{wr.y:0.00},{wr.z:0.00} arm {f.x:0.00},{f.y:0.00},{f.z:0.00}"));
+            }
+            return w.ToString();
+        }
+        // which arm, which of its lines, how far from the wrist, and where that hand's palm is
+        // whether a place (boat space) is in the picture: in front of the camera and inside its frame (a little over)
+        bool inView(THREE.Vector3 at)
+        {
+            var ndc = boat.toWorld(at.clone()).project(camera);
+            return ndc.z > -1 && ndc.z < 1 && Math.Abs(ndc.x) < 1.05 && Math.Abs(ndc.y) < 1.05;
+        }
+        string arm(int li, double d)
+        {
+            var palm = clipLines[li - li % 5][(int)Math.Round(0.08 / 0.02)];
+            return FormattableString.Invariant($"{(li < 5 ? "right" : "left")} arm (palm {palm.x:0.00},{palm.y:0.00},{palm.z:0.00}), line {li % 5}, {d:0.00} m from the wrist");
+        }
+        var local = new THREE.Vector3();
+        for (int li = 0; li < clipLines.Count; li++)
+        {
+            var line = clipLines[li];
+            for (int i = 0; i < line.Count; i++)
+            {
+                // into a chest already aboard: its body and its shut lid, in its own place
+                foreach (var k in treasure.chests)
+                {
+                    if (k.state != Chest.ABOARD || k.slot < 0 || k == haul?.c) continue;
+                    var s = SeaTreasure.SLOTS[k.slot];
+                    local.copy(line[i]).sub(new THREE.Vector3(s.x, s.y, s.z)).applyAxisAngle(new THREE.Vector3(0, 1, 0), -s.yaw);
+                    if (Math.Abs(local.x) < SeaTreasure.HALF_W && Math.Abs(local.z) < SeaTreasure.HALF_D && local.y > -SeaTreasure.HALF_B && local.y < SeaTreasure.HALF_B * 2 && inView(line[i]))
+                        return FormattableString.Invariant($"{arm(li, -0.16 + i * 0.02)}, into the chest in place {k.slot}, at {line[i].x:0.00},{line[i].y:0.00},{line[i].z:0.00}");
+                }
+            }
+            // through the boat's surfaces: each line is two straight pieces (the hand from the fingertips to the wrist, the arm
+            // from there on), each tried both ways (a closed surface is met only from outside)
+            int wrist = (int)Math.Round(0.16 / 0.02);
+            foreach (var (a, b) in new[] { (0, wrist), (wrist, line.Count - 1) })
+                foreach (var (p, q) in new[] { (line[a], line[b]), (line[b], line[a]) })
+                {
+                    var dir = q.clone().sub(p);
+                    double len = dir.length();
+                    if (len < 1e-6) continue;
+                    clipRay.set(p, dir.divideScalar(len));
+                    clipRay.near = 0;
+                    clipRay.far = len;
+                    clipHits.Clear();
+                    clipRay.intersectObjects(targets, true, clipHits);
+                    foreach (var h in clipHits)
+                    {
+                        if (!shown(h.@object) || !inView(h.point)) continue;
+                        double d = a == 0 ? h.point.distanceTo(line[0]) - 0.16 : h.point.distanceTo(line[wrist]);
+                        return FormattableString.Invariant($"{arm(li, d)}, through the boat at {h.point.x:0.00},{h.point.y:0.00},{h.point.z:0.00}");
+                    }
+                }
+        }
+        return "";
+    }
+
     /// <summary>
     /// For the -autoshot-shore test, at the helm off the beach (x = 20, clear of the pier), bow to the sand. "run": 28 m out,
     /// full throttle held; "coast": 4 m out, drifting in at 2 m/s with nothing held; "steer": the wheel over to the left as

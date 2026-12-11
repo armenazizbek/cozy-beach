@@ -154,7 +154,8 @@ public partial class Game
     /// <summary>
     /// For the -autoshot-telescope test: "walk" stands behind the telescope, "open" and "close" look through it and step back,
     /// "night" and "day" set the hour, "look:id" points the eyepiece at a constellation, "click:id" clicks its stars,
-    /// "part:id" clicks only its first three, "hint" asks for a hint; it always says where the view is and what is found.
+    /// "part:id" clicks only its first three, "hint" asks for a hint, "turn:yaw:pitch" turns the tube on the bench; it always
+    /// says where the view is and what is found.
     /// </summary>
     internal string smokeTestScope(string what)
     {
@@ -178,6 +179,12 @@ public partial class Game
             station.update(0.1);
         }
         else if (what == "cleaned") { if (gameState == "INSPECT" && cleaningTelescope) station.instantClean(); }
+        // "turn:yaw:pitch" turns the tube on the bench by that much (radians), as a drag does
+        else if (what.StartsWith("turn:"))
+        {
+            var parts = what.Split(':');
+            station.rotate(double.Parse(parts[1], CultureInfo.InvariantCulture), double.Parse(parts[2], CultureInfo.InvariantCulture));
+        }
         else if (what == "done") exitInspect();
         else if (what == "night") { state.setLighting("night"); dayTime = 0.9; sky.setTime(dayTime); scope.night = 1; }
         else if (what == "day") { state.setLighting("cycle"); dayTime = 0.4; sky.setTime(dayTime); scope.night = 0; }
