@@ -45,6 +45,7 @@ public class AutoShot : MonoBehaviour
         int i = Array.IndexOf(args, "-autoshot");
         if (i < 0) return;
         Active = true;
+        NativeRender.FrameStats.Collect = true;
         TutorialRun = Array.IndexOf(args, "-autoshot-tutorial") >= 0;
         string dir = i + 1 < args.Length && !args[i + 1].StartsWith("-")
             ? args[i + 1]
@@ -2292,11 +2293,19 @@ public class AutoShot : MonoBehaviour
             yield return Measure("perf: binoculars, held");
             yield return Shot("perf-binoculars.png");
             game.smokeTestBinoculars(false);
-            // the camera: raised to the eye, then a photo taken (the viewfinder's count changes with it)
+            // raised a second time: what the first raise costs only once (what the GPU meets for the first time) shows
+            // as the difference
+            yield return Wait(1);
+            game.smokeTestBinoculars(true);
+            yield return Measure("perf: binoculars, raised again");
+            game.smokeTestBinoculars(false);
+            // the camera: raised to the eye, then a photo taken (the viewfinder's count changes with it), and a second
             game.smokeTestRaiseCamera();
             yield return Measure("perf: camera, just raised");
             game.smokeTestTakePhoto();
             yield return Measure("perf: camera, photo taken");
+            game.smokeTestTakePhoto();
+            yield return Measure("perf: camera, second photo");
             // the frame drawn once under the loading screen, the count on its own small canvas: both must still line up
             yield return Shot("perf-viewfinder.png");
             game.smokeTestLowerCamera();
@@ -2968,6 +2977,11 @@ public class AutoShot : MonoBehaviour
             yield return Wait(2.5f);
             Debug.Log("[AutoShot] all found: " + game.smokeTestScope("status"));
             yield return Shot("27-telescope-all.png");
+            // what looking through it costs a frame (its sky is drawn anew each one): framed close, then wide, with every
+            // picture found and named
+            yield return Measure("telescope, framed, all found");
+            game.smokeTestScope("pan");
+            yield return Measure("telescope, wide, all found");
             game.smokeTestScope("close");
             yield return Wait(1.5f);
             Debug.Log("[AutoShot] closed: " + game.smokeTestScope("status"));
@@ -5280,11 +5294,77 @@ public class AutoShot : MonoBehaviour
         Debug.Log($"[AutoShot] {label}, materials: {Resources.FindObjectsOfTypeAll<Material>().Length}, shaders: {Resources.FindObjectsOfTypeAll<Shader>().Length}");
     }
 
+    /// <summary>
+    /// Times each of Unity's own steps of a frame (test runs only, from the first Measure on): which of them a hitch
+    /// outside the game's own code was spent in. A marker runs before every step of the player loop; the time from one
+    /// marker to the next is the step's.
+    /// </summary>
+    private static class LoopProbe
+    {
+        private static readonly System.Diagnostics.Stopwatch clock = System.Diagnostics.Stopwatch.StartNew();
+        private static double mark;
+        private static string running;
+        private static bool installed;
+        /// <summary>the frame going on, and the last whole one, by step (ms)</summary>
+        private static System.Collections.Generic.Dictionary<string, double> now = new System.Collections.Generic.Dictionary<string, double>(),
+            last = new System.Collections.Generic.Dictionary<string, double>();
+        public static System.Collections.Generic.Dictionary<string, double> Last => last;
+
+        public static void Install()
+        {
+            if (installed) return;
+            installed = true;
+            var loop = UnityEngine.LowLevel.PlayerLoop.GetCurrentPlayerLoop();
+            var phases = loop.subSystemList;
+            for (int p = 0; p < phases.Length; p++)
+            {
+                var subs = phases[p].subSystemList;
+                if (subs == null || subs.Length == 0) continue;
+                var list = new System.Collections.Generic.List<UnityEngine.LowLevel.PlayerLoopSystem>(subs.Length * 2);
+                for (int i = 0; i < subs.Length; i++)
+                {
+                    string name = $"{phases[p].type?.Name}.{subs[i].type?.Name}";
+                    UnityEngine.LowLevel.PlayerLoopSystem.UpdateFunction probe = list.Count == 0 && p == 0 ? () => FrameStart(name) : () => Enter(name);
+                    list.Add(new UnityEngine.LowLevel.PlayerLoopSystem { type = typeof(LoopProbe), updateDelegate = probe });
+                    list.Add(subs[i]);
+                }
+                phases[p].subSystemList = list.ToArray();
+            }
+            loop.subSystemList = phases;
+            UnityEngine.LowLevel.PlayerLoop.SetPlayerLoop(loop);
+        }
+
+        private static void Enter(string name)
+        {
+            double t = clock.Elapsed.TotalMilliseconds;
+            if (running != null)
+            {
+                now.TryGetValue(running, out var was);
+                now[running] = was + t - mark;
+            }
+            running = name;
+            mark = t;
+        }
+
+        private static void FrameStart(string name)
+        {
+            // the step running last (to the end of the frame, its wait for the screen included) closes the frame
+            Enter(name);
+            (last, now) = (now, last);
+            // (cleared, it keeps its room: no garbage from the watching itself)
+            now.Clear();
+        }
+    }
+
     private static IEnumerator Measure(string label, float seconds = 3, int parts = 14)
     {
+        LoopProbe.Install();
+        var loopWorst = new System.Collections.Generic.Dictionary<string, double>();
         int frames = 0, timed = 0;
         float start = Now, worst = 0;
         double mainMs = 0, renderMs = 0, gpuMs = 0;
+        // the most any one frame took on each (which of them a hitch was spent on)
+        double mainMax = 0, renderMax = 0, gpuMax = 0;
         var ft = new FrameTiming[1];
         NativeRender.FrameStats.Reset();
         // the memory the frame threw away (the garbage collector's work later), and how uneven the frames were: a frame
@@ -5296,6 +5376,15 @@ public class AutoShot : MonoBehaviour
         long allocLast = NativeRender.FrameStats.Allocated(), allocBytes = 0;
         var times = new System.Collections.Generic.List<float>(4096);
         double refreshMs = 1000.0 / Math.Max(30, Screen.currentResolution.refreshRateRatio.value);
+        // what the slowest frame spent its time on: the named parts' time in it and in the frame before (a frame's length is
+        // known only once the next one starts), the game's whole tick in those two frames, and the collections in them. The
+        // dictionaries are kept, so the watching itself makes no garbage once every part has been seen.
+        var secNow = new System.Collections.Generic.Dictionary<string, double>();
+        var secPrev = new System.Collections.Generic.Dictionary<string, double>();
+        var secLast = new System.Collections.Generic.Dictionary<string, double>();
+        var secWorst = new System.Collections.Generic.Dictionary<string, double>();
+        double tickPrev = NativeRender.FrameStats.tickMs, tickLast = 0, tickWorst = 0;
+        int gcPrev = GC.CollectionCount(0), gcLast = 0, gcWorst = 0;
         while (Now - start < seconds)
         {
             yield return null;
@@ -5303,6 +5392,34 @@ public class AutoShot : MonoBehaviour
             long allocNow = NativeRender.FrameStats.Allocated();
             if (allocNow > allocLast) allocBytes += allocNow - allocLast;
             allocLast = allocNow;
+            NativeRender.FrameStats.CopySections(secNow);
+            double tickNow = NativeRender.FrameStats.tickMs;
+            int gcNow = GC.CollectionCount(0);
+            if (Time.unscaledDeltaTime > worst)
+            {
+                secWorst.Clear();
+                foreach (var kv in secNow)
+                {
+                    secPrev.TryGetValue(kv.Key, out var was);
+                    secLast.TryGetValue(kv.Key, out var before);
+                    secWorst[kv.Key] = kv.Value - was + before;
+                }
+                tickWorst = tickNow - tickPrev + tickLast;
+                gcWorst = gcNow - gcPrev + gcLast;
+                // Unity's steps in the last whole frame (the one this delta time mostly measured)
+                loopWorst.Clear();
+                foreach (var kv in LoopProbe.Last) loopWorst[kv.Key] = kv.Value;
+            }
+            foreach (var kv in secNow)
+            {
+                secPrev.TryGetValue(kv.Key, out var was);
+                secLast[kv.Key] = kv.Value - was;
+            }
+            foreach (var kv in secNow) secPrev[kv.Key] = kv.Value;
+            tickLast = tickNow - tickPrev;
+            tickPrev = tickNow;
+            gcLast = gcNow - gcPrev;
+            gcPrev = gcNow;
             worst = Mathf.Max(worst, Time.unscaledDeltaTime);
             times.Add(Time.unscaledDeltaTime * 1000f);
             gcValid |= gcRec.Valid && gcRec.Count > 0;
@@ -5312,9 +5429,14 @@ public class AutoShot : MonoBehaviour
             if (FrameTimingManager.GetLatestTimings(1, ft) > 0)
             {
                 timed++;
-                mainMs += ft[0].cpuMainThreadFrameTime - ft[0].cpuMainThreadPresentWaitTime;
+                // (Unity's wait for the screen can be counted past the frame's own end, which made this sum negative)
+                double mainNow = Math.Max(0, ft[0].cpuMainThreadFrameTime - ft[0].cpuMainThreadPresentWaitTime);
+                mainMs += mainNow;
                 renderMs += ft[0].cpuRenderThreadFrameTime;
                 gpuMs += ft[0].gpuFrameTime;
+                mainMax = Math.Max(mainMax, mainNow);
+                renderMax = Math.Max(renderMax, ft[0].cpuRenderThreadFrameTime);
+                gpuMax = Math.Max(gpuMax, ft[0].gpuFrameTime);
             }
         }
         float secs = Now - start;
@@ -5323,7 +5445,13 @@ public class AutoShot : MonoBehaviour
                   $"Unity main thread {mainMs / n:0.00} ms, render thread {renderMs / n:0.00} ms, GPU {gpuMs / n:0.00} ms; " +
                   NativeRender.FrameStats.Report());
         Debug.Log($"[AutoShot] {label} slowest parts (ms/frame): {NativeRender.FrameStats.SectionReport()}");
+        Debug.Log($"[AutoShot] {label} slowest frame {worst * 1000:0} ms: game tick {tickWorst:0.0} ms in it and the frame before, " +
+                  $"{gcWorst} collections; the most a frame took (Unity's frame timing): main thread {mainMax:0.0} ms, " +
+                  $"render thread {renderMax:0.0} ms, GPU {gpuMax:0.0} ms; its parts (ms): " +
+                  string.Join(", ", secWorst.Where(kv => kv.Value >= 0.05).OrderByDescending(kv => kv.Value).Take(8).Select(kv => $"{kv.Key} {kv.Value:0.0}")));
         // the garbage the main thread made, by .NET's own count (in any build), and which parts made it
+        Debug.Log($"[AutoShot] {label} slowest frame's Unity steps (ms): " +
+                  string.Join(", ", loopWorst.Where(kv => kv.Value >= 0.3).OrderByDescending(kv => kv.Value).Take(8).Select(kv => $"{kv.Key} {kv.Value:0.0}")));
         Debug.Log($"[AutoShot] {label} garbage: {(allocBytes > 0 ? $"{allocBytes / Math.Max(1, frames)} bytes/frame on the main thread" : "not counted by this runtime")}; by part (bytes/frame): {NativeRender.FrameStats.GarbageReport(parts)}");
         times.Sort();
         int fr = Math.Max(1, frames);

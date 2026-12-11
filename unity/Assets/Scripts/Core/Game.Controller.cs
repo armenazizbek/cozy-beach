@@ -53,6 +53,13 @@ public partial class Game
         }
     }
 
+    /// <summary>Lets go of every key the controller holds down (asked every frame a keyboard is used; copies only when one is held).</summary>
+    private void releasePadKeys()
+    {
+        if (padKeys.Count == 0) return;
+        foreach (var c in padKeys.ToArray()) setPadKey(c, false);
+    }
+
     /// <summary>Holds a virtual key for the controller (it means the key's default actions, Controls.Default).</summary>
     private void setPadKey(string code, bool on)
     {
@@ -118,24 +125,29 @@ public partial class Game
         // while a list of choices is open, only its choices can be reached
         var options = firstWith(root, v => v.ClassListContains("set-options"));
         var scope = options.IsNull ? root : options.ve;
-        return MenuNav.Find(scope, v => v.ClassListContains("t-button") || v.ClassListContains("t-input") || v.ClassListContains("t-select")).Where(e =>
-        {
-            if (e.Disabled) return false;
-            // a slider inside a settings row: the row is what is chosen
-            if (e.Has("nofocus")) return false;
-            // a text box is for the mouse and the keyboard: walked onto, it would swallow every key after
-            // (with Steam's on-screen keyboard available, pressing A on it opens that keyboard instead)
-            if (e.IsTextBox && !SteamService.Ready) return false;
-            var r = e.Box;
-            return r.width > 0 && r.height > 0;
-        }).ToList();
+        var all = MenuNav.Find(scope, v => v.ClassListContains("t-button") || v.ClassListContains("t-input") || v.ClassListContains("t-select"));
+        all.RemoveAll(notFocusable);
+        return all;
     }
+
+    private static readonly Predicate<NavEl> notFocusable = e =>
+    {
+        if (e.Disabled) return true;
+        // a slider inside a settings row: the row is what is chosen
+        if (e.Has("nofocus")) return true;
+        // a text box is for the mouse and the keyboard: walked onto, it would swallow every key after
+        // (with Steam's on-screen keyboard available, pressing A on it opens that keyboard instead)
+        if (e.IsTextBox && !SteamService.Ready) return true;
+        var r = e.Box;
+        return !(r.width > 0 && r.height > 0);
+    };
 
     /// <summary>The part of a menu that scrolls, if it is long enough to need it.</summary>
     private NavEl padScroller(VisualElement root)
     {
         var all = MenuNav.Find(root, v => v.ClassListContains("camp-body") || v.ClassListContains("help-body") || v.ClassListContains("ach-list") || v.ClassListContains("set-rows") || v.ClassListContains("save-list"));
-        return all.FirstOrDefault(e => e.ScrollHeight > e.ClientHeight + 1);
+        foreach (var e in all) if (e.ScrollHeight > e.ClientHeight + 1) return e;
+        return default;
     }
 
     private void padNav(string d)
@@ -218,7 +230,9 @@ public partial class Game
         var marked = firstWith(root, v => v.ClassListContains("back") && v.ClassListContains("t-button"));
         if (!marked.IsNull && !marked.Disabled) return marked;
         // a setting's row is never the way back, whatever its name starts with (the key for "Leave the water")
-        var back = MenuNav.Find(root, v => v.ClassListContains("t-button") && !v.ClassListContains("set-row")).FirstOrDefault(b => BACK_RE.IsMatch(b.Text ?? ""));
+        NavEl back = default;
+        foreach (var b in MenuNav.Find(root, v => v.ClassListContains("t-button") && !v.ClassListContains("set-row")))
+            if (BACK_RE.IsMatch(b.Text ?? "")) { back = b; break; }
         return !back.IsNull && !back.Disabled ? back : default;
     }
 
@@ -309,28 +323,24 @@ public partial class Game
         var root = overlayRoot();
         if (root == null)
         {
-            chosenIn.Clear();
+            if (chosenIn.Count > 0) chosenIn.Clear();
+            barList.Clear();
             if (scopeOpen)
             {
-                ui.setMenuBar(new List<Glyphs.Prompt>
-                {
-                    new Glyphs.Prompt(Loc.T("bar.look_around"), new[] { "LS" }, new[] { "W", "A", "S", "D" }),
-                    new Glyphs.Prompt(Loc.T("bar.zoom"), new[] { "LT", "RT" }, new[] { "Scroll" }),
-                    new Glyphs.Prompt(Loc.T("bar.light_star"), new[] { "A" }, new[] { "Click" }),
-                    new Glyphs.Prompt(Loc.T("bar.hint"), new[] { "Y" }, new[] { "H" }),
-                    new Glyphs.Prompt(Loc.T("bar.step_back"), new[] { "B" }, new[] { "Esc" }),
-                });
+                barList.Add(Bar("bar.look_around", K_LS, K_WASD));
+                barList.Add(Bar("bar.zoom", K_LT_RT, K_SCROLL));
+                barList.Add(Bar("bar.light_star", K_A, K_CLICK));
+                barList.Add(Bar("bar.hint", K_Y, K_H));
+                barList.Add(Bar("bar.step_back", K_B, K_ESC));
+                ui.setMenuBar(barList);
             }
             else if (mapOpen)
             {
-                var keys = new List<Glyphs.Prompt>
-                {
-                    new Glyphs.Prompt(Loc.T("bar.move"), new[] { "LS" }, new string[0]),
-                    new Glyphs.Prompt(Loc.T("bar.mark_place"), new[] { "A" }, new[] { "Click" }),
-                };
-                if (ui.mapHasTabs) keys.Add(new Glyphs.Prompt(Loc.T("bar.other_map"), new[] { "LB", "RB" }, new[] { "T" }));
-                keys.Add(new Glyphs.Prompt(Loc.T("ui.close"), new[] { "B" }, new[] { "Esc" }));
-                ui.setMenuBar(keys);
+                barList.Add(Bar("bar.move", K_LS, K_NONE));
+                barList.Add(Bar("bar.mark_place", K_A, K_CLICK));
+                if (ui.mapHasTabs) barList.Add(Bar("bar.other_map", K_LB_RB, K_T));
+                barList.Add(Bar("ui.close", K_B, K_ESC));
+                ui.setMenuBar(barList);
             }
             else ui.setMenuBar(null);
             return;
@@ -352,22 +362,52 @@ public partial class Game
                 foreach (var gone in chosenIn.Keys.Where(k => k.panel == null).ToList()) chosenIn.Remove(gone);
         }
         bool camp = root.ClassListContains("camp");
-        var list = new List<Glyphs.Prompt>();
+        var list = barList;
+        list.Clear();
         // no paging in the guide's clean view at Rosa's hatch, which has one page
-        if (camp && campModal.focusUid == 0) list.Add(new Glyphs.Prompt(Loc.T("bar.page"), new[] { "LB", "RB" }, new[] { "Q", "E" }));
-        else if (root.ClassListContains("helpscreen")) list.Add(new Glyphs.Prompt(Loc.T("bar.topic"), new[] { "LB", "RB" }, new[] { "Q", "E" }));
+        if (camp && campModal.focusUid == 0) list.Add(Bar("bar.page", K_LB_RB, K_Q_E));
+        else if (root.ClassListContains("helpscreen")) list.Add(Bar("bar.topic", K_LB_RB, K_Q_E));
         else if (bookOpen && root.ClassListContains("bookview") && !root.ClassListContains("teaser"))
-            list.Add(new Glyphs.Prompt(Loc.T("bar.turn_page"), new[] { "LB", "RB" }, new[] { "A", "D" }));
-        if (!cur.IsNull && cur.OnStep != null) list.Add(new Glyphs.Prompt(Loc.T("bar.change"), new[] { "D-pad left", "D-pad right" }, new[] { "A", "D" }));
-        if (!padScroller(root).IsNull) list.Add(new Glyphs.Prompt(Loc.T("bar.scroll"), new[] { "RS" }, new[] { "Scroll" }));
-        if (items.Count > 0) list.Add(new Glyphs.Prompt(Loc.T("bar.select"), new[] { "A" }, new[] { "Enter" }));
+            list.Add(Bar("bar.turn_page", K_LB_RB, K_A_D));
+        if (!cur.IsNull && cur.OnStep != null) list.Add(Bar("bar.change", K_DPAD_LR, K_A_D));
+        if (!padScroller(root).IsNull) list.Add(Bar("bar.scroll", K_RS, K_SCROLL));
+        if (items.Count > 0) list.Add(Bar("bar.select", K_A, K_ENTER));
         var back = backButton(root);
         string leave = !back.IsNull ? (back.Text ?? "").Trim() : started ? Loc.T("ui.close") : null;
         // a marked button keeps its own words however long a translation makes them ("No, just play" is not "Back")
         bool marked = !back.IsNull && back.ve.ClassListContains("back");
-        if (leave != null) list.Add(new Glyphs.Prompt(leave.Length <= 14 || marked ? leave : Loc.T("ui.back"), new[] { "B" }, new[] { "Esc" }));
+        if (leave != null) list.Add(BarText(leave.Length <= 14 || marked ? leave : Loc.T("ui.back"), K_B, K_ESC));
         ui.setMenuBar(list, camp);
     }
+
+    // The menu bar is asked for every frame a menu (or the telescope, or the map) is open. Its items are kept, one for each
+    // kind of line it shows, and its key lists are shared, rather than made new every frame; only the words are looked up
+    // again (in the language now chosen), and the bar is drawn again only when they or the keys change.
+    private readonly List<Glyphs.Prompt> barList = new List<Glyphs.Prompt>();
+    private readonly Dictionary<string, Glyphs.Prompt> barItems = new Dictionary<string, Glyphs.Prompt>();
+    private Glyphs.Prompt barLeave;
+
+    private Glyphs.Prompt Bar(string id, string[] pad, string[] kb)
+    {
+        if (!barItems.TryGetValue(id, out var p)) barItems[id] = p = new Glyphs.Prompt(null, pad, kb);
+        p.label = Loc.T(id);
+        return p;
+    }
+
+    /// <summary>The way out of a menu, whose words are the button's own.</summary>
+    private Glyphs.Prompt BarText(string label, string[] pad, string[] kb)
+    {
+        if (barLeave == null) barLeave = new Glyphs.Prompt(null, pad, kb);
+        barLeave.label = label;
+        return barLeave;
+    }
+
+    private static readonly string[] K_NONE = new string[0];
+    private static readonly string[] K_LS = { "LS" }, K_RS = { "RS" }, K_A = { "A" }, K_B = { "B" }, K_Y = { "Y" };
+    private static readonly string[] K_LT_RT = { "LT", "RT" }, K_LB_RB = { "LB", "RB" }, K_DPAD_LR = { "D-pad left", "D-pad right" };
+    private static readonly string[] K_WASD = { "W", "A", "S", "D" }, K_SCROLL = { "Scroll" }, K_CLICK = { "Click" };
+    private static readonly string[] K_H = { "H" }, K_T = { "T" }, K_ESC = { "Esc" }, K_ENTER = { "Enter" };
+    private static readonly string[] K_Q_E = { "Q", "E" }, K_A_D = { "A", "D" };
 
     private void padButton(string b, bool down)
     {
@@ -510,19 +550,19 @@ public partial class Game
     {
         if (!pad.connected || !usingPad)
         {
-            foreach (var c in padKeys.ToArray()) setPadKey(c, false);
+            releasePadKeys();
             releasePadBrush();
             return;
         }
         if (scopeOpen)
         {
-            foreach (var c in padKeys.ToArray()) setPadKey(c, false);
+            releasePadKeys();
             return;
         }
         var root = overlayRoot();
         if (root != null)
         {
-            foreach (var c in padKeys.ToArray()) setPadKey(c, false);
+            releasePadKeys();
             // (menuTick sees to it that a button is chosen) the right stick scrolls whatever long list is showing
             if (pad.look.y != 0)
             {

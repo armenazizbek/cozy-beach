@@ -424,13 +424,15 @@ public class MapView
     }
 
     /// <summary>The palms that came up on the beach, as the base paints its own: a green dot, smaller while it is young.</summary>
-    private void drawGrownPalms(CanvasRenderingContext2D ctx)
+    /// <param name="cx">with cz and reach: only the palms within `reach` metres of (cx, cz) (the little map's square)</param>
+    private void drawGrownPalms(CanvasRenderingContext2D ctx, double cx = 0, double cz = 0, double reach = double.PositiveInfinity)
     {
         if (grownPalms.Count == 0) return;
         ctx.fillStyle = "rgba(52,120,52,0.9)";
         ctx.beginPath();
         foreach (var p in grownPalms)
         {
+            if (JS.Hypot(p[0] - cx, p[1] - cz) > reach) continue;
             double r = 2.4 / PPM * (0.35 + 0.65 * p[2]);
             ctx.moveTo(p[0] + r, p[1]);
             ctx.arc(p[0], p[1], r, 0, Math.PI * 2);
@@ -438,11 +440,12 @@ public class MapView
         ctx.fill();
     }
 
-    private void drawFlags(CanvasRenderingContext2D ctx, double s)
+    private void drawFlags(CanvasRenderingContext2D ctx, double s, double cx = 0, double cz = 0, double reach = double.PositiveInfinity)
     {
         foreach (var f in this.flags)
         {
             double x = f[0], z = f[1];
+            if (JS.Hypot(x - cx, z - cz) > reach) continue;
             ctx.save();
             ctx.translate(x, z);
             ctx.lineWidth = s * 0.28;
@@ -615,6 +618,8 @@ public class MapView
 
     /// <summary>The volleyball court past the nets at the east end: a badge like the old house's, with a ball on it.</summary>
     /// <summary>The archery range: a target's face, gold in the middle.</summary>
+    private static readonly string[] RANGE_RINGS = { "#f4f1e8", "#2b2b2e", "#3f8fd8", "#e0483c", "#f2c53d" };
+
     private void drawRange(CanvasRenderingContext2D ctx, double x, double z, double scale)
     {
         ctx.save();
@@ -622,7 +627,7 @@ public class MapView
         ctx.scale(scale, scale);
         ctx.strokeStyle = "#2a1c14";
         ctx.lineWidth = 0.4;
-        var rings = new[] { "#f4f1e8", "#2b2b2e", "#3f8fd8", "#e0483c", "#f2c53d" };
+        var rings = RANGE_RINGS;
         for (int i = 0; i < rings.Length; i++)
         {
             ctx.fillStyle = rings[i];
@@ -690,6 +695,7 @@ public class MapView
     }
 
     private int miniKey1, miniKey2;
+    private static readonly double[] MINI_DASH = { 1.4, 1.1 };
     private MiniMapGpu miniGpu;
     /// <summary>For the -autoshot-garbage test: the little map's GPU layer turned under the player.</summary>
     internal void smokeTestPlaceMini(double yaw) => miniGpu?.Place(0, 0, yaw, 75);
@@ -727,20 +733,25 @@ public class MapView
         ctx.rotate(-Math.PI / 2 - Math.Atan2(fz, fx));
         ctx.scale(sc, sc);
         ctx.translate(-p.x, -p.z);
+        // Only what can reach the little map's square is drawn: the rest fell outside the canvas anyway, but each marker's
+        // curves were still worked out and turned (this map is drawn on the CPU, 30 times a second while moving). 30 m
+        // reach the edge and 42.5 m a corner; the biggest marker (a flag or the pin) reaches under 6 m past its spot.
+        const double REACH = 52;
+        bool near(double x, double z) => JS.Hypot(x - p.x, z - p.z) < REACH;
         this.drawPier(ctx);
         // the camera of this little map turns with the player; the tent is turned back so it stands upright
-        this.drawCamp(ctx, 0, CAMP_Z, 1.15, Math.PI / 2 + Math.Atan2(fz, fx));
-        this.drawHouse(ctx, OldHouse.X, OldHouse.Z, 1.0, Math.PI / 2 + Math.Atan2(fz, fx));
-        this.drawCourt(ctx, Volleyball.CX, Volleyball.CZ, 1.0);
-        this.drawRange(ctx, Archery.MAP_X, Archery.MAP_Z, 1.0);
-        if (cart != null) this.drawCart(ctx, cart.x, cart.z, 1.2);
-        if (boat != null) this.drawBoat(ctx, boat.x, boat.z, 1.3);
-        this.drawGrownPalms(ctx);
-        this.drawFlags(ctx, 2.2);
-        if (this.dog != null) this.drawPaw(ctx, this.dog.x, this.dog.z, 1.7);
+        if (near(0, CAMP_Z)) this.drawCamp(ctx, 0, CAMP_Z, 1.15, Math.PI / 2 + Math.Atan2(fz, fx));
+        if (near(OldHouse.X, OldHouse.Z)) this.drawHouse(ctx, OldHouse.X, OldHouse.Z, 1.0, Math.PI / 2 + Math.Atan2(fz, fx));
+        if (near(Volleyball.CX, Volleyball.CZ)) this.drawCourt(ctx, Volleyball.CX, Volleyball.CZ, 1.0);
+        if (near(Archery.MAP_X, Archery.MAP_Z)) this.drawRange(ctx, Archery.MAP_X, Archery.MAP_Z, 1.0);
+        if (cart != null && near(cart.x, cart.z)) this.drawCart(ctx, cart.x, cart.z, 1.2);
+        if (boat != null && near(boat.x, boat.z)) this.drawBoat(ctx, boat.x, boat.z, 1.3);
+        this.drawGrownPalms(ctx, p.x, p.z, REACH);
+        this.drawFlags(ctx, 2.2, p.x, p.z, REACH);
+        if (this.dog != null && near(this.dog.x, this.dog.z)) this.drawPaw(ctx, this.dog.x, this.dog.z, 1.7);
         if (dest != null)
         {
-            ctx.setLineDash(new double[] { 1.4, 1.1 });
+            ctx.setLineDash(MINI_DASH);
             ctx.strokeStyle = "rgba(230,57,70,0.95)";
             ctx.lineWidth = 0.55;
             ctx.beginPath();
@@ -748,7 +759,7 @@ public class MapView
             ctx.lineTo(dest.x, dest.z);
             ctx.stroke();
             ctx.setLineDash(Array.Empty<double>());
-            this.drawPin(ctx, dest.x, dest.z, 0.9);
+            if (near(dest.x, dest.z)) this.drawPin(ctx, dest.x, dest.z, 0.9);
         }
         ctx.restore();
 

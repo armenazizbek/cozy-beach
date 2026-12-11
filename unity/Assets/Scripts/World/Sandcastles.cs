@@ -1174,10 +1174,15 @@ public class Sandcastles
     /// Rain, the shore and tumbling pieces; `onWash` is told about each castle that is lost to the weather or the sea. A whole
     /// moat halves what the sea takes, and while it holds water the sea takes nothing; well-packed sand lasts longer.
     /// </summary>
+    private readonly List<Castle> castlesNow = new List<Castle>();
+
     public void update(double dt, double rain, Action<double, double, bool> onWash)
     {
         rainNow = rain;
-        foreach (var c in castles.ToList())
+        // walked over a copy, as a castle the sea takes leaves the list; the copy is kept (it was a new list every frame)
+        castlesNow.Clear();
+        castlesNow.AddRange(castles);
+        foreach (var c in castlesNow)
         {
             if (c.smashed)
             {

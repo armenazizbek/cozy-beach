@@ -221,6 +221,11 @@ public class UIManager
         t.fillText($"{zoom}   ·   {range}", TW * X / 2.0, BASE * X);
     }
     private string binocKey = "";
+    // what the binoculars and the viewfinder were last drawn for ("on" in their keys; "" makes them draw again)
+    private string binocLoc, binocZoom, binocRange, finderLoc;
+    private bool binocPad, finderPad, finderSwitch;
+    private double binocW, binocH;
+    private int finderCount, finderW, finderH;
     public readonly UiCanvas miniCanvas = new UiCanvas("minimap");
     private UiNode mapEl = null;
     private bool mapTabs = false;
@@ -1555,9 +1560,16 @@ public class UIManager
     {
         // put away (nearly always): nothing to build or compare
         if (!on && this.binocKey == "off") return;
-        var key = on ? $"{Loc.Current}|{pad.on}|{zoom}|{range}|{JS.Str(Page.Width)}x{JS.Str(Page.Height)}" : "off";
-        if (key == this.binocKey) return;
-        this.binocKey = key;
+        // compared field by field (a text key built from them was garbage every frame while the binoculars were up)
+        if (on && this.binocKey == "on" && this.binocLoc == Loc.Current && this.binocPad == pad.on && this.binocZoom == zoom
+            && this.binocRange == range && this.binocW == Page.Width && this.binocH == Page.Height) return;
+        this.binocKey = on ? "on" : "off";
+        this.binocLoc = Loc.Current;
+        this.binocPad = pad.on;
+        this.binocZoom = zoom;
+        this.binocRange = range;
+        this.binocW = Page.Width;
+        this.binocH = Page.Height;
         this.binoc.Toggle("hidden", !on);
         this.binocText.Toggle("hidden", !on);
         if (!on) return;
@@ -1577,6 +1589,9 @@ public class UIManager
     public void prepareBinoculars()
     {
         this.drawBinocFrame((int)Page.Width, (int)Page.Height);
+        // the readout too, with every figure it can show: the first text in a font and size builds that font's letters,
+        // which froze the first raise of the binoculars (8 ms of it in this drawing, more in Unity's font texture)
+        this.drawBinocReadout("x0123456789", "— m", (int)Page.Width, (int)Page.Height);
         UiCanvas.SyncAll();
     }
 
@@ -1646,9 +1661,15 @@ public class UIManager
         if (!on && this.finderKey == "off") return;
         int w = (int)Page.Width;
         int h = (int)Page.Height;
-        var key = on ? $"{Loc.Current}|{pad.on}|{count}|{w}x{h}|{canSwitch}" : "off";
-        if (key == this.finderKey) return;
-        this.finderKey = key;
+        if (on && this.finderKey == "on" && this.finderLoc == Loc.Current && this.finderPad == pad.on && this.finderCount == count
+            && this.finderW == w && this.finderH == h && this.finderSwitch == canSwitch) return;
+        this.finderKey = on ? "on" : "off";
+        this.finderLoc = Loc.Current;
+        this.finderPad = pad.on;
+        this.finderCount = count;
+        this.finderW = w;
+        this.finderH = h;
+        this.finderSwitch = canSwitch;
         this.finder.Toggle("hidden", !on);
         this.finderText.Toggle("hidden", !on);
         // nothing but the picture while the camera is at the eye: the "F: pet the dog" prompts wait until it is lowered
@@ -1699,6 +1720,8 @@ public class UIManager
     public void prepareViewfinder()
     {
         this.drawViewfinderFrame((int)Page.Width, (int)Page.Height, true);
+        // and the photo count's figures, for the same reason as the binoculars' readout (prepareBinoculars)
+        this.drawViewfinderCount((int)Page.Width, (int)Page.Height, 1234567890, 0);
         UiCanvas.SyncAll();
     }
 
@@ -1946,6 +1969,30 @@ public class UIManager
         this.guide.Toggle("show", t.Length > 0);
     }
 
+    // what the menu bar shows now: each item's words and its keys (for the controller or the keyboard, as shown)
+    private readonly List<string> barLabels = new List<string>();
+    private readonly List<string[]> barKeys = new List<string[]>();
+    private bool barPad, barLeft;
+
+    private bool sameBar(IList<Glyphs.Prompt> items, bool left)
+    {
+        if (this.barPad != pad.on || this.barLeft != left || this.barLabels.Count != items.Count) return false;
+        for (int n = 0; n < items.Count; n++)
+        {
+            if (!string.Equals(this.barLabels[n], items[n].label)) return false;
+            var keys = pad.on ? items[n].pad : items[n].kb;
+            var was = this.barKeys[n];
+            if (keys == null || was == null)
+            {
+                if (keys != was) return false;
+                continue;
+            }
+            if (keys.Length != was.Length) return false;
+            for (int k = 0; k < keys.Length; k++) if (!string.Equals(keys[k], was[k])) return false;
+        }
+        return true;
+    }
+
     /// <summary>
     /// The line along the bottom of a menu that says what the buttons do ("A Select  B Back"). Null or empty hides it.
     /// `left` puts it at the bottom left, for the camp panel that fills the right of the screen.
@@ -1962,9 +2009,21 @@ public class UIManager
             this.padbarKey = "";
             return;
         }
-        var key = (pad.on ? "p" : "k") + (left ? "<" : ">") + string.Join("|", items.Select(i => i.label + ":" + string.Join(",", pad.on ? i.pad : i.kb)));
-        if (key == this.padbarKey) return;
-        this.padbarKey = key;
+        // asked every frame while a menu is open: compared with what is shown item by item (a text built from it each frame
+        // was garbage), and drawn again only when it differs
+        if (this.padbarKey.Length > 0 && this.sameBar(items, left)) return;
+        this.padbarKey = "shown";
+        this.barPad = pad.on;
+        this.barLeft = left;
+        this.barLabels.Clear();
+        this.barKeys.Clear();
+        foreach (var it in items)
+        {
+            this.barLabels.Add(it.label);
+            // a copy, so a caller that changes its array afterwards is still compared with what was drawn
+            var keys = pad.on ? it.pad : it.kb;
+            this.barKeys.Add(keys == null ? null : (string[])keys.Clone());
+        }
         Glyphs.FillBar(this.padbar, items, pad.on);
         this.padbar.Toggle("left", left);
         this.padbar.RemoveClass("hidden");

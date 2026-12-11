@@ -310,6 +310,32 @@ public static class UiRoot
         wire(TitleFont, armDisplayFontAsset ?? armFontAsset);
     }
 
+    /// <summary>
+    /// Puts the letters the game's text is written in into the UI faces' atlases now, under the loading screen. A face's
+    /// atlas gets a letter the first time it is shown; the first hint in the regular face (the binoculars') cost Unity's UI
+    /// 20 ms of drawing as its letters went in.
+    /// </summary>
+    internal static void WarmUpFaces()
+    {
+        var sb = new System.Text.StringBuilder();
+        for (char c = ' '; c <= '~'; c++) sb.Append(c);
+        for (char c = '\u00A0'; c <= '\u00FF'; c++) sb.Append(c);
+        sb.Append("\u2018\u2019\u201C\u201D\u2013\u2014\u2026\u00B7\u2022\u20AC");
+        string latin = sb.ToString();
+        var watch = System.Diagnostics.Stopwatch.StartNew();
+        foreach (var face in new[] { mainFontAsset, boldFontAsset, DisplayFont })
+            face?.TryAddCharacters(latin, out _);
+        if (Loc.Current == "hy")
+        {
+            sb.Clear();
+            for (char c = '\u0531'; c <= '\u058A'; c++) sb.Append(c);
+            string armenian = sb.ToString();
+            foreach (var face in new[] { armFontAsset, armBoldFontAsset, armDisplayFontAsset })
+                face?.TryAddCharacters(armenian, out _);
+        }
+        AutoShot.Trace($"the UI faces' letters made in {watch.Elapsed.TotalMilliseconds:0} ms");
+    }
+
     internal static bool LocaleFontsReady =>
         armFontAsset != null && armBoldFontAsset != null && armDisplayFontAsset != null
         && cjkScFontAsset != null && cjkJpFontAsset != null && cjkKrFontAsset != null;

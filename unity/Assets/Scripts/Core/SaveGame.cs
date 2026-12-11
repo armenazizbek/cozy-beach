@@ -261,16 +261,48 @@ public static class SaveGame
     }
 
     /// <summary>
-    /// The autosave: the snapshot becomes text now (it holds the live game data, which must not change under it), and the
-    /// files are written on a worker thread, so the game does not stop for the disk.
+    /// The autosave: the snapshot becomes text and its files are written on a worker thread, so the game stops for neither.
+    /// Its game data is the live one, so only that is written as text here, now, and read back into a copy on the worker;
+    /// everything else in it must be its own copy already (Game.autoSave sees to it).
     /// </summary>
     public static void writeSaveInBackground(Snapshot snap, string name, string id = null, bool auto = false)
     {
         var meta = metaFor(snap, name, id, auto);
-        string json = JsonConvert.SerializeObject(snap, Json);
+        string dataJson = JsonConvert.SerializeObject(snap.data, Json);
+        snap.data = null;
         System.Threading.ThreadPool.QueueUserWorkItem(_ =>
         {
-            if (!store(meta, json)) UnityEngine.Debug.LogWarning($"Autosave '{meta.id}' could not be written.");
+            try
+            {
+                snap.data = JsonConvert.DeserializeObject<GameData>(dataJson, Json);
+                string json = JsonConvert.SerializeObject(snap, Json);
+                if (!store(meta, json)) UnityEngine.Debug.LogWarning($"Autosave '{meta.id}' could not be written.");
+            }
+            catch (Exception e)
+            {
+                UnityEngine.Debug.LogWarning($"Autosave '{meta.id}' could not be written: {e.Message}");
+            }
+        });
+    }
+
+    /// <summary>
+    /// Has the JSON library learn the save's types now, on a worker thread under the loading screen: the first time it meets
+    /// a type it looks the type over by reflection, which made the first autosave of a session several milliseconds slower.
+    /// </summary>
+    public static void warmUp()
+    {
+        System.Threading.ThreadPool.QueueUserWorkItem(_ =>
+        {
+            try
+            {
+                var data = JsonConvert.DeserializeObject<GameData>("{}", Json);
+                var snap = new Snapshot { data = data, player = new PlayerPose(), holes = new List<double[]>(), flags = new List<double[]>(), castles = new List<CastleSave>(), chests = new List<bool>() };
+                JsonConvert.SerializeObject(snap, Json);
+            }
+            catch (Exception e)
+            {
+                UnityEngine.Debug.LogWarning("Save warm-up: " + e.Message);
+            }
         });
     }
 

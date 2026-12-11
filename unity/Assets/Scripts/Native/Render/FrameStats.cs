@@ -79,6 +79,15 @@ namespace NativeRender
         public static Section Time(string name) => new Section(name);
 
         /// <summary>
+        /// Whether the named parts are timed and their garbage counted: only the -autoshot runs read them (AutoShot sets this).
+        /// Otherwise a part costs nothing but its Profiler marker in a development build: in every player each of the frame's
+        /// sixty-odd parts looked up two dictionaries and asked the heap its size twice, every frame, for numbers nobody read.
+        /// </summary>
+        public static bool Collect;
+        /// <summary>a development build, whose Profiler shows the parts (set on the main thread at start: RoomForProfiler)</summary>
+        private static bool markersOn;
+
+        /// <summary>
         /// A Unity Profiler marker for each named part, so a Profiler capture shows the game's own parts (hover, birds, range...)
         /// instead of one GameHost.Update block. Begin/End are compiled out of release builds.
         /// </summary>
@@ -91,6 +100,7 @@ namespace NativeRender
         [UnityEngine.RuntimeInitializeOnLoadMethod(UnityEngine.RuntimeInitializeLoadType.BeforeSceneLoad)]
         private static void RoomForProfiler()
         {
+            markersOn = UnityEngine.Debug.isDebugBuild;
             if (UnityEngine.Debug.isDebugBuild && !UnityEngine.Application.isEditor)
                 UnityEngine.Profiling.Profiler.maxUsedMemory = 512 * 1024 * 1024;
         }
@@ -110,17 +120,21 @@ namespace NativeRender
             private readonly string name;
             private readonly long t0, a0;
             private readonly Unity.Profiling.ProfilerMarker marker;
+            private readonly bool marked, counted;
             public Section(string name)
             {
                 this.name = name;
-                marker = Marker(name);
-                marker.Begin();
-                t0 = Ticks();
-                a0 = Allocated();
+                marked = markersOn;
+                counted = Collect;
+                marker = marked ? Marker(name) : default;
+                if (marked) marker.Begin();
+                t0 = counted ? Ticks() : 0;
+                a0 = counted ? Allocated() : 0;
             }
             public void Dispose()
             {
-                marker.End();
+                if (marked) marker.End();
+                if (!counted) return;
                 long bytes = Allocated() - a0;
                 if (bytes > 0)
                 {
@@ -137,6 +151,12 @@ namespace NativeRender
         {
             int f = System.Math.Max(1, frames);
             return string.Join(", ", garbage.OrderByDescending(kv => kv.Value).Take(count).Select(kv => $"{kv.Key} {kv.Value / f}"));
+        }
+
+        /// <summary>The time each named part has taken so far (since Reset), into `into` (kept by the caller: nothing is made).</summary>
+        public static void CopySections(Dictionary<string, double> into)
+        {
+            foreach (var kv in sections) into[kv.Key] = kv.Value;
         }
 
         /// <summary>The slowest named parts of the game's frame, per frame.</summary>

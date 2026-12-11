@@ -30,6 +30,13 @@ namespace THREE
         public Camera camera;
         public double pointsThreshold = 1, lineThreshold = 1;
 
+        /// <summary>
+        /// Set while only the nearest hit is wanted (Picking.Nearest): a mesh's triangles then build a hit only when it is nearer
+        /// than every hit before it (`nearestSoFar`), as the rest would be thrown away. The nearest comes out the same.
+        /// </summary>
+        internal bool nearestOnly;
+        internal double nearestSoFar = double.PositiveInfinity;
+
         public Raycaster() { }
         public Raycaster(Vector3 origin, Vector3 direction, double near = 0, double far = double.PositiveInfinity)
         {
@@ -129,6 +136,12 @@ namespace THREE
         private static Vector3 _vC => ___vC ??= new Vector3();
         [System.ThreadStatic] private static Vector3 ___hit;
         private static Vector3 _hit => ___hit ??= new Vector3();
+        [System.ThreadStatic] private static Vector3 ___wp;
+        private static Vector3 _wp => ___wp ??= new Vector3();
+        [System.ThreadStatic] private static Vector3 ___e1;
+        private static Vector3 _e1 => ___e1 ??= new Vector3();
+        [System.ThreadStatic] private static Vector3 ___e2;
+        private static Vector3 _e2 => ___e2 ??= new Vector3();
 
         public override void raycast(Raycaster raycaster, List<Intersection> intersects)
         {
@@ -160,21 +173,29 @@ namespace THREE
                     ? localRay.intersectTriangle(_vC, _vB, _vA, true, _hit)
                     : localRay.intersectTriangle(_vA, _vB, _vC, mat.side == Side.FrontSide, _hit);
                 if (hit == null) return;
-                var worldPoint = hit.clone().applyMatrix4(world);
-                double dist = raycaster.ray.origin.distanceTo(worldPoint);
+                // the hit in the world, worked out in a kept vector: most crossings are dropped (too near, too far, or
+                // behind a nearer one), and only a hit that is kept gets its own objects
+                var wp = _wp.copy(hit).applyMatrix4(world);
+                double dist = raycaster.ray.origin.distanceTo(wp);
                 if (dist < raycaster.near || dist > raycaster.far) return;
+                if (raycaster.nearestOnly)
+                {
+                    if (dist >= raycaster.nearestSoFar) return;
+                    raycaster.nearestSoFar = dist;
+                }
+                var worldPoint = wp.clone();
                 var face = new Face { a = a, b = b, c = c, materialIndex = matIndex };
-                var e1 = new Vector3().subVectors(_vC, _vB);
-                var e2 = new Vector3().subVectors(_vA, _vB);
-                face.normal.crossVectors(e1, e2).normalize();
+                _e1.subVectors(_vC, _vB);
+                _e2.subVectors(_vA, _vB);
+                face.normal.crossVectors(_e1, _e2).normalize();
                 Vector2 uv = null;
                 var uvAttr = geometry.attributes.uv;
                 if (uvAttr != null)
                 {
-                    var bary = Barycentric(hit, _vA, _vB, _vC);
+                    Barycentric(hit, _vA, _vB, _vC, out double bx, out double by, out double bz);
                     uv = new Vector2(
-                        uvAttr.getX(a) * bary.x + uvAttr.getX(b) * bary.y + uvAttr.getX(c) * bary.z,
-                        uvAttr.getY(a) * bary.x + uvAttr.getY(b) * bary.y + uvAttr.getY(c) * bary.z);
+                        uvAttr.getX(a) * bx + uvAttr.getX(b) * by + uvAttr.getX(c) * bz,
+                        uvAttr.getY(a) * bx + uvAttr.getY(b) * by + uvAttr.getY(c) * bz);
                 }
                 intersects.Add(new Intersection { distance = dist, point = worldPoint, @object = this, face = face, faceIndex = faceIndex, instanceId = instanceId, uv = uv });
             }
@@ -204,17 +225,19 @@ namespace THREE
             }
         }
 
-        private static Vector3 Barycentric(Vector3 p, Vector3 a, Vector3 b, Vector3 c)
+        /// <summary>The weights of a, b and c at p (the same sums as three.js's, in plain numbers: no vectors made).</summary>
+        private static void Barycentric(Vector3 p, Vector3 a, Vector3 b, Vector3 c, out double wa, out double wb, out double wc)
         {
-            var v0 = new Vector3().subVectors(c, a);
-            var v1 = new Vector3().subVectors(b, a);
-            var v2 = new Vector3().subVectors(p, a);
-            double dot00 = v0.dot(v0), dot01 = v0.dot(v1), dot02 = v0.dot(v2), dot11 = v1.dot(v1), dot12 = v1.dot(v2);
+            double v0x = c.x - a.x, v0y = c.y - a.y, v0z = c.z - a.z;
+            double v1x = b.x - a.x, v1y = b.y - a.y, v1z = b.z - a.z;
+            double v2x = p.x - a.x, v2y = p.y - a.y, v2z = p.z - a.z;
+            double dot00 = v0x * v0x + v0y * v0y + v0z * v0z, dot01 = v0x * v1x + v0y * v1y + v0z * v1z, dot02 = v0x * v2x + v0y * v2y + v0z * v2z;
+            double dot11 = v1x * v1x + v1y * v1y + v1z * v1z, dot12 = v1x * v2x + v1y * v2y + v1z * v2z;
             double denom = dot00 * dot11 - dot01 * dot01;
-            if (denom == 0) return new Vector3(1, 0, 0);
+            if (denom == 0) { wa = 1; wb = 0; wc = 0; return; }
             double inv = 1 / denom;
             double u = (dot11 * dot02 - dot01 * dot12) * inv, v = (dot00 * dot12 - dot01 * dot02) * inv;
-            return new Vector3(1 - u - v, v, u);
+            wa = 1 - u - v; wb = v; wc = u;
         }
     }
 

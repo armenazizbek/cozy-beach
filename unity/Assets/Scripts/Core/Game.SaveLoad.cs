@@ -40,8 +40,8 @@ public partial class Game
         {
             v = 1,
             savedAt = JS.DateNow(), // wall-clock time, like Date.now() in the browser: the save list shows and sorts by it
-            // the live data, not a copy: every save turns the snapshot into text at once, on this thread (writeSave,
-            // writeSaveInBackground), so nothing can change under it. The copy was a whole extra JSON round trip per save.
+            // the live data, not a copy: a save turns it into text at once, on this thread (writeSave; the autosave's
+            // writeSaveInBackground does so for this part), so nothing can change under it
             data = state.data,
             player = new PlayerPose { x = pl.x, z = pl.z, yaw = pl.yaw, pitch = pl.pitch },
             tool = tool,
@@ -148,11 +148,17 @@ public partial class Game
         if (!started || gameState == "MENU" || hammock != null) return;
         lastAuto = now;
         claimGameId(state.data);
-        // the snapshot is turned into text here; the disk is written on another thread, so play does not stop for it
+        // The snapshot is turned into text and written on another thread, so play does not stop for it (the whole text was
+        // 7-10 ms on this thread every 90 s). Everything in a snapshot is already its own copy except the game data and the
+        // list of holes, which play goes on changing: the holes are copied here, and the data (a few KB) is the one part
+        // written as text here (writeSaveInBackground).
         var sw = System.Diagnostics.Stopwatch.StartNew();
         var id = nextAutosaveId(state.data.gameId);
         double idMs = sw.Elapsed.TotalMilliseconds;
         var snap = snapshot();
+        var holesNow = new List<double[]>(snap.holes.Count);
+        foreach (var h in snap.holes) holesNow.Add((double[])h.Clone());
+        snap.holes = holesNow;
         double snapMs = sw.Elapsed.TotalMilliseconds - idMs;
         writeSaveInBackground(snap, "Autosave", id, true);
         Debug.Log($"[Autosave] main thread {sw.Elapsed.TotalMilliseconds:0.0} ms (slot {idMs:0.0}, snapshot {snapMs:0.0}, {(snap.dugPacked?.Length ?? 0) / 8} dug points)");

@@ -484,18 +484,22 @@ public partial class Game
             aimOn = false;
             // underwater only the finds can be looked at
             if (!look || gameState != "EXPLORE") return;
-            var hit = Picking.Nearest(input.ray(camera, true), spawner.pickables());
+            var hit = Picking.Nearest(input.ray(camera, true), spawner.pickables(), 6);
             if (hit != null && hit.distance < 6) hoveredItem = spawner.itemFromObject(hit.@object);
             return;
         }
         var ray = input.ray(camera, gameState == "EXPLORE");
-        var beachHit = beach.raycast(ray.ray.origin, ray.ray.direction, 12, beachAt);
+        THREE.Vector3 beachHit;
+        using (NativeRender.FrameStats.Time("hover:sand")) beachHit = beach.raycast(ray.ray.origin, ray.ray.direction, 12, beachAt);
         double beachDist = beachHit != null ? beachHit.distanceTo(ray.ray.origin) : double.PositiveInfinity;
         if (look)
         {
             bool nearCamp = gameState != "EXPLORE" || JS.Hypot(player.x, player.z - CAMP_Z) < 22;
-            var itemHit = gameState == "EXPLORE" ? Picking.Nearest(ray, spawner.pickables()) : null;
-            var campHit = nearCamp ? Picking.Nearest(ray, camp.clickables) : null;
+            THREE.Intersection itemHit, campHit;
+            // only a find nearer than 6 m and a camp prop nearer than 8 m can be looked at (below), so nothing farther is
+            // looked for
+            using (NativeRender.FrameStats.Time("hover:finds")) itemHit = gameState == "EXPLORE" ? Picking.Nearest(ray, spawner.pickables(), 6) : null;
+            using (NativeRender.FrameStats.Time("hover:camp")) campHit = nearCamp ? Picking.Nearest(ray, camp.clickables, 8) : null;
             if (itemHit != null && itemHit.distance < 6 && itemHit.distance < (campHit?.distance ?? double.PositiveInfinity))
             {
                 hoveredItem = spawner.itemFromObject(itemHit.@object);

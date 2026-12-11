@@ -284,6 +284,8 @@ namespace NativeRender
             {
                 if (finished) return;
                 finished = true;
+                // (timed on its own: the picture arrives a frame or two after the shutter, outside the game's frame)
+                using var developing = FrameStats.Time("photo:developed");
                 U.RenderTexture.ReleaseTemporary(resolved);
                 if (r.hasError)
                 {
@@ -308,7 +310,7 @@ namespace NativeRender
                         : new Rgb24(c.r, c.g, c.b);
                 }
                 photo.Apply();
-                done(photo);
+                using (FrameStats.Time("photo:album")) done(photo);
             }
             var req = AsyncGPUReadback.Request(resolved, 0, (w - cw) / 2, cw, (h - ch) / 2, ch, 0, 1, TextureFormat.RGBA32, finish);
             if (TestClock.Fixed)

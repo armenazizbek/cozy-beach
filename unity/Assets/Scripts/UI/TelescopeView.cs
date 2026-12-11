@@ -303,13 +303,17 @@ public class TelescopeView
         public bool invert;
     }
 
+    private readonly List<string> ageKeys = new List<string>();
+
     public void update(double dt, Controls c)
     {
         if (!isOpen || layer == null) return;
         time += dt;
         pulseT += dt;
-        var keys = foundAge.Keys.ToList();
-        foreach (var k in keys) foundAge[k] += dt;
+        // (the keys into a kept list: a value cannot be changed while the dictionary itself is walked)
+        ageKeys.Clear();
+        ageKeys.AddRange(foundAge.Keys);
+        foreach (var k in ageKeys) foundAge[k] += dt;
 
         double ppd = radius() * 2 / fov;
         // the keyboard and the sticks: a steady pan, quicker when zoomed out
@@ -688,16 +692,18 @@ public class TelescopeView
                 wrap.Add(lab);
                 labels[id] = lab;
             }
-            double lowest = c.stars.Min(s => s[1]);
+            double lowest = double.PositiveInfinity;
+            foreach (var s in c.stars) if (s[1] < lowest) lowest = s[1];
             var p = toScreen(c.az, c.alt + lowest - 2.2);
             double fade = Math.Min(1, (foundAge.TryGetValue(id, out var age) ? age : 99) / 1.8);
             bool show = inEye(p, 40) && fade > 0.05;
             lab.Toggle("hidden", !show);
             if (!show) continue;
-            // the page took these as strings rounded to whole pixels and two places; the same numbers, parsed back
-            lab.ve.style.left = float.Parse($"{p.x - 160:0}", System.Globalization.CultureInfo.InvariantCulture);
-            lab.ve.style.top = float.Parse($"{p.y:0}", System.Globalization.CultureInfo.InvariantCulture);
-            lab.ve.style.opacity = float.Parse((fade * 0.9).ToString("0.00", System.Globalization.CultureInfo.InvariantCulture), System.Globalization.CultureInfo.InvariantCulture);
+            // the page took these rounded to whole pixels and two places (it wrote them as text and read them back, every
+            // frame; rounded here as that text was, without the strings)
+            lab.ve.style.left = (float)Math.Round((double)(p.x - 160), MidpointRounding.AwayFromZero);
+            lab.ve.style.top = (float)Math.Round((double)p.y, MidpointRounding.AwayFromZero);
+            lab.ve.style.opacity = (float)Math.Round(fade * 0.9, 2, MidpointRounding.AwayFromZero);
         }
     }
 
@@ -729,13 +735,26 @@ public class TelescopeView
         return t;
     }
 
-    /// <summary>Gathers quads that share a texture and hands them to UI Toolkit in one go.</summary>
+    /// <summary>
+    /// Gathers quads that share a texture and hands them to UI Toolkit in one go. One is kept for the whole view and its
+    /// lists keep their room: a new one each frame (the eyepiece's rings alone are some 3,000 corners) grew its lists from
+    /// nothing and copied them out again, about a megabyte of garbage a frame while looking through the telescope.
+    /// </summary>
     private class Batch
     {
         public readonly List<Vertex> v = new List<Vertex>();
         public readonly List<ushort> i = new List<ushort>();
         public Texture tex;
         public MeshGenerationContext mgc;
+
+        /// <summary>Starts a frame's drawing, with nothing gathered yet.</summary>
+        public void begin(MeshGenerationContext context)
+        {
+            mgc = context;
+            tex = null;
+            v.Clear();
+            i.Clear();
+        }
 
         public void use(Texture t)
         {
@@ -747,8 +766,9 @@ public class TelescopeView
         {
             if (v.Count == 0) return;
             var md = mgc.Allocate(v.Count, i.Count, tex);
-            md.SetAllVertices(v.ToArray());
-            md.SetAllIndices(i.ToArray());
+            // written one by one into UI Toolkit's own buffers (no array copies)
+            for (int k = 0; k < v.Count; k++) md.SetNextVertex(v[k]);
+            for (int k = 0; k < i.Count; k++) md.SetNextIndex(i[k]);
             v.Clear();
             i.Clear();
         }
@@ -844,12 +864,17 @@ public class TelescopeView
         }
     }
 
+    private readonly Batch batch = new Batch();
+    /// <summary>the four ways the rays of a bright star point</summary>
+    private static readonly Vector2[] RAY_DIRS = { new Vector2(1, 0), new Vector2(0, 1), new Vector2(-1, 0), new Vector2(0, -1) };
+
     private void draw(MeshGenerationContext mgc)
     {
         if (layer == null) return;
         var rect = layer.contentRect;
         if (rect.width < 10 || rect.height < 10) return;
-        var B = new Batch { mgc = mgc };
+        var B = batch;
+        B.begin(mgc);
         float R = (float)radius();
         var ctr = new Vector2((float)cx(), (float)cy());
         double ppd = R * 2 / fov;
@@ -996,7 +1021,7 @@ public class TelescopeView
                 float len = (float)((6 + 16 * (s.b - 0.55) / 0.45) * zoomGrow * tw);
                 var rc = Alpha(s.tint, 0.4 * rays * (s.b - 0.4));
                 var none = Alpha(s.tint, 0);
-                foreach (var u in new[] { new Vector2(1, 0), new Vector2(0, 1), new Vector2(-1, 0), new Vector2(0, -1) })
+                foreach (var u in RAY_DIRS)
                 {
                     var n = new Vector2(-u.y, u.x) * 0.7f;
                     B.quad(p + n, p + u * len, p - n, p - u * 0.5f, rc, none, rc, rc);

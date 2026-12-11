@@ -457,7 +457,15 @@ public class Ecology
         else if (tenant == null || !tenant.alive || tenant.mode != "walk")
         {
             crabHomed = false;
-            tenant = crabs.Where(c => c.alive && c.mode == "walk").OrderBy(c => JS.Hypot(c.x - crabHome.x, c.z - crabHome.z)).FirstOrDefault();
+            // the nearest walking crab (asked every frame while none is: a loop, not a sorted copy of them all)
+            tenant = null;
+            double nearest = double.PositiveInfinity;
+            foreach (var c in crabs)
+            {
+                if (!c.alive || c.mode != "walk") continue;
+                double d = JS.Hypot(c.x - crabHome.x, c.z - crabHome.z);
+                if (d < nearest) { nearest = d; tenant = c; }
+            }
         }
         foreach (var c in crabs)
         {

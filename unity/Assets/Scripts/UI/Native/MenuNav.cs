@@ -112,20 +112,25 @@ public static class MenuNav
     public static List<NavEl> Find(VisualElement root, Func<VisualElement, bool> match)
     {
         var list = new List<NavEl>();
-        if (root == null) return list;
-        void walk(VisualElement v)
-        {
-            foreach (var c in v.Children())
-            {
-                if (match(c))
-                {
-                    var e = NavEl.Of(c);
-                    if (!e.IsNull) list.Add(e);
-                }
-                walk(c);
-            }
-        }
-        walk(root);
+        if (root != null) Walk(root, match, list);
         return list;
+    }
+
+    /// <summary>
+    /// The walk for Find, by index: an open menu is searched several times a frame (its buttons, its scroller, its way
+    /// back), and Children() made a new enumerator for every element visited.
+    /// </summary>
+    private static void Walk(VisualElement v, Func<VisualElement, bool> match, List<NavEl> list)
+    {
+        for (int i = 0; i < v.childCount; i++)
+        {
+            var c = v[i];
+            if (match(c))
+            {
+                var e = NavEl.Of(c);
+                if (!e.IsNull) list.Add(e);
+            }
+            Walk(c, match, list);
+        }
     }
 }

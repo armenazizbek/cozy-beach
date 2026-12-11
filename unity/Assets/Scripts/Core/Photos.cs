@@ -51,8 +51,9 @@ public static class Photos
         {
             string id = "photo-" + DateTime.Now.ToString("yyyyMMdd-HHmmss-fff");
             // the pixels are copied here; the JPG is made and written on a worker, so the game does not stop for either
-            // (EncodeArrayToJPG is safe off the main thread, EncodeToJPG is not)
-            byte[] raw = tex.GetRawTextureData();
+            // (the NativeArray encoder is safe off the main thread, EncodeToJPG is not). The copy is native memory: a C#
+            // array of the 3 MB picture was garbage the collector had to deal with for every photo.
+            var raw = new Unity.Collections.NativeArray<byte>(tex.GetRawTextureData<byte>(), Unity.Collections.Allocator.Persistent);
             var format = tex.graphicsFormat;
             uint w = (uint)tex.width, h = (uint)tex.height;
             string path = FileFor(id);
@@ -61,12 +62,15 @@ public static class Photos
             {
                 try
                 {
-                    File.WriteAllBytes(path, ImageConversion.EncodeArrayToJPG(raw, format, w, h, 0, 90));
+                    var jpg = ImageConversion.EncodeNativeArrayToJPG(raw, format, w, h, 0, 90);
+                    try { File.WriteAllBytes(path, jpg.ToArray()); }
+                    finally { jpg.Dispose(); }
                 }
                 catch (Exception e)
                 {
                     Debug.LogWarning("Could not write a photo: " + e.Message);
                 }
+                finally { raw.Dispose(); }
             });
             return id;
         }

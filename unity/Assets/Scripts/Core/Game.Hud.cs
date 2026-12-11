@@ -81,7 +81,27 @@ public partial class Game
         // what is drawn there: the GameObjects themselves (Picking.NearestDrawn), not the modules' descriptions
         var hit = Picking.NearestDrawn(GameSpace.V(ray.origin.x, ray.origin.y, ray.origin.z), GameSpace.V(ray.direction.x, ray.direction.y, ray.direction.z), RangeRoots(), 0.5);
         if (hit != null && hit.Value < best) best = hit.Value;
-        rangeText = best < 900 ? $"{Math.Round(best)} m" : "—";
+        double metres = best < 900 ? Math.Round(best) : -1;
+        if (metres != rangeMetres)
+        {
+            rangeMetres = metres;
+            rangeText = metres >= 0 ? $"{metres} m" : "—";
+        }
+    }
+
+    private double rangeMetres = double.NaN, zoomFov = double.NaN;
+    private string zoomTextNow = "";
+
+    /// <summary>The binoculars' zoom as shown ("x4"), made again only when the zoom changes (it was formatted every frame).</summary>
+    private string zoomText()
+    {
+        double z = baseFov / camera.fov;
+        if (z != zoomFov)
+        {
+            zoomFov = z;
+            zoomTextNow = $"x{JS.ToFixed(z, 0)}";
+        }
+        return zoomTextNow;
     }
 
     /// <summary>The four walk keys as bound, "WASD" when they are the usual ones.</summary>
@@ -266,7 +286,7 @@ public partial class Game
         if (binoc)
             using (NativeRender.FrameStats.Time("range")) updateRange();
         using (NativeRender.FrameStats.Time("binoc"))
-            ui.setBinoculars(binoc, binoc ? $"x{JS.ToFixed(baseFov / camera.fov, 0)}" : "", binoc ? rangeText : "");
+            ui.setBinoculars(binoc, binoc ? zoomText() : "", binoc ? rangeText : "");
         if (binoc || finderOn || sip != null)
         {
             ui.setHint(binoc || finderOn ? lensHint(binoc, !underground) : null);

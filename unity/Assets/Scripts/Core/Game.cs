@@ -973,6 +973,7 @@ public partial class Game
         // drawn after the controller is known, so its legend shows the right buttons and the first raise has nothing to draw
         ui.prepareBinoculars();
         ui.prepareViewfinder();
+        SaveGame.warmUp();
         if (openingAfterLoad)
         {
             openingAfterLoad = false;
@@ -1037,6 +1038,8 @@ public partial class Game
         var bake = Picking.BakeDrawn(RangeRoots());
         while (bake.MoveNext()) yield return bake.Current;
         sendEverythingToGpu();
+        // the letters of the UI's text, so the first hint or toast in a face does not stop the game while they are made
+        UiRoot.WarmUpFaces();
         done(steps);
     }
 

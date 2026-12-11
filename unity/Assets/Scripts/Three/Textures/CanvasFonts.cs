@@ -21,9 +21,11 @@ public static class CanvasFonts
         public double Advance(char c) => Glyph(c).advance;
 
         /// <summary>How much of the glyph covers the point (x right of the pen, y below the baseline), 0..1.</summary>
-        public float Coverage(char c, double x, double y)
+        public float Coverage(char c, double x, double y) => CoverageOf(Glyph(c), x, y);
+
+        /// <summary>Coverage on a glyph already looked up (the canvas's text loop asks four times a pixel).</summary>
+        internal static float CoverageOf(GlyphBits g, double x, double y)
         {
-            var g = Glyph(c);
             if (g.bits == null) return 0;
             // rows run bottom to top; the glyph's top sits bearingY above the baseline
             double gx = x - g.bearingX, gy = g.h - g.bearingY - y;

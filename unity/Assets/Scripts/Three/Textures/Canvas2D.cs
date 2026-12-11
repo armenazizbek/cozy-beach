@@ -1553,6 +1553,52 @@ public class CanvasRenderingContext2D
         var starts = new double[text.Length];
         double pen = 0;
         for (int i = 0; i < text.Length; i++) { starts[i] = pen; pen += f.Advance(text[i]) * squeeze; }
+        // each glyph looked up once, not four times a pixel
+        var glyphs = new CanvasFonts.GlyphBits[text.Length];
+        for (int i = 0; i < text.Length; i++) glyphs[i] = f.Glyph(text[i]);
+        if (inv.b == 0 && inv.c == 0)
+        {
+            // not turned or sheared (all of the game's text): which glyph and where in it depends on the column alone, and
+            // the height in it on the row alone, so both are worked out once per sample column and row. The binoculars'
+            // readout is drawn again whenever the distance changes, and this loop was 3 ms of each drawing.
+            var colGlyph = new int[w * 2];
+            var colX = new double[w * 2];
+            for (int k = 0; k < w * 2; k++)
+            {
+                double lx = inv.a * (x0 + k * 0.5 + 0.25) + inv.e - (x + ox);
+                int gi = Array.BinarySearch(starts, lx);
+                if (gi < 0) gi = ~gi - 1;
+                if (gi >= text.Length) gi = -1;
+                colGlyph[k] = gi;
+                colX[k] = gi < 0 ? 0 : (lx - starts[gi]) / squeeze;
+            }
+            var rowY = new double[h * 2];
+            for (int k = 0; k < h * 2; k++) rowY[k] = inv.d * (y0 + k * 0.5 + 0.25) + inv.f - (y + oy);
+            for (int py = 0; py < h; py++)
+            {
+                double ly0 = rowY[py * 2], ly1 = rowY[py * 2 + 1];
+                int row = py * w;
+                for (int pxl = 0; pxl < w; pxl++)
+                {
+                    float acc = 0;
+                    int g0 = colGlyph[pxl * 2], g1 = colGlyph[pxl * 2 + 1];
+                    if (g0 >= 0)
+                    {
+                        var gb = glyphs[g0];
+                        double lx = colX[pxl * 2];
+                        acc += CanvasFonts.Face.CoverageOf(gb, lx, ly0) + CanvasFonts.Face.CoverageOf(gb, lx, ly1);
+                    }
+                    if (g1 >= 0)
+                    {
+                        var gb = glyphs[g1];
+                        double lx = colX[pxl * 2 + 1];
+                        acc += CanvasFonts.Face.CoverageOf(gb, lx, ly0) + CanvasFonts.Face.CoverageOf(gb, lx, ly1);
+                    }
+                    mask[row + pxl] = acc / 4;
+                }
+            }
+        }
+        else
         for (int py = 0; py < h; py++)
         for (int pxl = 0; pxl < w; pxl++)
         {
@@ -1567,7 +1613,7 @@ public class CanvasRenderingContext2D
                 int gi = Array.BinarySearch(starts, lx);
                 if (gi < 0) gi = ~gi - 1;
                 if (gi < 0 || gi >= text.Length) continue;
-                acc += f.Coverage(text[gi], (lx - starts[gi]) / squeeze, ly);
+                acc += CanvasFonts.Face.CoverageOf(glyphs[gi], (lx - starts[gi]) / squeeze, ly);
             }
             mask[py * w + pxl] = acc / 4;
         }
@@ -1610,8 +1656,9 @@ public class CanvasRenderingContext2D
         }
         else
         {
-            var solid = SolidOf(style);
-            paint = (px, py) => solid;
+            // one colour (nearly all text): blended without a call per pixel, as fills are
+            CompositeSolid(mask, x0, y0, w, h, SolidOf(style));
+            return;
         }
         Composite(mask, x0, y0, w, h, paint);
     }
