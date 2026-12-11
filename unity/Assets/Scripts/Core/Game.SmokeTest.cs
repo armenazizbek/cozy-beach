@@ -680,15 +680,38 @@ public partial class Game
     /// "look" stands back by the court where the whole range shows; "nobow" tries the line without a bow (and gives it back);
     /// "start" steps up to the line, as F there does; "aim:u:v:power" looks at that spot (metres right of and above the
     /// middle of the target's face), allowing for the drop and, on the sliding target, its travel; "shoot" looses at once
-    /// (aimed again first); "leave" steps away, as E does. Returns what is going on.
+    /// (aimed again first); "leave" steps away, as E does. For -autoshot-bow: "draw:d" holds the bow drawn that far (0 to 1);
+    /// "beside" stands off to one side of the near target, looking at its face; "barrel" stands by the barrel of arrows at
+    /// the end of the line, looking down into it. Returns what is going on.
     /// </summary>
     internal string smokeTestArchery(string what = "")
     {
         var a = what.Split(':');
         var ci = System.Globalization.CultureInfo.InvariantCulture;
         double num(int i) => double.Parse(a[i], ci);
+        void lookFrom(double ex, double ez, double tx, double ty, double tz)
+        {
+            double eye = beach.heightAt(ex, ez) + ARCHERY_EYE;
+            smokeTestStandAt(ex, ez, Math.Atan2(-(tx - ex), -(tz - ez)), Math.Atan2(ty - eye, JS.Hypot(tx - ex, tz - ez)));
+        }
         switch (a[0])
         {
+            case "draw":
+                view.setDraw(num(1));
+                break;
+            case "beside":
+            {
+                // the face looks back down the range (-x): stand in front of it and off to the right as it is seen from the line
+                var f = archery.aimPoint(0);
+                lookFrom(f.x - 1.5, f.z + 1.6, f.x, f.y - 0.05, f.z);
+                break;
+            }
+            case "barrel":
+            {
+                double bx = Archery.LINE_X + 0.6, bz = Archery.LINE_Z - Archery.LINE_HALF - 0.9;
+                lookFrom(bx - 0.9, bz + 1.1, bx, beach.heightAt(bx, bz) + 0.75, bz);
+                break;
+            }
             case "approach":
                 smokeTestStandAt(Archery.LINE_X - 1.4, Archery.LINE_Z + 0.4, -Math.PI / 2, -0.05);
                 break;

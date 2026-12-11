@@ -146,7 +146,11 @@ public class ViewModel
 
     private readonly THREE.Group root = new THREE.Group();
     private readonly THREE.Group detector = new THREE.Group(), trowel = new THREE.Group(), binoc = new THREE.Group(), bow = new THREE.Group(), photoCam = new THREE.Group();
-    private readonly List<THREE.Mesh> bowString = new List<THREE.Mesh>();
+    /// <summary>the string's two halves, from each tip to the nock (top, then bottom), and the dark serving on each by the nock</summary>
+    private readonly List<THREE.Mesh> bowString = new List<THREE.Mesh>(), bowServing = new List<THREE.Mesh>();
+    /// <summary>the brass nocking point clamped on the string just above the arrow</summary>
+    private THREE.Mesh bowNockPoint = new THREE.Mesh();
+    private readonly THREE.Vector3 drawAt = new THREE.Vector3(), drawFrom = new THREE.Vector3(), drawTo = new THREE.Vector3();
     private THREE.Group bowArrow = new THREE.Group();
     private THREE.Mesh bowHand = new THREE.Mesh();
     /// <summary>where the wrist of the drawing hand sits relative to the hand</summary>
@@ -1186,25 +1190,147 @@ public class ViewModel
         m.scale.y = d.length();
     }
 
+    // the bow's colours, as in the shop's picture: brown limbs with a pale strip down the side that faces the archer, a
+    // darker middle, a dark leather grip; cream horn tips and bindings, and a cream string served dark where it is drawn
+    private const int BOW_MIDDLE = 0x4a2a16, BOW_LIMB = 0x7a4a24, BOW_BELLY = 0xb07a44, BOW_GRIP = 0x3a2616, BOW_HORN = 0xeadfc8;
+    /// <summary>where the string is tied: the top tip, then the bottom one</summary>
+    private static readonly THREE.Vector3[] BOW_TIPS = { v(0, 0.46, 0.15), v(0, -0.46, 0.15) };
+    /// <summary>how high up the bow (either way from the middle) the dark middle gives way to the limbs, and the grip ends</summary>
+    private const double BOW_FADE = 0.13, BOW_GRIP_HALF = 0.08;
+
+    /// <summary>
+    /// How wide (across the bow, x) and how deep (along the way it shoots) the bow's wood is `ay` up or down from the middle:
+    /// a stout middle round the grip, a quick narrowing past it, then limbs that taper from there to slim tips.
+    /// </summary>
+    private static (double w, double d) bowSize(double ay)
+    {
+        double u = Math.Min(1, ay / 0.46);
+        double limb = Math.Max(0, (u - 0.3) / 0.7);
+        double lw = 0.046 + (0.022 - 0.046) * limb, ld = 0.028 + (0.015 - 0.028) * limb;
+        double k = Math.Clamp((u - 0.17) / 0.15, 0, 1);
+        k = k * k * (3 - 2 * k);
+        return (0.046 + (lw - 0.046) * k, 0.05 + (ld - 0.05) * k);
+    }
+
+    /// <summary>
+    /// The bow's wood (or something wrapped round it, `grow` times its size) swept along `curve` from `t0` to `t1`: a round
+    /// flattened to broad faces with soft edges. `paint` colours each facet from how high it is (y) and how far round from the
+    /// belly (the side that faces the archer) it lies, 0 to pi. The facets keep their own corners, so colours meet in a
+    /// clean line, but share their normals, so the wood still shades round.
+    /// </summary>
+    private static THREE.BufferGeometry bowWood(THREE.Curve3 curve, double t0, double t1, int steps, double grow, Func<double, double, int> paint)
+    {
+        const int SIDES = 16;
+        const double FLAT = 0.55;
+        var X = new THREE.Vector3(1, 0, 0);
+        var at = new THREE.Vector3[steps + 1, SIDES];
+        var normal = new THREE.Vector3[steps + 1, SIDES];
+        var high = new double[steps + 1];
+        for (int i = 0; i <= steps; i++)
+        {
+            double t = t0 + (t1 - t0) * i / steps;
+            var p = curve.getPoint(t);
+            // toward the archer through the middle of the bow (the curve runs from the top tip down)
+            var n = curve.getTangent(t).cross(X).normalize();
+            var (w, d) = bowSize(Math.Abs(p.y));
+            double hw = w * grow / 2, hd = d * grow / 2;
+            high[i] = p.y;
+            for (int j = 0; j < SIDES; j++)
+            {
+                double a = Math.PI * 2 * j / SIDES, c = Math.Cos(a), s = Math.Sin(a);
+                at[i, j] = p.clone().addScaledVector(X, Math.Sign(c) * Math.Pow(Math.Abs(c), FLAT) * hw).addScaledVector(n, Math.Sign(s) * Math.Pow(Math.Abs(s), FLAT) * hd);
+                normal[i, j] = X.clone().multiplyScalar(Math.Sign(c) * Math.Pow(Math.Abs(c), 2 - FLAT) / hw).addScaledVector(n, Math.Sign(s) * Math.Pow(Math.Abs(s), 2 - FLAT) / hd).normalize();
+            }
+        }
+        var pos = new List<double>();
+        var nor = new List<double>();
+        var col = new List<double>();
+        var idx = new List<int>();
+        var colour = new THREE.Color();
+        for (int i = 0; i < steps; i++)
+            for (int j = 0; j < SIDES; j++)
+            {
+                int j2 = (j + 1) % SIDES, b = pos.Count / 3;
+                double mid = Math.PI * 2 * (j + 0.5) / SIDES - Math.PI / 2;
+                colour.setHex(paint((high[i] + high[i + 1]) / 2, Math.Abs(Math.Atan2(Math.Sin(mid), Math.Cos(mid)))));
+                foreach (var (qi, qj) in new[] { (i, j), (i + 1, j), (i + 1, j2), (i, j2) })
+                {
+                    var q = at[qi, qj];
+                    var qn = normal[qi, qj];
+                    pos.Add(q.x); pos.Add(q.y); pos.Add(q.z);
+                    nor.Add(qn.x); nor.Add(qn.y); nor.Add(qn.z);
+                    col.Add(colour.r); col.Add(colour.g); col.Add(colour.b);
+                }
+                idx.AddRange(new[] { b, b + 2, b + 1, b, b + 3, b + 2 });
+            }
+        var g = new THREE.BufferGeometry();
+        g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+        g.setAttribute("normal", new THREE.Float32BufferAttribute(nor, 3));
+        g.setAttribute("color", new THREE.Float32BufferAttribute(col, 3));
+        g.setIndex(idx);
+        return g;
+    }
+
+    /// <summary>Where along the bow's curve (0 at the top tip, 1 at the bottom one) it is `y` high.</summary>
+    private static double bowAt(THREE.Curve3 curve, double y)
+    {
+        double lo = 0, hi = 1;
+        for (int k = 0; k < 30; k++)
+        {
+            double mid = (lo + hi) / 2;
+            if (curve.getPoint(mid).y > y) lo = mid;
+            else hi = mid;
+        }
+        return (lo + hi) / 2;
+    }
+
     /// <summary>A short wooden bow with a nocked arrow. The string and the drawing hand follow `setDraw`.</summary>
     private void buildBow()
     {
         var g = bow;
-        var wood = new THREE.MeshStandardMaterial { color = 0x7a4a24, roughness = 0.7 };
-        var leather = new THREE.MeshStandardMaterial { color = 0x3a2616, roughness = 0.9 };
-        var stringMat = new THREE.MeshStandardMaterial { color = 0xf1ead6, roughness = 0.9 };
-        // limbs: tips curve back toward the archer (+z), the grip bulges forward
-        var curve = new THREE.CatmullRomCurve3(new[] { v(0, 0.46, 0.15), v(0, 0.28, -0.02), v(0, 0, -0.07), v(0, -0.28, -0.02), v(0, -0.46, 0.15) });
-        var limbs = new THREE.Mesh(new THREE.TubeGeometry(curve, 28, 0.017, 8), wood) { castShadow = true };
-        var grip = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.15, 10), leather);
-        grip.position.set(0, 0, -0.07);
-        g.add(limbs, grip);
+        // the middle line: the tips curve back toward the archer (+z), the grip bulges forward
+        var curve = new THREE.CatmullRomCurve3(new[] { BOW_TIPS[0], v(0, 0.28, -0.02), v(0, 0, -0.07), v(0, -0.28, -0.02), BOW_TIPS[1] });
+        var parts = new List<THREE.BufferGeometry>
+        {
+            // the wood: dark through the middle, brown limbs with the pale strip down their belly
+            bowWood(curve, 0, 1, 64, 1, (y, round) => Math.Abs(y) < BOW_FADE ? BOW_MIDDLE : round < 0.45 ? BOW_BELLY : BOW_LIMB),
+            // the leather grip, and a cream binding at each end of it
+            bowWood(curve, bowAt(curve, BOW_GRIP_HALF), bowAt(curve, -BOW_GRIP_HALF), 10, 1.13, (y, round) => BOW_GRIP),
+        };
+        foreach (var y in new[] { BOW_GRIP_HALF, -BOW_GRIP_HALF })
+            parts.Add(bowWood(curve, bowAt(curve, y + 0.006), bowAt(curve, y - 0.006), 2, 1.2, (h, round) => BOW_HORN));
+        // a cream binding where the dark middle meets each limb
+        foreach (var y in new[] { BOW_FADE, -BOW_FADE })
+            parts.Add(bowWood(curve, bowAt(curve, y + 0.007), bowAt(curve, y - 0.007), 2, 1.12, (h, round) => BOW_HORN));
+        // a horn cap on each tip, and the string's loop round the limb just below it
         for (int i = 0; i < 2; i++)
         {
-            var s = new THREE.Mesh(new THREE.CylinderGeometry(0.003, 0.003, 1, 4), stringMat);
-            bowString.Add(s);
-            g.add(s);
+            double t = i;
+            var dir = curve.getTangent(t).multiplyScalar(i == 0 ? -1 : 1);
+            var turn = new THREE.Quaternion().setFromUnitVectors(Y, dir);
+            var horn = new THREE.LatheGeometry(new List<THREE.Vector2>
+            {
+                new THREE.Vector2(0.0128, -0.014), new THREE.Vector2(0.0124, 0.01), new THREE.Vector2(0.0092, 0.027), new THREE.Vector2(0.0042, 0.039), new THREE.Vector2(0, 0.042),
+            }, 10);
+            horn.applyQuaternion(turn).translate(BOW_TIPS[i].x, BOW_TIPS[i].y, BOW_TIPS[i].z);
+            parts.Add(Ecology.paint(horn, BOW_HORN));
+            var loop = new THREE.TorusGeometry(0.0138, 0.0034, 5, 12);
+            loop.rotateX(Math.PI / 2).applyQuaternion(turn).translate(BOW_TIPS[i].x - dir.x * 0.006, BOW_TIPS[i].y - dir.y * 0.006, BOW_TIPS[i].z - dir.z * 0.006);
+            parts.Add(Ecology.paint(loop, 0xf1ead6));
         }
+        g.add(new THREE.Mesh(THREE.BufferGeometryUtils.mergeGeometries(parts, false), new THREE.MeshStandardMaterial { vertexColors = true, roughness = 0.72 }) { castShadow = true });
+        var stringMat = new THREE.MeshStandardMaterial { color = 0xf1ead6, roughness = 0.9 };
+        var serving = new THREE.MeshStandardMaterial { color = 0x3b3430, roughness = 0.85 };
+        for (int i = 0; i < 2; i++)
+        {
+            var s = new THREE.Mesh(new THREE.CylinderGeometry(0.0034, 0.0034, 1, 6), stringMat);
+            var sv = new THREE.Mesh(new THREE.CylinderGeometry(0.0046, 0.0046, 1, 6), serving);
+            bowString.Add(s);
+            bowServing.Add(sv);
+            g.add(s, sv);
+        }
+        bowNockPoint = new THREE.Mesh(new THREE.CylinderGeometry(0.0062, 0.0062, 1, 8), new THREE.MeshStandardMaterial { color = 0xd9ab45, roughness = 0.35, metalness = 0.8 });
+        g.add(bowNockPoint);
         bowArrow = Arrows.buildArrow();
         bowArrow.rotation.y = Math.PI; // tip forward (-z)
         g.add(bowArrow);
@@ -1229,9 +1355,17 @@ public class ViewModel
     /// <summary>0 relaxed .. 1 fully drawn.</summary>
     public void setDraw(double d)
     {
-        var nock = v(0, 0, 0.15 + d * 0.3);
-        stretch(bowString[0], v(0, 0.46, 0.15), nock);
-        stretch(bowString[1], v(0, -0.46, 0.15), nock);
+        var nock = drawAt.set(0, 0, 0.15 + d * 0.3);
+        for (int i = 0; i < 2; i++)
+        {
+            stretch(bowString[i], BOW_TIPS[i], nock);
+            // the serving, from just past the nock a little way up (or down) the string
+            drawTo.copy(BOW_TIPS[i]).sub(nock).normalize();
+            stretch(bowServing[i], drawFrom.copy(nock).addScaledVector(drawTo, -0.004), drawTo.multiplyScalar(0.085).add(nock));
+        }
+        // the nocking point sits on the string just above the arrow
+        drawTo.copy(BOW_TIPS[0]).sub(nock).normalize();
+        stretch(bowNockPoint, drawFrom.copy(nock).addScaledVector(drawTo, 0.011), drawTo.multiplyScalar(0.021).add(nock));
         bowArrow.position.set(0, 0, nock.z - 0.38);
         bowHand.position.set(0, BOW_HAND_Y, nock.z);
         drawn = d;

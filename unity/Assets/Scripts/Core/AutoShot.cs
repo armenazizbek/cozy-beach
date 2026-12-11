@@ -1720,6 +1720,52 @@ public class AutoShot : MonoBehaviour
             yield break;
         }
 
+        // -autoshot-bow: the bow and its arrows up close, with the HUD hidden in the light of mid-morning: at the line with the
+        // bow at rest, half drawn and fully drawn (`47-bow-<draw>.png`); then a few arrows in the near target (not enough to
+        // clear the level, which would take them out again) and, stepped away, the target from one side (`47-bow-target.png`)
+        // and the barrel of arrows at the end of the line (`47-bow-barrel.png`). Then quit
+        if (Array.IndexOf(args, "-autoshot-bow") >= 0)
+        {
+            var ui = UiRoot.Root;
+            if (ui != null) ui.style.display = UnityEngine.UIElements.DisplayStyle.None;
+            game.smokeHour = 0.3;
+            game.smokeTestArchery("start");
+            yield return Wait(1.8f);
+            game.smokeTestArchery("aim:0:0:1");
+            foreach (var (name, d) in new[] { ("rest", "0"), ("half", "0.5"), ("full", "1") })
+            {
+                game.smokeTestArchery("draw:" + d);
+                yield return Wait(0.4f);
+                yield return Shot($"47-bow-{name}.png");
+            }
+            game.smokeTestArchery("draw:0");
+            // a gold, a black and two whites: 9 points, one short of clearing the first level
+            foreach (var spot in new[] { "0:0", "-0.4:0.15", "0.5:-0.2", "-0.15:0.52" })
+            {
+                game.smokeTestArchery($"aim:{spot}:1");
+                yield return Wait(0.3f);
+                game.smokeTestArchery("shoot");
+                yield return Wait(1);
+            }
+            Debug.Log("[AutoShot] bow, arrows in: " + game.smokeTestArchery());
+            game.smokeTestArchery("leave");
+            yield return Wait(1);
+            // (with the hands out of the way: the game brings them back when it changes the tool in them)
+            foreach (var (where, shot) in new[] { ("beside", "47-bow-target.png"), ("barrel", "47-bow-barrel.png") })
+            {
+                game.smokeTestArchery(where);
+                yield return Wait(1.2f);
+                game.view.group.visible = false;
+                yield return null;
+                yield return Shot(shot);
+            }
+            game.view.group.visible = true;
+            if (ui != null) ui.style.display = UnityEngine.UIElements.DisplayStyle.Flex;
+            game.smokeHour = null;
+            Quit(0);
+            yield break;
+        }
+
         // -autoshot-archery: the range past the volleyball court. The prompt short of the line, a look over the range, the line
         // refused without a bow; then at the line: the near target (golds and a blue), the far one, the sliding one (all eight
         // arrows over the top first: the level starts again), and all three cleared: Straight and True. Then the map. Quit
