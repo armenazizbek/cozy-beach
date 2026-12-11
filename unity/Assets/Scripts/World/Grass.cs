@@ -8,14 +8,17 @@ using static Beach;
 /// <summary>A very small amount of grass: a few clumps, mostly where the sand meets the dunes. It sways a little in the wind.</summary>
 public class Grass
 {
-    /// <summary>One tuft of beach grass: a fan of tapering blades that lean outward, dark at the root and lighter at the tip.</summary>
-    private static THREE.BufferGeometry tuftGeometry()
+    /// <summary>
+    /// One tuft of beach grass: a fan of tapering blades that lean outward, dark at the root and lighter at the tip. The
+    /// islands use the same tuft in their own greens (Island.Dressing.cs).
+    /// </summary>
+    internal static THREE.BufferGeometry tuftGeometry(int rootHex = 0x93ae4c, int tipHex = 0xe0dd8c)
     {
         var pos = new List<double>();
         var col = new List<double>();
         var nrm = new List<double>();
-        var root = new THREE.Color(0x93ae4c);
-        var tip = new THREE.Color(0xe0dd8c);
+        var root = new THREE.Color(rootHex);
+        var tip = new THREE.Color(tipHex);
         const int blades = 9;
         for (int i = 0; i < blades; i++)
         {

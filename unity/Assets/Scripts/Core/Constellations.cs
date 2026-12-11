@@ -23,6 +23,8 @@ public static class Constellations
 {
     /// <summary>coins for each constellation found, and a little more for the last of them</summary>
     public const int REWARD = 30, ALL_BONUS = 120;
+    /// <summary>coins for a shooting star caught in the eyepiece's ring (a wish)</summary>
+    public const int WISH_REWARD = 5;
 
     private static ConstellationDef C(string id, string name, double az, double alt, string lore, double[][] stars, int[][] lines)
     {

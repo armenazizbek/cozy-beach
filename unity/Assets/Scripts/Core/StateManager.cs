@@ -181,6 +181,8 @@ public class GameData
     public bool telescopeCleaned = false;
     /// <summary>the constellations found through the telescope on Lagoon Cay, by id (Constellations.ALL)</summary>
     public List<string> constellations = new List<string>();
+    /// <summary>the shooting stars caught through the telescope (each one a wish)</summary>
+    public int wishes = 0;
     /// <summary>the most skips one stone has made from the water's edge</summary>
     public int skipBest = 0;
     /// <summary>

@@ -1688,7 +1688,142 @@ public partial class Game
         return $"{isl.spec.name}: landmark at {isl.ruins.x:0.0}, {isl.ruins.z:0.0}, ground {beach.heightAt(isl.ruins.x, isl.ruins.z):0.00}; standing at ground {beach.heightAt(player.x, player.z):0.00}; finds {string.Join(" ", isl.findSpots().Select(f => $"{f.id}@{f.x:0},{f.z:0}"))}";
     }
 
+    internal string smokeTestVentSteam() => islands[2].ventDebug();
+
+    /// <summary>For the -autoshot-island test: stands a few steps from the wreck on the green island, looking at it.</summary>
+    internal string smokeTestWreck(double dist, double angle)
+    {
+        var (wx, wz) = islands[0].wreckAt;
+        player.x = wx + Math.Cos(angle) * dist;
+        player.z = wz + Math.Sin(angle) * dist;
+        player.yaw = Math.Atan2(-(wx - player.x), -(wz - player.z));
+        player.pitch = -0.08;
+        return $"wreck at {wx:0.0}, {wz:0.0}; standing at {player.x:0.0}, {player.z:0.0}, ground {beach.heightAt(player.x, player.z):0.00}";
+    }
+
+    /// <summary>
+    /// For the -autoshot-islands test: stands a few steps below one of Ember Rock's steaming vents, looking up at it, by day or
+    /// after dark (a negative vent only puts the day back).
+    /// </summary>
+    internal string smokeTestVent(int i, bool night)
+    {
+        if (night) { state.setLighting("night"); dayTime = 0.9; }
+        else { state.setLighting("cycle"); dayTime = 0.4; }
+        sky.setTime(dayTime);
+        if (i < 0) return "day again";
+        var isl = islands[2];
+        var v = isl.ventAt(i);
+        if (v == null) return "no vent " + i;
+        var (vx, vy, vz) = v.Value;
+        // somewhere round it, 9 m off, with neither a rock nor the slope itself between the eye and the vent
+        const double D = 9;
+        double best = double.MinValue;
+        for (int k = 0; k < 24; k++)
+        {
+            double a = k / 24.0 * Math.PI * 2;
+            double px = vx + Math.Cos(a) * D, pz = vz + Math.Sin(a) * D, ey = beach.heightAt(px, pz) + 1.6;
+            if (ey < 0.5) continue;
+            double clear = 3;
+            foreach (var c in isl.colliders)
+            {
+                double sx = vx - px, sz = vz - pz, len2 = sx * sx + sz * sz;
+                double u = Math.Max(0, Math.Min(1, ((c.x - px) * sx + (c.z - pz) * sz) / len2));
+                clear = Math.Min(clear, Math.Sqrt(Math.Pow(px + sx * u - c.x, 2) + Math.Pow(pz + sz * u - c.z, 2)) - c.r);
+            }
+            // the vent's own mouth must show, not only the steam over it
+            for (double s = 0.1; s < 0.95; s += 0.05)
+                clear = Math.Min(clear, ey + (vy + 0.3 - ey) * s - beach.heightAt(px + (vx - px) * s, pz + (vz - pz) * s) - 0.1);
+            // a little above the vent is best, so the white steam rises against the dark slope and the sea, not a white cloud
+            double score = clear - Math.Abs(ey - vy - 1.2) * 0.3;
+            if (score > best) { best = score; player.x = px; player.z = pz; }
+        }
+        player.yaw = Math.Atan2(-(vx - player.x), -(vz - player.z));
+        // aimed a little below it, so the vent and its steam stand above the binoculars in hand
+        player.pitch = Math.Atan2(vy - (beach.heightAt(player.x, player.z) + 1.6), D) - 0.19;
+        return $"vent {i} at {vx:0.0}, {vy:0.00}, {vz:0.0}; standing at {player.x:0.0}, {player.z:0.0}, ground {beach.heightAt(player.x, player.z):0.00}; {(night ? "night" : "day")}";
+    }
+
     /// <summary>For the -autoshot-islands test: puts the boat somewhere and the player at its wheel.</summary>
+    /// <summary>
+    /// For the -autoshot-islands test: brings the boat in towards every island from 36 sides, and at the first spot where it
+    /// can be left, checks that the landing counts as on that island (one that does not is put back on the main beach).
+    /// </summary>
+    internal string smokeTestLandingSweep()
+    {
+        double bx = boat.x, bz = boat.z;
+        var sb = new System.Text.StringBuilder("landing sweep:");
+        foreach (var isl in islands)
+        {
+            int tried = 0, bad = 0, pushed = 0;
+            var worst = "";
+            for (int k = 0; k < 36; k++)
+            {
+                double a = k / 36.0 * Math.PI * 2, cx = Math.Cos(a), cz = Math.Sin(a);
+                for (double d = isl.spec.R * 1.8; d > 0; d -= 0.5)
+                {
+                    boat.x = isl.spec.x + cx * d;
+                    boat.z = isl.spec.z + cz * d;
+                    if (ocean.surfaceY - beach.heightAt(boat.x, boat.z) < 0.6) break;
+                    if (!nearShore()) continue;
+                    var l = landingSpot();
+                    tried++;
+                    // the first step on foot pushes the player out of any rock they landed in, as walking does
+                    double px = l.x, pz = l.z;
+                    foreach (var c in isl.colliders)
+                    {
+                        double cd = JS.Hypot(px - c.x, pz - c.z), min = c.r + 0.3;
+                        if (cd < min) { px = c.x + (px - c.x) / (cd != 0 ? cd : 1) * min; pz = c.z + (pz - c.z) / (cd != 0 ? cd : 1) * min; }
+                    }
+                    if (JS.Hypot(px - l.x, pz - l.z) > 0.01) pushed++;
+                    if (!l.island || islandAt(l.x, l.z) != isl || islandAt(px, pz) != isl)
+                    {
+                        bad++;
+                        worst = $" e.g. side {k}: landing {(l.island ? "island" : "beach")} at {l.x:0.0}, {l.z:0.0}, {JS.Hypot(l.x - isl.spec.x, l.z - isl.spec.z) / isl.spec.R:0.00} R out";
+                    }
+                    break;
+                }
+            }
+            sb.Append($" {isl.spec.name}: {tried - bad}/{tried} ok, {pushed} in a rock{worst};");
+        }
+        boat.x = bx;
+        boat.z = bz;
+        return sb.ToString();
+    }
+
+    /// <summary>
+    /// For the -autoshot-islands test: every 3 m of open sea where the boat could float, is stepping off allowed, and where to?
+    /// Logs any spot that lets the player off onto the main beach while the boat is well out from it, or onto land that is far.
+    /// </summary>
+    internal string smokeTestLandingGrid()
+    {
+        double bx = boat.x, bz = boat.z;
+        int water = 0, allowed = 0, odd = 0;
+        var sb = new System.Text.StringBuilder();
+        for (double z = SHORE_Z + 2; z < 560; z += 3)
+            for (double x = -340; x < 340; x += 3)
+            {
+                if (ocean.surfaceY - beach.heightAt(x, z) < 0.6) continue;
+                water++;
+                boat.x = x;
+                boat.z = z;
+                if (!nearShore()) continue;
+                allowed++;
+                var l = landingSpot();
+                double d = JS.Hypot(l.x - x, l.z - z), ground = beach.heightAt(l.x, l.z);
+                var isl = islandAt(l.x, l.z);
+                bool bad = l.island ? isl == null : (z > SHORE_Z + 14 && Pier.landingFor(x, z) == null) || ground < WATER_LEVEL;
+                if (!bad) continue;
+                odd++;
+                if (odd <= 12) sb.Append($"\n    boat {x:0},{z:0} -> {(l.island ? "island" : "beach")} {l.x:0.0},{l.z:0.0} ({d:0.0} m, ground {ground:0.00}, on {(isl != null ? isl.spec.name : "no island")})");
+            }
+        boat.x = bx;
+        boat.z = bz;
+        return $"landing grid: {water} sea spots, stepping off allowed at {allowed}, odd {odd}" + sb;
+    }
+
+    internal string smokeTestBoatState() =>
+        $"vehicle {vehicle ?? "none"}, driving {driving}, player {player.x:0.0},{player.z:0.0}, boat {boat.x:0.0},{boat.z:0.0}, camera {camera.position.x:0.0},{camera.position.y:0.0},{camera.position.z:0.0}, state {gameState}, prompt {interaction?.label}";
+
     internal string smokeTestBoatAt(double x, double z, double heading)
     {
         boat.x = x;

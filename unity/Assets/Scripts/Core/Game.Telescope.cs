@@ -67,6 +67,8 @@ public partial class Game
             ui.setHint(null);
             ui.setCrosshair(false);
             scope.onFound = scopeFound;
+            scope.onWish = scopeWish;
+            scope.wishes = state.data.wishes;
             scope.onSound = what => audio.star(what);
             scope.mount = e => ui.addLayer(e);
             scope.show(state.data.constellations, Math.Max(0, Math.Min(1, sky.starAmount)));
@@ -109,6 +111,15 @@ public partial class Game
             state.addCoins(Constellations.ALL_BONUS);
             achievements.unlock("STARGAZER");
         }
+    }
+
+    /// <summary>A shooting star caught in the eyepiece's ring: a wish, and a few coins for it.</summary>
+    private void scopeWish()
+    {
+        state.data.wishes++;
+        scopeFoundNow++;
+        state.addCoins(Constellations.WISH_REWARD);
+        audio.coin();
     }
 
     /// <summary>Each frame at the eyepiece (the world is paused): the keys, the sticks and the triggers move the view.</summary>
@@ -175,6 +186,10 @@ public partial class Game
         else if (what.StartsWith("part:")) scope.clickAll(what.Substring(5), 3);
         else if (what == "hint") scopeHint = true;
         else if (what == "pan") { scope.viewAz = 0; scope.viewAlt = 30; scope.fov = 60; }
+        // "shoot" sends a shooting star through the middle of the view; "catch" presses A while it passes
+        else if (what == "shoot") scope.shootingStar();
+        else if (what == "catch") scope.catchNext();
+        else if (what.StartsWith("ring:")) { var parts = what.Split(':'); scope.ringOn(parts[1], int.Parse(parts[2])); }
         // "aim:id:k" turns the ring onto star k of a constellation and presses A (lit in the next frame)
         else if (what.StartsWith("aim:"))
         {
@@ -183,6 +198,6 @@ public partial class Game
             else return "no such star";
         }
         var saved = state.data.constellations ?? new List<string>();
-        return $"telescope at {ts.x:0.0}, {ts.z:0.0} (ground {ts.ground:0.00}, facing {ts.yaw:0.00}); player at {player.x:0.0}, {player.z:0.0}; {smokeTestPrompt()}; cleaned={ts.cleaned} (saved {state.data.telescopeCleaned}), state {gameState}; open={scopeOpen}, cursor {(locked ? "captured" : "free")}; {scope.describe()}; saved [{string.Join(",", saved)}], coins {state.data.coins:0}, STARGAZER={achievements.has("STARGAZER")}";
+        return $"telescope at {ts.x:0.0}, {ts.z:0.0} (ground {ts.ground:0.00}, facing {ts.yaw:0.00}); player at {player.x:0.0}, {player.z:0.0}; {smokeTestPrompt()}; cleaned={ts.cleaned} (saved {state.data.telescopeCleaned}), state {gameState}; open={scopeOpen}, cursor {(locked ? "captured" : "free")}; {scope.describe()}; saved [{string.Join(",", saved)}], wishes saved {state.data.wishes}, coins {state.data.coins:0}, STARGAZER={achievements.has("STARGAZER")}";
     }
 }

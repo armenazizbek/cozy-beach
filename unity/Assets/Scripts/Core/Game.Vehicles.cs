@@ -280,9 +280,9 @@ public partial class Game
         }
         deck.x = Math.Min(0.62, Math.Max(-0.62, deck.x));
         deck.z = Math.Min(1.75, Math.Max(-0.2, deck.z));
-        b.group.updateWorldMatrix(true, false);
-        var eye = b.group.localToWorld(deckEye.set(deck.x, 1.95, deck.z));
-        var floor = b.group.localToWorld(deckFloor.set(deck.x, 0.46, deck.z));
+        // from the boat's own pose (its scene group is no longer moved: the hull is posed natively from these numbers)
+        var eye = b.toWorld(deckEye.set(deck.x, 1.95, deck.z));
+        var floor = b.toWorld(deckFloor.set(deck.x, 0.46, deck.z));
         p.x = floor.x;
         p.z = floor.z;
         camera.position.copy(eye);

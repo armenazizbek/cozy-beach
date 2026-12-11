@@ -71,6 +71,32 @@ public class Lighthouse
     private double beamPhase = 0;
     private double lastNight = 0;
 
+    // ---------------------------------------------------------------- the light itself: glow, flash, the turning lens
+
+    /// <summary>the two beams, each a soft strip turned about its own length to face the eye (<see cref="faceBeams"/>)</summary>
+    private readonly List<THREE.Mesh> beamMeshes = new List<THREE.Mesh>();
+    /// <summary>a warm glow round the lamp, that flares up when a beam swings round to the eye</summary>
+    private THREE.Sprite halo;
+    private THREE.SpriteMaterial haloMat;
+    /// <summary>warm light from the lamp over the lantern room, the deck and the railing; and the lantern by the door</summary>
+    private THREE.PointLight lampLight, doorLight;
+    /// <summary>the lens's two bull's-eyes, which turn with the beams so the lamp is seen to turn</summary>
+    private THREE.Group lensTurn;
+    private THREE.MeshStandardMaterial bullMat;
+    /// <summary>the glass of the little lantern by the door: dark by day, warm at night once the lamp shines</summary>
+    private THREE.MeshBasicMaterial doorGlassMat;
+    /// <summary>where the lantern by the door hangs, in the tower's own space</summary>
+    private THREE.Vector3 doorLampAt;
+    /// <summary>the eye, in the world (NaN until the first frame)</summary>
+    private double eyeX = double.NaN, eyeY, eyeZ;
+    /// <summary>how squarely a beam points at the eye right now, 0..1: the lamp flashes</summary>
+    public double flash { get; private set; }
+    /// <summary>how far down from level the beams point, so they reach the sea far out</summary>
+    private const double DIP = 0.032;
+    private const double BEAM_LEN = 520;
+    private readonly THREE.Vector3 tmpA = new THREE.Vector3(), tmpN = new THREE.Vector3(), tmpW = new THREE.Vector3();
+    private readonly THREE.Matrix4 tmpM = new THREE.Matrix4();
+
     // ---------------------------------------------------------------- horizon ships & intro
 
     public class HorizonShip
@@ -96,6 +122,11 @@ public class Lighthouse
         if (doorPivot != null) yield return doorPivot;
         yield return dirtGroup;
         if (beams != null) yield return beams;
+        foreach (var b in beamMeshes) yield return b;
+        if (halo != null) yield return halo;
+        if (lensTurn != null) yield return lensTurn;
+        if (lampLight != null) yield return lampLight;
+        if (doorLight != null) yield return doorLight;
         yield return shipsGroup;
         foreach (var s in ships)
         {
@@ -103,6 +134,13 @@ public class Lighthouse
             yield return s.vessel;
             foreach (var l in s.lamps) yield return l;
         }
+    }
+
+    /// <summary>The lighthouse's point lights, whose colour and strength the island copies to their Unity lights each frame.</summary>
+    internal IEnumerable<THREE.PointLight> Lights()
+    {
+        if (lampLight != null) yield return lampLight;
+        if (doorLight != null) yield return doorLight;
     }
     private double shipTime = 0;
 
@@ -238,6 +276,7 @@ public class Lighthouse
         parts.Add(sector(inner(DOOR_H) - 0.04, outer(DOOR_H) + 0.11, inner(DOOR_H) - 0.04, outer(DOOR_H + 0.3) + 0.11, doorAngle - gap - 0.09, doorAngle + gap + 0.09, DOOR_H - 0.04, DOOR_H + 0.32, 4, STONE_DARK));
         // a step up to the door
         parts.Add(sector(R0 - 0.1, R0 + 0.75, R0 - 0.1, R0 + 0.75, doorAngle - gap - 0.08, doorAngle + gap + 0.08, -0.6, 0.08, 4, STONE));
+        buildDoorLamp(parts, gap);
         // each window: a sill outside, and a # of iron bars across the middle of the opening
         foreach (var (a, half, y0, y1) in windows)
         {
@@ -256,6 +295,40 @@ public class Lighthouse
         parts.Add(sector(0, inner(0) + 0.05, 0, inner(0) + 0.05, 0, Math.PI * 2, -0.25, 0.02, 32, STONE_DARK));
         parts.Add(sector(0, CORE, 0, CORE, 0, Math.PI * 2, 0, H, 32, 0xa49d90));
         add(parts, cleanPaint);
+    }
+
+    /// <summary>
+    /// A small iron lantern on a bracket beside the door, the way a keeper would have lit the way home. Only its iron is
+    /// here; its glass is made with the lamp (<see cref="buildLight"/>), because it shines by its own light at night.
+    /// </summary>
+    private void buildDoorLamp(List<THREE.BufferGeometry> parts, double gap)
+    {
+        double a = doorAngle - gap - 0.26;
+        double wall = outer(2.5);
+        // made with x pointing out from the wall, then turned to face out at its place on the tower
+        void put(THREE.BufferGeometry g, double r, double y, int color)
+        {
+            g.rotateY(-a);
+            g.translate(Math.Cos(a) * r, y, Math.Sin(a) * r);
+            parts.Add(Ecology.paint(g, color));
+        }
+        // the plate on the wall, the arm out from it and a brace under the arm
+        put(new THREE.BoxGeometry(0.05, 0.32, 0.14), wall, 2.5, IRON);
+        put(new THREE.BoxGeometry(0.38, 0.035, 0.035), wall + 0.18, 2.62, IRON);
+        put(new THREE.BoxGeometry(0.3, 0.025, 0.025).rotateZ(0.62), wall + 0.13, 2.5, IRON);
+        // the lantern hangs from the end of the arm: a hook, a pointed cap, four corner posts and a base
+        double r = wall + 0.33;
+        put(new THREE.BoxGeometry(0.02, 0.07, 0.02), r, 2.57, IRON);
+        put(new THREE.ConeGeometry(0.125, 0.1, 4).rotateY(Math.PI / 4), r, 2.5, IRON);
+        put(new THREE.BoxGeometry(0.19, 0.025, 0.19), r, 2.445, IRON);
+        put(new THREE.BoxGeometry(0.19, 0.035, 0.19), r, 2.215, IRON);
+        foreach (var (px, pz) in new[] { (-1, -1), (-1, 1), (1, -1), (1, 1) })
+        {
+            var post = new THREE.BoxGeometry(0.022, 0.22, 0.022);
+            post.translate(px * 0.08, 0, pz * 0.08);
+            put(post, r, 2.33, IRON);
+        }
+        doorLampAt = new THREE.Vector3(Math.Cos(a) * r, 2.33, Math.Sin(a) * r);
     }
 
     /// <summary>
@@ -398,6 +471,20 @@ public class Lighthouse
         var spike = new THREE.CylinderGeometry(0.02, 0.03, 0.8, 5);
         spike.translate(0, H + 5.0, 0);
         parts.Add(Ecology.paint(spike, IRON));
+        // a weather vane on the spike: an arrow with a fin for a tail, over a little cross of arms
+        foreach (var (geo, y) in new (THREE.BufferGeometry, double)[]
+        {
+            (new THREE.BoxGeometry(0.5, 0.02, 0.02), H + 4.98),
+            (new THREE.BoxGeometry(0.02, 0.02, 0.5), H + 4.98),
+            (new THREE.BoxGeometry(0.78, 0.025, 0.025), H + 5.22),
+            (new THREE.ConeGeometry(0.06, 0.17, 4).rotateZ(-Math.PI / 2).translate(0.47, 0, 0), H + 5.22),
+            (new THREE.BoxGeometry(0.22, 0.15, 0.012).translate(-0.36, 0.02, 0), H + 5.22),
+        })
+        {
+            geo.rotateY(0.7);
+            geo.translate(0, y, 0);
+            parts.Add(Ecology.paint(geo, IRON));
+        }
         add(parts, cleanPaint);
         // the glass, between the bars
         var glass = new THREE.Mesh(new THREE.CylinderGeometry(LANTERN - 0.07, LANTERN - 0.07, 2.1, 24, 1, true), cleanGlass);
@@ -567,38 +654,135 @@ public class Lighthouse
             band.position.y = H + 1.6 + Math.Sin(i * 0.32) * 0.5;
             holder.add(band);
         }
-        // two beams, back to back, each fading out along its length and reaching out toward the horizon
+        // the lens's two bull's-eyes, one behind each beam, in brass rings: they turn with the beams
+        lensTurn = new THREE.Group();
+        lensTurn.position.y = H + 1.6;
+        bullMat = new THREE.MeshStandardMaterial { color = 0xfff4d8, emissive = 0xffd98a, emissiveIntensity = 0, roughness = 0.15, fog = false };
+        foreach (var side in new[] { 1, -1 })
+        {
+            var eye = new THREE.Mesh(new THREE.SphereGeometry(0.2, 14, 10), bullMat);
+            eye.scale.set(0.45, 1, 1);
+            eye.position.x = side * 0.46;
+            lensTurn.add(eye);
+            foreach (var (rr, at) in new[] { (0.21, 0.49), (0.29, 0.44) })
+            {
+                var ring = new THREE.Mesh(new THREE.TorusGeometry(rr, 0.018, 6, 22), brassMat);
+                ring.rotation.y = Math.PI / 2;
+                ring.position.x = side * at;
+                lensTurn.add(ring);
+            }
+        }
+        holder.add(lensTurn);
+        // two beams, back to back, reaching out toward the horizon: soft strips that face the eye, brightest at the lamp
+        // and along their middle, fading out at their edges and far ends
         beams = new THREE.Group();
         beams.position.y = H + 1.6;
         beams.visible = false;
-        foreach (var flip in new[] { 0.0, Math.PI })
+        var beamGeo = beamGeometry(BEAM_LEN);
+        for (int k = 0; k < 2; k++)
         {
-            const double len = 520;
-            var cone = new THREE.ConeGeometry(22.0, len, 20, 6, true);
-            cone.translate(0, -len / 2, 0);
-            cone.rotateZ(Math.PI / 2 - 0.032);
-            var cp = cone.attributes.position;
-            var col = new float[cp.count * 3];
-            for (int i = 0; i < cp.count; i++)
-            {
-                double k = Math.Max(0, 1 - cp.getX(i) / len);
-                col[i * 3] = col[i * 3 + 1] = col[i * 3 + 2] = (float)(k * k);
-            }
-            cone.setAttribute("color", new THREE.BufferAttribute(col, 3));
             var mat = new THREE.MeshBasicMaterial { color = 0xfff0c4, vertexColors = true, transparent = true, opacity = 0, blending = THREE.Blending.AdditiveBlending, depthWrite = false, fog = false, side = THREE.Side.DoubleSide };
             beamMats.Add(mat);
-            var beam = new THREE.Mesh(cone, mat);
-            beam.rotation.y = flip;
+            var beam = new THREE.Mesh(beamGeo, mat);
             beam.renderOrder = 6;
             beam.frustumCulled = false;
             beams.add(beam);
+            beamMeshes.Add(beam);
         }
         holder.add(beams);
+        // the glow round the lamp: soft and warm, flaring as a beam swings past the eye
+        haloMat = new THREE.SpriteMaterial { map = glowTexture(), color = 0xffdca0, blending = THREE.Blending.AdditiveBlending, depthWrite = false, fog = false, transparent = true, toneMapped = false, opacity = 0 };
+        halo = new THREE.Sprite(haloMat);
+        halo.position.y = H + 1.6;
+        halo.renderOrder = 7;
+        halo.visible = false;
+        holder.add(halo);
+        // warm light from the lamp on the lantern's bars and roof, the deck and the railing
+        lampLight = new THREE.PointLight(0xffc874, 0, 15, 2);
+        lampLight.position.y = H + 1.6;
+        lampLight.visible = false;
+        holder.add(lampLight);
+        // the lantern by the door: its glass, and a little light on the door and the step
+        doorGlassMat = new THREE.MeshBasicMaterial { color = 0x2c2a26, fog = false, toneMapped = false };
+        var pane = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.2, 0.15), doorGlassMat);
+        pane.position.copy(doorLampAt);
+        pane.rotation.y = -Math.Atan2(doorLampAt.z, doorLampAt.x);
+        holder.add(pane);
+        doorLight = new THREE.PointLight(0xffb45a, 0, 7, 2);
+        double out1 = 1 + 0.35 / Math.Max(1, JS.Hypot(doorLampAt.x, doorLampAt.z));
+        doorLight.position.set(doorLampAt.x * out1, doorLampAt.y - 0.1, doorLampAt.z * out1);
+        doorLight.visible = false;
+        holder.add(doorLight);
         into.add(holder);
 
         buildShips();
         into.add(shipsGroup);
         setClean(cleaned);
+    }
+
+    /// <summary>
+    /// One beam: a flat strip from the lamp out along +x, widening as it goes, brightest at the lamp and along its middle,
+    /// fading to nothing at its edges and its far end (the brightness is in its vertex colours; it is drawn added to what is
+    /// behind it). Its face is in the x-y plane, and each frame it is turned about its own length to face the eye
+    /// (<see cref="faceBeams"/>), so from any side it reads as a soft shaft of light.
+    /// </summary>
+    private static THREE.BufferGeometry beamGeometry(double len)
+    {
+        double[] across = { -1, -0.66, -0.36, -0.14, 0, 0.14, 0.36, 0.66, 1 };
+        const int ROWS = 28;
+        var pos = new List<double>();
+        var col = new List<double>();
+        var idx = new List<int>();
+        int n = across.Length;
+        for (int r = 0; r <= ROWS; r++)
+        {
+            // the rows lie closer together near the lamp, where the beam changes fastest
+            double u = (double)r / ROWS, d = len * u * u, t = d / len;
+            double half = 0.38 + d * 0.042;
+            // a bright throat at the lamp, then a long, slow fade out to sea
+            double along = Math.Min(1, 0.62 * (1 - t) * (1 - t) + 0.38 * Math.Exp(-d / 9));
+            foreach (var v in across)
+            {
+                double side = Math.Exp(-v * v * 2.8) * (1 - v * v);
+                pos.Add(d); pos.Add(v * half); pos.Add(0);
+                double k = along * side;
+                col.Add(k); col.Add(k); col.Add(k);
+            }
+        }
+        for (int r = 0; r < ROWS; r++)
+            for (int c = 0; c + 1 < n; c++)
+            {
+                int a = r * n + c, b = a + 1, e = a + n, f = e + 1;
+                idx.AddRange(new[] { a, e, b, b, e, f });
+            }
+        var g = new THREE.BufferGeometry();
+        g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+        g.setAttribute("color", new THREE.Float32BufferAttribute(col, 3));
+        g.setIndex(idx);
+        return g;
+    }
+
+    private static THREE.CanvasTexture glowTex;
+
+    /// <summary>A soft round glow, bright in the middle and fading smoothly to nothing at its edge (as the sun's in Sky).</summary>
+    internal static THREE.CanvasTexture glowTexture()
+    {
+        if (glowTex != null) return glowTex;
+        const int N = 128;
+        var c = new TexturePainter(N, N);
+        var g = c.getContext("2d");
+        var img = g.createImageData(N, N);
+        for (int y = 0; y < N; y++)
+            for (int x = 0; x < N; x++)
+            {
+                double dx = x + 0.5 - N / 2.0, dy = y + 0.5 - N / 2.0, d = Math.Sqrt(dx * dx + dy * dy) / (N / 2.0);
+                double a = d >= 1 ? 0 : (0.8 * Math.Exp(-d * d * 30) + 0.36 * Math.Exp(-d * 5.2)) * (1 - d * d) * (1 - d * d);
+                int i = (y * N + x) * 4;
+                img.data[i] = img.data[i + 1] = img.data[i + 2] = 255;
+                img.data[i + 3] = (byte)Math.Round(255 * Math.Min(1, Math.Max(0, a)));
+            }
+        g.putImageData(img, 0, 0);
+        return glowTex = new THREE.CanvasTexture(c);
     }
 
     /// <summary>Switches the lighthouse lamp between its initial sand-encrusted state and its cleaned, shining state.</summary>
@@ -631,9 +815,75 @@ public class Lighthouse
     {
         bool shining = cleaned && lampOn;
         if (lensMat != null) lensMat.emissiveIntensity = shining ? 0.5 + lastNight * 2.2 : 0;
-        if (beams != null) beams.visible = shining && lastNight > 0.001;
-        foreach (var m in beamMats) m.opacity = shining ? 0.22 * lastNight : 0;
+        shine(shining ? lastNight : 0, shining, false);
         shipsGroup.visible = shining && lastNight > 0.15;
+    }
+
+    /// <summary>
+    /// The lamp's light for this frame. `on` is how strongly it shines (the dark of the night, or 0 by day, switched off or
+    /// still caked in sand); `cleanOn` whether it is clean and switched on at all (the bull's-eyes keep a faint glow by day).
+    /// The beams are turned to face the eye and fade where one points straight at it, where the glow round the lamp flashes
+    /// instead; the lantern room glows warm and lights its bars, the deck and the railing; the lantern by the door is lit.
+    /// `glass` adds the warm glow to the lantern's glass, which the island's haze sets afresh each frame before this.
+    /// </summary>
+    private void shine(double on, bool cleanOn, bool glass)
+    {
+        if (halo == null) return;
+        bool lit = on > 0.001;
+        lensTurn.rotation.y = -beamPhase;
+        bullMat.emissiveIntensity = cleanOn ? 0.6 + on * 3.2 : 0;
+        beams.visible = lit;
+        flash = 0;
+        double dist = 1e9, ux = 0, uy = 0, uz = 0;
+        if (!double.IsNaN(eyeX))
+        {
+            double vx = eyeX - cx, vy = eyeY - (ground + H + 1.6), vz = eyeZ - cz;
+            dist = Math.Max(1e-3, Math.Sqrt(vx * vx + vy * vy + vz * vz));
+            ux = vx / dist;
+            uy = vy / dist;
+            uz = vz / dist;
+        }
+        double best = 0;
+        for (int k = 0; k < beamMeshes.Count; k++)
+        {
+            double az = beamPhase + k * Math.PI;
+            tmpA.set(Math.Cos(az) * Math.Cos(DIP), -Math.Sin(DIP), Math.Sin(az) * Math.Cos(DIP));
+            double c = tmpA.x * ux + tmpA.y * uy + tmpA.z * uz;
+            // the strip's face: square to the beam and turned as far toward the eye as it will go
+            tmpN.set(ux - c * tmpA.x, uy - c * tmpA.y, uz - c * tmpA.z);
+            if (tmpN.lengthSq() < 1e-8) tmpN.set(-tmpA.x * tmpA.y, 1 - tmpA.y * tmpA.y, -tmpA.z * tmpA.y);
+            tmpN.normalize();
+            tmpW.crossVectors(tmpN, tmpA);
+            beamMeshes[k].quaternion.setFromRotationMatrix(tmpM.makeBasis(tmpA, tmpW, tmpN));
+            // a beam that points straight at the eye is a flash at the lamp, not a wall of light: it fades as it comes round,
+            // and a little when it points straight away
+            double toward = smooth(0.95, 0.9992, c), away = smooth(0.97, 0.999, -c);
+            beamMats[k].opacity = lit ? 0.34 * on * (1 - 0.92 * toward) * (1 - 0.5 * away) : 0;
+            best = Math.Max(best, smooth(0.975, 0.9994, c));
+        }
+        flash = lit ? best * best : 0;
+        // the glow: about the lens's size up close, wider far off so it still reads as a light across the sea
+        double size = Math.Min(30, 1.0 + dist * 0.05);
+        double near = 0.4 + 0.6 * smooth(1.5, 7, dist);
+        haloMat.opacity = lit ? on * near * (0.5 + 0.5 * flash) : 0;
+        halo.scale.setScalar(size * (1 + 2.4 * flash));
+        // brought out of the lantern toward the eye, so the glass and the bars behind the lamp do not cut into it
+        double off = Math.Min(2.0, dist * 0.25);
+        halo.position.set(ux * off, H + 1.6 + uy * off, uz * off);
+        halo.visible = lit;
+        lampLight.intensity = 7 * on * (1 + 0.5 * flash);
+        lampLight.visible = lit && dist < 250;
+        // the lantern by the door
+        doorGlassMat.color.setRGB(0.17 + 0.83 * on, 0.16 + 0.62 * on, 0.15 + 0.27 * on);
+        double dd = double.IsNaN(eyeX) ? 1e9 : JS.Hypot(eyeX - (cx + doorLampAt.x), eyeZ - (cz + doorLampAt.z));
+        doorLight.intensity = 2.4 * on;
+        doorLight.visible = lit && dd < 90;
+        if (glass && lit)
+        {
+            cleanGlass.emissive.r += 0.5 * on;
+            cleanGlass.emissive.g += 0.34 * on;
+            cleanGlass.emissive.b += 0.15 * on;
+        }
     }
 
     // ---------------------------------------------------------------- distant horizon ships (night only, unreachable)
@@ -1068,9 +1318,13 @@ public class Lighthouse
     // ---------------------------------------------------------------- every frame
 
     /// <summary>`night` is 0 by day and 1 in the dark: once cleaned, the lamp is lit and turning at night and ships sail the horizon.</summary>
-    public void update(double t, double dt, double night, double surfaceY = WATER_LEVEL)
+    /// <param name="ex">the eye, in the world: the beams turn to face it and the lamp flashes when one points at it</param>
+    public void update(double t, double dt, double night, double surfaceY = WATER_LEVEL, double ex = double.NaN, double ey = 0, double ez = 0)
     {
         lastNight = night;
+        eyeX = ex;
+        eyeY = ey;
+        eyeZ = ez;
         // the door swings to where it should be
         double want = doorOpen ? 1 : 0;
         doorSwing += (want - doorSwing) * Math.Min(1, dt * 4);
@@ -1080,16 +1334,13 @@ public class Lighthouse
         if (!cleaned || (!lampOn && !introActive))
         {
             lensMat.emissiveIntensity = 0;
-            beams.visible = false;
-            foreach (var m in beamMats) m.opacity = 0;
+            shine(0, false, true);
             shipsGroup.visible = false;
             return;
         }
         beamPhase += dt * 0.45;
         lensMat.emissiveIntensity = 0.5 + night * 2.2;
-        beams.visible = night > 0.001;
-        beams.rotation.y = -beamPhase;
-        foreach (var m in beamMats) m.opacity = 0.22 * night;
+        shine(night, true, true);
         updateShips(t, dt, night, surfaceY);
     }
 }

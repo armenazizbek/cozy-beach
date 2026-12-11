@@ -14,8 +14,12 @@ using UnityEngine.UIElements;
 ///
 /// Hidden among them are the constellations of <see cref="Constellations"/>. A constellation is found by lighting its stars
 /// (each one lights, and the lines between lit neighbours appear) or by holding it framed in the eyepiece, which slowly brings
-/// it into focus. Once found its lines are drawn in with a soft glow, its name is written under it and a card tells its lore.
-/// Nothing is timed and nothing can be failed.
+/// it into focus. Once found its lines are drawn in with a soft glow, sparks fly from its stars, its name is written under it
+/// and a card tells its lore. While one star of a picture is lit, a dotted line reaches from it to a neighbour in the ring.
+///
+/// Now and then, on a dark night, a shooting star streaks across the eyepiece: caught in the ring with a click or A it makes a
+/// wish (a few coins, and the wishes are counted). It is the only thing that does not wait, and one missed costs nothing:
+/// there is always another. Nothing else is timed and nothing can be failed.
 ///
 /// The sky is drawn by the GPU as one UI Toolkit layer (generateVisualContent): soft textured quads for the stars, the glow of
 /// the Milky Way and the lines; the eyepiece's black surround and brass rim are meshes on top. The words are UI elements.
@@ -67,8 +71,39 @@ public class TelescopeView
     public Action<ConstellationDef> onFound;
     /// <summary>puts the view's page on the screen (under the toasts and the fade)</summary>
     public Action<UiNode> mount;
-    /// <summary>a small sound: "light" a star of a pattern lit, "field" a star on its own, "found", "hint"</summary>
+    /// <summary>a small sound: "light" a star of a pattern lit, "field" a star on its own, "found", "hint", "shoot" a shooting star, "wish" one caught</summary>
     public Action<string> onSound;
+    /// <summary>a shooting star has been caught: the game pays out and counts it</summary>
+    public Action onWish;
+    /// <summary>how many wishes have been made, for the count at the top (the game sets it before showing the view)</summary>
+    public int wishes;
+
+    // ---------------------------------------------------------------- shooting stars and sparks
+
+    /// <summary>a shooting star: where it set off (degrees of sky), how fast it goes (degrees a second), and its age and length of life</summary>
+    private class Meteor
+    {
+        public double az, alt, vAz, vAlt, t, life;
+        public double headAz => az + vAz * t;
+        public double headAlt => alt + vAlt * t;
+    }
+
+    /// <summary>a spark flying from a star: where (degrees of sky), how fast, and its age</summary>
+    private struct Spark
+    {
+        public double az, alt, vAz, vAlt, age, life, size;
+        public Color32 c;
+    }
+
+    private Meteor meteor;
+    /// <summary>seconds until the next shooting star may come</summary>
+    private double nextMeteor = 6;
+    private bool meteorTold;
+    private readonly List<Spark> sparks = new List<Spark>();
+    /// <summary>how near the ring (pixels) a shooting star's streak must pass to be caught</summary>
+    private const double CATCH_R = 52;
+    /// <summary>how long the bright tail behind a shooting star's head is, in seconds of its flight</summary>
+    private const double TRAIL = 0.45;
 
     // ---------------------------------------------------------------- the page
 
@@ -195,6 +230,9 @@ public class TelescopeView
         cardT = 0;
         msgT = 0;
         aimStar = -1;
+        meteor = null;
+        sparks.Clear();
+        nextMeteor = 4 + JS.Random() * 4;
         if (wrap != null) return;
         isOpen = true;
         ensureTextures();
@@ -232,7 +270,8 @@ public class TelescopeView
 
     private void updateCount()
     {
-        if (countEl != null) countEl.Text = "🔭  " + Loc.F("scope.count", found.Count, Constellations.ALL.Length);
+        if (countEl != null) countEl.Text = "🔭  " + Loc.F("scope.count", found.Count, Constellations.ALL.Length)
+            + (wishes > 0 ? "     ✨  " + Loc.F("scope.wishes", wishes) : "");
     }
 
     private void message(string text, double seconds)
@@ -285,8 +324,10 @@ public class TelescopeView
         viewAlt = Math.Max(MIN_ALT + fov * 0.3, Math.Min(MAX_ALT - fov * 0.3, viewAlt));
 
         aimStar = findStar(new Vector2((float)cx(), (float)cy()), AIM_REACH);
-        if (c.select) pick(new Vector2((float)cx(), (float)cy()), AIM_REACH);
+        if (c.select) press();
         if (c.hint) giveHint();
+        updateMeteor(dt);
+        updateSparks(dt);
 
         updateFocus(dt);
 
@@ -320,7 +361,14 @@ public class TelescopeView
         double k = fov * 0.0011 * c.sensitivity;
         viewAz += d.x * k;
         viewAlt += d.y * k * (c.invert ? -1 : 1);
-        if (m.leftButton.wasPressedThisFrame) pick(new Vector2((float)cx(), (float)cy()), AIM_REACH);
+        if (m.leftButton.wasPressedThisFrame) press();
+    }
+
+    /// <summary>A click or A: a shooting star passing through the ring is caught first; otherwise the star in the ring lights.</summary>
+    private void press()
+    {
+        if (catchMeteor()) return;
+        pick(new Vector2((float)cx(), (float)cy()), AIM_REACH);
     }
 
     // ---------------------------------------------------------------- the sky on the screen
@@ -421,6 +469,8 @@ public class TelescopeView
         if (hintId == def.id) hintT = 0;
         onSound?.Invoke("found");
         onFound?.Invoke(def);
+        foreach (var k in conStars[def.id])
+            burst(stars[k].az, stars[k].alt, 7, 0.2, Col(1.0, 0.86, 0.55, 1), 1.1);
         cardName.Text = "✨ " + Loc.StarName(def.id, def.name);
         cardLore.Text = Loc.StarLore(def.id, def.lore);
         bool all = found.Count >= Constellations.ALL.Length;
@@ -499,6 +549,129 @@ public class TelescopeView
         string starLabel = Loc.StarName(best.id, best.name);
         if (Loc.IsEnglish && starLabel.StartsWith("The ", StringComparison.Ordinal)) starLabel = "the " + starLabel.Substring(4);
         message(Loc.F("scope.hint", starLabel), 7);
+    }
+
+    // ---------------------------------------------------------------- shooting stars
+
+    /// <summary>
+    /// A shooting star now and then on a dark night, somewhere in the eyepiece: it sets off a little way from the middle and
+    /// crosses about half of what is in view, mostly falling, in a second and a half or so, whatever the zoom.
+    /// </summary>
+    private void updateMeteor(double dt)
+    {
+        if (meteor != null)
+        {
+            meteor.t += dt;
+            if (autoCatch && catchMeteor()) autoCatch = false;
+            else if (meteor.t >= meteor.life) meteor = null;
+            return;
+        }
+        if (night < 0.6) return;
+        nextMeteor -= dt;
+        if (nextMeteor > 0) return;
+        // nothing to fall through while the eyepiece looks mostly at the sea
+        if (viewAlt + fov * 0.3 < 6)
+        {
+            nextMeteor = 2;
+            return;
+        }
+        launchMeteor(fov * 0.16 * (0.3 + JS.Random() * 0.7), JS.Random() * Math.PI * 2);
+        nextMeteor = 10 + JS.Random() * 12;
+    }
+
+    /// <summary>Sends a shooting star whose path passes `off` degrees from the middle of the view, that way round (radians).</summary>
+    private void launchMeteor(double off, double where)
+    {
+        // mostly falling: anywhere from down-left to down-right, now and then nearly level
+        double dir = -Math.PI / 2 + (JS.Random() - 0.5) * Math.PI * 0.9;
+        double life = 1.3 + JS.Random() * 0.5;
+        double speed = fov * 0.5 / life * (0.85 + JS.Random() * 0.3);
+        double vAz = Math.Cos(dir) * speed, vAlt = Math.Sin(dir) * speed;
+        // the middle of its flight passes the point `off` from the middle of the view
+        double midAz = viewAz + Math.Cos(where) * off, midAlt = viewAlt + Math.Sin(where) * off;
+        double az = midAz - vAz * life * 0.5, alt = midAlt - vAlt * life * 0.5;
+        // it burns out before it reaches the sea
+        double endAlt = alt + vAlt * life;
+        if (endAlt < 5) alt += 5 - endAlt;
+        meteor = new Meteor { az = az, alt = alt, vAz = vAz, vAlt = vAlt, t = 0, life = life };
+        onSound?.Invoke("shoot");
+        if (wishes == 0 && !meteorTold)
+        {
+            meteorTold = true;
+            message(Loc.T("scope.shooting"), 5);
+        }
+    }
+
+    /// <summary>How brightly the shooting star burns now: it flares up, and fades out at the end of its flight.</summary>
+    private double meteorGlow()
+    {
+        if (meteor == null) return 0;
+        double t = meteor.t, l = meteor.life;
+        return Clamp01(t / 0.12) * Clamp01((l - t) / 0.4);
+    }
+
+    /// <summary>The bright part of the shooting star on the screen: its head, and its tail a moment behind.</summary>
+    private (Vector2 head, Vector2 tail) meteorOnScreen()
+    {
+        var m = meteor;
+        double tt = Math.Max(0, m.t - TRAIL);
+        return (toScreen(m.headAz, m.headAlt), toScreen(m.az + m.vAz * tt, m.alt + m.vAlt * tt));
+    }
+
+    /// <summary>A press while a shooting star's streak passes through the ring catches it: a wish, and a shower of sparks.</summary>
+    private bool catchMeteor()
+    {
+        if (meteor == null || meteorGlow() < 0.15) return false;
+        var (head, tail) = meteorOnScreen();
+        var ctr = new Vector2((float)cx(), (float)cy());
+        var d = head - tail;
+        float u = d.sqrMagnitude < 0.01f ? 1 : Mathf.Clamp01(Vector2.Dot(ctr - tail, d) / d.sqrMagnitude);
+        if ((tail + d * u - ctr).magnitude > CATCH_R) return false;
+        burst(meteor.headAz, meteor.headAlt, 22, 0.3, Col(1.0, 0.9, 0.62, 1), 1.4);
+        burst(meteor.headAz, meteor.headAlt, 10, 0.12, Col(0.75, 0.85, 1.0, 1), 1.6);
+        meteor = null;
+        wishes++;
+        onSound?.Invoke("wish");
+        onWish?.Invoke();
+        message(Loc.F("scope.wish", Constellations.WISH_REWARD), 4);
+        updateCount();
+        return true;
+    }
+
+    /// <summary>Sparks flying out from a point of the sky in all directions, slowing as they go (speed in eyepieces a second).</summary>
+    private void burst(double az, double alt, int n, double speed, Color32 c, double life)
+    {
+        double turn = JS.Random() * Math.PI * 2;
+        for (int i = 0; i < n; i++)
+        {
+            double a = turn + i * Math.PI * 2 / n + (JS.Random() - 0.5) * 0.6;
+            double v = fov * speed * (0.6 + JS.Random() * 0.8);
+            sparks.Add(new Spark
+            {
+                az = az, alt = alt, vAz = Math.Cos(a) * v, vAlt = Math.Sin(a) * v,
+                age = 0, life = life * (0.7 + JS.Random() * 0.5), size = 3.5 + JS.Random() * 4, c = c,
+            });
+        }
+    }
+
+    private void updateSparks(double dt)
+    {
+        double drag = Math.Exp(-dt * 2.2);
+        for (int i = sparks.Count - 1; i >= 0; i--)
+        {
+            var s = sparks[i];
+            s.age += dt;
+            if (s.age >= s.life)
+            {
+                sparks.RemoveAt(i);
+                continue;
+            }
+            s.az += s.vAz * dt;
+            s.alt += s.vAlt * dt;
+            s.vAz *= drag;
+            s.vAlt = s.vAlt * drag - fov * 0.02 * dt;
+            sparks[i] = s;
+        }
     }
 
     // ---------------------------------------------------------------- the words over the sky
@@ -657,6 +830,20 @@ public class TelescopeView
 
     private static Color32 Alpha(Color32 c, double a) => new Color32(c.r, c.g, c.b, (byte)Math.Round(Clamp01(a) * 255));
 
+    /// <summary>A line of soft dots from a to b, for the line a lit star reaches toward its neighbour in the ring.</summary>
+    private void dotted(Batch B, Vector2 a, Vector2 b, Color32 c)
+    {
+        float len = (b - a).magnitude;
+        if (len < 20) return;
+        const float STEP = 11;
+        float drift = (float)(time * 14 % STEP);
+        for (float d = 9 + drift; d < len - 9; d += STEP)
+        {
+            var p = Vector2.Lerp(a, b, d / len);
+            B.dot(p, 3.2f, c);
+        }
+    }
+
     private void draw(MeshGenerationContext mgc)
     {
         if (layer == null) return;
@@ -737,7 +924,7 @@ public class TelescopeView
                     B.line(p0, pe, 2.6f, Col(1.0, 0.92, 0.72, 0.85));
                 }
             }
-            else if (lit.TryGetValue(c.id, out var set) && set.Count > 1)
+            else if (lit.TryGetValue(c.id, out var set) && set.Count > 0)
             {
                 foreach (var ln in c.lines)
                 {
@@ -745,6 +932,18 @@ public class TelescopeView
                     var s0 = stars[idx[ln[0]]];
                     var s1 = stars[idx[ln[1]]];
                     B.line(toScreen(s0.az, s0.alt), toScreen(s1.az, s1.alt), 2.2f, Col(0.75, 0.85, 1.0, 0.45));
+                }
+                // the ring on an unlit neighbour of a lit star: a dotted line reaches from the one to the other
+                if (aimStar >= 0 && stars[aimStar].con == c.id && !set.Contains(stars[aimStar].idx))
+                {
+                    int me = stars[aimStar].idx;
+                    foreach (var ln in c.lines)
+                    {
+                        int other = ln[0] == me ? ln[1] : ln[1] == me ? ln[0] : -1;
+                        if (other < 0 || !set.Contains(other)) continue;
+                        var s0 = stars[idx[other]];
+                        dotted(B, toScreen(s0.az, s0.alt), toScreen(stars[aimStar].az, stars[aimStar].alt), Col(1.0, 0.88, 0.6, 0.5 + 0.15 * Math.Sin(time * 4)));
+                    }
                 }
             }
         }
@@ -763,6 +962,8 @@ public class TelescopeView
             bool lights = s.con != null && lit.TryGetValue(s.con, out var set) && set.Contains(s.idx);
             if (mine || lights) b = Math.Min(1, b + 0.15);
             var p = toScreen(s.az, s.alt);
+            // the stars of a picture just found flare up, and settle
+            double flare = mine && foundAge.TryGetValue(s.con, out var fage) ? Math.Exp(-fage * 2.2) : 0;
             // the stars of a picture not yet found brighten as the ring comes near them, so it can be found by sweeping
             double near = 0;
             if (s.con != null && !mine)
@@ -773,9 +974,63 @@ public class TelescopeView
             }
             // faint stars wash out in daylight; the haze low over the sea dims them all a little
             double vis = (0.45 + 0.55 * nt) * (b < 0.3 ? 0.35 + 0.65 * nt : 1) * (0.55 + 0.45 * Clamp01(s.alt / 10));
-            double size = (2.2 + b * b * 9) * zoomGrow;
+            double size = (2.2 + b * b * 9) * zoomGrow * (1 + 1.3 * flare);
             B.dot(p, (float)size, Alpha(s.tint, Clamp01((0.25 + 0.75 * b) * tw * vis)));
             if (near > 0) B.dot(p, (float)(size * 2.6), Col(1.0, 0.9, 0.65, 0.12 * near * vis));
+            if (flare > 0.01) B.dot(p, (float)(size * 3), Col(1.0, 0.86, 0.55, 0.3 * flare));
+        }
+
+        // the brightest stars, close up: four fine rays, as through a real telescope
+        if (fov < 40)
+        {
+            B.use(null);
+            double rays = Clamp01((40 - fov) / 14) * (0.4 + 0.6 * nt);
+            for (int i = 0; i < stars.Count; i++)
+            {
+                var s = stars[i];
+                if (s.b < 0.55 || s.alt < 1) continue;
+                double dx = wrap180(s.az - viewAz), dy = s.alt - viewAlt;
+                if (Math.Abs(dx) > halfDeg || Math.Abs(dy) > halfDeg) continue;
+                var p = toScreen(s.az, s.alt);
+                double tw = 0.75 + 0.25 * Math.Sin(time * s.speed * 1.3 + s.phase);
+                float len = (float)((6 + 16 * (s.b - 0.55) / 0.45) * zoomGrow * tw);
+                var rc = Alpha(s.tint, 0.4 * rays * (s.b - 0.4));
+                var none = Alpha(s.tint, 0);
+                foreach (var u in new[] { new Vector2(1, 0), new Vector2(0, 1), new Vector2(-1, 0), new Vector2(0, -1) })
+                {
+                    var n = new Vector2(-u.y, u.x) * 0.7f;
+                    B.quad(p + n, p + u * len, p - n, p - u * 0.5f, rc, none, rc, rc);
+                }
+            }
+        }
+
+        // shooting stars and sparks
+        B.use(softTex);
+        if (meteor != null)
+        {
+            double g = meteorGlow();
+            var (head, tail) = meteorOnScreen();
+            const int SEG = 7;
+            for (int k = 0; k < SEG; k++)
+            {
+                double f0 = (double)k / SEG, f1 = (double)(k + 1) / SEG;
+                var a = Vector2.Lerp(tail, head, (float)f0);
+                var b = Vector2.Lerp(tail, head, (float)f1);
+                B.line(a, b, (float)(3 + 9 * f1), Col(0.8, 0.88, 1.0, 0.22 * g * f1));
+                B.line(a, b, (float)(1.2 + 3.2 * f1), Col(0.95, 0.97, 1.0, 0.95 * g * f1 * f1));
+            }
+            B.dot(head, 9, Col(1, 1, 1, g));
+            B.dot(head, 28, Col(0.85, 0.9, 1.0, 0.35 * g));
+        }
+        foreach (var sp in sparks)
+        {
+            double k = sp.age / sp.life;
+            double a = Math.Pow(1 - k, 1.5) * Clamp01(sp.age / 0.05) * (0.8 + 0.2 * Math.Sin(time * 25 + sp.size * 7));
+            var p = toScreen(sp.az, sp.alt);
+            float sz = (float)(sp.size * (1 - 0.4 * k));
+            B.dot(p, sz * 2.2f, Alpha(sp.c, a * 0.3));
+            B.dot(p, sz, Alpha(sp.c, a));
+            B.dot(p, sz * 0.45f, Col(1, 1, 1, a * 0.9));
         }
 
         // rings round the lit stars, and a ripple round the one just clicked
@@ -786,7 +1041,8 @@ public class TelescopeView
             foreach (var k in kv.Value)
             {
                 var s = stars[idx[k]];
-                B.dot(toScreen(s.az, s.alt), (float)(13 * zoomGrow), Col(0.75, 0.88, 1.0, 0.75));
+                double breathe = 1 + 0.08 * Math.Sin(time * 2.6 + k * 1.7);
+                B.dot(toScreen(s.az, s.alt), (float)(13 * zoomGrow * breathe), Col(0.75, 0.88, 1.0, 0.6 + 0.15 * breathe));
             }
         }
         // the star the ring is on: a click or A lights it
@@ -894,6 +1150,24 @@ public class TelescopeView
         }
     }
 
+    /// <summary>Sends a shooting star straight through the middle of the view, for the smoke test.</summary>
+    public void shootingStar()
+    {
+        launchMeteor(0, 0);
+        nextMeteor = 30;
+    }
+
+    /// <summary>Turns the ring onto star k of a constellation without lighting it, for the smoke test.</summary>
+    public void ringOn(string id, int k)
+    {
+        aimAtStar(id, k);
+    }
+
+    /// <summary>Presses A the moment the shooting star's streak crosses the ring, as a quick player would.</summary>
+    public void catchNext() => autoCatch = true;
+
+    private bool autoCatch;
+
     public string describe() =>
-        $"view az {viewAz:0.0} alt {viewAlt:0.0} fov {fov:0.0}, night {night:0.00}, found {found.Count}/{Constellations.ALL.Length} [{string.Join(",", found)}], focus {focusId ?? "-"} {focus:0.00}, lit {string.Join(",", lit.Select(kv => kv.Key + ":" + kv.Value.Count))}";
+        $"view az {viewAz:0.0} alt {viewAlt:0.0} fov {fov:0.0}, night {night:0.00}, found {found.Count}/{Constellations.ALL.Length} [{string.Join(",", found)}], focus {focusId ?? "-"} {focus:0.00}, lit {string.Join(",", lit.Select(kv => kv.Key + ":" + kv.Value.Count))}, wishes {wishes}, shooting star {(meteor == null ? "none" : $"{meteor.t:0.00}/{meteor.life:0.00}s")}";
 }

@@ -725,7 +725,7 @@ public class AudioManager
         tone(1760, 0.22, Wave.Triangle, 0.12, 0.07);
     }
 
-    /// <summary>The telescope's small sounds: 'light' a star of a pattern, 'field' a star on its own, 'hint' and 'found'.</summary>
+    /// <summary>The telescope's small sounds: 'light' a star of a pattern, 'field' a star on its own, 'hint', 'found', 'shoot' a shooting star going by and 'wish' one caught.</summary>
     public void star(string what)
     {
         if (what == "light") tone(1174.7, 0.5, Wave.Sine, 0.09);
@@ -739,6 +739,19 @@ public class AudioManager
         {
             var a = new[] { 784.0, 987.8, 1174.7, 1568 };
             for (int i = 0; i < a.Length; i++) tone(a[i], 1.6 - i * 0.2, Wave.Sine, 0.08, i * 0.14);
+        }
+        else if (what == "shoot")
+        {
+            // a faint falling whistle, far off
+            tone(2350, 0.9, Wave.Sine, 0.018, 0, 1250);
+            noise(0.7, 0.025, Filter.Bandpass, 3200, 2, 0.05, 1800);
+        }
+        else if (what == "wish")
+        {
+            // a quick shimmer up, and a soft chord under it
+            var a = new[] { 1568.0, 2093, 2637, 3136, 4186 };
+            for (int i = 0; i < a.Length; i++) tone(a[i], 0.7 - i * 0.08, Wave.Triangle, 0.05, i * 0.05);
+            foreach (var f in new[] { 523.25, 784.0, 1046.5 }) tone(f, 1.3, Wave.Sine, 0.04, 0.12);
         }
     }
 

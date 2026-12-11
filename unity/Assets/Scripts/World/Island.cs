@@ -12,7 +12,7 @@ using static Beach;
 /// boat on the sand), the lagoon cay (a ring of pale sand with a castaway's camp on its dune) and the ember rock (a dark volcanic
 /// cone with basalt columns at its foot and a lighthouse on its summit).
 /// </summary>
-public class Island
+public partial class Island
 {
     public class Spot { public double x, z, r; }
 
@@ -71,6 +71,8 @@ public class Island
     private Realized live;
     private readonly List<(THREE.Object3D o, UnityEngine.Transform t)> moving = new List<(THREE.Object3D, UnityEngine.Transform)>();
     private readonly List<(THREE.Material m, MaterialKit.On on)> mats = new List<(THREE.Material, MaterialKit.On)>();
+    /// <summary>the island's point lights (the lighthouse's lamp and door lantern), whose strength is copied each frame</summary>
+    private readonly List<(THREE.PointLight l, UnityEngine.Light u)> lights = new List<(THREE.PointLight, UnityEngine.Light)>();
 
     /// <summary>Puts the island into the world as native objects.</summary>
     public void Place()
@@ -82,6 +84,7 @@ public class Island
         parts.AddRange(foam);
         if (lighthouse != null) parts.AddRange(lighthouse.Moving());
         if (telescope != null) parts.Add(telescope.Dirt);
+        parts.AddRange(dressingMoving());
         foreach (var o in parts)
         {
             var t = live[o];
@@ -95,6 +98,7 @@ public class Island
             var on = MaterialKit.On.Mesh;
             switch (kv.Key)
             {
+                case THREE.InstancedMesh im: m = im.material; on = MaterialKit.On.Instanced; break;
                 case THREE.Mesh mesh: m = mesh.material; break;
                 case THREE.Points pts: m = pts.material; on = MaterialKit.On.Points; break;
                 case THREE.Line line: m = line.material; on = MaterialKit.On.Line; break;
@@ -102,6 +106,12 @@ public class Island
             }
             if (m != null && !mats.Contains((m, on))) mats.Add((m, on));
         }
+        if (lighthouse != null)
+            foreach (var l in lighthouse.Lights())
+            {
+                var u = live.LightOf(l);
+                if (u != null) lights.Add((l, u));
+            }
         NativeFrame.BeforeDraw += Sync;
     }
 
@@ -115,6 +125,13 @@ public class Island
             if (t.gameObject.activeSelf != o.visible) t.gameObject.SetActive(o.visible);
             if (o.visible) Realizer.Pose(o, t);
         }
+        foreach (var (l, u) in lights)
+        {
+            if (!l.visible) continue;
+            Lights.Set(u, new UnityEngine.Color((float)l.color.r, (float)l.color.g, (float)l.color.b), (float)l.intensity, u.gameObject.layer);
+            float range = l.distance > 0 ? (float)l.distance : 1000f;
+            if (u.range != range) u.range = range;
+        }
         foreach (var (m, on) in mats) MaterialKit.PushOnce(m, on);
     }
     /// <summary>solid circles for walking around: trunks, boulders, ruin pillars, the wreck</summary>
@@ -127,6 +144,8 @@ public class Island
     private readonly THREE.Group shrubs = new THREE.Group();
     private readonly List<THREE.Mesh> foam = new List<THREE.Mesh>();
     private (double x, double z) wreck = (0, 0);
+    /// <summary>which way the wreck lies</summary>
+    private double wreckYaw = 0;
     /// <summary>the old map lying on the altar until someone takes it</summary>
     private readonly THREE.Group scroll = new THREE.Group();
     private double scrollY = 0;
@@ -143,6 +162,7 @@ public class Island
     public readonly string[] findIds;
     /// <summary>every material on the island, with its own colour, so distance haze can be applied by hand</summary>
     private readonly List<(THREE.Material mat, THREE.Color @base)> haze = new List<(THREE.Material, THREE.Color)>();
+    private readonly List<(THREE.MeshLambertMaterial mat, THREE.Color @base, THREE.Color glow)> hazeLambert = new List<(THREE.MeshLambertMaterial, THREE.Color, THREE.Color)>();
 
     public Island(IslandSpec spec = null)
     {
@@ -164,6 +184,7 @@ public class Island
             buildRocks();
             buildCamp();
             buildTelescope();
+            dress();
             prepareHaze();
         }
         else if (kind == 2)
@@ -181,7 +202,10 @@ public class Island
             buildSnags();
             buildCairn();
             buildLighthouse();
+            dress();
             prepareHaze();
+            // the vents' glow shines by its own light, and the haze must not grey it either
+            dressGlow();
             // the lamp and its beams are added after: they shine by their own light, and the haze must not grey them
             lighthouse.buildLight(group);
         }
@@ -200,6 +224,7 @@ public class Island
             scroll.visible = true;
             buildScroll();
             buildWreck();
+            dress();
             prepareHaze();
         }
     }
@@ -239,6 +264,12 @@ public class Island
                 {
                     b.fog = false;
                     haze.Add((b, b.color.clone()));
+                }
+                else if (m is THREE.MeshLambertMaterial l)
+                {
+                    // the swaying grass and flowers: their own glow is kept under the haze's
+                    l.fog = false;
+                    hazeLambert.Add((l, l.color.clone(), l.emissive.clone()));
                 }
             }
         });
@@ -804,7 +835,7 @@ public class Island
         mast.castShadow = true;
         g.add(mast);
         g.position.set(x, baseHeight(x, z) - 0.15, z);
-        g.rotation.y = 0.5 + rand() * 1.5;
+        g.rotation.y = wreckYaw = 0.5 + rand() * 1.5;
         g.rotation.z = 0.12;
         group.add(g);
         colliders.Add(new Spot { x = x, z = z, r = 1.4 });
@@ -1343,7 +1374,8 @@ public class Island
         return o;
     }
 
-    public void update(double t, double surfaceY, THREE.Color fog, double density, double camX, double camZ, double dt = 0)
+    /// <param name="camY">the eye's height, for the lighthouse's beams to face it; NaN when it is not known</param>
+    public void update(double t, double surfaceY, THREE.Color fog, double density, double camX, double camZ, double dt = 0, double camY = double.NaN)
     {
         double dist = JS.Hypot(camX - spec.x, camZ - spec.z);
         double d = Math.Max(0, dist - spec.R * 0.6);
@@ -1360,6 +1392,18 @@ public class Island
                 b.color.copy(bse).lerp(fog, f);
             }
         }
+        foreach (var (l, bse, glow) in hazeLambert)
+        {
+            l.color.copy(bse).multiplyScalar(1 - f);
+            l.emissive.copy(fog).multiplyScalar(f * 0.9);
+            l.emissive.r += glow.r * (1 - f);
+            l.emissive.g += glow.g * (1 - f);
+            l.emissive.b += glow.b * (1 - f);
+        }
+        {
+            double light = (fog.r + fog.g + fog.b) / 3;
+            updateDressing(t, dt, Math.Max(0, Math.Min(1, (0.42 - light) / 0.27)), camX, camZ);
+        }
         // the map bobs very slightly, as if it wants to be picked up
         scroll.position.y = scrollY + Math.Sin(t * 2) * 0.012;
         // the rag on the mast swings about in the wind
@@ -1368,7 +1412,7 @@ public class Island
         if (lighthouse != null)
         {
             double light = (fog.r + fog.g + fog.b) / 3;
-            lighthouse.update(t, dt, Math.Max(0, Math.Min(1, (0.42 - light) / 0.27)), surfaceY);
+            lighthouse.update(t, dt, Math.Max(0, Math.Min(1, (0.42 - light) / 0.27)), surfaceY, double.IsNaN(camY) ? double.NaN : camX, camY, camZ);
         }
         foreach (var p in palms)
         {

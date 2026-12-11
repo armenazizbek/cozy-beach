@@ -347,7 +347,7 @@ public partial class Game
                 mapView.captain = state.data.hasBottleMap ? spawner.items.Where(i => i.def.id == "captain_chest" && !i.collected).Select(i => new[] { i.x, i.z }).ToList() : new List<double[]>();
                 mapView.treasures = state.data.hasTreasureMap ? spawner.items.Where(i => i.def.id == "treasure_cache" && !i.collected).Select(i => new[] { i.x, i.z }).ToList() : new List<double[]>();
             }
-            using (NativeRender.FrameStats.Time("island")) foreach (var isl in islands) isl.update(t, ocean.surfaceY, sky.fog.color, sky.fog.density, camera.position.x, camera.position.z, dt);
+            using (NativeRender.FrameStats.Time("island")) foreach (var isl in islands) isl.update(t, ocean.surfaceY, sky.fog.color, sky.fog.density, camera.position.x, camera.position.z, dt, camera.position.y);
             bool rainFilled;
             using (NativeRender.FrameStats.Time("rainFill")) rainFilled = rain.amount > 0.3 && beach.rainFill(dt, rain.amount, rainKeep());
             if (rainFilled)

@@ -1828,6 +1828,24 @@ public class AutoShot : MonoBehaviour
             Quit(0);
             yield break;
         }
+        if (Array.IndexOf(args, "-autoshot-boatkeys") >= 0)
+        {
+            // out at sea at the wheel: F stands up on the deck, E must refuse; nothing may put the player ashore
+            Debug.Log("[AutoShot] " + game.smokeTestBoatAt(0, 220, 0));
+            yield return Wait(1.5f);
+            Debug.Log("[AutoShot] at the wheel: " + game.smokeTestBoatState());
+            game.smokeTestFire("key:KeyF");
+            yield return Wait(1.5f);
+            Debug.Log("[AutoShot] after F: " + game.smokeTestBoatState());
+            yield return Shot("50-boat-after-f.png");
+            game.smokeTestFire("key:KeyE");
+            yield return Wait(1.5f);
+            Debug.Log("[AutoShot] after E: " + game.smokeTestBoatState());
+            game.smokeTestFire("key:KeyF");
+            yield return Wait(1.5f);
+            Debug.Log("[AutoShot] after F again: " + game.smokeTestBoatState());
+            yield return Shot("50-boat-after-f2.png");
+        }
         if (Array.IndexOf(args, "-autoshot-campfire") >= 0)
         {
             int pets() => int.Parse(System.Text.RegularExpressions.Regex.Match(game.smokeTestFire(), @"pets (\d+)").Groups[1].Value);
@@ -2192,6 +2210,13 @@ public class AutoShot : MonoBehaviour
                 game.smokeTestIsland(dist, angle, pitch);
                 yield return Wait(2.5f);
                 yield return Shot($"15-island-{name}.png");
+            }
+            // the wreck on its beach, from two sides: the rag of sail on its mast, and the planks washed up round it
+            for (int i = 0; i < 2; i++)
+            {
+                Debug.Log("[AutoShot] " + game.smokeTestWreck(5.5, i == 0 ? 0.4 : -0.9));
+                yield return Wait(2);
+                yield return Shot($"15-island-wreck-{i}.png");
             }
             // the big map from there: the camp's badge across the water, and the player on the island
             game.smokeTestOpen("map");
@@ -2569,7 +2594,8 @@ public class AutoShot : MonoBehaviour
             yield return Wait(0.5f);
             yield return Shot("27-telescope-cleaning.png");
             game.smokeTestScope("cleaned");
-            yield return Wait(3);
+            // the tube's bath in the basin takes four seconds before the card says it is clean
+            yield return Wait(4.6f);
             Debug.Log("[AutoShot] brushed: " + game.smokeTestScope("status"));
             yield return Shot("27-telescope-cleaned.png");
             game.smokeTestScope("done");
@@ -2590,6 +2616,10 @@ public class AutoShot : MonoBehaviour
             Debug.Log("[AutoShot] three stars: " + game.smokeTestScope("part:great_bear"));
             yield return Wait(0.8f);
             yield return Shot("27-telescope-lit.png");
+            // the ring on the next star: a dotted line reaches to it from its lit neighbour
+            game.smokeTestScope("ring:great_bear:3");
+            yield return Wait(0.4f);
+            yield return Shot("27-telescope-guide.png");
             // the rest of its stars, each turned into the aiming ring and lit with A, as a player does now
             for (int k = 3; k < 12; k++)
             {
@@ -2598,8 +2628,18 @@ public class AutoShot : MonoBehaviour
                 if (k == 3) yield return Shot("27-telescope-aim.png");
             }
             Debug.Log("[AutoShot] all its stars, aimed and lit: " + game.smokeTestScope("status"));
-            yield return Wait(3);
+            yield return Wait(0.35f);
+            yield return Shot("27-telescope-sparks.png");
+            yield return Wait(2.65f);
             yield return Shot("27-telescope-found.png");
+            // a shooting star through the middle of the view, caught in the ring as it passes: a wish
+            game.smokeTestScope("shoot");
+            yield return Wait(0.55f);
+            yield return Shot("27-telescope-shooting.png");
+            game.smokeTestScope("catch");
+            yield return Wait(0.6f);
+            Debug.Log("[AutoShot] wish: " + game.smokeTestScope("status"));
+            yield return Shot("27-telescope-wish.png");
             game.smokeTestScope("look:orion");
             yield return Wait(1.5f);
             Debug.Log("[AutoShot] framing Orion: " + game.smokeTestScope("status"));
@@ -2835,6 +2875,8 @@ public class AutoShot : MonoBehaviour
             yield return Shot("17-lagoon-shore.png");
             Debug.Log("[AutoShot] " + game.smokeTestWhere());
 
+            Debug.Log("[AutoShot] " + game.smokeTestLandingSweep());
+            Debug.Log("[AutoShot] " + game.smokeTestLandingGrid());
             Debug.Log("[AutoShot] " + game.smokeTestBoatAt(emb.x + 30, emb.z - 52, Math.Atan2(30, -52)));
             yield return Wait(3);
             yield return Shot("18-ember-from-sea.png");
@@ -2866,6 +2908,15 @@ public class AutoShot : MonoBehaviour
             Debug.Log("[AutoShot] " + game.smokeTestLandmark(2, -1.4, -5.0, -0.3));
             yield return Wait(2.5f);
             yield return Shot("18-ember-cairn.png");
+            // one of the vents on the cone: its steam by day, and its glow after dark
+            Debug.Log("[AutoShot] " + game.smokeTestVent(0, false));
+            yield return Wait(2.5f);
+            Debug.Log("[AutoShot] steam: " + game.smokeTestVentSteam());
+            yield return Shot("18-ember-vent.png");
+            Debug.Log("[AutoShot] " + game.smokeTestVent(0, true));
+            yield return Wait(2.5f);
+            yield return Shot("18-ember-vent-night.png");
+            game.smokeTestVent(-1, false);
             game.smokeTestOpen("map");
             yield return Wait(1.3f);
             yield return Shot("19-islands-map.png");
