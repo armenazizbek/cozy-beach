@@ -68,6 +68,8 @@
       "surf": ["-autoshot-surf"],
       "ach": ["-autoshot-ach"], "archery": ["-autoshot-archery"],
       "seachest": ["-autoshot-seachest"],
+      "digchest": ["-autoshot-digchest"],
+      "islandchest": ["-autoshot-islandchest"],
       "shore": ["-autoshot-shore"]
     }
   }

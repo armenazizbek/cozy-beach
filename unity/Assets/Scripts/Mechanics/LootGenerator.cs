@@ -873,6 +873,9 @@ public static class LootGenerator
         bar(0, 0.1, 0.0, 0.05);
     }
 
+    /// <summary>the names of the lid's group and of the gold under it in a chest built with them (the castaway's), to find them to open it</summary>
+    public const string CHEST_LID = "chest lid", CHEST_GOLD = "chest gold";
+
     /// <summary>Builds the clean, shiny procedural model for an item id.</summary>
     public static THREE.Group buildItem(string defId)
     {
@@ -886,7 +889,10 @@ public static class LootGenerator
             case "pulltab": Finds.pullTab(g); break;
             case "nail": Finds.nail(g); break;
             case "tincan": Finds.tinCan(g); break;
-            case "treasure_cache": Finds.chest(g); break;
+            // a chest with its lid on its hinge, to be opened where it is set down: the buried one tipped back as it lay, the
+            // castaway's standing level (the gold in it goes in once it is centred: chestGold)
+            case "treasure_cache": Finds.chest(g, new THREE.Group { name = CHEST_LID }, true); break;
+            case "castaway_chest": Finds.chest(g, new THREE.Group { name = CHEST_LID }); break;
             case "captain_hatch": buildHatch(g, false); break;
             case "captain_hatch_open": buildHatch(g, true); break;
             case "message_bottle": buildMessageBottle(g); break;
@@ -946,11 +952,39 @@ public static class LootGenerator
         var root = new THREE.Group();
         g.position.sub(c);
         root.add(g);
+        if (defId == "treasure_cache" || defId == "castaway_chest") chestGold(g, defId == "castaway_chest" ? 3 : 5, defId == "treasure_cache");
         return root;
     }
 
-    /// <summary>Sand-caked version of an item, shown lying in the dug hole (see Dirt).</summary>
-    public static THREE.Group buildDirty(string defId) => Dirt.cake(buildItem(defId));
+    /// <summary>
+    /// The gold heaped in a chest with a lid (SeaTreasure's), on the body's top and tipped with it if the chest is: hidden
+    /// until the lid comes up (Game.Treasure), and left out of where the find's middle is and of its sand.
+    /// </summary>
+    private static void chestGold(THREE.Group g, int seed, bool tipped)
+    {
+        var heap = SeaTreasure.buildGold(seed);
+        heap.name = CHEST_GOLD;
+        heap.visible = false;
+        heap.position.set(0, Finds.CHEST_B, 0);
+        if (tipped)
+        {
+            heap.position.applyAxisAngle(new THREE.Vector3(1, 0, 0), Finds.CHEST_TILT);
+            heap.rotation.x = Finds.CHEST_TILT;
+        }
+        g.add(heap);
+    }
+
+    /// <summary>Sand-caked version of an item, shown lying in the dug hole (see Dirt). The gold shut in a chest stays clean.</summary>
+    public static THREE.Group buildDirty(string defId)
+    {
+        var item = buildItem(defId);
+        var gold = item.getObjectByName(CHEST_GOLD);
+        var holder = gold?.parent;
+        holder?.remove(gold);
+        Dirt.cake(item);
+        holder?.add(gold);
+        return item;
+    }
 
     public static TexturePainter newCrustCanvas()
     {

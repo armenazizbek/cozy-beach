@@ -188,14 +188,16 @@ internal static partial class Finds
     /// <summary>
     /// A sea chest, heavy and still locked, tipped back as it lay: planks gone grey with salt, iron straps and corners with
     /// their rivets, a ring handle at each end, and a brass lock plate under the hasp.
-    /// With `lid` the chest stands level instead and its lid (staves, ends, straps and hasp) is built into that group, which
-    /// is put on the hinge along the back top edge (CHEST_HINGE): turning it about x by a negative angle opens the chest.
-    /// The body's middle is the origin either way; the inside shows dark under the open lid.
+    /// With `lid` the chest stands level instead (unless `tipped`) and its lid (staves, ends, straps and hasp) is built into
+    /// that group, which is put on the hinge along the back top edge (CHEST_HINGE, tipped with the rest): turning it about x
+    /// by a negative angle opens the chest. The body's middle is the origin either way; the inside shows dark under the open
+    /// lid, and the lid's own inside is boarded. A tipped one with a lid is made to take the same sand as one without
+    /// (Dirt.cake): its parts are as fine-grained as the whole pieces they are cut from, and the lid's inside takes none.
     /// </summary>
-    public static void chest(THREE.Group g, THREE.Group lid = null)
+    public static void chest(THREE.Group g, THREE.Group lid = null, bool tipped = false)
     {
         const double W = CHEST_W, D = CHEST_D, B = CHEST_B, LID = 0.15;
-        double TILT = lid != null ? 0 : -0.44;
+        double TILT = lid != null && !tipped ? 0 : CHEST_TILT;
         double hw = W / 2, hd = D / 2;
         THREE.Color timber(THREE.Vector3 p, int plank)
         {
@@ -246,6 +248,29 @@ internal static partial class Finds
         }
         foreach (var piece in dark) paint(piece, 0x24160c);
         if (lid != null) foreach (var piece in lidDark) paint(piece, 0x24160c);
+        // the inside of a lid that opens: boards edge to edge under the staves, and its two ends, all facing in, in darker
+        // timber (seen only once it is up; never caked with sand, as it never lay in any: Dirt.KEEP_CLEAN)
+        var lining = new List<THREE.BufferGeometry>();
+        if (lid != null)
+        {
+            THREE.Color inside(THREE.Vector3 p, int plank) => timber(p, plank).lerp(new THREE.Color(0x2b1a0c), 0.4);
+            for (int k = 0; k < staves; k++)
+            {
+                double t0 = -Math.PI / 2 + Math.PI * k / staves, t1 = -Math.PI / 2 + Math.PI * (k + 1) / staves;
+                int plank = 40 + k;
+                var board = sheet(8, 2, (u, v) => arch(lerp(-hw + 0.01, hw - 0.01, u), lerp(t0, t1, v), -0.014));
+                lining.Add(paint(flipped(outward(board, V(0, B, 0))), (p, n) => inside(p, plank)));
+            }
+            foreach (int s in new[] { -1, 1 })
+            {
+                var endIn = sheet(14, 2, (u, v) =>
+                {
+                    var rim = arch(s * (hw - 0.01), lerp(-Math.PI / 2, Math.PI / 2, u), -0.014);
+                    return V(s * (hw - 0.01), lerp(B, rim.y, v), rim.z * v);
+                });
+                lining.Add(paint(flipped(outward(endIn, V(0, B, 0))), (p, n) => inside(p, 50 + s)));
+            }
+        }
 
         // the ironwork
         THREE.Color black(THREE.Vector3 p, THREE.Vector3 n) => mix(0x3d4147, 0x25282c, blotch(p, 9, 164)).lerp(rust(p, 165, 11), smooth(0.45, 0.75, blotch(p, 7, 166)) * 0.75);
@@ -304,20 +329,33 @@ internal static partial class Finds
         dark.Add(paint(slab(-0.006, 0.0, hd + 0.0115, 0.006, 0.035, hd + 0.0128), 0x0d0a08));
 
         foreach (var piece in wood.Concat(dark).Concat(iron).Concat(lockPlate)) piece.rotateX(TILT);
-        mesh(g, wood.Concat(dark), stuff(0.86, 0));
-        mesh(g, iron, stuff(0.55, 0.7, true));
+        var body = mesh(g, wood.Concat(dark), stuff(0.86, 0));
+        var bodyIron = mesh(g, iron, stuff(0.55, 0.7, true));
         mesh(g, lockPlate, stuff(0.36, 0.85));
         if (lid == null) return;
-        // the lid on its hinge: its pieces moved so the hinge is their origin
-        foreach (var piece in lidWood.Concat(lidDark).Concat(lidIron)) piece.translate(0, -CHEST_HINGE.y, -CHEST_HINGE.z);
-        lid.position.copy(CHEST_HINGE);
-        mesh(lid, lidWood.Concat(lidDark), stuff(0.86, 0));
-        mesh(lid, lidIron, stuff(0.55, 0.7, true));
+        // the lid on its hinge (tipped with the rest): its pieces moved so the hinge is their origin
+        var hinge = CHEST_HINGE.clone().applyAxisAngle(V(1, 0, 0), TILT);
+        foreach (var piece in lidWood.Concat(lidDark).Concat(lidIron).Concat(lining))
+        {
+            piece.rotateX(TILT);
+            piece.translate(0, -hinge.y, -hinge.z);
+        }
+        lid.position.copy(hinge);
+        var lidBody = mesh(lid, lidWood.Concat(lidDark), stuff(0.86, 0));
+        var lidStraps = mesh(lid, lidIron, stuff(0.55, 0.7, true));
+        var inner = mesh(lid, lining, stuff(0.9, 0));
+        inner.name = Dirt.KEEP_CLEAN;
+        inner.castShadow = false;
         g.add(lid);
+        // each part as fine-grained under sand as the whole it is cut from
+        if (body.geometry.attributes.position.count + lidBody.geometry.attributes.position.count >= Dirt.FINE) body.name = lidBody.name = Dirt.FINE_GRAIN;
+        if (bodyIron.geometry.attributes.position.count + lidStraps.geometry.attributes.position.count >= Dirt.FINE) bodyIron.name = lidStraps.name = Dirt.FINE_GRAIN;
     }
 
     /// <summary>the chest's size: long, deep, and half the height of its body (the lid rises another 0.15 over that)</summary>
     public const double CHEST_W = 0.72, CHEST_D = 0.46, CHEST_B = 0.15;
+    /// <summary>how far (about x) a chest without a lid of its own is tipped back, as it lay buried</summary>
+    public const double CHEST_TILT = -0.44;
     /// <summary>where a level chest's lid turns: along the back top edge of the body</summary>
     public static readonly THREE.Vector3 CHEST_HINGE = new THREE.Vector3(0, CHEST_B, -CHEST_D / 2);
 }

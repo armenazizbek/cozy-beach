@@ -17,6 +17,10 @@ public class BuriedItem
     public double popT;
     /// <summary>the captain's hatch has been lifted, showing the strongbox</summary>
     public bool opened;
+    /// <summary>in the player's hands, or set down and going (a dug-up chest): the game poses it, not the spawner</summary>
+    public bool held;
+    /// <summary>which way a find that stands on its feet faces (the castaway's chest: LootSpawner.stands); the game stands it so</summary>
+    public double yaw;
 }
 
 public class LootSpawner
@@ -52,6 +56,9 @@ public class LootSpawner
     /// </summary>
     private UnityEngine.Transform root;
     private readonly Dictionary<THREE.Object3D, UnityEngine.Transform> made = new Dictionary<THREE.Object3D, UnityEngine.Transform>();
+    /// <summary>what was realised: the whole group at the first draw, and each find added after it on its own</summary>
+    private Realized wholeLive;
+    private readonly Dictionary<THREE.Object3D, Realized> madeLive = new Dictionary<THREE.Object3D, Realized>();
 
     /// <summary>Puts the finds into the world as native objects.</summary>
     public void Place() => NativeFrame.BeforeDraw += Sync;
@@ -64,6 +71,7 @@ public class LootSpawner
     {
         var live = Realizer.Realize(group, World.Root, World.Layer);
         root = live.root;
+        wholeLive = live;
         foreach (var it in items)
             if (it.mesh != null && live[it.mesh] != null) made[it.mesh] = live[it.mesh];
     }
@@ -72,7 +80,19 @@ public class LootSpawner
     private void Made(THREE.Object3D mesh)
     {
         if (root == null) return;
-        made[mesh] = Realizer.Realize(mesh, root, World.Layer).root;
+        var live = Realizer.Realize(mesh, root, World.Layer);
+        made[mesh] = live.root;
+        madeLive[mesh] = live;
+    }
+
+    /// <summary>
+    /// The GameObject made for a part inside a find's model (the castaway's chest's lid), to move it directly: the spawner only
+    /// poses each find as a whole. Null while the find is not made.
+    /// </summary>
+    public UnityEngine.Transform partOf(BuriedItem it, THREE.Object3D part)
+    {
+        if (it.mesh == null || part == null || !made.ContainsKey(it.mesh)) return null;
+        return madeLive.TryGetValue(it.mesh, out var live) ? live[part] : wholeLive?[part];
     }
 
     /// <summary>Takes away a find's GameObjects.</summary>
@@ -80,6 +100,7 @@ public class LootSpawner
     {
         if (mesh == null || !made.TryGetValue(mesh, out var t)) return;
         made.Remove(mesh);
+        madeLive.Remove(mesh);
         if (t != null)
         {
             t.gameObject.SetActive(false);
@@ -315,6 +336,12 @@ public class LootSpawner
         }
     }
 
+    /// <summary>
+    /// A find that stands on its feet where it was left, clean, rather than lying as it was dug up with sand on it: the
+    /// castaway's chest. The game stands it level on the ground (Game.Treasure); the spawner only swells it when looked at.
+    /// </summary>
+    public static bool stands(ItemDef def) => def.id == "castaway_chest";
+
     /// <summary>Adds a find that lies out in the open from the start, like the ones on the island.</summary>
     public void addOpen(ItemDef def, double x, double z)
     {
@@ -365,8 +392,9 @@ public class LootSpawner
     /// went in, and how wide it digs), a find within its reach also comes up once the hole there is as deep as the find lies,
     /// and it comes up in the middle of that hole: dug a little to one side, it would otherwise either never come up (the
     /// sand thrown out of the hole piles on top of it) or come up on the near wall, under the rim, where it cannot be seen.
+    /// With `digger` (where the one digging stands), a chest from the map comes up with its lock toward them.
     /// </summary>
-    public List<BuriedItem> checkReveals(double? scoopX = null, double? scoopZ = null, double scoopR = 0)
+    public List<BuriedItem> checkReveals(double? scoopX = null, double? scoopZ = null, double scoopR = 0, (double x, double z)? digger = null)
     {
         if (scoopX != null && scoopZ != null)
         {
@@ -410,12 +438,20 @@ public class LootSpawner
                 it.revealed = true;
                 it.popT = 0;
                 if (it.def.id == "captain_chest") tidyHatchPit(it);
-                // the strongbox is buried under a wooden hatch; everything else shows as sand-covered
-                var mesh = it.def.id == "captain_chest" ? LootGenerator.buildItem("captain_hatch") : LootGenerator.buildDirty(it.def.id);
+                // the strongbox is buried under a wooden hatch; a find standing in the open is clean; everything else shows as sand-covered
+                var mesh = it.def.id == "captain_chest" ? LootGenerator.buildItem("captain_hatch") : stands(it.def) ? LootGenerator.buildItem(it.def.id) : LootGenerator.buildDirty(it.def.id);
                 var proxy = new THREE.Mesh(new THREE.SphereGeometry(0.65, 8, 6), new THREE.MeshBasicMaterial { visible = false });
                 mesh.add(proxy);
                 mesh.position.set(it.x, ground(it.x, it.z) + 0.05, it.z);
-                mesh.rotation.y = JS.Random() * Math.PI * 2;
+                // (one standing on its feet faces its own way, and takes no random number: the rest of a new game comes out as it did before it was a find)
+                if (!stands(it.def))
+                {
+                    double spin = JS.Random() * Math.PI * 2;
+                    // a chest from the map comes up with its lock toward whoever dug it up, give or take a little
+                    mesh.rotation.y = it.def.id == "treasure_cache" && digger.HasValue
+                        ? Math.Atan2(digger.Value.x - it.x, digger.Value.z - it.z) + (spin / (Math.PI * 2) - 0.5) * 0.5
+                        : spin;
+                }
                 mesh.userData["item"] = it;
                 // the find itself is moved and scaled (popping up, swelling when looked at), but nothing inside it ever
                 // changes: the scene copy skips its parts (Object3D.syncStatic)
@@ -459,7 +495,7 @@ public class LootSpawner
     public List<THREE.Object3D> pickables()
     {
         pickList.Clear();
-        foreach (var i in items) if (i.revealed && !i.collected && i.mesh != null) pickList.Add(i.mesh);
+        foreach (var i in items) if (i.revealed && !i.collected && !i.held && i.mesh != null) pickList.Add(i.mesh);
         return pickList;
     }
 
@@ -484,13 +520,15 @@ public class LootSpawner
     {
         foreach (var it in items)
         {
-            if (it.mesh == null) continue;
+            if (it.mesh == null || it.held) continue;
             it.popT = Math.Min(1, it.popT + dt * 4);
             double pop = 0.5 + 0.5 * (1 - Math.Pow(1 - it.popT, 3));
             // the hatch is part of the ground, so it does not swell when looked at
             bool lit = it == hovered && it.def.id != "captain_chest";
             double hover = lit ? 1.15 + Math.Sin(t * 6) * 0.04 : 1;
             it.mesh.scale.setScalar(pop * hover);
+            // one standing on its feet is stood up by the game, at this size
+            if (stands(it.def)) continue;
             it.mesh.position.y = ground(it.x, it.z) + 0.05 + (lit ? 0.04 : 0);
         }
     }

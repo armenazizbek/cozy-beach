@@ -34,7 +34,7 @@ public partial class Game
 
     private void onClick(int button)
     {
-        if (!started || transitioning || paused || driving || haul != null) return;
+        if (!started || transitioning || paused || driving || handsOnChest) return;
         if (islands[2].lighthouse?.introActive == true)
         {
             if (lighthouseIntroArmed > 0.3) endLighthouseIntro();
@@ -217,7 +217,7 @@ public partial class Game
 
     private void onPointerDown(int button)
     {
-        if (fireside || haul != null) return;
+        if (fireside || handsOnChest) return;
         stopStandPet();
         if (surfing)
         {
@@ -782,8 +782,8 @@ public partial class Game
             else if (p.Is(Act.Use)) volleyHit();
             return;
         }
-        // both hands are on a sea chest coming aboard: the keys wait until it is set down
-        if (haul != null) return;
+        // both hands are on a chest coming aboard or out of its hole: the keys wait until it is set down
+        if (handsOnChest) return;
         if (discHeld && gameState == "EXPLORE")
         {
             // playing with the disc: E stops (the disc goes back on the workbench, wherever it is); the tools stay away till then

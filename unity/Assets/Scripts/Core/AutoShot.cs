@@ -1935,6 +1935,81 @@ public class AutoShot : MonoBehaviour
             Quit(0);
             yield break;
         }
+        // -autoshot-digchest: a chest from the treasure map come up in its hole, seen from a couple of steps off; F, and the lift
+        // frame by frame (kneeling at the rim leaning over, both hands on its ends, up out of the hole with the sand running off
+        // it, stepped back with it and set down on the sand), then its lid coming up on the gold (away from the player, from
+        // whichever side), the coins it paid, and it going in its glints. Then the same from its back and from one end, fewer
+        // frames. Best with -autoshot-fixedstep. Then quit: it is a short test
+        if (Array.IndexOf(args, "-autoshot-digchest") >= 0)
+        {
+            game.smokeTestFire("light:day");
+            foreach (var side in new[] { "", "back", "end" })
+            {
+                string tag = side == "" ? "front" : side;
+                Debug.Log("[AutoShot] " + game.smokeTestDigChest(side == "" ? "set" : "set:" + side));
+                yield return Wait(1.2f);
+                Debug.Log($"[AutoShot] {tag} before: " + game.smokeTestDigChest());
+                yield return Shot($"62-digchest-{tag}-before.png");
+                game.smokeTestFire("key:KeyF");
+                // (timed by the lift's own clock: from behind or an end it starts with a walk round to the lock side, before 0)
+                var times = side == ""
+                    ? new[] { 0.4f, 0.75f, 1.0f, 1.3f, 1.6f, 1.95f, 2.4f, 2.85f, 3.1f, 3.35f, 3.55f, 3.75f, 3.95f, 4.2f, 4.6f, 5.3f, 5.9f }
+                    : new[] { -1.2f, -0.6f, -0.1f, 1.0f, 1.6f, 2.4f, 3.35f, 4.2f, 4.6f, 5.9f };
+                float pressed = Now;
+                while (double.IsPositiveInfinity(game.smokeTestLiftClock()) && Now - pressed < 2) yield return null;
+                foreach (var at in times)
+                {
+                    while (game.smokeTestLiftClock() < at) yield return null;
+                    Debug.Log($"[AutoShot] {tag} {at:0.00}: " + game.smokeTestDigChest());
+                    yield return Shot($"62-digchest-{tag}-{(at < 0 ? "walk" : "")}{Mathf.RoundToInt(Mathf.Abs(at) * 100):000}.png");
+                }
+                yield return Wait(0.8f);
+                Debug.Log($"[AutoShot] {tag} after: " + game.smokeTestDigChest());
+                yield return Shot($"62-digchest-{tag}-after.png");
+                if (side == "")
+                {
+                    Debug.Log("[AutoShot] " + game.smokeTestDigChest("far"));
+                    yield return Wait(0.5f);
+                    yield return Shot("62-digchest-front-hole.png");
+                }
+            }
+            Quit(0);
+            yield break;
+        }
+        // -autoshot-islandchest: the castaway's chest under the lean-to in Lagoon Cay's camp, from a couple of steps off its front;
+        // F, and the lift (as -autoshot-digchest, but crouched under the roof and off the ground rather than out of a hole), the
+        // lid coming up on the gold where it is set down, it going in its glints and the coins it paid; then put back, and
+        // looked at from behind the lean-to, where it is not offered. Best with -autoshot-fixedstep. Then quit: a short test
+        if (Array.IndexOf(args, "-autoshot-islandchest") >= 0)
+        {
+            game.smokeTestFire("light:day");
+            Debug.Log("[AutoShot] " + game.smokeTestIslandChest("set"));
+            yield return Wait(1.5f);
+            Debug.Log("[AutoShot] front before: " + game.smokeTestIslandChest());
+            yield return Shot("63-islandchest-front-before.png");
+            Debug.Log("[AutoShot] " + game.smokeTestIslandChest("far"));
+            yield return Wait(0.5f);
+            yield return Shot("63-islandchest-camp.png");
+            game.smokeTestIslandChest("set");
+            yield return Wait(0.5f);
+            game.smokeTestFire("key:KeyF");
+            float lift0 = Now;
+            foreach (var at in new[] { 0.75f, 1.0f, 1.6f, 1.95f, 2.4f, 2.7f, 3.1f, 3.35f, 3.75f, 4.2f, 4.6f, 5.3f, 5.9f })
+            {
+                while (Now - lift0 < at) yield return null;
+                Debug.Log($"[AutoShot] front {at:0.00}: " + game.smokeTestIslandChest());
+                yield return Shot($"63-islandchest-front-{Mathf.RoundToInt(at * 100):000}.png");
+            }
+            yield return Wait(0.8f);
+            Debug.Log("[AutoShot] front after: " + game.smokeTestIslandChest());
+            yield return Shot("63-islandchest-front-after.png");
+            Debug.Log("[AutoShot] " + game.smokeTestIslandChest("set:back"));
+            yield return Wait(1.0f);
+            Debug.Log("[AutoShot] back: " + game.smokeTestIslandChest());
+            yield return Shot("63-islandchest-back.png");
+            Quit(0);
+            yield break;
+        }
         if (Array.IndexOf(args, "-autoshot-seachest") >= 0)
         {
             // every frame of a lift, until `until` seconds into it: where the arms go into the boat, if anywhere. At the end

@@ -3714,6 +3714,152 @@ public partial class Game
         return "?";
     }
 
+    // ---------------------------------------------------------------- a buried chest lifted out (-autoshot-digchest)
+
+    private BuriedItem smokeDugChest;
+
+    /// <summary>
+    /// For the -autoshot-digchest test. "set" digs a hole on open sand, as a player would with the trowel, with a chest from
+    /// the treasure map in it, come up and turned a little, and stands the player a couple of steps off its front looking
+    /// at it ("set:back": off its back, "set:end": off one end); "far" stands back to see the hole and the sand round it.
+    /// With nothing, says how far into the lift it is, where the chest and the eye are, and the coins.
+    /// </summary>
+    internal string smokeTestDigChest(string what = "")
+    {
+        var a = what.Split(':');
+        string arg = a.Length > 1 ? a[1] : "";
+        switch (a[0])
+        {
+            case "set":
+            {
+                smokeHour = 0.3;
+                state.data.hasTreasureMap = true;
+                spawner.secretsOpen = true;
+                if (smokeDugChest != null && !smokeDugChest.collected) spawner.markCollected(smokeDugChest);
+                // open sand, nothing buried near, nothing in the way to either side
+                double hx = 8, hz = -24;
+                for (double x = -30; x <= 30; x += 3)
+                {
+                    bool found = false;
+                    for (double z = -30; z <= 10; z += 3)
+                    {
+                        if (!beach.canDig(x - 3, z) || !beach.canDig(x + 3, z)) continue;
+                        if (beach.depthAt(x, z) > 0.01) continue;
+                        if (spawner.items.Any(i => !i.collected && JS.Hypot(i.x - x, i.z - z) < 4)) continue;
+                        if (!dugSideClear(x, z, 0, 1) || !dugSideClear(x, z, 0, -1)) continue;
+                        if (stones.colliders.Any(s => JS.Hypot(s.x - x, s.z - z) < s.r + 3) || scenery.trunks.Any(tr => JS.Hypot(tr.x - x, tr.z - z) < 3)) continue;
+                        hx = x;
+                        hz = z;
+                        found = true;
+                        break;
+                    }
+                    if (found) break;
+                }
+                // a few bites in the middle and one to each side, the trowel's
+                for (int k = 0; k < 4; k++) beach.digAt(hx, hz, DIG_RADIUS[0], DIG_STEP[0]);
+                foreach (double ox in new[] { -0.45, 0.45 }) beach.digAt(hx + ox, hz, DIG_RADIUS[0], DIG_STEP[0]);
+                holes.Add(new[] { hx, hz });
+                int before = spawner.items.Count;
+                spawner.addBuried(DEF_BY_ID["treasure_cache"], hx, hz, 0.38);
+                smokeDugChest = spawner.items.Count > before ? spawner.items[before] : null;
+                spawner.checkReveals();
+                if (smokeDugChest?.mesh == null) return $"no chest came up at {hx:0.0}, {hz:0.0} (hole {beach.depthAt(hx, hz):0.00} deep)";
+                // its front a little off the +z way, so the lift is not square to the world
+                double yaw = 0.3;
+                smokeDugChest.mesh.rotation.set(0, yaw, 0);
+                smokeDugChest.popT = 1;
+                double fx = Math.Sin(yaw), fz = Math.Cos(yaw), d = 1.9;
+                double sx = arg == "back" ? -fx : arg == "end" ? Math.Cos(yaw) : fx, sz = arg == "back" ? -fz : arg == "end" ? -Math.Sin(yaw) : fz;
+                // (a step to the side of the way in, so it is not square on)
+                double px = hx + sx * d + sz * 0.3, pz = hz + sz * d - sx * 0.3;
+                // looking down into the hole at it
+                double drop = beach.heightAt(px, pz) + filmEyeHeight - beach.heightAt(hx, hz);
+                smokeTestStandAt(px, pz, Math.Atan2(px - hx, pz - hz), -Math.Atan2(drop, JS.Hypot(px - hx, pz - hz)));
+                return $"a chest {smokeDugChest.targetDepth:0.00} deep at {hx:0.0}, {hz:0.0} in a hole {beach.depthAt(hx, hz):0.00} deep; standing off its {(arg == "" ? "front" : arg)}; coins {state.data.coins:0}";
+            }
+            case "far":
+            {
+                if (smokeDugChest == null) return "no chest";
+                smokeTestStandAt(smokeDugChest.x + 2.6, smokeDugChest.z + 2.6, Math.Atan2(2.6, 2.6), -0.5);
+                return "standing back from the hole";
+            }
+        }
+        return smokeTestChestLift();
+    }
+
+    /// <summary>
+    /// For the -autoshot-islandchest test. "set" puts the castaway's chest back under Lagoon Cay's lean-to if it was lifted, and
+    /// stands the player a couple of steps off its front looking at it ("set:back": behind the lean-to, "set:end": off one
+    /// end), and gives the headroom under the roof out along its front; "far" stands back to see the camp. With nothing, the
+    /// same as -autoshot-digchest: how far into the lift it is, and the coins.
+    /// </summary>
+    internal string smokeTestIslandChest(string what = "")
+    {
+        var a = what.Split(':');
+        string arg = a.Length > 1 ? a[1] : "";
+        var c = spawner.items.FirstOrDefault(i => i.def.id == "castaway_chest");
+        if (c == null) return "no castaway's chest";
+        smokeDugChest = c;
+        switch (a[0])
+        {
+            case "set":
+            {
+                smokeHour = 0.3;
+                if (c.collected)
+                {
+                    c.collected = false;
+                    c.revealed = false;
+                    spawner.checkReveals();
+                }
+                c.popT = 1;
+                // empty hands, so nothing held hides it
+                selectSlot(4);
+                double fx = Math.Sin(c.yaw), fz = Math.Cos(c.yaw), rx = Math.Cos(c.yaw), rz = -Math.Sin(c.yaw), d = arg == "back" ? 1.8 : 2.0;
+                double sx = arg == "back" ? -fx : arg == "end" ? rx : fx, sz = arg == "back" ? -fz : arg == "end" ? rz : fz;
+                // (a step to the side of the way in, so it is not square on)
+                double px = c.x + sx * d + sz * 0.3, pz = c.z + sz * d - sx * 0.3;
+                double drop = beach.heightAt(px, pz) + filmEyeHeight - beach.heightAt(c.x, c.z);
+                smokeTestStandAt(px, pz, Math.Atan2(px - c.x, pz - c.z), -Math.Atan2(drop, JS.Hypot(px - c.x, pz - c.z)));
+                var room = new System.Text.StringBuilder();
+                for (double k = 0.5; k <= 2.26; k += 0.25)
+                {
+                    double hx = c.x + fx * k, hz = c.z + fz * k;
+                    room.Append($" {k:0.00}:{dugCeiling(hx, hz) - beach.heightAt(hx, hz):0.00}");
+                }
+                return $"the castaway's chest at {c.x:0.0}, {c.z:0.0} facing {c.yaw:0.00}, ground {beach.heightAt(c.x, c.z):0.00}; standing off its {(arg == "" ? "front" : arg)} " +
+                    $"at ground {beach.heightAt(px, pz):0.00}; headroom out along its front{room}; liftable from here {canLiftFrom(c)}; coins {state.data.coins:0}";
+            }
+            case "far":
+            {
+                double fx = Math.Sin(c.yaw), fz = Math.Cos(c.yaw);
+                double px = c.x + fx * 3.5 + fz * 2.5, pz = c.z + fz * 3.5 - fx * 2.5;
+                double drop = beach.heightAt(px, pz) + filmEyeHeight - beach.heightAt(c.x, c.z);
+                smokeTestStandAt(px, pz, Math.Atan2(px - c.x, pz - c.z), -Math.Atan2(drop, JS.Hypot(px - c.x, pz - c.z)) + 0.15);
+                return "standing back from the camp";
+            }
+        }
+        return smokeTestChestLift();
+    }
+
+    /// <summary>
+    /// How far into a lift it is, in seconds from when the hands set off for the chest (negative while the player walks round
+    /// to its lock side), on through it opening and going; +∞ when there is none.
+    /// </summary>
+    internal double smokeTestLiftClock() => dugLift != null ? dugLift.t : chestGoing != null ? H_END + chestGoingT : double.PositiveInfinity;
+
+    /// <summary>How far into the lift it is, where the chest under test and the eye are, the coins and what the prompt says.</summary>
+    private string smokeTestChestLift()
+    {
+        var l = dugLift;
+        var c = smokeDugChest;
+        string chest = c == null ? "none" : c.mesh == null ? (c.collected ? "gone (counted)" : "no model") :
+            $"at {c.mesh.position.x:0.00},{c.mesh.position.y:0.00},{c.mesh.position.z:0.00} size {c.mesh.scale.x:0.00}{(c.held ? " held" : "")}{(c.collected ? " counted" : "")}";
+        string lid = goingLid != null ? $", lid open {UnityEngine.Quaternion.Angle(UnityEngine.Quaternion.identity, goingLid.localRotation):0}°{(goingFromBack ? " from its back" : "")} gold {(goingGold != null && goingGold.gameObject.activeSelf ? "shown" : "hidden")}" : "";
+        return $"lift {(l != null ? l.t.ToString("0.00", CultureInfo.InvariantCulture) : "none")}{(l != null ? $" (face {l.face}{(l.walk > 0 ? $", walked round {l.walkTurn:0.00} in {l.walk:0.00} s" : "")}, set {l.setAt:0.00} out, headroom {l.roomAt(DUG_KNEEL):0.00}/{l.roomAt(DUG_STAND):0.00}/{l.roomAt(1.5):0.00}/{l.roomAt(l.setAt + DUG_SET_AHEAD):0.00})" : "")}, chest {chest}{lid}, " +
+            $"eye {camera.position.x:0.00},{camera.position.y:0.00},{camera.position.z:0.00} yaw {player.yaw:0.00} pitch {player.pitch:0.00}, " +
+            $"ground {beach.heightAt(player.x, player.z):0.00}, coins {state.data.coins:0}, prompt '{interaction?.label}'";
+    }
+
     // ---------------------------------------------------------------- under the dunes (-autoshot-underground)
 
     /// <summary>

@@ -276,7 +276,11 @@ public partial class Game
         string hint = null;
         // the bottom row's general lines give way to the guide's; its warnings make the guide step aside (Core/Game.Guide.cs)
         bool general = false, warning = false;
-        if (hoveredItem != null) hint = hoveredItem.def.id == "captain_chest" ? (hoveredItem.opened ? Loc.Hint("hint.climb_ladder") : Loc.Hint("hint.open_hatch")) : Loc.Hint("hint.take_workbench");
+        if (hoveredItem != null)
+            hint = hoveredItem.def.id == "captain_chest" ? (hoveredItem.opened ? Loc.Hint("hint.climb_ladder") : Loc.Hint("hint.open_hatch"))
+                : hoveredItem.def.id == "treasure_cache" ? Loc.Hint("hint.lift_cache")
+                : hoveredItem.def.id == "castaway_chest" ? Loc.Hint("hint.lift_chest")
+                : Loc.Hint("hint.take_workbench");
         else if (hoveredLighthouse) hint = Loc.Hint("hint.lh_clean", kUse);
         else if (hoveredScope && islands[1].telescope?.cleaned != true) hint = Loc.Hint("hint.scope_clean", kUse);
         else if (hoveredScope) hint = scopeDark ? Loc.Hint("hint.scope_look", kUse) : Loc.T("hint.scope_dark");

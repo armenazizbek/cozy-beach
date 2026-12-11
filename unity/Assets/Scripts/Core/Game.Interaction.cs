@@ -74,7 +74,8 @@ public partial class Game
         interaction = null;
         interaction2 = null;
         ui.setPrompt2(null);
-        if (hammock != null || sip != null || islands[2].lighthouse?.introActive == true)
+        // (both hands on a chest coming out of its hole: nothing else until it is set down, and has gone)
+        if (hammock != null || sip != null || dugLift != null || chestGoing != null || islands[2].lighthouse?.introActive == true)
         {
             ui.setPrompt(null);
             return;
@@ -318,7 +319,8 @@ public partial class Game
         }
         foreach (var it in spawner.items)
         {
-            if (!it.revealed || it.collected) continue;
+            // (the castaway's chest only from the open front of the lean-to)
+            if (!it.revealed || it.collected || it.held || !canLiftFrom(it)) continue;
             double score = JS.Hypot(player.x - it.x, player.z - it.z) / 2.2;
             double? aimVal = score < 1 ? aim(it.x, beach.heightAt(it.x, it.z), it.z, it.def.id == "captain_chest" ? 1.5 : 0.6) : null;
             if (aimVal != null && score * aimVal.Value < best)
@@ -327,6 +329,8 @@ public partial class Game
                 var itemCopy = it;
                 interaction = itemCopy.def.id == "captain_chest"
                     ? offer(itemCopy.opened ? Loc.T("prompt.climb_ladder") : Loc.T("prompt.open_hatch"), (g, i) => g.useFind((BuriedItem)i.arg), itemCopy)
+                    : liftsByHand(itemCopy)
+                    ? offer(Loc.T(LootSpawner.stands(itemCopy.def) ? "prompt.lift_chest" : "prompt.lift_cache"), (g, i) => g.useFind((BuriedItem)i.arg), itemCopy)
                     : offer(Loc.T("prompt.clean_find"), (g, i) => g.enterInspect((BuriedItem)i.arg), itemCopy);
             }
         }
@@ -454,7 +458,7 @@ public partial class Game
 
     private void updateHover(double dt)
     {
-        bool off = !started || sip != null || haul != null || driving || volleying || dartsOn || archeryOn || fireside || gameState == "INSPECT" || islands[2].lighthouse?.introActive == true || (campModal.isOpen && isOverPanel()) || underground;
+        bool off = !started || sip != null || handsOnChest || driving || volleying || dartsOn || archeryOn || fireside || gameState == "INSPECT" || islands[2].lighthouse?.introActive == true || (campModal.isOpen && isOverPanel()) || underground;
         // what the pointer is over (finds, camp props) is looked up sixty times a second at most: above that the eye cannot
         // tell, and at high frame rates those raycasts were a good part of the frame. The spot on the sand the tool works
         // on is found every frame, though: looked up 60 times a second at 360 fps, the rings on the sand jumped every few
@@ -495,6 +499,8 @@ public partial class Game
             if (itemHit != null && itemHit.distance < 6 && itemHit.distance < (campHit?.distance ?? double.PositiveInfinity))
             {
                 hoveredItem = spawner.itemFromObject(itemHit.@object);
+                // (the castaway's chest is not looked at through the back of the lean-to)
+                if (hoveredItem != null && !canLiftFrom(hoveredItem)) hoveredItem = null;
             }
             else if (campHit != null && campHit.distance < 8 && campHit.distance < beachDist + 0.5)
             {

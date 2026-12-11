@@ -54,7 +54,7 @@ public class SeaTreasure
     /// <summary>half the chest's length, half its depth and half its body's height, as built here</summary>
     public const double HALF_W = Finds.CHEST_W / 2 * SCALE, HALF_D = Finds.CHEST_D / 2 * SCALE, HALF_B = Finds.CHEST_B * SCALE;
     /// <summary>how far the lid swings back on its hinge when it is open</summary>
-    private const double LID_OPEN = 1.85;
+    public const double LID_OPEN = 1.85;
     /// <summary>how near the hull may come to a floating chest's middle before it is pushed aside</summary>
     private const double PUSH_R = 0.42;
 
@@ -132,7 +132,7 @@ public class SeaTreasure
     /// The gold inside, heaped above the body's rim so it shows the moment the lid lifts: a mound of coins with loose ones on
     /// top, a couple of jewels in it. Its foot is on the body's top (y 0), so squashing it toward 0 takes it away.
     /// </summary>
-    private static THREE.Group buildGold(int seed)
+    internal static THREE.Group buildGold(int seed)
     {
         var g = new THREE.Group();
         var rand = Stones.rng(9001 + seed * 77);
@@ -220,6 +220,17 @@ public class SeaTreasure
         knob.position.set(0, 1.42, 0);
         g.add(knob);
         return g;
+    }
+
+    /// <summary>A burst of the same gold glints anywhere in the world (a chest dug up on the beach, counted as it goes).</summary>
+    public void glint(THREE.Vector3 at, int n, double spread)
+    {
+        for (int i = 0; i < n; i++)
+            sparks.emit(
+                new THREE.Vector3(at.x + (JS.Random() - 0.5) * spread, at.y, at.z + (JS.Random() - 0.5) * spread),
+                new THREE.Vector3((JS.Random() - 0.5) * 0.9, 0.8 + JS.Random() * 0.9, (JS.Random() - 0.5) * 0.9),
+                1.1 + JS.Random() * 0.6,
+                gold);
     }
 
     /// <summary>How many chests are still out there (not yet opened aboard).</summary>

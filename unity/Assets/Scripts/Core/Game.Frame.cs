@@ -354,6 +354,8 @@ public partial class Game
         using (NativeRender.FrameStats.Time("hearts")) hearts.update(dt);
         if (!alt) using (NativeRender.FrameStats.Time("arrows")) arrows.update(dt, beach, scenery.trunks, arrowHooks);
         using (NativeRender.FrameStats.Time("spawner")) spawner.update(dt, t, hoveredItem);
+        standFinds();
+        updateChestGoing(dt);
         if (!alt)
         {
             using (NativeRender.FrameStats.Time("flags")) flags.update(t);

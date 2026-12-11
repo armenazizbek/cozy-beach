@@ -36,7 +36,13 @@ internal static class Dirt
     // how much of a find's surface is wet sand, and how much shows through; how soft the edge of a patch is; the fewest
     // points a part must have to carry fine blotches
     private const double WET_SHARE = 0.46, BARE_SHARE = 0.24, EDGE = 0.05;
-    private const int BINS = 64, FINE = 500;
+    private const int BINS = 64;
+    /// <summary>how many points a part needs to carry fine blotches (fewer: broad ones only)</summary>
+    public const int FINE = 500;
+    /// <summary>the name of a part cut from a larger whole (a chest's lid) that takes fine blotches as the whole would, however few its points</summary>
+    public const string FINE_GRAIN = "fine-grained under sand";
+    /// <summary>the name of a part that never lay in the sand (the inside of a chest's lid), which caking leaves as it is</summary>
+    public const string KEEP_CLEAN = "clean under sand";
 
     private static THREE.Color colourOf(THREE.Material m)
     {
@@ -71,6 +77,7 @@ internal static class Dirt
         var meshes = new List<THREE.Mesh>();
         foreach (var m in parts)
         {
+            if (m.name == KEEP_CLEAN) continue;
             var mat = m.material;
             var g = m.geometry;
             if (mat == null || !mat.visible || g == null || g.attributes.position == null) continue;
@@ -97,7 +104,7 @@ internal static class Dirt
             var pos = m.geometry.attributes.position;
             var e = m.matrixWorld.elements;
             int n = pos.count;
-            bool fine = n >= FINE;
+            bool fine = n >= FINE || m.name == FINE_GRAIN;
             var world = new double[n * 3];
             var t = thin[k] = new double[n];
             for (int i = 0; i < n; i++)
@@ -156,7 +163,7 @@ internal static class Dirt
             var own = mat.vertexColors ? g.attributes.color : null;
             var tint = colourOf(mat);
             int n = pos.count;
-            bool fine = n >= FINE;
+            bool fine = n >= FINE || m.name == FINE_GRAIN;
             // what shows through clear glass is the sand inside it; a part of a few large faces is never as bare as a fine one
             double least = mat.transparent && mat.opacity < 0.8 ? 0.85 : fine ? 0.3 : 0.52;
             var e = m.matrixWorld.elements;

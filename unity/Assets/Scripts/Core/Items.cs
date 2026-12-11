@@ -115,6 +115,8 @@ public static class Items
         D("spyglass", "Brass Spyglass", "jewelry", 190, "deep", "Three brass tubes that still slide, and a lens with one small chip. Whoever camped here watched the horizon through it every day.", 0.2, 0.4, 0, "any"),
         D("nautilus", "Nautilus Shell", "jewelry", 70, "deep", "Cream, with tiger stripes that fade toward the mouth. Each chamber inside is a little bigger than the last: a whole life, kept in order.", 0.2, 0.4, 0, "any"),
         D("red_coral", "Red Coral Branch", "jewelry", 90, "deep", "A small tree the colour of a sunset, grown a hair’s width a year. The lagoon broke it off in a storm and left it on the sand.", 0.2, 0.4, 0, "any"),
+        // the castaway's sea chest, standing in front of the lean-to: lifted by hand and paid for at once, like a chest from the treasure map
+        D("castaway_chest", "Castaway’s Sea Chest", "jewelry", 280, "deep", "Iron straps, a ring at each end and a lock nobody ever opened. Whoever camped on the dune kept everything they had in it, and sailed home without it.", 0.2, 0.4, 0, "any"),
         // the ember rock's own finds: by the cairn on the rim, on the cone and on the black sand
         D("sun_disc", "Golden Sun Disc", "jewelry", 240, "deep", "A beaten gold sun with a calm face. Someone carried it up a volcano and left it beside a pile of stones, and never said why.", 0.3, 0.5, 0, "any"),
         D("fire_opal", "Fire Opal", "jewelry", 150, "deep", "A coal that never goes out, still sitting in the black rock it grew in. Turn it and the orange runs to red and back.", 0.3, 0.5, 0, "any"),
@@ -158,7 +160,7 @@ public static class Items
     public static readonly HashSet<string> ISLAND_ITEM_IDS = new HashSet<string>
     {
         "piece_eight", "black_pearl", "stone_idol", "conch",
-        "spyglass", "nautilus", "red_coral",
+        "spyglass", "nautilus", "red_coral", "castaway_chest",
         "sun_disc", "fire_opal", "obsidian_blade",
     };
 

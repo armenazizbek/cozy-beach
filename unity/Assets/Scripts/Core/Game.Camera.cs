@@ -95,6 +95,11 @@ public partial class Game
             return;
         }
         if (started && !transitioning) keepToolAllowed();
+        if (dugLift != null)
+        {
+            updateDugLift(dt);
+            return;
+        }
         if (vehicle == "boat")
         {
             if (haul != null) updateHaul(dt);
@@ -336,6 +341,8 @@ public partial class Game
                 beach.restAt(p.x + fx * 1.1 - fz * 0.5, p.z + fz * 1.1 + fx * 0.5) - beach.restAt(p.x + fx * 1.1 + fz * 0.5, p.z + fz * 1.1 - fx * 0.5));
         }
         view.update(dt, moving, feet, p.yaw, p.pitch);
+        // the tool stays down while a chest just lifted out goes, so nothing is in front of it
+        if (dugToolDown > 0) view.poseHaul(0, dugToolDown, null, null, null, null);
         if (sip != null) updateSipHand(dt);
         // binoculars narrow the field of view
         applyToolFov(dt);

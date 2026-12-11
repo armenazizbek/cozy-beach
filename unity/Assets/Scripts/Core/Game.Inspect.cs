@@ -32,11 +32,19 @@ public partial class Game
 {
     // ---------------------------------------------------------------- inspect
 
-    /// <summary>What using a find does: most are picked up, but the captain's hatch has to be opened first.</summary>
+    /// <summary>
+    /// What using a find does: most are picked up to be cleaned, but the captain's hatch has to be opened first, and a chest
+    /// from the treasure map is lifted out of its hole by hand (Game.Treasure: the lift on the beach).
+    /// </summary>
     private void useFind(BuriedItem it)
     {
         // the guide's sell step: only Rosa's shop opens
         if (guideLock) return;
+        if (liftsByHand(it) && !diving)
+        {
+            startDugLift(it);
+            return;
+        }
         if (it.def.id == "captain_chest")
         {
             if (!it.opened)

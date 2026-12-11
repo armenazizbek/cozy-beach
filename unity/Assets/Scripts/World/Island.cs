@@ -16,7 +16,8 @@ public partial class Island
 {
     public class Spot { public double x, z, r; }
 
-    public class FindSpot { public string id; public double x, z; }
+    /// <summary>where a find lies; `yaw` is which way one that stands on its feet faces (the castaway's chest), NaN for the rest</summary>
+    public class FindSpot { public string id; public double x, z, yaw = double.NaN; }
 
     private static Func<double> rng(double seed) => () =>
     {
@@ -172,7 +173,7 @@ public partial class Island
         scroll.visible = false;
         if (kind == 1)
         {
-            findIds = new[] { "spyglass", "nautilus", "red_coral" };
+            findIds = new[] { "spyglass", "nautilus", "red_coral", "castaway_chest" };
             ruins = highestAlong(LAGOON_GAP + Math.PI, 0.4, 0.9);
             clearR = 5.5;
             scopeSpot = highestAlong(SCOPE_ANGLE, 0.5, 0.85);
@@ -851,10 +852,55 @@ public partial class Island
         (ruins.x + lx * Math.Cos(campYaw) + lz * Math.Sin(campYaw), ruins.z - lx * Math.Sin(campYaw) + lz * Math.Cos(campYaw));
 
     /// <summary>
+    /// The lean-to's thatch, as buildCamp lays it: the camp's ground height, where the fronds' front edge and their foot at
+    /// the back are (forward metres, height over that ground), and each frond's middle, half its width and how far its tip
+    /// hangs over the front.
+    /// </summary>
+    private double roofBse = double.NaN;
+    private (double z, double y) roofFront, roofBack;
+    private readonly List<(double cx, double half, double hang)> roofFronds = new List<(double, double, double)>();
+    /// <summary>how far under the fronds' surface the rafters and the ridge pole reach, and the frond's own sag toward its edges</summary>
+    private const double ROOF_UNDER = 0.14;
+    /// <summary>how fast the headroom grows away from the thatch's edge (metres up per metre out): a head ducking out from under it straightens up no faster</summary>
+    private const double ROOF_RISE = 3;
+
+    /// <summary>
+    /// How high a head may come over (x, z) without going into the lean-to's thatch (Lagoon Cay's camp; +∞ on the other
+    /// islands): the underside of the roof where it is over the point, lowest under the tips hanging over the front, and out
+    /// from under it a ceiling that rises steeply with the distance from its edge, so a path kept under it is never cut
+    /// off at the edge. For the castaway's chest lifted out from under it (Game.Treasure).
+    /// </summary>
+    public double roofAt(double x, double z)
+    {
+        if (double.IsNaN(roofBse)) return double.PositiveInfinity;
+        double dx = x - ruins.x, dz = z - ruins.z;
+        double lx = dx * Math.Cos(campYaw) - dz * Math.Sin(campYaw), lz = dx * Math.Sin(campYaw) + dz * Math.Cos(campYaw);
+        double best = double.PositiveInfinity;
+        foreach (var f in roofFronds)
+        {
+            // the nearest point of this frond, along it from its foot to its tip
+            double tipZ = roofFront.z + f.hang * 0.55;
+            double cz = Math.Max(roofBack.z, Math.Min(tipZ, lz));
+            double y;
+            if (cz <= roofFront.z) y = roofBack.y + (roofFront.y - roofBack.y) * (cz - roofBack.z) / (roofFront.z - roofBack.z);
+            else
+            {
+                // in front of the ridge it bends down over it
+                double a = (cz - roofFront.z) / 0.55;
+                y = roofFront.y - a * a * 1.6 - a * 0.35;
+            }
+            double outside = Math.Max(0, Math.Abs(lx - f.cx) - f.half) + Math.Abs(lz - cz);
+            best = Math.Min(best, y + outside * ROOF_RISE);
+        }
+        return roofBse + best - ROOF_UNDER;
+    }
+
+    /// <summary>
     /// Somebody lived on the dune for a while: a lean-to of driftwood thatched with dried palm fronds, a woven mat with a rumpled
-    /// blanket and a pillow under it, a sea chest bound in iron, a ring of stones round a dead fire with a cooking spit over it,
-    /// a driftwood log to sit on, a water barrel, and a mast with a red rag on it to be seen from a passing ship. Everything but
-    /// the rag is merged into a few meshes, one per material, and kept with the island's still things.
+    /// blanket and a pillow under it, a ring of stones round a dead fire with a cooking spit over it, a driftwood log to sit on,
+    /// a water barrel, and a mast with a red rag on it to be seen from a passing ship. Everything but the rag is merged into a
+    /// few meshes, one per material, and kept with the island's still things. Their sea chest is a find, standing under the
+    /// lean-to (lagoonFinds), to be lifted out from under the roof and carried off by hand.
     /// </summary>
     private void buildCamp()
     {
@@ -962,12 +1008,16 @@ public partial class Island
         down.normalize();
         var up = V(0, -down.z, down.y).normalize();
         if (up.y < 0) up.negate();
+        roofBse = bse;
+        roofFront = (front.z, front.y);
+        roofBack = (back.z, back.y);
         for (int i = 0; i < 11; i++)
         {
             double cx = -1.75 + i * 0.35 + (cr() - 0.5) * 0.06;
             double width = 0.5 + cr() * 0.12;
             double lift = 0.03 + (i % 2) * 0.035;
             double hang = 0.35 + cr() * 0.25;
+            roofFronds.Add((cx, width / 2, hang));
             var frond = new THREE.PlaneGeometry(1, 1, 4, 14);
             var fp = frond.attributes.position;
             for (int k = 0; k < fp.count; k++)
@@ -1011,21 +1061,7 @@ public partial class Island
         add(blanket, wool, -0.65, bedY + 0.08, -0.55, -Math.PI / 2);
         add(new THREE.CapsuleGeometry(0.09, 0.62, 3, 9), wool, -0.65, bedY + 0.14, 0.12, 0, 0, Math.PI / 2);
         add(new THREE.SphereGeometry(0.22, 12, 8), new THREE.MeshStandardMaterial { color = 0xd3c8a8, roughness = 1 }, -0.65, bedY + 0.13, -1.6, 0, 0.15, 0, 1.3, 0.42, 0.75);
-        // ---- the sea chest: planks, a rounded lid, iron bands over both, a lock plate and rope handles
-        double chestY = ground(0.85, -1.0);
-        var chestWood = new THREE.MeshStandardMaterial { color = 0x6b4a2c, roughness = 0.9 };
-        var seam = new THREE.MeshStandardMaterial { color = 0x3e2a18, roughness = 1 };
-        add(new THREE.RoundedBoxGeometry(0.85, 0.42, 0.5, 2, 0.025), chestWood, 0.85, chestY + 0.21, -1.0);
-        foreach (var py in new[] { 0.14, 0.28 }) add(new THREE.BoxGeometry(0.8, 0.012, 0.505), seam, 0.85, chestY + py, -1.0);
-        add(new THREE.CylinderGeometry(0.25, 0.25, 0.85, 16, 1, false, 0, Math.PI), chestWood, 0.85, chestY + 0.42, -1.0, 0, 0, Math.PI / 2);
-        foreach (var bx in new[] { -0.3, 0.3 })
-        {
-            add(new THREE.BoxGeometry(0.06, 0.43, 0.515), iron, 0.85 + bx, chestY + 0.215, -1.0);
-            add(new THREE.TorusGeometry(0.258, 0.022, 4, 16, Math.PI), iron, 0.85 + bx, chestY + 0.42, -1.0, 0, Math.PI / 2, 0);
-            add(new THREE.TorusGeometry(0.07, 0.014, 4, 10, Math.PI), cord, 0.85 + bx * 1.45, chestY + 0.3, -1.0, 0, Math.PI / 2, Math.PI);
-        }
-        add(new THREE.BoxGeometry(0.11, 0.13, 0.02), iron, 0.85, chestY + 0.36, -0.74);
-        add(new THREE.CylinderGeometry(0.014, 0.014, 0.02, 6), seam, 0.85, chestY + 0.35, -0.728, Math.PI / 2);
+        // under the low back of the roof, over the bed and the chest, nobody can stand up
         solid(-0.8, -1.0, 1.15);
         solid(0.8, -1.0, 1.15);
 
@@ -1311,7 +1347,13 @@ public partial class Island
         }
     }
 
-    /// <summary>The lagoon cay: a spyglass left at the camp, nautilus shells on the seaward beach and red coral washed up inside the ring.</summary>
+    /// <summary>where the castaway's chest stands in their camp (its right and forward metres): under the back of the lean-to, beside the bed, its lock to the open front</summary>
+    private const double CHEST_LX = 0.85, CHEST_LZ = -1.0;
+
+    /// <summary>
+    /// The lagoon cay: a spyglass left at the camp, nautilus shells on the seaward beach, red coral washed up inside the ring,
+    /// and the castaway's sea chest under the lean-to (last, so the others lie where they did before it was a find).
+    /// </summary>
     private List<FindSpot> lagoonFinds()
     {
         var rnd = rng(131);
@@ -1320,6 +1362,8 @@ public partial class Island
         o.Add(new FindSpot { id = "spyglass", x = at.x, z = at.z });
         for (int i = 0; i < 4; i++) scatter(o, rnd, "nautilus", 0.1, 0.6, spec.R * 0.66, spec.R * 0.98, 0.25);
         for (int i = 0; i < 3; i++) scatter(o, rnd, "red_coral", 0.1, 0.55, spec.R * 0.38, spec.R * 0.6, 0.25);
+        var chest = campPoint(CHEST_LX, CHEST_LZ);
+        o.Add(new FindSpot { id = "castaway_chest", x = chest.x, z = chest.z, yaw = campYaw });
         return o;
     }
 

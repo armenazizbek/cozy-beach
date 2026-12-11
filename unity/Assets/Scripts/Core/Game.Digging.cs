@@ -90,7 +90,7 @@ public partial class Game
         audio.crunch();
         rumble("scoop", 0.16, 0.06, 0.09);
         // a find a little to the side of the scoop (just past its edge, even) comes up in the middle of the hole once it is deep enough
-        var fresh = spawner.checkReveals(x, z, state.digRadius + 0.35);
+        var fresh = spawner.checkReveals(x, z, state.digRadius + 0.35, (player.x, player.z));
         grass.trimDug();
         if (fresh.Count > 0) rumble("find revealed", 0.1, 0.28, 0.18);
         // the guide's own line says what to do with a find it led to, so that reveal has no toast
