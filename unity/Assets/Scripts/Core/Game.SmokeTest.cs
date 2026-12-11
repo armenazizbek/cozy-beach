@@ -1891,6 +1891,44 @@ public partial class Game
             $"look {player.yaw - boat.heading:0.00},{player.pitch:0.00}, prompt '{interaction?.label}' / '{interaction2?.label}', coins {state.data.coins}, left {treasure.remaining}";
     }
 
+    /// <summary>
+    /// For the -autoshot-shore test, at the helm off the beach (x = 20, clear of the pier), bow to the sand. "run": 28 m out,
+    /// full throttle held; "coast": 4 m out, drifting in at 2 m/s with nothing held; "steer": the wheel over to the left as
+    /// well, still on full throttle; "let go": nothing held. With nothing, where it is: metres off the waterline, speed,
+    /// knocks so far.
+    /// </summary>
+    internal string smokeTestShore(string what = "")
+    {
+        const double X = 20;
+        double shore = beach.shoreZ(X, ocean.surfaceY);
+        switch (what)
+        {
+            case "run":
+            case "coast":
+                input.inject("KeyW", false);
+                input.inject("KeyA", false);
+                smokeTestBoatAt(X, shore + (what == "run" ? 28 : 7.2), 0);
+                if (!driving) takeHelm();
+                if (!driveThird) toggleDriveView();
+                lookOffset = 0.5;
+                player.pitch = 0;
+                if (what == "coast") boat.speed = 2;
+                else input.inject("KeyW", true);
+                return $"{what}: boat at {boat.x:0.0}, {boat.z:0.0}, waterline at z {shore:0.0}";
+            case "steer":
+                input.inject("KeyA", true);
+                return "steering left on full throttle";
+            case "let go":
+                input.inject("KeyW", false);
+                input.inject("KeyA", false);
+                return "let go";
+        }
+        return $"{boat.z - shore:0.00} m off the waterline, speed {boat.speed:0.00}, heading {boat.heading:0.00}, knocks {boatBumps}";
+    }
+
+    /// <summary>Where the boat is (x, z) and how many knocks it has had, for the -autoshot-shore test's frame-by-frame log.</summary>
+    internal (double x, double z, int bumps) smokeTestBoatTrack() => (boat.x, boat.z, boatBumps);
+
     internal string smokeTestBoatState() =>
         $"vehicle {vehicle ?? "none"}, driving {driving}, player {player.x:0.0},{player.z:0.0}, boat {boat.x:0.0},{boat.z:0.0}, camera {camera.position.x:0.0},{camera.position.y:0.0},{camera.position.z:0.0}, state {gameState}, prompt {interaction?.label}";
 

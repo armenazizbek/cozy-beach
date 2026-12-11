@@ -124,6 +124,9 @@ public partial class Game
     private static readonly (double al, double side)[] HULL_POINTS = { (0, 0), (2.3, 0), (-2.3, 0), (0, 0.9), (0, -0.9) };
 
     /// <summary>Keeps the boat afloat: it cannot move onto sand, and it slides along the coast instead of stopping dead.</summary>
+    /// <summary>the furthest a hull that has met the sand is pushed back out towards open water in one frame</summary>
+    private const double PUSH_OUT_MAX = 0.3;
+
     private Resolved resolveBoat(double nx, double nz)
     {
         var b = boat;
@@ -148,24 +151,68 @@ public partial class Game
         }
         bool floats(double x, double z) => clearance(x, z) >= 0.02;
         if (floats(nx, nz)) return new Resolved { x = nx, z = nz, hit = false };
-        if (floats(nx, b.z)) return new Resolved { x = nx, z = b.z, hit = true };
-        if (floats(b.x, nz)) return new Resolved { x = b.x, z = nz, hit = true };
-        // already aground (turned onto the sand, or pushed in by a wave): any move towards deeper water is allowed,
-        // so the boat can always work itself free instead of sticking for good
+        // which way the open water is: the way the water under the hull deepens, felt half a metre round where it is
+        double ox = 0, oz = 0;
+        for (int i = 0; i < 8; i++)
+        {
+            double a = i * Math.PI / 4, c = clearance(b.x + Math.Cos(a) * 0.5, b.z + Math.Sin(a) * 0.5);
+            double w = double.IsNegativeInfinity(c) ? -1 : Math.Max(-1, Math.Min(2, c));
+            ox += Math.Cos(a) * w;
+            oz += Math.Sin(a) * w;
+        }
+        double ol = Math.Sqrt(ox * ox + oz * oz);
+        if (ol > 1e-4)
+        {
+            ox /= ol;
+            oz /= ol;
+        }
+        else ox = oz = 0;
+        // the move it wanted, pushed back out towards open water just as far as it has to go to float: along the shore it
+        // slides on smoothly, and a hull swung onto the sand by the wheel eases off it a few millimetres a frame instead of
+        // hopping off in steps (which shook it, and the camera behind it)
+        bool pushOut(double x0, double z0, out double px, out double pz)
+        {
+            px = x0;
+            pz = z0;
+            if (ol <= 1e-4 || !floats(x0 + ox * PUSH_OUT_MAX, z0 + oz * PUSH_OUT_MAX)) return false;
+            double lo = 0, hi = PUSH_OUT_MAX;
+            for (int i = 0; i < 10; i++)
+            {
+                double mid = (lo + hi) / 2;
+                if (floats(x0 + ox * mid, z0 + oz * mid)) hi = mid;
+                else lo = mid;
+            }
+            px = x0 + ox * hi;
+            pz = z0 + oz * hi;
+            return true;
+        }
+        if (pushOut(nx, nz, out double sx, out double sz)) return new Resolved { x = sx, z = sz, hit = true, nx = ox, nz = oz };
+        if (floats(nx, b.z)) return new Resolved { x = nx, z = b.z, hit = true, nx = ox, nz = oz };
+        if (floats(b.x, nz)) return new Resolved { x = b.x, z = nz, hit = true, nx = ox, nz = oz };
+        // already aground (turned onto the sand, or pushed in by a wave): any move towards deeper water is allowed, so the
+        // boat can always work itself free instead of sticking for good; in small steps first, so it eases off instead of
+        // jumping about
         double here = clearance(b.x, b.z);
         if (here < 0.02)
         {
+            if (pushOut(b.x, b.z, out sx, out sz)) return new Resolved { x = sx, z = sz, hit = true, nx = ox, nz = oz };
             var best = (x: b.x, z: b.z, c: here);
-            var tries = new List<(double x, double z)> { (nx, nz), (nx, b.z), (b.x, nz) };
-            for (int i = 0; i < 12; i++) tries.Add((b.x + Math.Cos((i * Math.PI) / 6) * 0.25, b.z + Math.Sin((i * Math.PI) / 6) * 0.25));
-            foreach (var tr in tries)
+            void tryAt(double tx, double tz)
             {
-                double c = clearance(tr.x, tr.z);
-                if (c > best.c + 1e-4) best = (tr.x, tr.z, c);
+                double c = clearance(tx, tz);
+                if (c > best.c + 1e-4) best = (tx, tz, c);
             }
-            return new Resolved { x = best.x, z = best.z, hit = true };
+            tryAt(nx, nz);
+            tryAt(nx, b.z);
+            tryAt(b.x, nz);
+            foreach (double step in new[] { 0.06, 0.25 })
+            {
+                for (int i = 0; i < 12; i++) tryAt(b.x + Math.Cos((i * Math.PI) / 6) * step, b.z + Math.Sin((i * Math.PI) / 6) * step);
+                if (best.x != b.x || best.z != b.z) break;
+            }
+            return new Resolved { x = best.x, z = best.z, hit = true, nx = ox, nz = oz };
         }
-        return new Resolved { x = b.x, z = b.z, hit = true };
+        return new Resolved { x = b.x, z = b.z, hit = true, nx = ox, nz = oz };
     }
 
     // what the keys say and where the boat or cart may go, made once and filled in each frame (not new every frame)
@@ -181,17 +228,23 @@ public partial class Game
         return drive;
     }
 
-    /// <summary>The boat at the helm runs into the shore: a bump the player feels.</summary>
-    private Resolved boatDrivenInto(double x, double z)
+    /// <summary>The boat at the helm runs into the shore (the knock off it is answered after the boat's update: boatBumped).</summary>
+    private Resolved boatDrivenInto(double x, double z) => resolveBoat(x, z);
+
+    /// <summary>how many times the boat at the helm has been knocked back off the shore (for the tests)</summary>
+    private int boatBumps;
+
+    /// <summary>The boat at the helm was just knocked back off the shore: a thud the player feels, and spray where it struck.</summary>
+    private void boatBumped()
     {
         var b = boat;
-        var r = resolveBoat(x, z);
-        if (r.hit && Math.Abs(b.speed) > 2.5)
-        {
-            audio.thud();
-            rumble("boat bump", Math.Min(0.4, 0.14 + Math.Abs(b.speed) * 0.02), 0.06, 0.16);
-        }
-        return r;
+        if (b.bumped <= 0) return;
+        double into = b.bumped;
+        b.bumped = 0;
+        boatBumps++;
+        audio.thud();
+        rumble("boat bump", Math.Min(0.45, 0.16 + into * 0.025), 0.08, 0.2);
+        sea.splash(hW.set(b.x - b.bumpNx * 2.4, ocean.surfaceY, b.z - b.bumpNz * 2.4), (int)Math.Min(30, 8 + into * 2));
     }
 
     /// <summary>The cart runs into something; a sandcastle in the way bursts apart instead of stopping it (unless it is barely moving).</summary>
@@ -227,6 +280,7 @@ public partial class Game
             ocean.heightAt(b.x, b.z),
             boatDriven ??= boatDrivenInto
         );
+        boatBumped();
         var p = player;
         p.x = b.x;
         p.z = b.z;

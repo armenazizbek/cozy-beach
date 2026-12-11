@@ -19,7 +19,9 @@ public struct Resolved
 {
     public double x, z;
     public bool hit;
-    public Resolved(double x, double z, bool hit) { this.x = x; this.z = z; this.hit = hit; }
+    /// <summary>on a hit, which way the open water is (a unit vector on the ground), if it could be told; else 0, 0</summary>
+    public double nx, nz;
+    public Resolved(double x, double z, bool hit) { this.x = x; this.z = z; this.hit = hit; nx = nz = 0; }
 }
 
 /// <summary>A little electric golf cart the player can climb into and drive around the island.</summary>

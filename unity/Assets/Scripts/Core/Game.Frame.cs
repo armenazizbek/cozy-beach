@@ -244,6 +244,8 @@ public partial class Game
             if (!(vehicle == "boat" && driving))
             {
                 using (NativeRender.FrameStats.Time("boat")) boat.update(dt, t, null, ocean.heightAt(boat.x, boat.z), boatResolve);
+                // nobody at the wheel: a drift onto the sand makes no sound
+                boat.bumped = 0;
                 if (vehicle == "boat")
                 {
                     double sp = Math.Abs(boat.speed) / 14;

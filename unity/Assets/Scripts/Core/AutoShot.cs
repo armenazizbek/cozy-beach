@@ -1833,6 +1833,62 @@ public class AutoShot : MonoBehaviour
         // opening on the gold and shutting again; the hull running at another one pushes it aside instead of taking it; the
         // other two lifted aboard (the bench, then the far side); the three of them in the cockpit, from the deck and from
         // behind the boat. Best with -autoshot-fixedstep. Then quit: it is a short test
+        // -autoshot-shore: the boat run at the beach on full throttle and held there, then steered along it still pressed on, then
+        // let drift in slowly; every frame logged: how often it changes its way to and from the beach (a boat that shakes on
+        // the sand turns round many times a second), its biggest step in one frame (jumps), and the knocks off the shore.
+        // Pictures at each knock and after. Best with -autoshot-fixedstep. Then quit: it is a short test
+        if (Array.IndexOf(args, "-autoshot-shore") >= 0)
+        {
+            game.smokeTestFire("light:day");
+            IEnumerator track(string name, float secs, float[] shotsAt)
+            {
+                // its way to (-) or from (+) the beach in each frame, in mm, for the log
+                var trace = new System.Text.StringBuilder();
+                var (x0, z0, b0) = game.smokeTestBoatTrack();
+                double px = x0, pz = z0, maxStep = 0, way = 0;
+                int turns = 0, bumps = b0, shot = 0;
+                float t0 = Now;
+                while (Now - t0 < secs)
+                {
+                    yield return null;
+                    var (x, z, b) = game.smokeTestBoatTrack();
+                    double dz = z - pz, step = Math.Sqrt((x - px) * (x - px) + dz * dz);
+                    trace.Append(Math.Round(dz * 1000)).Append(' ');
+                    maxStep = Math.Max(maxStep, step);
+                    // a turn round: its way to or from the beach flips (ignoring creeping under a millimetre a frame)
+                    if (Math.Abs(dz) > 0.001)
+                    {
+                        double w = Math.Sign(dz);
+                        if (way != 0 && w != way) turns++;
+                        way = w;
+                    }
+                    if (b != bumps)
+                    {
+                        bumps = b;
+                        Debug.Log($"[AutoShot] {name}: knock at {Now - t0:0.00} s: " + game.smokeTestShore());
+                        yield return Shot($"61-shore-{name}-knock{b}.png");
+                    }
+                    while (shot < shotsAt.Length && Now - t0 >= shotsAt[shot])
+                    {
+                        yield return Shot($"61-shore-{name}-{Mathf.RoundToInt(shotsAt[shot] * 10):00}.png");
+                        shot++;
+                    }
+                    px = x;
+                    pz = z;
+                }
+                Debug.Log($"[AutoShot] {name}: {turns} turn(s) round in {secs:0} s, biggest step {maxStep:0.000} m in a frame; " + game.smokeTestShore());
+                Debug.Log($"[AutoShot] {name}: mm to(-)/from(+) the beach each frame: {trace}");
+            }
+            Debug.Log("[AutoShot] " + game.smokeTestShore("run"));
+            yield return track("run", 9f, new[] { 4.6f, 5.2f, 6.0f, 8.5f });
+            Debug.Log("[AutoShot] " + game.smokeTestShore("steer"));
+            yield return track("steer", 4f, new[] { 3.5f });
+            Debug.Log("[AutoShot] " + game.smokeTestShore("coast"));
+            yield return track("coast", 5f, new[] { 4.5f });
+            game.smokeTestShore("let go");
+            Quit(0);
+            yield break;
+        }
         if (Array.IndexOf(args, "-autoshot-seachest") >= 0)
         {
             game.smokeTestFire("light:day");

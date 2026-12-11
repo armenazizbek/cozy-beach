@@ -88,6 +88,17 @@ public class Boat
     public double speed = 0, steerAngle = 0;
 
     private double vx = 0, vz = 0;
+    /// <summary>
+    /// How fast (m/s, straight at it) the hull must meet the shore to be knocked back off it; slower than that it just comes
+    /// to rest against it. And how long after a knock the motor takes to bite again, so it is not driven straight back in.
+    /// </summary>
+    private const double BUMP_SPEED = 3.5, BUMP_HOLD = 0.5;
+    private double bumpT = 0;
+    /// <summary>
+    /// When it has just been knocked back off the shore: how fast it met it, and which way the open water is (for the thud,
+    /// the rumble and the splash). The game clears it once it has answered it.
+    /// </summary>
+    public double bumped, bumpNx, bumpNz;
     private readonly THREE.Group wheel = new THREE.Group(), motor = new THREE.Group();
     private THREE.MeshStandardMaterial stripe = new THREE.MeshStandardMaterial(), rail = new THREE.MeshStandardMaterial();
     private THREE.Mesh nameplate = new THREE.Mesh();
@@ -448,8 +459,11 @@ public class Boat
     {
         var inp = input ?? DriveInput.NONE;
         double prevSpeed = speed;
-        if (inp.throttle > 0) speed += (speed < 0 ? 6 : 3.6) * dt;
-        else if (inp.throttle < 0) speed -= (speed > 0.3 ? 5 : 2.2) * dt;
+        // just after a knock off the shore the motor does not push on ahead yet (backing off is fine)
+        bumpT = Math.Max(0, bumpT - dt);
+        double throttle = bumpT > 0 ? Math.Min(0, inp.throttle) : inp.throttle;
+        if (throttle > 0) speed += (speed < 0 ? 6 : 3.6) * dt;
+        else if (throttle < 0) speed -= (speed > 0.3 ? 5 : 2.2) * dt;
         else speed *= Math.Exp(-dt * 0.35);
         if (inp.brake) speed *= Math.Exp(-dt * 2.4);
         speed = Math.Max(-MAX_REVERSE, Math.Min(MAX_FORWARD, speed));
@@ -467,12 +481,7 @@ public class Boat
         vz += (tz - vz) * k;
 
         var r = resolve(x + vx * dt, z + vz * dt);
-        if (r.hit)
-        {
-            if (Math.Abs(speed) > 1) speed *= -0.3;
-            vx *= -0.3;
-            vz *= -0.3;
-        }
+        if (r.hit) meetShore(r, dt);
         x = r.x;
         z = r.z;
 
@@ -508,5 +517,51 @@ public class Boat
         }
         wake.update(dt);
         Pose();
+    }
+
+    /// <summary>
+    /// The hull has met the shore (or the pier). Fast, straight at it, it is knocked back off it once: a fifth of the
+    /// speed comes back out (2.2 m/s at most), the bow jolts up and the motor takes a moment to bite again, so it eases back
+    /// about a metre and settles (held on full throttle, it noses back in too slowly to be knocked off again). Slower (or still pressed on after a knock) it just comes to rest against it and slides along it. It never
+    /// turns its way round every frame, which shook it (and the camera behind it) to and fro against the sand.
+    /// </summary>
+    private void meetShore(Resolved r, double dt)
+    {
+        double nx = r.nx, nz = r.nz;
+        if (nx * nx + nz * nz < 1e-6)
+        {
+            // no slope to tell the way out by: straight back the way it came
+            double v = Math.Sqrt(vx * vx + vz * vz);
+            if (v < 1e-6) return;
+            nx = -vx / v;
+            nz = -vz / v;
+        }
+        double vn = vx * nx + vz * nz;
+        double fn = -Math.Sin(heading) * nx - Math.Cos(heading) * nz;
+        if (vn < 0)
+        {
+            double into = -vn;
+            if (into > BUMP_SPEED && bumpT <= 0)
+            {
+                double ax = vx - vn * nx, az = vz - vn * nz;
+                double back = Math.Min(2.2, into * 0.2);
+                vx = ax * 0.5 + nx * back;
+                vz = az * 0.5 + nz * back;
+                // gently astern (or ahead, if it backed in), so the way on carries it out instead of in again
+                speed = (fn >= 0 ? 1 : -1) * Math.Min(1.2, into * 0.1) * Math.Min(1, Math.Abs(fn) / 0.5);
+                // the bow (or the stern) rides up on the sand for a moment
+                pitch += (fn < 0 ? 1 : -1) * Math.Min(0.07, into * 0.007);
+                bumpT = BUMP_HOLD;
+                bumped = into;
+                bumpNx = nx;
+                bumpNz = nz;
+                return;
+            }
+            // only the part of its way along the shore is kept
+            vx -= vn * nx;
+            vz -= vn * nz;
+        }
+        // a motor pushing it on into the sand gets nowhere: the way on bleeds off instead of building up again
+        if (speed * fn < 0) speed *= Math.Exp(-dt * 5);
     }
 }
