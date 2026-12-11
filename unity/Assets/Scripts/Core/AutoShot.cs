@@ -1828,6 +1828,64 @@ public class AutoShot : MonoBehaviour
             Quit(0);
             yield break;
         }
+        // -autoshot-seachest: a chest adrift seen from the deck; the boat stopped beside it, F, and the lift frame by frame
+        // (leaning over the rail, both hands on its ends, up out of the water over the rail, stepped back and set down), the lid
+        // opening on the gold and shutting again; the hull running at another one pushes it aside instead of taking it; the
+        // other two lifted aboard (the bench, then the far side); the three of them in the cockpit, from the deck and from
+        // behind the boat. Best with -autoshot-fixedstep. Then quit: it is a short test
+        if (Array.IndexOf(args, "-autoshot-seachest") >= 0)
+        {
+            game.smokeTestFire("light:day");
+            Debug.Log("[AutoShot] " + game.smokeTestChest("near:0"));
+            Debug.Log("[AutoShot] " + game.smokeTestChest("tool:4"));
+            yield return Wait(2f);
+            Debug.Log("[AutoShot] near chest 0: " + game.smokeTestChest());
+            yield return Shot("60-chest-afloat.png");
+            Debug.Log("[AutoShot] " + game.smokeTestChest("beside:0"));
+            Debug.Log("[AutoShot] " + game.smokeTestChest("tool:5"));
+            yield return Wait(1f);
+            Debug.Log("[AutoShot] beside chest 0: " + game.smokeTestChest());
+            yield return Shot("60-chest-beside.png");
+            game.smokeTestFire("key:KeyF");
+            float lift0 = Now;
+            foreach (var at in new[] { 0.4f, 0.8f, 1.05f, 1.35f, 1.65f, 1.95f, 2.4f, 2.9f, 3.3f, 3.75f })
+            {
+                while (Now - lift0 < at) yield return null;
+                Debug.Log($"[AutoShot] lifting {at:0.00}: " + game.smokeTestChest());
+                yield return Shot($"60-chest-lift-{Mathf.RoundToInt(at * 100):000}.png");
+            }
+            yield return Wait(1.0f);
+            Debug.Log("[AutoShot] opened: " + game.smokeTestChest());
+            yield return Shot("60-chest-open.png");
+            yield return Wait(3.4f);
+            Debug.Log("[AutoShot] shut again: " + game.smokeTestChest());
+            yield return Shot("60-chest-shut.png");
+            Debug.Log("[AutoShot] " + game.smokeTestChest("ram:1"));
+            yield return Wait(2.5f);
+            Debug.Log("[AutoShot] after running at chest 1: " + game.smokeTestChest());
+            yield return Shot("60-chest-rammed.png");
+            for (int i = 1; i <= 2; i++)
+            {
+                Debug.Log("[AutoShot] " + game.smokeTestChest($"beside:{i}"));
+                yield return Wait(1f);
+                Debug.Log($"[AutoShot] beside chest {i}: " + game.smokeTestChest());
+                game.smokeTestFire("key:KeyF");
+                yield return Wait(2.6f);
+                yield return Shot($"60-chest-{i}-carry.png");
+                yield return Wait(1.6f);
+                yield return Shot($"60-chest-{i}-down.png");
+                yield return Wait(4.6f);
+                Debug.Log($"[AutoShot] chest {i} aboard: " + game.smokeTestChest());
+            }
+            game.smokeTestChest("aft");
+            yield return Wait(0.6f);
+            yield return Shot("60-chest-aboard.png");
+            game.smokeTestChest("helm3");
+            yield return Wait(1.5f);
+            yield return Shot("60-chest-aboard-behind.png");
+            Quit(0);
+            yield break;
+        }
         if (Array.IndexOf(args, "-autoshot-boatkeys") >= 0)
         {
             // out at sea at the wheel: F stands up on the deck, E must refuse; nothing may put the player ashore

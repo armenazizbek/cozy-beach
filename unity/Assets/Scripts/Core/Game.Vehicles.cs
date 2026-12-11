@@ -280,6 +280,7 @@ public partial class Game
         }
         deck.x = Math.Min(0.62, Math.Max(-0.62, deck.x));
         deck.z = Math.Min(1.75, Math.Max(-0.2, deck.z));
+        keepOffChests();
         // from the boat's own pose (its scene group is no longer moved: the hull is posed natively from these numbers)
         var eye = b.toWorld(deckEye.set(deck.x, 1.95, deck.z));
         var floor = b.toWorld(deckFloor.set(deck.x, 0.46, deck.z));
@@ -289,7 +290,316 @@ public partial class Game
         camera.rotation.set(p.pitch, p.yaw, 0);
         feet.copy(floor);
         view.update(dt, moving, feet, p.yaw, p.pitch);
+        // the tool stays down while the chest just set down shows its gold, so nothing is in front of it
+        chestShow = Math.Max(0, Math.Min(1, chestShow + (treasure.showing ? 4 : -3) * dt));
+        if (chestShow > 0) view.poseHaul(0, chestShow, null, null, null, null);
         applyToolFov(dt);
+    }
+
+    // ---------------------------------------------------------------- a sea chest lifted aboard by hand
+
+    /// <summary>
+    /// A floating chest being lifted aboard: the player goes to the rail on its side and leans over, takes it by both ends,
+    /// lifts it dripping over the rail, steps back with it and sets it down in its place aboard, where it is opened. All of
+    /// it is worked out in the boat's own space, so it holds together while the boat bobs and drifts.
+    /// </summary>
+    private sealed class Haul
+    {
+        public Chest c;
+        /// <summary>which side it comes over (+1 starboard), where along the boat, and the place it goes to</summary>
+        public int side, slot;
+        public double zc, t;
+        /// <summary>where the chest, the eye and the look were when it began, in the boat's own space</summary>
+        public readonly THREE.Vector3 from = new THREE.Vector3(), eye0 = new THREE.Vector3(), look0 = new THREE.Vector3();
+        public readonly THREE.Quaternion fromQ = new THREE.Quaternion();
+        public bool splashed, drip1, drip2, setDown;
+    }
+
+    private Haul haul;
+
+    /// <summary>
+    /// The lift's beats, in seconds: at the rail leaning over, the hands on it, lifted over the rail, stepped back with it,
+    /// set down, and the hands away.
+    /// </summary>
+    private const double H_RAIL = 0.75, H_GRAB = 1.0, H_LIFT = 1.95, H_CARRY = 2.85, H_SET = 3.35, H_END = 3.7;
+    /// <summary>how far from where the player stands on the deck a floating chest can be reached (after a step to the rail)</summary>
+    private const double HAUL_REACH = 2.7;
+    /// <summary>where along the boat the player can stand at the rail to lift one</summary>
+    private const double HAUL_Z_MIN = -0.15, HAUL_Z_MAX = 1.7;
+    /// <summary>how far a chest held in front of the player is ahead of the eye and below it</summary>
+    private const double CARRY_AHEAD = 0.5, CARRY_DOWN = 0.85;
+    /// <summary>how far the tool is still lowered after a lift (1 = all the way), while the chest's lid is up</summary>
+    private double chestShow = 0;
+
+    // (kept, not new every frame)
+    private readonly THREE.Vector3 hChest = new THREE.Vector3(), hAlong = new THREE.Vector3(), hTop = new THREE.Vector3(), hEye = new THREE.Vector3(),
+        hLook = new THREE.Vector3(), hKneel = new THREE.Vector3(), hStand = new THREE.Vector3(), hSlotLook = new THREE.Vector3(), hCarry = new THREE.Vector3(),
+        hSlotAt = new THREE.Vector3(), hAt = new THREE.Vector3(), hW = new THREE.Vector3(), hR = new THREE.Vector3(), hRo = new THREE.Vector3(),
+        hL = new THREE.Vector3(), hLo = new THREE.Vector3();
+    private readonly THREE.Quaternion hQ = new THREE.Quaternion(), hQb = new THREE.Quaternion(), hQc = new THREE.Quaternion(), hQs = new THREE.Quaternion(),
+        hQr = new THREE.Quaternion(), hTurn = new THREE.Quaternion();
+    private static readonly THREE.Vector3 UP_Y = new THREE.Vector3(0, 1, 0), RIGHT_X = new THREE.Vector3(1, 0, 0), ALONG_Z = new THREE.Vector3(0, 0, 1);
+
+    private static double easeH(double x)
+    {
+        x = Math.Max(0, Math.Min(1, x));
+        return x * x * (3 - 2 * x);
+    }
+
+    /// <summary>The share (0..1, eased) of the way from beat `a` to beat `b` at time `t`.</summary>
+    private static double beat(double t, double a, double b) => easeH((t - a) / (b - a));
+
+    private static double lerpH(double a, double b, double k) => a + (b - a) * k;
+
+    /// <summary>
+    /// The floating chest the player standing on the deck can lift aboard now: near enough the side they are on (a step to
+    /// the rail and a long reach down), not off the bow or the stern, and looked at. Null if none.
+    /// </summary>
+    private Chest chestInReach()
+    {
+        if (vehicle != "boat" || driving || haul != null) return null;
+        Chest best = null;
+        double bd = double.PositiveInfinity;
+        foreach (var c in treasure.chests)
+        {
+            if (c.taken || c.state != Chest.AFLOAT) continue;
+            if (JS.Hypot(c.x - boat.x, c.z - boat.z) > 7) continue;
+            var l = boat.toLocal(hW.set(c.x, c.y, c.z));
+            double zc = Math.Max(HAUL_Z_MIN, Math.Min(HAUL_Z_MAX, l.z));
+            if (Math.Abs(l.z - zc) > 0.9) continue;
+            double d = JS.Hypot(l.x - deck.x, l.z - deck.z);
+            if (d > HAUL_REACH) continue;
+            if (aim(c.x, c.y + 0.15, c.z, 0.9) == null) continue;
+            if (d < bd)
+            {
+                bd = d;
+                best = c;
+            }
+        }
+        return best;
+    }
+
+    /// <summary>Takes hold of a floating chest from the deck: the lift plays out in updateHaul.</summary>
+    private void startHaul(Chest c)
+    {
+        if (haul != null || c == null || c.state != Chest.AFLOAT) return;
+        setBinocView(false);
+        var b = boat;
+        var h = new Haul { c = c };
+        b.toLocal(h.from.set(c.x, c.y, c.z));
+        h.side = h.from.x >= 0 ? 1 : -1;
+        // with a chest already in this side's place the rail by it is out of reach: the lift is done further forward
+        double zMax = treasure.slotTaken(h.side > 0 ? 1 : 0) ? 0.62 : HAUL_Z_MAX;
+        h.zc = Math.Max(HAUL_Z_MIN, Math.Min(zMax, h.from.z));
+        h.slot = treasure.freeSlot(h.side);
+        // its turn in the boat's space
+        b.turnOf(hQb).invert();
+        h.fromQ.copy(hQb).multiply(c.turn);
+        h.eye0.set(deck.x, 1.95, deck.z);
+        double yl = player.yaw - b.heading, cp = Math.Cos(player.pitch);
+        h.look0.set(deck.x - Math.Sin(yl) * cp * 2, 1.95 + Math.Sin(player.pitch) * 2, deck.z - Math.Cos(yl) * cp * 2);
+        treasure.hold(c, h.slot);
+        haul = h;
+        audio.ui();
+    }
+
+    /// <summary>Puts the arms away; with `drop`, a chest still in hand goes back in the water (a save loaded over the lift).</summary>
+    private void endHaul(bool drop)
+    {
+        if (haul == null) return;
+        if (drop) treasure.letGo(haul.c);
+        haul = null;
+        view.poseHaul(0, -1, null, null, null, null);
+    }
+
+    /// <summary>
+    /// The eye and where it looks at `t` into the lift, in the boat's own space (`chest` is where the chest is then, `wy`
+    /// the water). The eye always stays well back from the chest: at the rail it leans out over it from a step inboard,
+    /// and it straightens up and steps back as the chest comes up, so the chest never comes up through it.
+    /// </summary>
+    private void haulView(Haul h, double t, double wy, THREE.Vector3 chest, THREE.Vector3 eye, THREE.Vector3 look)
+    {
+        int s = h.side;
+        var slot = SeaTreasure.SLOTS[h.slot];
+        double hb = Boat.halfBeamAt(h.zc);
+        // where the player stands to set it down: inboard of a place by the side, facing out to it; before the bench, facing aft
+        bool bench = h.slot == 2;
+        double sx = bench ? 0 : Math.Sign(slot.x) * 0.04, sz = bench ? slot.z - 0.58 : slot.z;
+        // bent out over the rail looking down at it (the arms going down past the hull); straightened up with it resting on
+        // the rail; stepped back; bent to set it down
+        var lean = hKneel.set(s * (hb + 0.04), wy + 1.42, h.zc);
+        var up = hStand.set(s * (hb - 0.6), 1.82, h.zc);
+        if (t < H_RAIL) eye.copy(h.eye0).lerp(lean, beat(t, 0, H_RAIL));
+        else if (t < H_GRAB) eye.copy(lean).add(hW.set(s * 0.03, -0.04, 0).multiplyScalar(beat(t, H_RAIL, H_GRAB)));
+        else if (t < H_LIFT) eye.copy(lean).add(hW.set(s * 0.03, -0.04, 0)).lerp(up, beat(t, H_GRAB, H_LIFT));
+        else if (t < H_CARRY) eye.copy(up).lerp(hW.set(sx, 1.74, sz), beat(t, H_LIFT, H_CARRY));
+        else if (t < H_SET) eye.set(sx, 1.74 - (bench ? 0.18 : 0.3) * beat(t, H_CARRY, H_SET), sz);
+        else eye.set(sx, lerpH(bench ? 1.56 : 1.44, 1.95, beat(t, H_SET, H_END)), sz);
+        // the look: from where it was to the chest, with it as it comes up, then on over it to its place and down to it
+        if (t < 0.6) look.copy(h.look0).lerp(chest, beat(t, 0, 0.6));
+        else if (t < H_LIFT) look.copy(chest);
+        else if (t < H_CARRY) look.copy(chest).lerp(hSlotLook.set(slot.x, slot.y + 0.3, slot.z), beat(t, H_LIFT, H_LIFT + 0.5));
+        else look.set(slot.x, slot.y + lerpH(0.3, 0.05, beat(t, H_CARRY, H_SET)), slot.z);
+    }
+
+    /// <summary>
+    /// The lift, frame by frame: the eye, the chest and the hands, all from the boat's own space; the float on its line is
+    /// pulled in after the chest and comes aboard with it. At the end the chest is set down in its place and opened, and the
+    /// player stands where they set it down, looking at it.
+    /// </summary>
+    private void updateHaul(double dt)
+    {
+        var h = haul;
+        var b = boat;
+        var c = h.c;
+        h.t += dt;
+        double t = Math.Min(h.t, H_END);
+        int s = h.side;
+        var slot = SeaTreasure.SLOTS[h.slot];
+        // the water here, in the boat's space, and the chest riding on it beside the hull
+        double wy = b.toLocal(hW.set(b.x, ocean.surfaceY, b.z)).y;
+        double bob = Math.Sin(time * 1.4 + c.phase) * 0.04 * (1 - beat(t, H_RAIL, H_GRAB));
+        var along = hAlong.set(s * (Boat.halfBeamAt(h.zc) + HALF_D_OUT), wy + 0.05 + bob, h.zc);
+        var qAlong = hQ.setFromAxisAngle(UP_Y, -s * Math.PI / 2);
+
+        // where the chest is (boat space) and how it is turned; the carry comes after the eye, which it hangs from
+        var chest = hChest;
+        var q = hQb;
+        if (t < H_GRAB)
+        {
+            double e = beat(t, 0, H_RAIL + 0.2);
+            chest.copy(h.from).lerp(along, e);
+            q.copy(h.fromQ).slerp(qAlong, e);
+        }
+        else if (t < H_LIFT)
+        {
+            // straight up out of the water first, then in over the rail (its bottom clear of it) to rest on it, rolling
+            // toward the player a little as it comes
+            double u = beat(t, H_GRAB, H_LIFT);
+            var top = onRail(h, hTop);
+            double cx = along.x, cy = top.y + 0.4;
+            double a1 = (1 - u) * (1 - u), a2 = 2 * u * (1 - u), a3 = u * u;
+            chest.set(a1 * along.x + a2 * cx + a3 * top.x, a1 * along.y + a2 * cy + a3 * top.y, h.zc);
+            q.copy(qAlong).premultiply(hQr.setFromAxisAngle(ALONG_Z, s * 0.18 * Math.Sin(Math.PI * u)));
+        }
+        else
+        {
+            q.copy(qAlong);
+            onRail(h, chest);
+        }
+        var eye = hEye;
+        var look = hLook;
+        haulView(h, t, wy, chest, eye, look);
+        double dx = look.x - eye.x, dy = look.y - eye.y, dz = look.z - eye.z;
+        double yawL = Math.Atan2(-dx, -dz), pitch = Math.Max(-1.45, Math.Min(1.45, Math.Atan2(dy, Math.Sqrt(dx * dx + dz * dz))));
+        if (t >= H_LIFT)
+        {
+            // held in front, its front to the player, walked back and set down in its place
+            var carried = hCarry.set(eye.x - Math.Sin(yawL) * CARRY_AHEAD, eye.y - CARRY_DOWN, eye.z - Math.Cos(yawL) * CARRY_AHEAD);
+            var qCarried = hQc.setFromAxisAngle(UP_Y, yawL);
+            if (t < H_CARRY)
+            {
+                double e = beat(t, H_LIFT, H_LIFT + 0.45);
+                chest.lerp(carried, e);
+                q.slerp(qCarried, e);
+            }
+            else
+            {
+                double e = beat(t, H_CARRY, H_SET);
+                chest.copy(carried).lerp(hSlotAt.set(slot.x, slot.y, slot.z), e);
+                q.copy(qCarried).slerp(hQs.setFromAxisAngle(UP_Y, slot.yaw), e);
+            }
+        }
+
+        // into the world: the chest, the camera and the player's feet on the deck
+        var at = b.toWorld(hAt.copy(chest));
+        var turn = b.turnOf(hTurn).multiply(q);
+        treasure.setHeld(c, at, turn);
+        camera.position.copy(b.toWorld(hW.copy(eye)));
+        var p = player;
+        p.yaw = b.heading + yawL;
+        p.pitch = pitch;
+        camera.rotation.set(p.pitch, p.yaw, 0);
+        deck.x = Math.Max(-0.62, Math.Min(0.62, eye.x));
+        deck.z = Math.Max(-0.2, Math.Min(1.75, eye.z));
+        var floor = b.toWorld(hW.set(deck.x, Boat.FLOOR_Y, deck.z));
+        p.x = floor.x;
+        p.z = floor.z;
+        feet.copy(floor);
+        moving = false;
+        view.update(dt, false, feet, p.yaw, p.pitch);
+        applyToolFov(dt);
+
+        // the float on its line: pulled in to the hull under the chest as it comes up, and aboard once it is over the rail
+        b.toWorld(c.buoyTo.set(s * (Boat.halfBeamAt(h.zc) + 0.25), wy, h.zc + 0.5));
+        c.buoyPull = beat(t, H_GRAB, H_GRAB + 0.8);
+        c.buoyIn = t > H_GRAB + 0.85;
+        // water: a splash as it leaves the surface, and drips off it on the way up
+        if (!h.splashed && t >= H_GRAB + 0.1)
+        {
+            h.splashed = true;
+            sea.splash(b.toWorld(hW.copy(along)), 30);
+            audio.splash(2);
+            rumble("chest lift", 0.25, 0.1, 0.3, 0.6);
+        }
+        if (!h.drip1 && t >= H_GRAB + 0.4)
+        {
+            h.drip1 = true;
+            sea.splash(b.toWorld(hW.set(chest.x, wy, chest.z)), 8);
+        }
+        if (!h.drip2 && t >= H_GRAB + 0.7)
+        {
+            h.drip2 = true;
+            sea.splash(b.toWorld(hW.set(s * (Boat.halfBeamAt(h.zc) + 0.15), wy, chest.z)), 6);
+        }
+        if (!h.setDown && t >= H_SET)
+        {
+            h.setDown = true;
+            treasure.stow(c);
+            audio.thud();
+            rumble("chest down", 0.3, 0.12, 0.25);
+        }
+
+        // the hands: down to its ends as the player leans over, on it all the way to its place, then let go
+        double reach = t < H_GRAB ? beat(t, H_RAIL - 0.45, H_GRAB) : t < H_SET ? 1 : 1 - beat(t, H_SET, H_END);
+        // (the tool stays down after it, while the lid is up: see chestShow)
+        double dip = beat(t, 0, 0.35);
+        camera.updateMatrixWorld(true);
+        hR.copy(SeaTreasure.GRIP).applyQuaternion(turn).add(at);
+        hRo.copy(RIGHT_X).applyQuaternion(turn);
+        hL.set(-SeaTreasure.GRIP.x, SeaTreasure.GRIP.y, SeaTreasure.GRIP.z).applyQuaternion(turn).add(at);
+        hLo.copy(hRo).negate();
+        view.poseHaul(reach, dip, hR, hRo, hL, hLo);
+
+        if (h.t >= H_END)
+        {
+            chestShow = 1;
+            endHaul(false);
+        }
+    }
+
+    /// <summary>Where a chest rests on the rail on its way in, its bottom on the gunwale, in the boat's own space.</summary>
+    private static THREE.Vector3 onRail(Haul h, THREE.Vector3 o) =>
+        o.set(h.side * (Boat.halfBeamAt(h.zc) - 0.05), Boat.railY(h.zc) + SeaTreasure.HALF_B + 0.03, h.zc);
+
+    /// <summary>how far out from the hull's side a chest floats while it is taken hold of: half its depth and a little</summary>
+    private const double HALF_D_OUT = SeaTreasure.HALF_D + 0.2;
+
+    /// <summary>Keeps the player standing on the deck off the chests aboard (each with a little room round it).</summary>
+    private void keepOffChests()
+    {
+        foreach (var c in treasure.chests)
+        {
+            if (c.slot < 0 || c.state != Chest.ABOARD) continue;
+            var s = SeaTreasure.SLOTS[c.slot];
+            bool lengthwise = Math.Abs(Math.Sin(s.yaw)) > 0.5;
+            double hx = (lengthwise ? SeaTreasure.HALF_D : SeaTreasure.HALF_W) + 0.18, hz = (lengthwise ? SeaTreasure.HALF_W : SeaTreasure.HALF_D) + 0.18;
+            double dx = deck.x - s.x, dz = deck.z - s.z;
+            double ox = hx - Math.Abs(dx), oz = hz - Math.Abs(dz);
+            if (ox <= 0 || oz <= 0) continue;
+            if (ox < oz) deck.x = s.x + (dx >= 0 ? hx : -hx);
+            else deck.z = s.z + (dz >= 0 ? hz : -hz);
+        }
     }
 
     /// <summary>Where the player would stand on the beach after stepping off the boat.</summary>

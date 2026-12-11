@@ -404,6 +404,33 @@ public class Boat
         return o.applyQuaternion(turnOf(seatQ)).add(seatP.set(x, bobY, z));
     }
 
+    /// <summary>Where a world point is in the boat's own space (as it is built) now; `o` is changed and returned.</summary>
+    /// <summary>Stops it dead: no way on, no drift, the wheel straight (for the tests that put it somewhere).</summary>
+    public void halt()
+    {
+        speed = 0;
+        steerAngle = 0;
+        vx = vz = 0;
+    }
+
+    public THREE.Vector3 toLocal(THREE.Vector3 o)
+    {
+        if (!moved) return o;
+        return o.sub(seatP.set(x, bobY, z)).applyQuaternion(turnOf(seatQ).invert());
+    }
+
+    /// <summary>How far out from the keel line the hull's side is at `z` along the boat (its own space), at the rail; 0 off the ends.</summary>
+    public static double halfBeamAt(double z)
+    {
+        double t = (z - BOW_Z) / HULL_LEN;
+        return t < 0 || t > 1 ? 0 : beamAt(t);
+    }
+
+    /// <summary>where the hull begins and ends along the boat, in its own space</summary>
+    public const double STEM_Z = BOW_Z, TRANSOM_Z = BOW_Z + HULL_LEN;
+    /// <summary>how high the rail is along the boat's middle and stern, in its own space</summary>
+    public static double railY(double z) => sheerAt(Math.Max(0, Math.Min(1, (z - BOW_Z) / HULL_LEN)));
+
     /// <summary>The hull's turn in the world now (heading, pitch and roll); `q` is set and returned.</summary>
     public THREE.Quaternion turnOf(THREE.Quaternion q) => moved ? q.setFromEuler(seatE.set(pitch, heading, roll, "YXZ")) : q.set(0, 0, 0, 1);
 

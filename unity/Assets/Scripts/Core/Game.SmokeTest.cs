@@ -1821,6 +1821,76 @@ public partial class Game
         return $"landing grid: {water} sea spots, stepping off allowed at {allowed}, odd {odd}" + sb;
     }
 
+    /// <summary>
+    /// For the -autoshot-seachest test. "near:i": out at sea standing on the deck, a few metres from floating chest i,
+    /// looking at it; "beside:i": the boat stopped with chest i floating off its starboard side by the cockpit, standing at
+    /// the rail looking down at it; "ram:i": at the wheel 9 m short of chest i, heading straight at it at speed; "aft":
+    /// standing at the front of the cockpit looking aft at the chests aboard; "helm3": at the wheel, seen from behind;
+    /// "tool:n": takes up tool slot n (4 bare hands, 5 the binoculars).
+    /// With nothing, where every chest is and what the lift is doing.
+    /// </summary>
+    internal string smokeTestChest(string what = "")
+    {
+        var a = what.Split(':');
+        int i = a.Length > 1 ? int.Parse(a[1], System.Globalization.CultureInfo.InvariantCulture) : 0;
+        var c = treasure.chests[Math.Max(0, Math.Min(treasure.chests.Count - 1, i))];
+        double lx, lz;
+        switch (a[0])
+        {
+            case "near":
+            case "beside":
+            {
+                bool near = a[0] == "near";
+                double h = 0.6 + i * 1.3;
+                double rx = Math.Cos(h), rz = -Math.Sin(h), fx = -Math.Sin(h), fz = -Math.Cos(h);
+                // the chest at (lx, lz) in the boat's own space
+                lx = near ? 4.2 : 1.8;
+                lz = near ? -2.4 : 0.55;
+                c.vx = c.vz = 0;
+                smokeTestBoatAt(c.x - rx * lx + fx * lz, c.z - rz * lx + fz * lz, h);
+                if (driving) leaveHelm();
+                deck.x = near ? 0.3 : 0.55;
+                deck.z = near ? 0.2 : lz;
+                double dx = lx - deck.x, dz = lz - deck.z;
+                player.yaw = h + Math.Atan2(-dx, -dz);
+                player.pitch = -Math.Atan2(1.9, Math.Sqrt(dx * dx + dz * dz));
+                return $"boat at {boat.x:0.0},{boat.z:0.0} heading {h:0.00}; chest {i} at {c.x:0.0},{c.z:0.0}";
+            }
+            case "ram":
+            {
+                double h = 2.2;
+                double fx = -Math.Sin(h), fz = -Math.Cos(h);
+                smokeTestBoatAt(c.x - fx * 9, c.z - fz * 9, h);
+                if (!driving) takeHelm();
+                boat.speed = 8;
+                return $"ramming chest {i} at {c.x:0.0},{c.z:0.0} from {boat.x:0.0},{boat.z:0.0}";
+            }
+            case "aft":
+                if (driving) leaveHelm();
+                deck.x = 0;
+                deck.z = -0.15;
+                player.yaw = boat.heading + Math.PI;
+                player.pitch = -0.55;
+                return "looking aft";
+            case "tool":
+                selectSlot(i);
+                return $"tool in hand {tool}";
+            case "helm3":
+                if (!driving) takeHelm();
+                if (!driveThird) toggleDriveView();
+                lookOffset = 2.6;
+                return "at the wheel, seen from behind";
+        }
+        var sb = new System.Text.StringBuilder();
+        foreach (var k in treasure.chests)
+        {
+            string st = k.state == Chest.AFLOAT ? "afloat" : k.state == Chest.HELD ? "held" : "aboard";
+            sb.Append($"[{st}{(k.taken ? ", taken" : "")}, slot {k.slot}, at {k.at.x:0.00},{k.at.y:0.00},{k.at.z:0.00}, lid {k.lidUp:0.00}, gold {k.goldLeft:0.00}, float in {k.buoyIn}] ");
+        }
+        return sb + $"lift {(haul != null ? haul.t.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture) : "none")}, deck {deck.x:0.00},{deck.z:0.00}, " +
+            $"look {player.yaw - boat.heading:0.00},{player.pitch:0.00}, prompt '{interaction?.label}' / '{interaction2?.label}', coins {state.data.coins}, left {treasure.remaining}";
+    }
+
     internal string smokeTestBoatState() =>
         $"vehicle {vehicle ?? "none"}, driving {driving}, player {player.x:0.0},{player.z:0.0}, boat {boat.x:0.0},{boat.z:0.0}, camera {camera.position.x:0.0},{camera.position.y:0.0},{camera.position.z:0.0}, state {gameState}, prompt {interaction?.label}";
 
@@ -1829,7 +1899,7 @@ public partial class Game
         boat.x = x;
         boat.z = z;
         boat.heading = heading;
-        boat.speed = 0;
+        boat.halt();
         if (vehicle != "boat") enterVehicle("boat");
         var l = landingSpot();
         return $"boat at {x:0.0}, {z:0.0}: depth {ocean.surfaceY - beach.heightAt(x, z):0.00}, landing {(l.island ? "island" : "beach")} at {l.x:0.0}, {l.z:0.0}, near {nearShore()}";

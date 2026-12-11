@@ -151,11 +151,24 @@ public partial class Game
         }
         if (vehicle == "boat")
         {
+            if (haul != null)
+            {
+                // both hands are on the chest until it is set down
+                ui.setPrompt(null);
+                return;
+            }
             interaction = driving
                 ? offer(Loc.T("prompt.leave_helm"), (g, _) => g.leaveHelm())
                 : offer(Loc.T("prompt.take_helm"), (g, _) => g.takeHelm());
             // you can only get off where the water is shallow enough to wade to the beach
             if (nearShore()) interaction2 = offer2(landingSpot().island ? Loc.T("prompt.step_island") : Loc.T("prompt.step_beach"), (g, _) => g.exitVehicle());
+            // a chest floating within reach over the side: F lifts it aboard, and the wheel goes to the other button
+            var reachable = chestInReach();
+            if (reachable != null)
+            {
+                interaction = offer(Loc.T("prompt.haul_chest"), (g, i) => g.startHaul((Chest)i.arg), reachable);
+                interaction2 ??= offer2(Loc.T("prompt.take_helm"), (g, _) => g.takeHelm());
+            }
             // at the wheel the hint along the bottom already names both keys, so nothing is said twice in mid-view
             ui.setPrompt(driving ? null : interaction.label);
             ui.setPrompt2(driving ? null : interaction2?.label);
@@ -441,7 +454,7 @@ public partial class Game
 
     private void updateHover(double dt)
     {
-        bool off = !started || sip != null || driving || volleying || dartsOn || archeryOn || fireside || gameState == "INSPECT" || islands[2].lighthouse?.introActive == true || (campModal.isOpen && isOverPanel()) || underground;
+        bool off = !started || sip != null || haul != null || driving || volleying || dartsOn || archeryOn || fireside || gameState == "INSPECT" || islands[2].lighthouse?.introActive == true || (campModal.isOpen && isOverPanel()) || underground;
         // what the pointer is over (finds, camp props) is looked up sixty times a second at most: above that the eye cannot
         // tell, and at high frame rates those raycasts were a good part of the frame. The spot on the sand the tool works
         // on is found every frame, though: looked up 60 times a second at 360 fps, the rings on the sand jumped every few

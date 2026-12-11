@@ -460,6 +460,82 @@ public class ViewModel
         root.position.y -= (k < 0.12 ? ease(k / 0.12) : k > 0.9 ? 1 - ease((k - 0.9) / 0.1) : 1) * 0.55;
     }
 
+    // ---------------------------------------------------------------- lifting a sea chest aboard
+
+    /// <summary>
+    /// Both arms, bare to the rolled-up shirt sleeves, that take a sea chest by its two ends and lift it out of the water
+    /// over the boat's side. Each is the open hand of the head rub with its long forearm (the same surface, shared), and the
+    /// sleeve carried on up the arm far enough to run out of the view even when the hands are down at the water. The left
+    /// arm is the right one mirrored.
+    /// </summary>
+    private readonly THREE.Group haulArmL = new THREE.Group(), haulArmR = new THREE.Group();
+    private THREE.Mesh haulHandL, haulHandR;
+    /// <summary>how far up the arm the sleeve starts, and where it ends (past where the bare forearm does)</summary>
+    private const double HAUL_SLEEVE_FROM = 0.4, HAUL_ARM = 1.2;
+    private static readonly THREE.Vector3 HAUL_SHOULDER = v(0.21, -0.4, 0.12), HAUL_REST = v(0.34, -0.95, -0.12);
+
+    private void buildHaulArms()
+    {
+        THREE.Mesh arm(THREE.Group into, bool left)
+        {
+            var hand = new THREE.Mesh(petHand.geometry, SKIN_HAND);
+            var sleeve = new THREE.Mesh(armTube(HAUL_SLEEVE_FROM, HAUL_ARM, 1, SLEEVE_OVER, true), SLEEVE);
+            sleeve.quaternion.setFromUnitVectors(Y, Hand.openArmDir);
+            hand.add(sleeve);
+            into.add(hand);
+            if (left) into.scale.set(-1, 1, 1);
+            into.visible = false;
+            return hand;
+        }
+        haulHandR = arm(haulArmR, false);
+        haulHandL = arm(haulArmL, true);
+    }
+
+    /// <summary>
+    /// Poses the two arms on a chest being lifted: each hand reaches from below the view (`reach` 0) to lie flat against one
+    /// end of it (`reach` 1), the palm on `palm` and the back of the hand toward `out` (world points and directions, the
+    /// chest's right end first). `dip` (0..1) takes whatever is in the hands down out of the way. The camera's world matrix
+    /// must be up to date, and this runs after update. A negative `dip` puts the arms away.
+    /// </summary>
+    public void poseHaul(double reach, double dip, THREE.Vector3 rightPalm, THREE.Vector3 rightOut, THREE.Vector3 leftPalm, THREE.Vector3 leftOut)
+    {
+        bool on = dip >= 0 && reach > 0.001 && rightPalm != null && leftPalm != null;
+        haulArmR.visible = haulArmL.visible = on;
+        if (dip > 0) root.position.y -= Math.Min(1, dip) * 0.6;
+        if (!on) return;
+        group.updateMatrixWorld(true);
+        poseHaulArm(haulArmR, haulHandR, rightPalm, rightOut, reach);
+        poseHaulArm(haulArmL, haulHandL, leftPalm, leftOut, reach);
+    }
+
+    private void poseHaulArm(THREE.Group arm, THREE.Mesh hand, THREE.Vector3 palmWorld, THREE.Vector3 outWorld, double reach)
+    {
+        static double ease(double x) { x = Math.Max(0, Math.Min(1, x)); return x * x * (3 - 2 * x); }
+        // worked out in the arm's own space, so the mirror for the left arm takes care of itself
+        var target = arm.worldToLocal(palmWorld.clone());
+        var up = target.clone().sub(arm.worldToLocal(palmWorld.clone().sub(outWorld))).normalize();
+        double e = ease(reach);
+        // the middle of the hand just off the wood, or down below the view while the arm comes and goes (a little out to
+        // the side on the way, so the hand comes round the end instead of through it)
+        var palm = HAUL_REST.clone().lerp(target.clone().addScaledVector(up, 0.03), e).addScaledVector(up, 0.08 * Math.Sin(Math.PI * e));
+        var toShoulder = HAUL_SHOULDER.clone().sub(palm);
+        if (toShoulder.lengthSq() < 1e-6) toShoulder.set(0, 0, 1);
+        toShoulder.normalize();
+        // the forearm runs back to the shoulder; the hand is turned about it so its back faces out, the palm on the wood
+        var F = Hand.openArmDir;
+        var yl = v(0, 1, 0).addScaledVector(F, -F.y).normalize();
+        var xl = yl.clone().cross(F).normalize();
+        var ut = up.clone().addScaledVector(toShoulder, -toShoulder.dot(up));
+        if (ut.lengthSq() < 1e-6) ut.set(0, 1, 0);
+        ut.normalize();
+        var xt = ut.clone().cross(toShoulder).normalize();
+        var rot = new THREE.Matrix4().makeBasis(xt, ut, toShoulder).multiply(new THREE.Matrix4().makeBasis(xl, yl, F).transpose());
+        var q = new THREE.Quaternion().setFromRotationMatrix(rot);
+        // the hand's origin is its wrist: set it back from the palm, along the fingers
+        hand.position.copy(palm).addScaledVector(v(0, 0, -1).applyQuaternion(q), -0.07);
+        hand.quaternion.copy(q);
+    }
+
     public ViewModel()
     {
         buildDetector();
@@ -478,8 +554,9 @@ public class ViewModel
         buildDiscHand();
         buildTossArm();
         buildDrinkArm();
+        buildHaulArms();
         root.add(detector, trowel, binoc, photoCam, bow, flag, bucket, rod, net, stone, paddleArms, dartTool, discTool);
-        group.add(root, petArm, tossArm, drinkArm);
+        group.add(root, petArm, tossArm, drinkArm, haulArmL, haulArmR);
         group.traverse(o => { if (o is THREE.Mesh m) m.frustumCulled = false; });
         buildProxy();
         setTool(1);

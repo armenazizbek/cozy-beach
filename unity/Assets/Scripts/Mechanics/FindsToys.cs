@@ -188,10 +188,14 @@ internal static partial class Finds
     /// <summary>
     /// A sea chest, heavy and still locked, tipped back as it lay: planks gone grey with salt, iron straps and corners with
     /// their rivets, a ring handle at each end, and a brass lock plate under the hasp.
+    /// With `lid` the chest stands level instead and its lid (staves, ends, straps and hasp) is built into that group, which
+    /// is put on the hinge along the back top edge (CHEST_HINGE): turning it about x by a negative angle opens the chest.
+    /// The body's middle is the origin either way; the inside shows dark under the open lid.
     /// </summary>
-    public static void chest(THREE.Group g)
+    public static void chest(THREE.Group g, THREE.Group lid = null)
     {
-        const double W = 0.72, D = 0.46, B = 0.15, LID = 0.15, TILT = -0.44;
+        const double W = CHEST_W, D = CHEST_D, B = CHEST_B, LID = 0.15;
+        double TILT = lid != null ? 0 : -0.44;
         double hw = W / 2, hd = D / 2;
         THREE.Color timber(THREE.Vector3 p, int plank)
         {
@@ -202,6 +206,9 @@ internal static partial class Finds
         }
         var wood = new List<THREE.BufferGeometry>();
         var dark = new List<THREE.BufferGeometry>();
+        // the lid's own pieces, apart from the body's only when it is to open
+        var lidWood = lid != null ? new List<THREE.BufferGeometry>() : wood;
+        var lidDark = lid != null ? new List<THREE.BufferGeometry>() : dark;
         // the box: a dark core, and planks standing a little proud of it all round
         dark.Add(slab(-hw + 0.006, -B + 0.004, -hd + 0.006, hw - 0.006, B, hd - 0.006));
         var bounds = new[] { -B, -0.052, 0.05, B };
@@ -224,10 +231,10 @@ internal static partial class Finds
             double t0 = -Math.PI / 2 + Math.PI * k / staves + 0.014, t1 = -Math.PI / 2 + Math.PI * (k + 1) / staves - 0.014;
             int plank = 20 + k;
             var stave = sheet(8, 1, (u, v) => arch(lerp(-hw, hw, u), lerp(t0, t1, v), 0));
-            wood.Add(paint(outward(stave, V(0, B, 0)), (p, n) => timber(p, plank)));
+            lidWood.Add(paint(outward(stave, V(0, B, 0)), (p, n) => timber(p, plank)));
         }
         var under = sheet(1, 14, (u, v) => arch(lerp(-hw + 0.004, hw - 0.004, u), lerp(-Math.PI / 2, Math.PI / 2, v), -0.006));
-        dark.Add(outward(under, V(0, B, 0)));
+        lidDark.Add(outward(under, V(0, B, 0)));
         foreach (int s in new[] { -1, 1 })
         {
             var end = sheet(14, 2, (u, v) =>
@@ -235,17 +242,19 @@ internal static partial class Finds
                 var rim = arch(s * hw, lerp(-Math.PI / 2, Math.PI / 2, u), 0);
                 return V(s * hw, lerp(B, rim.y, v), rim.z * v);
             });
-            wood.Add(paint(outward(end, V(0, B, 0)), (p, n) => timber(p, 30 + s)));
+            lidWood.Add(paint(outward(end, V(0, B, 0)), (p, n) => timber(p, 30 + s)));
         }
         foreach (var piece in dark) paint(piece, 0x24160c);
+        if (lid != null) foreach (var piece in lidDark) paint(piece, 0x24160c);
 
         // the ironwork
         THREE.Color black(THREE.Vector3 p, THREE.Vector3 n) => mix(0x3d4147, 0x25282c, blotch(p, 9, 164)).lerp(rust(p, 165, 11), smooth(0.45, 0.75, blotch(p, 7, 166)) * 0.75);
         var iron = new List<THREE.BufferGeometry>();
+        var lidIron = lid != null ? new List<THREE.BufferGeometry>() : iron;
         foreach (double x in new[] { -0.22, 0.22 })
         {
             var over = sheet(1, 16, (u, v) => arch(x + (u - 0.5) * 0.07, lerp(-Math.PI / 2, Math.PI / 2, v), 0.008));
-            iron.Add(outward(over, V(x, B, 0)));
+            lidIron.Add(outward(over, V(x, B, 0)));
             foreach (int s in new[] { -1, 1 })
             {
                 iron.Add(slab(x - 0.035, -B - 0.004, s * hd, x + 0.035, B, s * (hd + 0.008)));
@@ -254,7 +263,7 @@ internal static partial class Finds
             foreach (double t in new[] { -1.0, -0.5, 0, 0.5, 1.0 })
             {
                 var at0 = arch(x, t, 0.008);
-                iron.Add(stud(at0.x, at0.y, at0.z, 0.016, V(0, Math.Cos(t) * hd, Math.Sin(t) * LID)));
+                lidIron.Add(stud(at0.x, at0.y, at0.z, 0.016, V(0, Math.Cos(t) * hd, Math.Sin(t) * LID)));
             }
         }
         // corners, and a ring to carry it by at each end
@@ -275,8 +284,9 @@ internal static partial class Finds
             iron.Add(at(eye, sx * (hw + 0.016), 0.018, 0));
         }
         // the hasp, from the lid down over the lock
-        iron.Add(slab(-0.03, 0.075, hd + 0.012, 0.03, B + 0.045, hd + 0.021));
+        lidIron.Add(slab(-0.03, 0.075, hd + 0.012, 0.03, B + 0.045, hd + 0.021));
         foreach (var piece in iron) paint(piece, black);
+        if (lid != null) foreach (var piece in lidIron) paint(piece, black);
 
         // the lock plate, with its keyhole
         THREE.Color brass(THREE.Vector3 p, THREE.Vector3 n) => tarnish(0xc9a04a, 0x5f4a1e, p, 167, 0, 9, 0.6);
@@ -297,5 +307,17 @@ internal static partial class Finds
         mesh(g, wood.Concat(dark), stuff(0.86, 0));
         mesh(g, iron, stuff(0.55, 0.7, true));
         mesh(g, lockPlate, stuff(0.36, 0.85));
+        if (lid == null) return;
+        // the lid on its hinge: its pieces moved so the hinge is their origin
+        foreach (var piece in lidWood.Concat(lidDark).Concat(lidIron)) piece.translate(0, -CHEST_HINGE.y, -CHEST_HINGE.z);
+        lid.position.copy(CHEST_HINGE);
+        mesh(lid, lidWood.Concat(lidDark), stuff(0.86, 0));
+        mesh(lid, lidIron, stuff(0.55, 0.7, true));
+        g.add(lid);
     }
+
+    /// <summary>the chest's size: long, deep, and half the height of its body (the lid rises another 0.15 over that)</summary>
+    public const double CHEST_W = 0.72, CHEST_D = 0.46, CHEST_B = 0.15;
+    /// <summary>where a level chest's lid turns: along the back top edge of the body</summary>
+    public static readonly THREE.Vector3 CHEST_HINGE = new THREE.Vector3(0, CHEST_B, -CHEST_D / 2);
 }

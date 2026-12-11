@@ -59,6 +59,8 @@ public partial class Game
 
     private double mapPaintT = 0;
     private double mapListT = 0;
+    /// <summary>how long until the word at the wheel about lifting a chest by hand may come again</summary>
+    private double chestHintT = 0;
     private bool campLightsNear = true;
 
     // the callbacks the frame hands to the world each frame, made once (a lambda written in the call is a new object every frame)
@@ -213,17 +215,30 @@ public partial class Game
             }
             using (NativeRender.FrameStats.Time("whitecaps")) whitecaps.update(dt, ocean.surfaceY, player.x, player.z, sky.starAmount, ocean.swellTime);
             Chest chest;
-            using (NativeRender.FrameStats.Time("treasure")) chest = treasure.update(dt, t, ocean.surfaceY, vehicle == "boat" ? (double?)boat.x : null, vehicle == "boat" ? (double?)boat.z : null);
+            using (NativeRender.FrameStats.Time("treasure")) chest = treasure.update(dt, t, ocean.surfaceY, boat, groundFn);
+            // the gold of a chest just lifted aboard and opened is counted
             if (chest != null)
             {
                 state.addCoins(CHEST_REWARD);
                 discover("chest_first");
-                sea.splash(new THREE.Vector3(chest.x, ocean.surfaceY, chest.z), 40);
                 audio.discover();
-                audio.splash(3);
+                audio.coin();
                 rumble("sea chest", 0.3, 0.18, 0.35, 1.2);
                 int left = treasure.remaining;
                 ui.toast(left > 0 ? Loc.F("toast.chest_more", JS.Str(CHEST_REWARD), left) : Loc.F("toast.chest_last", JS.Str(CHEST_REWARD)));
+            }
+            // the hull nudging a chest aside, and a word at the wheel the first times one is close: it is lifted by hand
+            if (treasure.bumped && vehicle == "boat") audio.splash(4);
+            chestHintT -= dt;
+            if (vehicle == "boat" && driving && chestHintT <= 0)
+            {
+                foreach (var c in treasure.chests)
+                {
+                    if (c.state != Chest.AFLOAT || c.taken || JS.Hypot(c.x - boat.x, c.z - boat.z) > 9) continue;
+                    chestHintT = 40;
+                    ui.toast(Loc.T("toast.chest_alongside"));
+                    break;
+                }
             }
             // when nobody is driving, the boat just bobs gently at its mooring
             if (!(vehicle == "boat" && driving))
@@ -287,6 +302,8 @@ public partial class Game
         else if (islands[2].lighthouse != null && islands[2].lighthouse.introActive) updateLighthouseIntro(dt);
         else if (gameState == "MENU") updateMenuCamera(dt);
         else using (NativeRender.FrameStats.Time("camera+move")) updateCamera(dt);
+        // the chests aboard ride with the boat as it is now, after it has moved this frame
+        treasure.poseAboard(boat);
         using (NativeRender.FrameStats.Time("music")) updateMusic();
         using (NativeRender.FrameStats.Time("interaction"))
         {

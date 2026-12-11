@@ -97,7 +97,8 @@ public partial class Game
         if (started && !transitioning) keepToolAllowed();
         if (vehicle == "boat")
         {
-            updateDeck(dt);
+            if (haul != null) updateHaul(dt);
+            else updateDeck(dt);
             return;
         }
         if (seated)

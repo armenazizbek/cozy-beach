@@ -240,6 +240,8 @@ public partial class Game
                 cart.heading = s.cart.heading;
                 cart.update(0, null, (x, z) => new Resolved { x = x, z = z, hit = false });
             }
+            // a chest in the hands is put back with the rest (setTaken sets every chest afloat or aboard as saved)
+            endHaul(false);
             treasure.setTaken(s.chests ?? new List<bool>());
             if (s.boat != null)
             {
