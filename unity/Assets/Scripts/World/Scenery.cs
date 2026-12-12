@@ -376,6 +376,8 @@ public class Scenery
         for (int i = 0; i < more.Count; i++) more[i] = Volleyball.clearOfCourt(more[i].x, more[i].z);
         // and so does the archery range beyond it
         for (int i = 0; i < more.Count; i++) more[i] = Archery.clearOfRange(more[i].x, more[i].z);
+        // and the crab track inland of the court
+        for (int i = 0; i < more.Count; i++) more[i] = CrabRace.clearOfTrack(more[i].x, more[i].z);
         int innerCount = spots.Count;
         outerTrunks.Clear();
         spots.AddRange(more);

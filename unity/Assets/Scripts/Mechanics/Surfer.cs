@@ -637,7 +637,7 @@ public partial class Surfer
     /// The left foot, in its own space (the ankle at the origin, the sole flat, the toes toward +z, the big toe toward -x):
     /// the ankle, the heel, the instep, the ball of the foot and five toes. The right foot is its mirror image.
     /// </summary>
-    private static double footShape(double x, double y, double z)
+    internal static double footShape(double x, double y, double z)
     {
         double d = ell(x, y + 0.046, z - 0.048, 0.042, 0.026, 0.1);
         d = join(d, ball(x, y + 0.036, z + 0.04, 0.035), 0.02);

@@ -16,7 +16,7 @@ using static Beach;
 public class Archery
 {
     /// <summary>the shooting line's middle: east of the court, shooting east (+x), away from the court and the camp</summary>
-    public const double LINE_X = Volleyball.CX + Volleyball.HW + 10, LINE_Z = Volleyball.CZ - 1;
+    public const double LINE_X = Volleyball.CX + Volleyball.HW + 16, LINE_Z = Volleyball.CZ - 1;
     /// <summary>where the map marks the range: halfway down it</summary>
     public const double MAP_X = LINE_X + 18, MAP_Z = LINE_Z + 0.5;
     /// <summary>how far the line's rope runs either side of its middle</summary>

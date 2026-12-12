@@ -37,6 +37,8 @@ internal static class Prebuilt
         // Rosa and the volleyball court are made by Game.build, on the main thread, if they are not here
         (typeof(Shopkeeper), () => new Shopkeeper()),
         (typeof(Volleyball), () => new Volleyball()),
+        // the crab races, with the bookmaker in their booth (sculpted as Rosa is, so worth making beside the rest)
+        (typeof(CrabRace), () => new CrabRace()),
     };
 
     /// <summary>How far the pieces are, 0..1, for the loading bar.</summary>

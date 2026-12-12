@@ -51,6 +51,7 @@ public partial class Game
             ? (zoomIdx == 0 ? 16 : 7)
             : dartsOn ? baseFov * 0.64
             : archeryOn ? baseFov * 0.62 - (drawing ? charge * 5 : 0)
+            : crabRaceOn ? baseFov * 0.95
             : baseFov - (drawing ? charge * 7 : 0) + (surfing ? surf.fovAdd : 0);
         if (Math.Abs(camera.fov - wantFov) > 0.05)
         {
@@ -124,6 +125,11 @@ public partial class Game
         if (archeryOn)
         {
             updateArchery(dt);
+            return;
+        }
+        if (crabRaceOn)
+        {
+            updateCrabRaceView(dt);
             return;
         }
         if (volleying) updateVolley(dt);

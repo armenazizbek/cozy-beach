@@ -14,7 +14,7 @@ public partial class Game
     private void startArchery()
     {
         if (gameState == "CAMP") closeCamp();
-        if (transitioning || archeryOn || dartsOn || surfing || volleying || driving || vehicle != null || alt || seated || fireside || hammock != null) return;
+        if (transitioning || archeryOn || dartsOn || crabRaceOn || surfing || volleying || driving || vehicle != null || alt || seated || fireside || hammock != null) return;
         // no bow yet: the camper sells one
         if (!state.data.ownsBow)
         {

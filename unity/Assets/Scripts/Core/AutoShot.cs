@@ -1767,6 +1767,90 @@ public class AutoShot : MonoBehaviour
             yield break;
         }
 
+        // -autoshot-crabrace: the crab track inland of the court. The prompt at the sign, a look over the track, the betting
+        // card (100 gold on Green), Enter starts the race: the countdown, the field at a few points of the race, the result
+        // card, Esc (Done) back to the sign, and the map. Then quit: it is a short test (about a minute)
+        if (Array.IndexOf(args, "-autoshot-crabrace") >= 0)
+        {
+            Debug.Log("[AutoShot] crabs, at the sign: " + game.smokeTestCrab("approach"));
+            yield return Wait(1.2f);
+            Debug.Log("[AutoShot] crabs prompt: " + game.smokeTestCrab());
+            yield return Shot("50-crab-sign.png");
+            // the bookmaker close to, and posing for a camera raised at him
+            game.smokeTestCrab("near");
+            yield return Wait(1.6f);
+            yield return Shot("50-crab-keeper.png");
+            game.smokeTestCrab("pose:1");
+            yield return Wait(1.8f);
+            yield return Shot("50-crab-keeper-pose.png");
+            game.smokeTestCrab("pose:0");
+            game.smokeTestCrab("booth");
+            yield return Wait(1.4f);
+            yield return Shot("50-crab-booth.png");
+            game.smokeTestCrab("look");
+            yield return Wait(1.4f);
+            yield return Shot("50-crab-track.png");
+            // with only 55 gold the card must not let more than 50 be staked
+            game.smokeTestCrab("approach");
+            game.smokeTestCrab("gold=:55");
+            game.smokeTestCrab("stake:100");
+            Debug.Log("[AutoShot] crabs, 55 gold, asked to stake 100: " + game.smokeTestCrab("bet"));
+            yield return Wait(0.6f);
+            game.smokeTestPress("Escape");
+            yield return Wait(0.6f);
+            game.smokeTestCrab("approach");
+            game.smokeTestCrab("gold:300");
+            game.smokeTestCrab("pick:2");
+            game.smokeTestCrab("stake:100");
+            // (Green is made to win, so the bet comes home and earns Backed a Winner)
+            game.smokeTestCrab("rig:2");
+            yield return Wait(0.5f);
+            Debug.Log("[AutoShot] crabs, betting card: " + game.smokeTestCrab("bet"));
+            yield return Wait(0.8f);
+            yield return Shot("50-crab-bet.png");
+            game.smokeTestPress("Enter");
+            yield return Wait(0.6f);
+            Debug.Log("[AutoShot] crabs, bet laid: " + game.smokeTestCrab());
+            yield return Wait(1.2f);
+            Debug.Log("[AutoShot] crabs, countdown: " + game.smokeTestCrab());
+            yield return Shot("50-crab-countdown.png");
+            // the bookmaker close to: out of his door, walking with the field, taking the winner's flag and waving it
+            game.smokeTestCrab("finncam:1");
+            yield return Wait(0.4f);
+            yield return Shot("50-crab-finn-door.png");
+            game.smokeTestCrab("finncam:0");
+            while (game.smokeCrabPhase == "ready") yield return null;
+            float crabT0 = Now;
+            foreach (var at in new[] { 1.5f, 8f, 11f, 16f, 24f, 29.5f, 31.6f, 32.6f, 33.6f })
+            {
+                while (Now - crabT0 < at && game.smokeCrabPhase == "run") yield return null;
+                Debug.Log($"[AutoShot] crabs at {at}s: " + game.smokeTestCrab());
+                bool close = at == 11f || (at > 31 && at < 33);
+                if (close)
+                {
+                    game.smokeTestCrab("finncam:1");
+                    yield return null;
+                    yield return null;
+                }
+                yield return Shot(close ? $"50-crab-finn-{(int)at:00}.png" : $"50-crab-run-{(int)at:00}.png");
+                game.smokeTestCrab("finncam:0");
+            }
+            while (game.smokeCrabPhase == "run" && Now - crabT0 < 50) yield return null;
+            yield return Wait(1.2f);
+            Debug.Log("[AutoShot] crabs, result: " + game.smokeTestCrab());
+            yield return Shot("50-crab-result.png");
+            game.smokeTestPress("Escape");
+            yield return Wait(1.6f);
+            Debug.Log("[AutoShot] crabs, back at the sign: " + game.smokeTestCrab());
+            yield return Shot("50-crab-after.png");
+            game.smokeTestOpen("map");
+            yield return Wait(1.2f);
+            yield return Shot("50-crab-map.png");
+            game.smokeTestClose("map");
+            Quit(0);
+            yield break;
+        }
+
         // -autoshot-archery: the range past the volleyball court. The prompt short of the line, a look over the range, the line
         // refused without a bow; then at the line: the near target (golds and a blue), the far one, the sliding one (all eight
         // arrows over the top first: the level starts again), and all three cleared: Straight and True. Then the map. Quit

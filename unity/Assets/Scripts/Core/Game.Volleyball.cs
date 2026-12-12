@@ -38,7 +38,7 @@ public partial class Game
     /// </summary>
     private void startVolley()
     {
-        if (transitioning || volleying || surfing || dartsOn || archeryOn || driving || vehicle != null || alt || seated || fireside || hammock != null) return;
+        if (transitioning || volleying || surfing || dartsOn || archeryOn || crabRaceOn || driving || vehicle != null || alt || seated || fireside || hammock != null) return;
         // no ball yet: the camper sells one
         if (!state.ownsVolleyball)
         {

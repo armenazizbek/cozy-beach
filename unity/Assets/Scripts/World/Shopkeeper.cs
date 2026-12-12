@@ -14,6 +14,15 @@ public class Shopkeeper
 {
     public readonly THREE.Group group = new THREE.Group();
 
+    /// <summary>
+    /// the young man who takes the bets at the crab races, made on her frame and moving as she does, but with a look of his
+    /// own: fair skin, short blond hair with a fringe under a red bandana, a white T-shirt with a sailing boat printed on
+    /// its chest, a watch on his left wrist and a pencil behind his ear; for a camera he gives two thumbs up and a grin instead of her heart
+    /// </summary>
+    private readonly bool man;
+    /// <summary>his fair skin, and the colour of his hair and his brows</summary>
+    private const int MAN_SKIN = 0xe9bf9e, MAN_HAIR = 0xc9a050, MAN_BROW = 0x9c7438;
+
     /// <summary>where the top of the counter is, above her hips: the camp stands her this far below it</summary>
     public const double COUNTER = 0.25;
 
@@ -35,6 +44,40 @@ public class Shopkeeper
     /// <summary>each hand as it usually is, and shaped as half of a heart (for a photo), one shown at a time</summary>
     private readonly THREE.Group[] relaxed = { new THREE.Group(), new THREE.Group() };
     private readonly THREE.Group[] heartHand = { new THREE.Group(), new THREE.Group() };
+
+    // ---- his legs (only his: she is never seen below her counter), for when he comes out from behind it at a race: where
+    // they turn (low, just over his T-shirt's hem, so that the tops of his shorts swing only a little under it and never
+    // out through it), the thigh and the shin, and his ankle over the sole of his sandal. Standing straight his hips are
+    // LEG_UP over what he stands on (the booth's floor is laid so that he stands on it behind his counter)
+    private const double HIP_X = 0.085, HIP_Y = -0.11, THIGH = 0.33, SHIN = 0.318, ANKLE = 0.092;
+    public const double LEG_UP = -HIP_Y + THIGH + SHIN + ANKLE;
+    /// <summary>his left leg (0, at +x) and right one (1): hip, knee and ankle</summary>
+    private readonly THREE.Group[] thigh = { new THREE.Group(), new THREE.Group() };
+    private readonly THREE.Group[] shin = { new THREE.Group(), new THREE.Group() };
+    private readonly THREE.Group[] foot = { new THREE.Group(), new THREE.Group() };
+
+    /// <summary>
+    /// Set by the race (him only): out from behind the counter on his own feet. He stands up straight, his arms hang and
+    /// swing as he walks, and he looks at what he is given to look at instead of for the player. The race moves him about.
+    /// </summary>
+    public bool afoot;
+    /// <summary>how fast he is walking, metres a second: his legs keep up</summary>
+    public double pace;
+    /// <summary>how high his hips are over his soles this frame, for the race to stand him on the sand by</summary>
+    public double hipsUp { get; private set; } = LEG_UP;
+    /// <summary>his right hand closed in a fist round something held in it (in `grip`)</summary>
+    public bool holding;
+    /// <summary>where a stick held in his right fist goes: through the curled fingers, along the grip's own y</summary>
+    public readonly THREE.Group grip = new THREE.Group();
+    /// <summary>his right hand reaching for a point in the world (`reachTo`, where the fist is to close), 0..1</summary>
+    public double reaching;
+    public readonly THREE.Vector3 reachTo = new THREE.Vector3();
+    /// <summary>his right hand up over his head, waving what it holds from side to side, 0..1</summary>
+    public double waving;
+    /// <summary>how far he is out of his lean on the counter and up on his feet (eased), where in his stride he is (both
+    /// feet once is 1), how much of a walk his legs are making (eased), and where he is reaching, in his own space</summary>
+    private double afootK, stride, walkG;
+    private readonly THREE.Vector3 reachHere = new THREE.Vector3();
 
     private const double UPPER = 0.27, FORE = 0.235;
     private static readonly double[] SIDE = { 1, -1 };
@@ -316,17 +359,17 @@ public class Shopkeeper
     }
 
     /// <summary>Paints her face: her skin, a soft blush over each cheek and a little warmth on the tip of her nose.</summary>
-    private static THREE.BufferGeometry paintFace(THREE.BufferGeometry geo)
+    private static THREE.BufferGeometry paintFace(THREE.BufferGeometry geo, double blushK = 1, int skinHex = SKIN)
     {
         var p = geo.getAttribute("position");
-        var skin = new THREE.Color(SKIN);
+        var skin = new THREE.Color(skinHex);
         var blush = new THREE.Color(0xd8806c);
         var tip = new THREE.Color(0xd27e62);
         var col = new double[p.count * 3];
         for (int i = 0; i < p.count; i++)
         {
             double x = p.getX(i), y = p.getY(i), z = p.getZ(i), ax = Math.Abs(x);
-            double b = z > 0.04 ? 0.78 * Math.Exp(-((ax - 0.066) * (ax - 0.066) / (2 * 0.019 * 0.019) + (y + 0.034) * (y + 0.034) / (2 * 0.0145 * 0.0145))) : 0;
+            double b = z > 0.04 ? 0.78 * blushK * Math.Exp(-((ax - 0.066) * (ax - 0.066) / (2 * 0.019 * 0.019) + (y + 0.034) * (y + 0.034) / (2 * 0.0145 * 0.0145))) : 0;
             double n = 0.35 * Math.Exp(-(x * x + (y + 0.02) * (y + 0.02) + (z - 0.139) * (z - 0.139)) / (2 * 0.01 * 0.01));
             double r = skin.r + (blush.r - skin.r) * b, g = skin.g + (blush.g - skin.g) * b, bl = skin.b + (blush.b - skin.b) * b;
             col[i * 3] = r + (tip.r - r) * n;
@@ -491,6 +534,85 @@ public class Shopkeeper
     }
 
     /// <summary>
+    /// His left hand in a fist with the thumb up, in the hand's own space as handShape: the four fingers each in three joints,
+    /// from its knuckle at the end of the hand (-y) folded down into the palm (-z) and back toward the wrist, its tip tucked
+    /// under; the ball of the thumb on the palm, and the thumb along the top of the fist toward -x, which is up once the fist
+    /// is held out with its knuckles toward the camera and the back of the hand turned out.
+    /// </summary>
+    private static double thumbShape(double x, double y, double z)
+    {
+        double palm = ellipsoid(x, y + 0.03, z, 0.0245, 0.036, 0.0165);
+        palm = join(palm, ellipsoid(x, y, z, 0.0228, 0.0186, 0.0186), 0.016);
+        double fingers = 1e9;
+        for (int i = 0; i < 4; i++)
+        {
+            double fx = FINGER_X[i] * 1.03, ky = KNUCKLE_Y[i] + 0.004, r = FINGER_R[i] * 1.04;
+            double d = rod(x, y, z, fx, ky, 0.001, fx, ky - 0.011, -0.021, r, r * 0.97);
+            d = Math.Min(d, rod(x, y, z, fx, ky - 0.011, -0.021, fx * 0.97, ky + 0.003, -0.033, r * 0.97, r * 0.92));
+            d = Math.Min(d, rod(x, y, z, fx * 0.97, ky + 0.003, -0.033, fx * 0.94, ky + 0.016, -0.027, r * 0.92, r * 0.84));
+            // (touching their neighbours, the grooves between them kept)
+            fingers = i == 0 ? d : join(fingers, d, 0.0025);
+        }
+        double hand = join(palm, fingers, 0.01);
+        hand = join(hand, ellipsoid(x + 0.018, y + 0.024, z + 0.012, 0.014, 0.02, 0.013), 0.01);
+        double thumb = Math.Min(rod(x, y, z, -0.02, -0.03, -0.016, -0.045, -0.04, -0.02, 0.0135, 0.0122),
+            rod(x, y, z, -0.045, -0.04, -0.02, -0.068, -0.043, -0.017, 0.0122, 0.0105));
+        return join(hand, thumb, 0.01);
+    }
+
+    /// <summary>
+    /// his hairline, by the same angles round the head as hers: across his forehead about as hers, down at the temples, short
+    /// and close over the ears, and low at the nape
+    /// </summary>
+    private static readonly double[] MAN_HAIR_Y = { -0.085, -0.08, -0.04, 0.012, 0.03, 0.045, 0.07, 0.084, 0.088, 0.088, 0.086, 0.08, 0.066, 0.045, 0.03, 0.012, -0.04, -0.08, -0.085 };
+
+    /// <summary>his fringe, swept across his forehead to his left (by angle round the head, height and thickness, as hers)</summary>
+    private static readonly double[][] MAN_FRINGE = fringe(new[,]
+    {
+        { -0.75, 0.084, 0.007 }, { -0.42, 0.088, 0.012 }, { -0.12, 0.082, 0.0145 }, { 0.18, 0.074, 0.0155 }, { 0.48, 0.066, 0.0135 }, { 0.78, 0.056, 0.01 }, { 1.02, 0.046, 0.006 },
+    });
+
+    private static double manHairline(double x, double z)
+    {
+        double a = Math.Atan2(x, z + 0.012);
+        int n = HAIR_AT.Length, i = 0;
+        while (i < n - 2 && a > HAIR_AT[i + 1]) i++;
+        double u = Math.Max(0, Math.Min(1, (a - HAIR_AT[i]) / (HAIR_AT[i + 1] - HAIR_AT[i])));
+        return catmull(MAN_HAIR_Y[Math.Max(0, i - 1)], MAN_HAIR_Y[i], MAN_HAIR_Y[i + 1], MAN_HAIR_Y[Math.Min(n - 1, i + 2)], u);
+    }
+
+    /// <summary>His short hair: a close cap over his crown down to his hairline, a little fuller on top, and his fringe.</summary>
+    private static double manHairShape(double x, double y, double z)
+    {
+        double d = within(ellipsoid(x, y - 0.034, z + 0.014, 0.125, 0.126, 0.13), (manHairline(x, z) - y) * 0.5, 0.006);
+        double roll = 1;
+        for (int i = 0; i + 1 < MAN_FRINGE.Length; i++)
+        {
+            var p = MAN_FRINGE[i];
+            var q = MAN_FRINGE[i + 1];
+            roll = Math.Min(roll, rod(x, y, z, p[0], p[1], p[2], q[0], q[1], q[2], p[3], q[3]));
+        }
+        return join(d, roll, 0.018);
+    }
+
+    /// <summary>
+    /// His red bandana, in the skull's space: a cloth over the top of his head, its edge across his brow above the fringe and
+    /// lower toward the back, tied in a knot at the nape with two short tails hanging from it.
+    /// </summary>
+    private static double bandanaShape(double x, double y, double z)
+    {
+        double shell = Math.Max(ellipsoid(x, y - 0.036, z + 0.014, 0.135, 0.137, 0.141), -ellipsoid(x, y - 0.036, z + 0.014, 0.12, 0.122, 0.126));
+        double d = within(shell, (0.072 + 0.26 * z - y) / 1.033, 0.005);
+        double knot = globe(x, y, z, 0, 0.03, -0.142, 0.019);
+        foreach (var s in SIDE)
+            knot = Math.Min(knot, rod(x, y, z, s * 0.008, 0.026, -0.15, s * 0.03, -0.035, -0.17, 0.013, 0.005));
+        return join(d, knot, 0.012);
+    }
+
+    /// <summary>the stripes of his shirt: fine pale blue lines on white</summary>
+    private static int fineStripe(double y) => ((int)Math.Floor((y + 0.4) / 0.021)) & 1;
+
+    /// <summary>
     /// A flat strap lying on her body: along a path given as heights and angles round the torso (as for loft), eased
     /// between them, `width` wide and `lift` out from the surface, as one strip (seen from both sides).
     /// </summary>
@@ -537,11 +659,13 @@ public class Shopkeeper
         return geo;
     }
 
-    public Shopkeeper()
+    public Shopkeeper(bool man = false)
     {
-        var skin = new THREE.MeshStandardMaterial { color = SKIN, roughness = 0.72 };
+        this.man = man;
+        var skin = new THREE.MeshStandardMaterial { color = man ? MAN_SKIN : SKIN, roughness = 0.72 };
         var face = new THREE.MeshStandardMaterial { color = 0xffffff, vertexColors = true, roughness = 0.72 };
-        var hair = new THREE.MeshStandardMaterial { color = 0x3a2820, roughness = 0.85 };
+        var hair = new THREE.MeshStandardMaterial { color = man ? MAN_HAIR : 0x3a2820, roughness = 0.85 };
+        var browMat = man ? new THREE.MeshStandardMaterial { color = MAN_BROW, roughness = 0.85 } : hair;
         var scarf = new THREE.MeshStandardMaterial { color = 0xd4603f, roughness = 0.75 };
         var dark = new THREE.MeshStandardMaterial { color = 0x2a211d, roughness = 0.45 };
         var lips = new THREE.MeshStandardMaterial { color = 0x8a3a30, roughness = 0.6 };
@@ -555,12 +679,27 @@ public class Shopkeeper
         var pencil = new THREE.MeshStandardMaterial { color = 0xf0c64a, roughness = 0.6 };
         var eraser = new THREE.MeshStandardMaterial { color = 0xe58a96, roughness = 0.7 };
         var shirt = new THREE.MeshStandardMaterial { color = 0xffffff, vertexColors = true, roughness = 0.85 };
-        var stripes = new[] { CREAM, NAVY };
+        // (his T-shirt plain white: the same colour both ways round)
+        var stripes = man ? new[] { TEE, TEE } : new[] { CREAM, NAVY };
+        Func<double, int> band = man ? fineStripe : stripe;
 
         group.add(spine);
 
         // ---- the body: a striped shirt with a mustard apron over it
-        var torsoKeys = new[]
+        var torsoKeys = man ? new[]
+        {
+            // his: broader and straighter, the chest deep and the waist hardly in at all, and the hem a little loose over
+            // his shorts
+            new Ring(-0.16, 0.186, 0.142),
+            new Ring(-0.04, 0.178, 0.13),
+            new Ring(0.08, 0.168, 0.116),
+            new Ring(0.2, 0.176, 0.118, 0.006),
+            new Ring(0.3, 0.188, 0.12, 0.01),
+            new Ring(0.38, 0.196, 0.114, 0.008),
+            new Ring(0.44, 0.186, 0.1, 0.0),
+            new Ring(0.49, 0.132, 0.08, -0.004),
+            new Ring(0.52, 0.064, 0.055, -0.004),
+        } : new[]
         {
             new Ring(-0.16, 0.165, 0.12),
             new Ring(-0.04, 0.162, 0.115),
@@ -572,7 +711,11 @@ public class Shopkeeper
             new Ring(0.49, 0.125, 0.078, -0.004),
             new Ring(0.52, 0.06, 0.052, -0.004),
         };
-        spine.add(part(loft(torsoKeys, -0.16, 0.52, 0, Math.PI * 2, 0, stripe, stripes), shirt));
+        spine.add(part(loft(torsoKeys, -0.16, 0.52, 0, Math.PI * 2, 0, band, stripes), shirt));
+        // his T-shirt's crew neck
+        if (man) spine.add(part(tint(new THREE.TorusGeometry(0.058, 0.0085, 6, 22).rotateX(Math.PI / 2).scale(1, 1, 0.9), 0xe7e3da), shirt, 0, 0.512, -0.006));
+        else
+        {
         // a navy band round the neck of the shirt
         spine.add(part(tint(new THREE.TorusGeometry(0.057, 0.0075, 6, 22).rotateX(Math.PI / 2).scale(1, 1, 0.9), NAVY), shirt, 0, 0.513, -0.006));
         // the apron's bib over the front of the shirt, a hem along its top, and its skirt round the hips under the counter
@@ -599,6 +742,7 @@ public class Shopkeeper
         var rubber = part(new THREE.CylinderGeometry(0.006, 0.006, 0.014, 6), eraser, -0.0665, 0.307, 0.126);
         rubber.rotation.z = 0.25;
         spine.add(rubber);
+        }
         // the neck
         spine.add(part(new THREE.CylinderGeometry(0.046, 0.053, 0.14, 20), skin, 0, NECK_Y - 0.03, -0.008));
 
@@ -619,14 +763,16 @@ public class Shopkeeper
             double s = SIDE[i];
             shoulder[i].position.set(s * SHOULDER_X, SHOULDER_Y, -0.005);
             spine.add(shoulder[i]);
-            shoulder[i].add(part(loft(sleeveKeys, -0.17, 0.06, 0, Math.PI * 2, 0, y => stripe(y + 0.02), stripes, 0.01, 16), shirt));
-            shoulder[i].add(part(tint(new THREE.TorusGeometry(0.0478, 0.0058, 6, 18).rotateX(Math.PI / 2), NAVY), shirt, 0, -0.165, 0));
+            shoulder[i].add(part(loft(sleeveKeys, -0.17, 0.06, 0, Math.PI * 2, 0, y => band(y + 0.02), stripes, 0.01, 16), shirt));
+            shoulder[i].add(part(tint(new THREE.TorusGeometry(0.0478, 0.0058, 6, 18).rotateX(Math.PI / 2), man ? 0xe7e3da : NAVY), shirt, 0, -0.165, 0));
             shoulder[i].add(part(Hand.solidSurface(upperArmShape, new THREE.Vector3(-0.05, -UPPER - 0.04, -0.05), new THREE.Vector3(0.05, -0.085, 0.05), 0.005), skin));
             elbow[i].position.set(0, -UPPER, 0);
             shoulder[i].add(elbow[i]);
             elbow[i].add(part(Hand.solidSurface(foreArmShape, new THREE.Vector3(-0.045, -FORE - 0.025, -0.045), new THREE.Vector3(0.045, 0.04, 0.045), 0.005), skin));
             hand[i].position.set(0, -FORE, 0);
             elbow[i].add(hand[i]);
+            // his watch, on his left wrist: a dark strap round it and a round gold face on its back
+            if (man && s > 0) buildWatch(elbow[i]);
             // the hand: the left as made, the right its mirror image (its thumb, too, toward her middle when the palm is down)
             handGeo[i] = s > 0
                 ? Hand.solidSurface(handShape, new THREE.Vector3(-0.065, -0.15, -0.055), new THREE.Vector3(0.05, 0.04, 0.035), 0.0042)
@@ -634,7 +780,11 @@ public class Shopkeeper
             hand[i].add(relaxed[i]);
             relaxed[i].add(part(handGeo[i], skin));
             hand[i].add(heartHand[i]);
-            heartHand[i].add(part(s > 0
+            heartHand[i].add(part(man
+                ? (s > 0
+                    ? Hand.solidSurface(thumbShape, new THREE.Vector3(-0.09, -0.1, -0.06), new THREE.Vector3(0.045, 0.035, 0.035), 0.003)
+                    : Hand.solidSurface((x, y, z) => thumbShape(-x, y, z), new THREE.Vector3(-0.045, -0.1, -0.06), new THREE.Vector3(0.09, 0.035, 0.035), 0.003))
+                : s > 0
                 ? Hand.solidSurface(heartShape, new THREE.Vector3(-0.08, -0.13, -0.035), new THREE.Vector3(0.035, 0.03, 0.035), 0.0042)
                 : Hand.solidSurface((x, y, z) => heartShape(-x, y, z), new THREE.Vector3(-0.035, -0.13, -0.035), new THREE.Vector3(0.08, 0.03, 0.035), 0.0042), skin));
             heartHand[i].visible = false;
@@ -646,10 +796,15 @@ public class Shopkeeper
         var skull = new THREE.Group();
         skull.position.set(0, 0.11, 0.012);
         head.add(skull);
-        skull.add(part(paintFace(Hand.solidSurface(headShape, new THREE.Vector3(-0.15, -0.2, -0.15), new THREE.Vector3(0.15, 0.165, 0.165), 0.0072)), face));
+        skull.add(part(paintFace(Hand.solidSurface(headShape, new THREE.Vector3(-0.15, -0.2, -0.15), new THREE.Vector3(0.15, 0.165, 0.165), 0.0072), man ? 0.45 : 1, man ? MAN_SKIN : SKIN), face));
+        if (man) buildManHead(skull, hair);
+        else
+        {
         skull.add(part(Hand.solidSurface(hairShape, new THREE.Vector3(-0.15, -0.12, -0.16), new THREE.Vector3(0.15, 0.215, 0.145), 0.0075), hair));
         skull.add(part(Hand.solidSurface(bandShape, new THREE.Vector3(-0.15, -0.02, -0.09), new THREE.Vector3(0.15, 0.18, 0.1), 0.005), scarf));
+        }
         // little gold hoops in her ears
+        if (!man)
         foreach (var s in SIDE)
         {
             var hoop = part(new THREE.TorusGeometry(0.013, 0.003, 6, 16), gold, s * 0.124, -0.046, -0.006);
@@ -666,6 +821,7 @@ public class Shopkeeper
             eye.rotation.y = s * 0.2;
             eyes.add(eye);
             eyes.add(ball(0.0055, shine, s * 0.045 + 0.0055, 0.007, eyeZ + 0.004, 1, 1, 1, 6));
+            if (man) continue;
             var lash = part(new THREE.TorusGeometry(0.0175, 0.0024, 4, 12, 2.0).rotateZ(Math.PI / 2 - 1.0).scale(0.95, 1.25, 1), dark, s * 0.045, 0, eyeZ + 0.0005);
             lash.rotation.set(-0.2, s * 0.25, 0);
             eyes.add(lash);
@@ -676,7 +832,10 @@ public class Shopkeeper
         double browZ = faceZ(0.048, 0.062);
         foreach (var s in SIDE)
         {
-            var brow = part(new THREE.TorusGeometry(0.028, 0.0058, 5, 12, 1.3).rotateZ(Math.PI / 2 - 0.65).scale(1, 0.6, 1), hair, s * 0.048, 0.004 - 0.0168, browZ + 0.0005);
+            // (his a little heavier and straighter)
+            var brow = man
+                ? part(new THREE.TorusGeometry(0.029, 0.0066, 5, 12, 1.1).rotateZ(Math.PI / 2 - 0.55).scale(1, 0.55, 1), browMat, s * 0.048, 0.003 - 0.0168, browZ + 0.001)
+                : part(new THREE.TorusGeometry(0.028, 0.0058, 5, 12, 1.3).rotateZ(Math.PI / 2 - 0.65).scale(1, 0.6, 1), hair, s * 0.048, 0.004 - 0.0168, browZ + 0.0005);
             brow.rotation.set(0, s * 0.3, -s * 0.1);
             brows.add(brow);
         }
@@ -705,9 +864,20 @@ public class Shopkeeper
             Merge.mergeStatic(relaxed[i]);
             Merge.mergeStatic(heartHand[i]);
         }
+        // the boat on his T-shirt, laid over his chest (after the welding, being a picture of its own)
+        if (man) spine.add(boatPrint(torsoKeys));
+        if (man)
+        {
+            buildLegs(skin);
+            // (the stick across his fist, toward the thumb: up once the fist is held as for a thumbs-up)
+            grip.position.set(0, -0.054, -0.017);
+            grip.rotation.z = -Math.PI / 2;
+            hand[1].add(grip);
+        }
 
         // what she hands over, each in her right palm (after the hand is welded, so they stay apart from it) and hidden
-        buildGoods();
+        // (he hands nothing over: the bet is taken, not bought)
+        if (!man) buildGoods();
         foreach (var g in goods.Values)
         {
             Merge.mergeStatic(g);
@@ -1152,6 +1322,225 @@ public class Shopkeeper
         }
     }
 
+    /// <summary>his white T-shirt</summary>
+    private const int TEE = 0xf5f3ee;
+
+    /// <summary>
+    /// The picture on his T-shirt: a round print of a sailing boat on a blue sea under a yellow sun, on a patch that follows
+    /// the curve of his chest just out from the shirt (its corners see-through, so only the round print shows).
+    /// </summary>
+    private static THREE.Mesh boatPrint(Ring[] torsoKeys)
+    {
+        const double W = 0.084, Y0 = 0.262, Y1 = 0.43;
+        const int NX = 14, NY = 10;
+        var pos = new List<double>();
+        var uv = new List<double>();
+        for (int j = 0; j <= NY; j++)
+        {
+            double v = (double)j / NY, y = Y0 + (Y1 - Y0) * v;
+            var r = at(torsoKeys, y);
+            for (int i = 0; i <= NX; i++)
+            {
+                double u = (double)i / NX, x = -W + 2 * W * u;
+                double k = Math.Max(0, 1 - x * x / (r.a * r.a));
+                pos.Add(x);
+                pos.Add(y);
+                pos.Add(r.c + r.b * Math.Sqrt(k) + 0.0035);
+                uv.Add(u);
+                uv.Add(v);
+            }
+        }
+        var idx = new List<int>();
+        for (int j = 0; j < NY; j++)
+            for (int i = 0; i < NX; i++)
+            {
+                int a = j * (NX + 1) + i, b = a + 1, c = a + NX + 1, d = c + 1;
+                idx.Add(a); idx.Add(b); idx.Add(c);
+                idx.Add(b); idx.Add(d); idx.Add(c);
+            }
+        var geo = new THREE.BufferGeometry();
+        geo.setAttribute("position", new THREE.Float32BufferAttribute(pos.ToArray(), 3));
+        geo.setAttribute("uv", new THREE.Float32BufferAttribute(uv.ToArray(), 2));
+        geo.setIndex(idx);
+        geo.computeVertexNormals();
+        return new THREE.Mesh(geo, new THREE.MeshStandardMaterial { map = boatTexture(), alphaTest = 0.5, roughness = 0.85 });
+    }
+
+    /// <summary>
+    /// The boat print, painted small and in faded colours, so it looks printed on the cotton (soft at its edges, as a print
+    /// worn and washed) rather than a crisp sticker on his chest.
+    /// </summary>
+    private static THREE.Texture boatTexture()
+    {
+        const int S = 96;
+        double f = S / 256.0;
+        var cv = new TexturePainter(S, S);
+        var c = cv.getContext("2d");
+        c.clearRect(0, 0, S, S);
+        void poly(string col, params double[] xy)
+        {
+            c.fillStyle = col;
+            c.beginPath();
+            c.moveTo(xy[0] * f, xy[1] * f);
+            for (int i = 2; i < xy.Length; i += 2) c.lineTo(xy[i] * f, xy[i + 1] * f);
+            c.closePath();
+            c.fill();
+        }
+        void disc(string col, double x, double y, double r, double a0 = 0, double a1 = Math.PI * 2)
+        {
+            c.fillStyle = col;
+            c.beginPath();
+            c.ellipse(x * f, y * f, r * f, r * f, 0, a0, a1);
+            c.closePath();
+            c.fill();
+        }
+        // a soft ring round it, then the pale sky, the sun, and the sea across the bottom
+        disc("#7f9bae", 128, 128, 120);
+        disc("#dcecf2", 128, 128, 112);
+        disc("#f1d58f", 182, 80, 21);
+        disc("#6c9fbd", 128, 128, 112, 0.42, Math.PI - 0.42);
+        // the boat: hull, mast, sails and a little flag
+        poly("#4f6c82", 60, 160, 196, 160, 177, 188, 81, 188);
+        poly("#86664f", 126, 46, 131, 46, 131, 162, 126, 162);
+        poly("#fbf9f3", 134, 52, 134, 154, 192, 154);
+        poly("#f0e2c6", 123, 64, 123, 154, 78, 154);
+        poly("#e39a80", 131, 46, 150, 51, 131, 56);
+        // a few pale crests on the sea
+        c.fillStyle = "#b9d4e2";
+        foreach (var (x, y, w) in new[] { (56.0, 204.0, 34.0), (148.0, 206.0, 40.0), (98.0, 222.0, 44.0) })
+            c.fillRect(x * f, y * f, w * f, 5 * f);
+        return new THREE.CanvasTexture(cv) { colorSpace = THREE.ColorSpace.SRGBColorSpace };
+    }
+
+    /// <summary>
+    /// His head's own parts: short blond hair with a fringe, a red bandana over the top of it, and a pencil tucked behind his
+    /// right ear.
+    /// </summary>
+    private void buildManHead(THREE.Group skull, THREE.Material hair)
+    {
+        skull.add(part(Hand.solidSurface(manHairShape, new THREE.Vector3(-0.145, -0.11, -0.155), new THREE.Vector3(0.145, 0.175, 0.155), 0.0062), hair));
+        var cloth = new THREE.MeshStandardMaterial { color = 0xc23a2e, roughness = 0.8 };
+        skull.add(part(Hand.solidSurface(bandanaShape, new THREE.Vector3(-0.16, -0.08, -0.2), new THREE.Vector3(0.16, 0.19, 0.16), 0.0055), cloth));
+        var pencil = new THREE.MeshStandardMaterial { color = 0xf0c64a, roughness = 0.6 };
+        var lead = new THREE.MeshStandardMaterial { color = 0xe2c9a0, roughness = 0.7 };
+        var stick = part(new THREE.CylinderGeometry(0.0055, 0.0055, 0.1, 6), pencil, -0.124, 0.005, -0.005);
+        stick.rotation.set(Math.PI / 2 - 0.25, 0, 0.18);
+        skull.add(stick);
+        var tip = part(new THREE.ConeGeometry(0.0055, 0.016, 6), lead, 0, 0.058, 0);
+        stick.add(tip);
+    }
+
+    /// <summary>
+    /// His legs, from under his T-shirt down: navy shorts to above the knee (and the seat of them between his legs), bare legs
+    /// and feet (the surfer's, Mechanics/Surfer.cs) in sandals, each part hanging from its joint so that walking only turns them.
+    /// </summary>
+    private void buildLegs(THREE.Material skin)
+    {
+        var shorts = new THREE.MeshStandardMaterial { color = NAVY, roughness = 0.85 };
+        var cork = new THREE.MeshStandardMaterial { color = 0xb88a57, roughness = 0.9 };
+        var leather = new THREE.MeshStandardMaterial { color = 0xc23a2e, roughness = 0.7 };
+        group.add(part(Hand.solidSurface((x, y, z) => ellipsoid(x, y + 0.1, z, 0.15, 0.09, 0.108),
+            new THREE.Vector3(-0.17, -0.21, -0.13), new THREE.Vector3(0.17, 0.0, 0.13), 0.009), shorts));
+        var thighGeo = Hand.solidSurface((x, y, z) => join(rod(x, y, z, 0, 0, 0, 0, -THIGH, 0, 0.054, 0.05), globe(x, y, z, 0, -THIGH, 0, 0.05), 0.02),
+            new THREE.Vector3(-0.08, -THIGH - 0.06, -0.08), new THREE.Vector3(0.08, 0.08, 0.08), 0.008);
+        var legGeo = Hand.solidSurface((x, y, z) => Math.Max(join(globe(x, y, z, 0, 0, 0, 0.06), rod(x, y, z, 0, 0, 0, 0, -0.24, 0, 0.06, 0.084), 0.03), -(y + 0.22)),
+            new THREE.Vector3(-0.1, -0.24, -0.1), new THREE.Vector3(0.1, 0.1, 0.1), 0.008);
+        var shinGeo = Hand.solidSurface((x, y, z) => join(rod(x, y, z, 0, 0, 0, 0, -SHIN, 0, 0.046, 0.032), ellipsoid(x, y + 0.13, z + 0.012, 0.045, 0.1, 0.05), 0.04),
+            new THREE.Vector3(-0.07, -SHIN - 0.05, -0.08), new THREE.Vector3(0.07, 0.06, 0.07), 0.008);
+        for (int i = 0; i < 2; i++)
+        {
+            double s = SIDE[i];
+            thigh[i].position.set(s * HIP_X, HIP_Y, 0);
+            group.add(thigh[i]);
+            thigh[i].add(part(thighGeo, skin));
+            thigh[i].add(part(legGeo, shorts));
+            shin[i].position.set(0, -THIGH, 0);
+            thigh[i].add(shin[i]);
+            shin[i].add(part(shinGeo, skin));
+            foot[i].position.set(0, -SHIN, 0);
+            shin[i].add(foot[i]);
+            // the left foot as made, its big toe toward his middle; the right its mirror image
+            foot[i].add(part(s > 0
+                ? Hand.solidSurface(Surfer.footShape, new THREE.Vector3(-0.07, -0.09, -0.1), new THREE.Vector3(0.07, 0.06, 0.2), 0.0078)
+                : Hand.solidSurface((x, y, z) => Surfer.footShape(-x, y, z), new THREE.Vector3(-0.07, -0.09, -0.1), new THREE.Vector3(0.07, 0.06, 0.2), 0.0078), skin));
+            // his sandal: a cork sole a little bigger than the foot, and two red straps over it, the same red as his bandana
+            double m = s;
+            foot[i].add(part(Hand.solidSurface((x, y, z) => soleShape(m * x, y, z), new THREE.Vector3(-0.065, -0.1, -0.095), new THREE.Vector3(0.065, -0.065, 0.2), 0.004), cork));
+            foot[i].add(part(Hand.solidSurface((x, y, z) => strapsShape(m * x, y, z), new THREE.Vector3(-0.06, -0.08, 0.05), new THREE.Vector3(0.06, 0.008, 0.14), 0.0022), leather));
+            Merge.mergeStatic(thigh[i], new HashSet<THREE.Object3D> { shin[i] });
+        }
+    }
+
+    /// <summary>
+    /// The sole of his left sandal, in the foot's own space (the ankle at the origin, the toes toward +z, the big toe toward
+    /// -x): flat under the foot, 2 cm thick, round at the heel and broad under the toes, its edges rounded.
+    /// </summary>
+    private static double soleShape(double x, double y, double z)
+    {
+        double outline = rod(x, 0, z, 0, 0, -0.035, -0.004, 0, 0.13, 0.046, 0.05) + 0.003;
+        double thick = Math.Abs(y + 0.083) - 0.009 + 0.003;
+        return Math.Sqrt(Math.Pow(Math.Max(outline, 0), 2) + Math.Pow(Math.Max(thick, 0), 2)) + Math.Min(Math.Max(outline, thick), 0) - 0.003;
+    }
+
+    /// <summary>
+    /// The straps of his left sandal: a broad one arched over the instep and a narrow one over the foot of the toes, each
+    /// lying just on the foot (as measured from its shape) and down into the sole either side.
+    /// </summary>
+    private static double strapsShape(double x, double y, double z)
+    {
+        double band(double zc, double w, double a, double b)
+        {
+            double dy = y + 0.074;
+            double r = Math.Sqrt(x * x / (a * a) + dy * dy / (b * b));
+            double gx = x / (a * a), gy = dy / (b * b), g = Math.Sqrt(gx * gx + gy * gy) / Math.Max(r, 1e-6);
+            double e = g > 1e-9 ? (r - 1) / g : -Math.Min(a, b);
+            return Math.Max(Math.Max(Math.Abs(e) - 0.0035, Math.Abs(z - zc) - w / 2), -(y + 0.078));
+        }
+        return Math.Min(band(0.075, 0.024, 0.048, 0.073), band(0.125, 0.013, 0.047, 0.05));
+    }
+
+    /// <summary>
+    /// His legs for this frame: straight under him standing, and walking a stride that is the longer the faster he goes,
+    /// each leg swinging through with its knee bent and its foot kept flat; his hips are as high as the leg that is down
+    /// reaches, so that foot is on the sand.
+    /// </summary>
+    private void poseLegs(double dt)
+    {
+        double v = afoot ? pace : 0;
+        stride += v * dt / (0.62 + 0.55 * Math.Min(1, v / 1.3));
+        stride -= Math.Floor(stride);
+        walkG += (Math.Min(1, v / 0.8) - walkG) * Math.Min(1, dt * 8);
+        double low = 0;
+        for (int i = 0; i < 2; i++)
+        {
+            double ph = Math.PI * 2 * (stride + 0.5 * i);
+            // forward is a turn back about x (the leg built hanging down, he faces +z)
+            double swing = -0.34 * walkG * Math.Sin(ph);
+            double knee = walkG * (0.06 + 0.65 * Math.Pow(Math.Max(0, Math.Cos(ph)), 2));
+            thigh[i].rotation.set(swing, 0, 0);
+            shin[i].rotation.set(knee, 0, 0);
+            // flat, but for the toes dipping as the foot leaves the sand
+            foot[i].rotation.set(-(swing + knee) + walkG * 0.3 * Math.Max(0, Math.Cos(ph + 0.9)), 0, 0);
+            low = Math.Max(low, -HIP_Y + THIGH * Math.Cos(swing) + SHIN * Math.Cos(swing + knee) + ANKLE);
+        }
+        hipsUp = low;
+    }
+
+    /// <summary>His watch, in his left forearm's space just above the wrist: a dark leather strap and a gold-rimmed cream face.</summary>
+    private void buildWatch(THREE.Group forearm)
+    {
+        var strap = new THREE.MeshStandardMaterial { color = 0x3a2a20, roughness = 0.7 };
+        var gold = new THREE.MeshStandardMaterial { color = 0xd9ac45, metalness = 0.7, roughness = 0.35 };
+        var dial = new THREE.MeshStandardMaterial { color = 0xf4efe2, roughness = 0.5 };
+        double y = -FORE + 0.03;
+        var band = new THREE.TorusGeometry(0.0225, 0.0048, 6, 20).rotateX(Math.PI / 2).scale(1.12, 1, 0.92);
+        forearm.add(part(band, strap, 0, y, 0));
+        var rim = new THREE.CylinderGeometry(0.0118, 0.0118, 0.006, 18).rotateX(Math.PI / 2);
+        forearm.add(part(rim, gold, 0, y, 0.0225));
+        var face = new THREE.CylinderGeometry(0.0095, 0.0095, 0.0015, 18).rotateX(Math.PI / 2);
+        forearm.add(part(face, dial, 0, y, 0.0262));
+    }
+
     /// <summary>Where she stands in the world (her hips) and the way she faces, as a heading (atan2 of x over z).</summary>
     public (double x, double y, double z, double facing) placeInWorld()
     {
@@ -1164,6 +1553,17 @@ public class Shopkeeper
     /// the things she hands over.</summary>
     public IEnumerable<THREE.Object3D> Moving()
     {
+        if (man)
+        {
+            // (he comes out from behind his counter: the whole of him moves, legs and all)
+            yield return group;
+            for (int i = 0; i < 2; i++)
+            {
+                yield return thigh[i];
+                yield return shin[i];
+                yield return foot[i];
+            }
+        }
         yield return spine;
         yield return head;
         yield return eyes;
@@ -1418,17 +1818,22 @@ public class Shopkeeper
     public void update(double dt, double x, double y, double z)
     {
         time += dt;
-        if (toMe == null)
+        if (toMe == null || man)
         {
-            // the camp never moves, so where she stands is worked out once
+            // the camp never moves, so where she stands is worked out once (he walks about at a race: every frame)
             group.updateWorldMatrix(true, false);
-            toMe = group.matrixWorld.clone().invert();
+            toMe ??= new THREE.Matrix4();
+            toMe.copy(group.matrixWorld).invert();
         }
         seen.set(x, y, z).applyMatrix4(toMe);
         double dist = JS.Hypot(seen.x, seen.z);
         bool inFront = seen.z > 0.15 && Math.Abs(Math.Atan2(seen.x, seen.z)) < 1.5;
-        bool near = inFront && dist < 9;
-        bool watching = inFront && dist < 15;
+        bool near = inFront && dist < 9 && !afoot;
+        // (on his feet he watches what he is given to watch, wherever it is)
+        bool watching = (inFront && dist < 15) || afoot;
+        if (afoot) reachHere.copy(reachTo).applyMatrix4(toMe);
+        if (!afoot) afootK = 0;
+        else afootK += (1 - afootK) * Math.Min(1, dt * 6);
         if (near && !wasNear && awayFor > 8) wave(1.8);
         if (near) awayFor = 0;
         else if (dist > 12 || !inFront) awayFor += dt;
@@ -1520,7 +1925,7 @@ public class Shopkeeper
             }
         }
         // a camera raised at her: after a moment's notice she straightens up for it (not while handing something over)
-        bool posing = cameraUp && watching && dist < 13 && giving == null;
+        bool posing = cameraUp && watching && dist < 13 && giving == null && !afoot;
         if (posing && !wasPosing)
         {
             tiltSide = JS.Random() < 0.5 ? -1 : 1;
@@ -1549,6 +1954,13 @@ public class Shopkeeper
         wantLean -= waveAmt * 0.08;
         double nod = nodLeft > 0 ? Math.Sin((0.9 - nodLeft) / 0.9 * Math.PI * 2) * 0.16 * Math.Min(1, nodLeft * 4) : 0;
 
+        if (afoot)
+        {
+            // up straight off the counter, a little forward as he walks, and bent toward what he reaches for
+            double r = reaching * reaching * (3 - 2 * reaching);
+            wantLean = 0.03 + 0.04 * walkG + 0.24 * r;
+            wantRoll = 0;
+        }
         double k = 1 - Math.Exp(-dt * 7);
         double kBody = 1 - Math.Exp(-dt * 3);
         yaw += (wantYaw - yaw) * k;
@@ -1568,19 +1980,23 @@ public class Shopkeeper
         // the head is carried on the leaning body, so it tips back by the lean to look where it means to
         // posing, the head is held tipped over to one side, the chin dropped a touch
         head.rotation.set(-pitch - shown + Math.Max(0, nod) + Math.Min(0, nod) * 0.4 - poseK * 0.06, yaw,
-            roll * -0.6 + Math.Sin(time * 0.37) * 0.025 + tiltSide * 0.32 * poseK);
+            roll * -0.6 + Math.Sin(time * 0.37) * 0.025 + tiltSide * (man ? 0.12 : 0.32) * poseK);
         eyes.scale.set(1, blinkLeft > 0 ? 0.12 : 1, 1);
         brows.position.y = 0.058 + Math.Min(1, browUp) * 0.008;
-        mouth.visible = talkLeft > 0;
+        // (posing for a picture he grins, his mouth open)
+        bool grin = man && (poseK > 0.6 || waving > 0.5) && talkLeft <= 0;
+        mouth.visible = talkLeft > 0 || grin;
         smile.visible = !mouth.visible;
-        if (mouth.visible) mouth.scale.set(1, 0.45 + 0.55 * Math.Abs(Math.Sin(time * 13)) * Math.Min(1, talkLeft * 5), 1);
+        if (grin) mouth.scale.set(1.1, 0.7, 1);
+        else if (mouth.visible) mouth.scale.set(1, 0.45 + 0.55 * Math.Abs(Math.Sin(time * 13)) * Math.Min(1, talkLeft * 5), 1);
         poseAmt = poseK;
         // the hands take the heart's shape once they are most of the way up
         for (int i = 0; i < 2; i++)
         {
-            heartHand[i].visible = poseK > 0.7;
+            heartHand[i].visible = poseK > 0.7 || (i == 1 && holding);
             relaxed[i].visible = !heartHand[i].visible;
         }
+        if (man) poseLegs(dt);
         pose(drum ? time : -1);
         if (giving != null) carry();
     }
@@ -1645,7 +2061,17 @@ public class Shopkeeper
                 point.lerp(waveAt.set(sw * 0.45, 1, 0.12), a);
                 back.lerp(waveAt.set(0, -0.15, -1), a);
             }
-            if (poseAmt > 0)
+            if (poseAmt > 0 && man)
+            {
+                // two thumbs up in front of his chest, the knuckles to the camera and the backs of the hands turned out
+                double a = poseAmt;
+                double bob = Math.Sin(time * 2.4) * 0.008;
+                target.lerp(waveAt.set(s * 0.17, 0.36 + bob, 0.3), a);
+                pole.lerp(waveAt.set(s, -1, -0.3), a);
+                point.lerp(waveAt.set(s * 0.1, 0.1, 1), a);
+                back.lerp(waveAt.set(s, 0.1, 0.05), a);
+            }
+            else if (poseAmt > 0)
             {
                 // a heart in front of her chest, palms to the camera: each hand upright with its fingers arched over to the
                 // middle and its thumb down to the point (see heartShape), the elbows out and down
@@ -1655,6 +2081,36 @@ public class Shopkeeper
                 pole.lerp(waveAt.set(s, -1, -0.4), a);
                 point.lerp(waveAt.set(s * 0.04, 1, 0.08), a);
                 back.lerp(waveAt.set(0, 0.1, -1), a);
+            }
+            if (afootK > 0)
+            {
+                // on his feet: hanging by his sides, swinging against the leg on their side as he walks
+                double sw = walkG * Math.Sin(Math.PI * 2 * (stride + 0.5 * i + 0.5));
+                target.lerp(waveAt.set(s * 0.255, -0.03 + 0.03 * Math.Abs(sw), 0.04 + 0.15 * sw), afootK);
+                pole.lerp(waveAt.set(s * 0.25, 0, -1), afootK);
+                point.lerp(waveAt.set(0, -1, 0.15 + 0.35 * sw), afootK);
+                back.lerp(waveAt.set(s, 0, 0.1), afootK);
+            }
+            if (i == 1 && reaching > 0)
+            {
+                // the right hand out to `reachTo`, the fist closing round it upright (thumb up, knuckles toward it): the wrist
+                // is that much short of it
+                double a = reaching * reaching * (3 - 2 * reaching);
+                target.lerp(waveAt.set(reachHere.x - 0.02, reachHere.y, reachHere.z - 0.05), a);
+                pole.lerp(waveAt.set(-1, -0.6, -0.3), a);
+                point.lerp(waveAt.set(0, -0.1, 1), a);
+                back.lerp(waveAt.set(-1, 0.1, 0), a);
+            }
+            if (i == 1 && waving > 0)
+            {
+                // the right fist up over his head and out to his side, the stick in it tipping out and back, to and fro
+                // (never back over his head)
+                double a = waving * waving * (3 - 2 * waving);
+                double sw = Math.Sin(time * 6.5), th = 0.4 + 0.32 * sw;
+                target.lerp(waveAt.set(-0.31 - 0.07 * sw, 0.82 - 0.03 * Math.Abs(sw), 0.14), a);
+                pole.lerp(waveAt.set(-1, -0.4, -0.2), a);
+                point.lerp(waveAt.set(0, 0.15, 1), a);
+                back.lerp(waveAt.set(-Math.Cos(th), -Math.Sin(th), 0), a);
             }
             if (i == 1 && giveW > 0)
             {

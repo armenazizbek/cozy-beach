@@ -783,6 +783,8 @@ public partial class Game
         Tracked.Place(archery.group, World.Land, archery.Moving);
         yield return LoadSlice.MayPause;
         foreach (var (px, pz) in Archery.solids()) camp.obstacles.Add(new Camp.Solid { x = px, z = pz, r = 0.3 });
+        placeCrabRace();
+        yield return LoadSlice.MayPause;
         kite = new Kite(beach);
         yield return LoadSlice.MayPause;
         Tracked.Place(kite.group, World.Land, kite.Moving);
@@ -1159,6 +1161,14 @@ public partial class Game
         var rocks = new List<Spot>(clear);
         for (double x = Archery.LINE_X - 1; x <= Archery.LINE_X + 38; x += 4)
             rocks.Add(new Spot { x = x, z = Archery.LINE_Z + 1.5, r = 6.5 });
+        // and none on the crab track or round its sign; no grass on the lanes either
+        for (double x = CrabRace.START_X - 3; x <= CrabRace.FINISH_X + 3; x += 3)
+        {
+            rocks.Add(new Spot { x = x, z = CrabRace.Z, r = 5.5 });
+            clear.Add(new Spot { x = x, z = CrabRace.Z, r = 3.4 });
+        }
+        rocks.Add(new Spot { x = CrabRace.SIGN_X, z = CrabRace.SIGN_Z + 0.6, r = 4 });
+        clear.Add(new Spot { x = CrabRace.SIGN_X, z = CrabRace.SIGN_Z + 0.6, r = 2.5 });
         stones.scatter(rocks);
         stones.colliders.AddRange(coveNets.colliders);
         grass.scatter(clear);

@@ -101,6 +101,11 @@ public partial class Game
             if (button == 0 && gameState == "EXPLORE" && !locked && !usingPad) requestLock(true);
             return;
         }
+        if (crabRaceOn)
+        {
+            // watching the crabs: nothing to click
+            return;
+        }
         if (archeryOn)
         {
             // at the range the bow is drawn on press and let go on release (onPointerDown / onPointerUp)
@@ -517,7 +522,7 @@ public partial class Game
     private void keepToolAllowed()
     {
         // sitting with the rod (on the pier) the rod is in hand; the swap waits until the player stands up
-        if (tool == 0 || seated || fireside || stoneHeld || discHeld || surfing || volleying || dartsOn || archeryOn) return;
+        if (tool == 0 || seated || fireside || stoneHeld || discHeld || surfing || volleying || dartsOn || archeryOn || crabRaceOn) return;
         // walking in or out through the nets changes which d-pad slots are lit, even with the same tool in hand
         bool look = lookOnly;
         if (look != wasLookOnly)
@@ -539,7 +544,7 @@ public partial class Game
     private void onWheel(double d)
     {
         double now = JS.Now();
-        if (!started || paused || driving || seated || fireside || surfing || volleying || dartsOn || archeryOn || gameState != "EXPLORE" || now - lastWheel < 180) return;
+        if (!started || paused || driving || seated || fireside || surfing || volleying || dartsOn || archeryOn || crabRaceOn || gameState != "EXPLORE" || now - lastWheel < 180) return;
         lastWheel = now;
         if (discHeld)
         {
@@ -691,7 +696,7 @@ public partial class Game
         {
             if (mapOpen) setMap(false);
             // not mid-game on the court: the rally would go on behind the map
-            else if (!paused && !alt && !volleying && !fireside && !dartsOn && !archeryOn && gameState == "EXPLORE" && !transitioning) setMap(true);
+            else if (!paused && !alt && !volleying && !fireside && !dartsOn && !archeryOn && !crabRaceOn && gameState == "EXPLORE" && !transitioning) setMap(true);
             return;
         }
         if (p.Is(Act.Pause))
@@ -765,6 +770,11 @@ public partial class Game
             // at the line: E steps away from the board
             if (gameState != "EXPLORE" || transitioning) return;
             if (p.Is(Act.Use2)) leaveDarts();
+            return;
+        }
+        if (crabRaceOn)
+        {
+            // watching the crabs run: nothing to do but watch (Esc still pauses, above)
             return;
         }
         if (archeryOn)
@@ -965,7 +975,7 @@ public partial class Game
     private void selectSlot(int n)
     {
         if (!started && n != 1) return;
-        if (seated || fireside || surfing || volleying || dartsOn || archeryOn) return;
+        if (seated || fireside || surfing || volleying || dartsOn || archeryOn || crabRaceOn) return;
         stopStandPet();
         if (alt)
         {

@@ -2206,6 +2206,175 @@ public class UIManager
         };
     }
 
+    /// <summary>counts the crab race's cards, so a card closing does not take away the next one coming up behind it</summary>
+    private int crabCardSerial = 0;
+
+    /// <summary>Puts a crab race card in the intro card's place over the game (Esc and B press its button marked "back").</summary>
+    private int openCrabCard(UiNode card)
+    {
+        int serial = ++this.crabCardSerial;
+        this.intro.RemoveClass("gone");
+        this.intro.AddClass("crabcard");
+        if (this.intro.ve.panel == null) this.intro.MountIn(this.root.ve);
+        this.intro.Clear();
+        this.introHint = null;
+        this.welcomeCard = null;
+        this.intro.Add(card);
+        return serial;
+    }
+
+    private void closeCrabCard(int serial)
+    {
+        if (serial != this.crabCardSerial) return;
+        this.intro.AddClass("gone");
+        GameTimers.After(400, () =>
+        {
+            if (serial != this.crabCardSerial) return;
+            this.intro.RemoveClass("crabcard");
+            this.intro.Remove();
+        });
+    }
+
+    /// <summary>A crab's colour as a little round spot, for the cards.</summary>
+    private static UiNode crabDot(int i)
+    {
+        var dot = new UiNode("span", "crab-dot");
+        if (UnityEngine.ColorUtility.TryParseHtmlString(CrabRace.CRABS[i].css, out var c)) dot.ve.style.backgroundColor = c;
+        return dot;
+    }
+
+    /// <summary>
+    /// The betting card of the crab races: the five crabs to pick from (each in its colour), the bet with a step down and a
+    /// step up (from `min` to `max`, in steps of `step`), a banner with what a win pays, and Start or Cancel.
+    /// </summary>
+    public void showCrabBet(int pick, int bet, int min, int max, int step, int payout, string talk, Action<int, int> onStart, Action onCancel)
+    {
+        var card = new UiNode("div", "intro-card crab-card");
+        card.Add(node("h1", null, Loc.T("crab.title")));
+        // what the bookmaker says, in a speech bubble as Rosa's at the top of her pages
+        if (!string.IsNullOrEmpty(talk)) card.Add(node("p", "shop-talk crab-talk", talk));
+        card.Add(node("p", "tag", Loc.T("crab.pick")));
+        card.Add(node("div", "crab-x5", Loc.F("crab.banner", payout)));
+        var picks = new UiNode("div", "row gap crab-picks");
+        var buttons = new List<UiNode>();
+        UiNode amount = null, minus = null, plus = null, go = null;
+        void show()
+        {
+            for (int i = 0; i < buttons.Count; i++) buttons[i].Toggle("on", i == pick);
+            amount.Text = Loc.F("crab.bet_amount", bet);
+            minus.Disabled = bet <= min;
+            plus.Disabled = bet >= max;
+            go.Text = Loc.F("crab.start", CrabName(pick), bet);
+        }
+        for (int i = 0; i < CrabRace.LANES; i++)
+        {
+            int k = i;
+            var b = new UiNode("button", "btn tab crab-pick");
+            b.Add(crabDot(i), new UiNode("span", "crab-name", CrabName(i)));
+            b.OnClick = () =>
+            {
+                pick = k;
+                show();
+            };
+            buttons.Add(b);
+            picks.Add(b);
+        }
+        card.Add(picks);
+        var row = new UiNode("div", "row gap crab-bet-row");
+        minus = new UiNode("button", "btn small ghost crab-step", "−");
+        amount = new UiNode("div", "crab-bet-amount");
+        plus = new UiNode("button", "btn small ghost crab-step", "+");
+        minus.OnClick = () =>
+        {
+            bet = Math.Max(min, bet - step);
+            show();
+        };
+        plus.OnClick = () =>
+        {
+            bet = Math.Min(max, bet + step);
+            show();
+        };
+        row.Add(node("span", "crab-bet-label", Loc.T("crab.bet")), minus, amount, plus);
+        card.Add(row);
+        card.Add(node("p", "welcome-note", Loc.F("crab.note", min, CrabRace.MAX_BET, payout)));
+        var answers = new UiNode("div", "row gap welcome-answers");
+        go = new UiNode("button", "btn big default");
+        var cancel = new UiNode("button", "btn ghost big back", Loc.T("ui.cancel", "Cancel"));
+        answers.Add(go, cancel);
+        card.Add(answers);
+        show();
+        int serial = this.openCrabCard(card);
+        bool armed = false, closed = false;
+        GameTimers.After(300, () => armed = true);
+        go.OnClick = () =>
+        {
+            if (!armed || closed) return;
+            closed = true;
+            this.closeCrabCard(serial);
+            onStart(pick, bet);
+        };
+        cancel.OnClick = () =>
+        {
+            if (!armed || closed) return;
+            closed = true;
+            this.closeCrabCard(serial);
+            onCancel();
+        };
+    }
+
+    /// <summary>
+    /// The result of a crab race: who won, the order they came in (the crab bet on marked), and what the bet came to, with
+    /// "Race again" and "Done".
+    /// </summary>
+    public void showCrabResult(int[] order, int pick, int bet, int pay, Action onAgain, Action onDone)
+    {
+        var card = new UiNode("div", "intro-card crab-card");
+        card.Add(node("h1", null, Loc.T("crab.title")));
+        var head = new UiNode("div", "row crab-winner");
+        head.Add(crabDot(order[0]), new UiNode("span", "crab-winner-name", Loc.F("crab.wins", CrabName(order[0]))));
+        card.Add(head);
+        var list = new UiNode("div", "crab-order");
+        for (int p = 0; p < order.Length; p++)
+        {
+            int i = order[p];
+            var line = new UiNode("div", "row crab-line" + (i == pick ? " mine" : ""));
+            line.Add(new UiNode("span", "crab-place", Loc.T("crab.place." + (p + 1))), crabDot(i), new UiNode("span", "crab-name", CrabName(i)));
+            if (i == pick) line.Add(new UiNode("span", "crab-mine", Loc.F("crab.your_pick", bet)));
+            list.Add(line);
+        }
+        card.Add(list);
+        card.Add(pay > 0
+            ? node("p", "crab-outcome won", Loc.F("crab.won", pay))
+            : node("p", "crab-outcome", Loc.F("crab.lost", CrabName(pick), bet)));
+        var answers = new UiNode("div", "row gap welcome-answers");
+        var again = new UiNode("button", "btn big default", Loc.T("crab.again"));
+        var done = new UiNode("button", "btn ghost big back", Loc.T("crab.done"));
+        answers.Add(again, done);
+        card.Add(answers);
+        int serial = this.openCrabCard(card);
+        bool armed = false, closed = false;
+        GameTimers.After(700, () => armed = true);
+        again.OnClick = () =>
+        {
+            if (!armed || closed) return;
+            closed = true;
+            this.closeCrabCard(serial);
+            onAgain();
+        };
+        done.OnClick = () =>
+        {
+            if (!armed || closed) return;
+            closed = true;
+            this.closeCrabCard(serial);
+            onDone();
+        };
+    }
+
+    private static string CrabName(int i) => Loc.T("crab." + CrabRace.CRABS[i].id);
+
+    /// <summary>True while one of the crab race's cards is up.</summary>
+    public bool crabCardUp => this.introOpen && this.intro.Has("crabcard");
+
     /// <summary>True while the guide's end card is up.</summary>
     public bool guideDoneOpen => this.introOpen && this.intro.Has("guidedone");
 

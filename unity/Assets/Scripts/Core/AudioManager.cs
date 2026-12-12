@@ -708,6 +708,32 @@ public class AudioManager
         }
     }
 
+    /// <summary>
+    /// The crab races: 'tick' a beep for each figure of the countdown, 'go' the higher, longer one as the crabs are let go,
+    /// 'first' a little fanfare as the winner crosses the line, 'home' a soft tap for each one after it.
+    /// </summary>
+    public void crabRace(string what)
+    {
+        switch (what)
+        {
+            case "tick":
+                tone(587.33, 0.14, Wave.Sine, 0.12);
+                break;
+            case "go":
+                tone(1174.66, 0.42, Wave.Sine, 0.13);
+                tone(880, 0.3, Wave.Triangle, 0.06);
+                break;
+            case "first":
+                tone(783.99, 0.14, Wave.Triangle, 0.1);
+                tone(1046.5, 0.32, Wave.Triangle, 0.1, 0.12);
+                noise(0.5, 0.05, Filter.Bandpass, 1800, 0.6, 0.05);
+                break;
+            case "home":
+                tone(523.25, 0.1, Wave.Triangle, 0.06);
+                break;
+        }
+    }
+
     /// <summary>The camera's shutter: a sharp click as it opens and a softer one as it closes, then the little film wind.</summary>
     public void shutter()
     {

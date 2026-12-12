@@ -195,6 +195,7 @@ public partial class Game
             }
             if (state.ownsAquarium && JS.Hypot(player.x - Aquarium.AT.x, player.z - CAMP_Z - Aquarium.AT.z) < 28) aquarium.update(dt, time);
             using (NativeRender.FrameStats.Time("ecology")) ecology.update(dt, player.x, player.z);
+            using (NativeRender.FrameStats.Time("crabRace")) tickCrabRace(dt, t);
             using (NativeRender.FrameStats.Time("scenery")) scenery.update(t, sky.fog.color, sky.hills, dt, camera.position.x, camera.position.z);
             using (NativeRender.FrameStats.Time("grass")) grass.update(t);
             using (NativeRender.FrameStats.Time("coveNets")) coveNets.update(t);
@@ -299,7 +300,7 @@ public partial class Game
             return;
         }
 
-        audio.detectorEnabled = gameState == "EXPLORE" && tool == 1 && !driving && !alt && !fireside && !dartsOn && !archeryOn && standPetAge < 0;
+        audio.detectorEnabled = gameState == "EXPLORE" && tool == 1 && !driving && !alt && !fireside && !dartsOn && !archeryOn && !crabRaceOn && standPetAge < 0;
         if (opening != null) updateOpening(dt);
         else if (islands[2].lighthouse != null && islands[2].lighthouse.introActive) updateLighthouseIntro(dt);
         else if (gameState == "MENU") updateMenuCamera(dt);
@@ -322,7 +323,7 @@ public partial class Game
             {
                 /* hands are on the wheel, or down there */
             }
-            else if (fireside || standPetAge >= 0 || dartsOn || archeryOn)
+            else if (fireside || standPetAge >= 0 || dartsOn || archeryOn || crabRaceOn)
             {
                 /* the tool is put down: sitting by the fire, a hand on the dog's head, or a dart in hand at the line */
             }

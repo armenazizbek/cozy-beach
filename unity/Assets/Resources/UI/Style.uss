@@ -2806,6 +2806,161 @@
   -unity-text-align: middle-center;
 }
 
+/* ---------- the crab races' cards (UIManager.showCrabBet, showCrabResult) ---------- */
+/* on the right of the screen like the shop's pages, the world left clear and undimmed: the bookmaker in his booth, or the
+   crabs at the finish */
+.intro.crabcard {
+  justify-content: flex-end;
+  padding: 20px 20px 20px 20px;
+  background-color: rgba(0, 0, 0, 0);
+}
+
+.intro .intro-card.crab-card {
+  width: 600px;
+  max-width: 46%;
+  padding: 0 28px 30px 28px;
+}
+
+/* what the bookmaker says, as Rosa's line at the top of her pages */
+.crab-card .crab-talk {
+  align-self: center;
+  margin: 0 0 12px 0;
+  padding: 8px 16px 8px 14px;
+  background-color: #fff6e2;
+  border-radius: 14px;
+  border-width: 2px;
+  border-color: rgba(42, 28, 20, 0.16);
+  color: #4a3424;
+  white-space: normal;
+}
+
+.crab-card .welcome-note {
+  margin: 4px 0 16px 0;
+}
+
+/* the promise of a win, as on the sign by the track */
+.crab-x5 {
+  align-self: center;
+  margin: 0 0 16px 0;
+  padding: 6px 26px 8px 26px;
+  border-radius: 14px;
+  background-color: #ffd45c;
+  border-width: 3px;
+  border-color: #c98a1a;
+  color: #b8321c;
+  font-size: 26px;
+  -unity-font-style: bold;
+  rotate: -2deg;
+}
+
+.crab-picks {
+  justify-content: center;
+  flex-wrap: wrap;
+  margin: 0 0 14px 0;
+}
+
+.btn.tab.crab-pick {
+  min-height: 46px;
+  padding: 6px 14px 10px 12px;
+  margin: 3px;
+  font-size: 17px;
+}
+
+.crab-dot {
+  width: 18px;
+  height: 18px;
+  flex-shrink: 0;
+  margin: 0 8px 0 0;
+  border-radius: 9px;
+  border-width: 2px;
+  border-color: rgba(255, 255, 255, 0.85);
+}
+
+.crab-bet-row {
+  align-self: center;
+  align-items: center;
+  margin: 0 0 6px 0;
+}
+
+.crab-bet-label {
+  margin: 0 10px 0 0;
+  font-size: 20px;
+  -unity-font-style: bold;
+}
+
+.btn.small.crab-step {
+  min-width: 52px;
+  font-size: 22px;
+}
+
+.crab-bet-amount {
+  min-width: 130px;
+  margin: 0 8px;
+  font-size: 26px;
+  -unity-font-style: bold;
+  color: #b8321c;
+  -unity-text-align: middle-center;
+}
+
+/* the result: the winner big, the order under it, the crab bet on picked out */
+.crab-winner {
+  align-self: center;
+  align-items: center;
+  margin: 0 0 12px 0;
+}
+
+.crab-winner .crab-dot {
+  width: 28px;
+  height: 28px;
+  border-radius: 14px;
+}
+
+.crab-winner-name {
+  font-size: 30px;
+  -unity-font-style: bold;
+}
+
+.crab-order {
+  align-self: center;
+  min-width: 380px;
+  margin: 0 0 12px 0;
+}
+
+.crab-line {
+  align-items: center;
+  padding: 3px 12px;
+  border-radius: 8px;
+  font-size: 19px;
+}
+
+.crab-line.mine {
+  background-color: rgba(255, 212, 92, 0.38);
+}
+
+.crab-place {
+  min-width: 56px;
+  -unity-font-style: bold;
+  -unity-text-align: middle-left;
+}
+
+.crab-mine {
+  margin: 0 0 0 14px;
+  opacity: 0.8;
+  -unity-font-style: italic;
+}
+
+.crab-outcome {
+  margin: 0 0 18px 0;
+  font-size: 21px;
+  -unity-font-style: bold;
+  -unity-text-align: middle-center;
+}
+
+.crab-outcome.won {
+  color: #b8321c;
+  font-size: 26px;
+}
+
 /* ---------- the camp journal ---------- */
 .bookview {
   /* z-index: 6; */

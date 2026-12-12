@@ -37,7 +37,7 @@ public partial class Game
     {
         var b = Surfing.BOARDS.FirstOrDefault(x => x.id == boardId) ?? Surfing.BOARDS[0];
         if (gameState == "CAMP") closeCamp();
-        if (transitioning || surfing || dartsOn || archeryOn || driving || vehicle != null || alt || seated || fireside || hammock != null) return;
+        if (transitioning || surfing || dartsOn || archeryOn || crabRaceOn || driving || vehicle != null || alt || seated || fireside || hammock != null) return;
         transitioning = true;
         Page.ExitPointerLock();
         ui.fade(() =>

@@ -82,11 +82,14 @@ internal class Decals
         for (int i = 0; i < max; i++) mesh.setMatrixAt(i, m);
     }
 
-    /// <summary>Lays one mark on the ground at x,z. yaw is a three.js rotation.y; (w, l) are its size in metres.</summary>
-    public void put(Beach beach, double x, double z, double yaw, double w, double l, bool mirror = false)
+    /// <summary>
+    /// Lays one mark on the ground at x,z. yaw is a three.js rotation.y; (w, l) are its size in metres. `y`, when given, is the
+    /// height of the ground as it is drawn there (out past the playable square the drawn ground is coarser than the height field).
+    /// </summary>
+    public void put(Beach beach, double x, double z, double yaw, double w, double l, bool mirror = false, double? y = null)
     {
         const double e = 0.2;
-        double h = beach.heightAt(x, z);
+        double h = y ?? beach.heightAt(x, z);
         if (h < WATER_LEVEL + 0.03) return;
         double nx = beach.heightAt(x - e, z) - beach.heightAt(x + e, z);
         double nz = beach.heightAt(x, z - e) - beach.heightAt(x, z + e);
@@ -224,8 +227,24 @@ public class Tracks
         return (smooth(0, 0.008, d) * (0.4 + 0.6 * blocks), heaped(d, 0.009) * 0.9);
     });
 
+    /// <summary>The size of the mark a racing crab's legs leave at one step, in metres: as wide as its legs reach, across its run.</summary>
+    private const double CRAB_W = 0.34, CRAB_L = 0.16;
+
+    /// <summary>
+    /// What a small crab's eight legs leave as it scuttles sideways: two short rows of pointed pricks, one row each side of where
+    /// its body went, the legs of one side a little ahead of the other's.
+    /// </summary>
+    private static THREE.CanvasTexture crabTexture() => relief(128, 64, CRAB_W, CRAB_L, (x, y) =>
+    {
+        double d = -1;
+        foreach (var s in new[] { -1, 1 })
+            foreach (var ly in new[] { -0.056, -0.02, 0.018, 0.054 })
+                d = Math.Max(d, inEllipse(x, y, s * 0.13, ly + (s > 0 ? 0.008 : -0.004), 0.0065, 0.012, s * 0.45));
+        return (smooth(0, 0.003, d) * (0.6 + 0.4 * smooth(0.002, 0.005, d)), heaped(d, 0.004) * 0.7);
+    });
+
     public readonly THREE.Group group = new THREE.Group();
-    private readonly Decals feet, tires, paws;
+    private readonly Decals feet, tires, paws, crabs;
     private bool stepLeft;
     private readonly Beach beach;
 
@@ -235,7 +254,9 @@ public class Tracks
         feet = new Decals(FOOT_MAX, FOOT_LIFE, FOOT_TRAIL, footTexture(), 0.022);
         tires = new Decals(TIRE_MAX, TIRE_LIFE, TIRE_TRAIL, treadTexture(), 0.028);
         paws = new Decals(260, 24, 120, pawTexture(), 0.014);
-        group.add(feet.mesh, tires.mesh, paws.mesh);
+        // the racing crabs: five trails of a race's length, which stay a while after it and then fade
+        crabs = new Decals(1100, 70, 1100, crabTexture(), 0.012);
+        group.add(feet.mesh, tires.mesh, paws.mesh, crabs.mesh);
     }
 
     /// <summary>One step by the player; alternates left and right feet.</summary>
@@ -253,6 +274,9 @@ public class Tracks
 
     public void tire(double x, double z, double yaw) => tires.put(beach, x, z, yaw, 0.24, 0.6);
 
+    /// <summary>One step of a racing crab running along +x, on ground drawn at height y; `alt` takes the other set of legs.</summary>
+    public void crab(double x, double y, double z, bool alt) => crabs.put(beach, x, z, 0, CRAB_W, CRAB_L, alt, y);
+
     /// <summary>`night` (0..1) makes the marks a little fainter in the dark.</summary>
     /// <summary>Puts the marks into the world as native objects.</summary>
     public void Place()
@@ -261,6 +285,7 @@ public class Tracks
         feet.Bind(live);
         tires.Bind(live);
         paws.Bind(live);
+        crabs.Bind(live);
     }
 
     public void update(double dt, double night)
@@ -269,5 +294,6 @@ public class Tracks
         feet.update(dt, s, night);
         tires.update(dt, s, night);
         paws.update(dt, s, night);
+        crabs.update(dt, s, night);
     }
 }

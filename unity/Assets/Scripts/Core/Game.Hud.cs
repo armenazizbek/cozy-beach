@@ -35,6 +35,11 @@ public partial class Game
     {
         updateVolleyBoard();
         updateArcheryBoard();
+        if (crabRaceOn)
+        {
+            updateCrabRaceScore();
+            return;
+        }
         if (dartsOn && gameState == "EXPLORE")
         {
             ui.setScore(dartsScore(out string dsub), dsub);
@@ -204,6 +209,11 @@ public partial class Game
                 : dartWinding ? Loc.Hint("hint.skim_wind")
                 : Loc.Hint("hint.darts", kUse2));
             ui.setCrosshair(darts.ready);
+            return;
+        }
+        if (crabRaceOn)
+        {
+            updateCrabRaceHud();
             return;
         }
         if (archeryOn)

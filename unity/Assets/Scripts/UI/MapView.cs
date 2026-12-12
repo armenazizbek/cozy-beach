@@ -339,6 +339,7 @@ public class MapView
         this.drawHouse(ctx, OldHouse.X, OldHouse.Z, 1.5 * MARK);
         this.drawCourt(ctx, Volleyball.CX, Volleyball.CZ, 1.5 * MARK);
         this.drawRange(ctx, Archery.MAP_X, Archery.MAP_Z, 1.5 * MARK);
+        this.drawCrabBadge(ctx, CrabRace.MAP_X, CrabRace.MAP_Z, 1.5 * MARK);
         var pulse = 1 + Math.Sin(time * 4) * 0.12;
         if (cart != null) this.drawCart(ctx, cart.x, cart.z, 1.9 * MARK);
         if (boat != null) this.drawBoat(ctx, boat.x, boat.z, 2.0 * MARK);
@@ -397,8 +398,9 @@ public class MapView
         ctx.textAlign = "center";
         ctx.fillText(Loc.T("map.camp", "Camp"), ((0 - cx + half) / (2 * half)) * size, ((CAMP_Z - cz + half) / (2 * half)) * size + 30);
         ctx.fillText(Loc.T("map.old_house", "Old house"), ((OldHouse.X - cx + half) / (2 * half)) * size, ((OldHouse.Z - cz + half) / (2 * half)) * size - 16);
-        ctx.fillText(Loc.T("map.volleyball", "Volleyball"), ((Volleyball.CX - cx + half) / (2 * half)) * size, ((Volleyball.CZ - cz + half) / (2 * half)) * size - 16);
+        ctx.fillText(Loc.T("map.volleyball", "Volleyball"), ((Volleyball.CX - cx + half) / (2 * half)) * size, ((Volleyball.CZ - cz + half) / (2 * half)) * size - 13);
         ctx.fillText(Loc.T("map.archery", "Archery"), ((Archery.MAP_X - cx + half) / (2 * half)) * size, ((Archery.MAP_Z - cz + half) / (2 * half)) * size + 26);
+        ctx.fillText(Loc.T("map.crab_race", "Crab Race"), ((CrabRace.MAP_X - cx + half) / (2 * half)) * size, ((CrabRace.MAP_Z - cz + half) / (2 * half)) * size - 16);
         this.nameIslands(ctx, size);
         if (bottle)
         {
@@ -617,6 +619,85 @@ public class MapView
     }
 
     /// <summary>The volleyball court past the nets at the east end: a badge like the old house's, with a ball on it.</summary>
+    /// <summary>
+    /// The crab races: a badge like the court's and the range's, with a red crab on it, claws up. `turn` stands the crab upright
+    /// on the little map, which turns with the player.
+    /// </summary>
+    private void drawCrabBadge(CanvasRenderingContext2D ctx, double x, double z, double scale, double turn = 0)
+    {
+        ctx.save();
+        ctx.translate(x, z);
+        ctx.rotate(turn);
+        ctx.scale(scale, scale);
+        ctx.fillStyle = "#efe2c4";
+        ctx.strokeStyle = "#2a1c14";
+        ctx.lineWidth = 0.5;
+        ctx.beginPath();
+        ctx.arc(0, 0, 2.6, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        // legs, three a side, and the arms up to the claws
+        ctx.strokeStyle = "#9a2616";
+        ctx.lineWidth = 0.26;
+        foreach (var s in new[] { -1, 1 })
+        {
+            for (int i = 0; i < 3; i++)
+            {
+                ctx.beginPath();
+                ctx.moveTo(s * 0.7, 0.25 + i * 0.3);
+                ctx.lineTo(s * 1.45, 0.35 + i * 0.42);
+                ctx.lineTo(s * 1.7, 0.75 + i * 0.42);
+                ctx.stroke();
+            }
+            ctx.beginPath();
+            ctx.moveTo(s * 0.6, -0.1);
+            ctx.lineTo(s * 1.15, -0.75);
+            ctx.stroke();
+        }
+        ctx.fillStyle = "#d9452f";
+        foreach (var s in new[] { -1, 1 })
+        {
+            ctx.beginPath();
+            ctx.ellipse(s * 1.2, -1.05, 0.42, 0.52, s * 0.35, 0, Math.PI * 2);
+            ctx.fill();
+        }
+        // the shell, and its two eyes on stalks
+        ctx.beginPath();
+        ctx.ellipse(0, 0.35, 1.0, 0.72, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = "#2a1c14";
+        foreach (var s in new[] { -1, 1 })
+        {
+            ctx.beginPath();
+            ctx.arc(s * 0.32, -0.42, 0.17, 0, Math.PI * 2);
+            ctx.fill();
+        }
+        ctx.restore();
+    }
+
+    /// <summary>The crab track as it lies on the sand, true to size, for the little map: five lanes, each in its crab's colour.</summary>
+    private void drawCrabTrack(CanvasRenderingContext2D ctx)
+    {
+        double x0 = CrabRace.START_X - 1, x1 = CrabRace.FINISH_X + 1, hw = CrabRace.HALF_W + 0.4;
+        ctx.save();
+        ctx.fillStyle = "#e9d3ae";
+        ctx.strokeStyle = "#7a5d40";
+        ctx.lineWidth = 0.35;
+        ctx.beginPath();
+        ctx.rect(x0, CrabRace.Z - hw, x1 - x0, 2 * hw);
+        ctx.fill();
+        ctx.stroke();
+        for (int i = 0; i < CrabRace.LANES; i++)
+        {
+            ctx.fillStyle = CrabRace.CRABS[i].css;
+            ctx.fillRect(x0 + 0.5, CrabRace.laneZ(i) - 0.22, x1 - x0 - 1, 0.44);
+        }
+        // the finish line across the end
+        ctx.fillStyle = "#2a1c14";
+        ctx.fillRect(CrabRace.FINISH_X - 0.2, CrabRace.Z - hw, 0.4, 2 * hw);
+        ctx.restore();
+    }
+
     /// <summary>The archery range: a target's face, gold in the middle.</summary>
     private static readonly string[] RANGE_RINGS = { "#f4f1e8", "#2b2b2e", "#3f8fd8", "#e0483c", "#f2c53d" };
 
@@ -744,6 +825,11 @@ public class MapView
         if (near(OldHouse.X, OldHouse.Z)) this.drawHouse(ctx, OldHouse.X, OldHouse.Z, 1.0, Math.PI / 2 + Math.Atan2(fz, fx));
         if (near(Volleyball.CX, Volleyball.CZ)) this.drawCourt(ctx, Volleyball.CX, Volleyball.CZ, 1.0);
         if (near(Archery.MAP_X, Archery.MAP_Z)) this.drawRange(ctx, Archery.MAP_X, Archery.MAP_Z, 1.0);
+        if (near(CrabRace.MAP_X, CrabRace.MAP_Z))
+        {
+            this.drawCrabTrack(ctx);
+            this.drawCrabBadge(ctx, CrabRace.SIGN_X, CrabRace.SIGN_Z, 1.0, Math.PI / 2 + Math.Atan2(fz, fx));
+        }
         if (cart != null && near(cart.x, cart.z)) this.drawCart(ctx, cart.x, cart.z, 1.2);
         if (boat != null && near(boat.x, boat.z)) this.drawBoat(ctx, boat.x, boat.z, 1.3);
         this.drawGrownPalms(ctx, p.x, p.z, REACH);
@@ -827,6 +913,7 @@ public class MapView
         this.drawHouse(ctx, OldHouse.X, OldHouse.Z, 1.5 * MARK);
         this.drawCourt(ctx, Volleyball.CX, Volleyball.CZ, 1.5 * MARK);
         this.drawRange(ctx, Archery.MAP_X, Archery.MAP_Z, 1.5 * MARK);
+        this.drawCrabBadge(ctx, CrabRace.MAP_X, CrabRace.MAP_Z, 1.5 * MARK);
         if (cart != null) this.drawCart(ctx, cart.x, cart.z, 1.9 * MARK);
         if (boat != null) this.drawBoat(ctx, boat.x, boat.z, 2.0 * MARK);
         this.drawGrownPalms(ctx);
@@ -851,8 +938,9 @@ public class MapView
         ctx.textAlign = "center";
         ctx.fillText(Loc.T("map.camp", "Camp"), ((0 - cx + half) / (2 * half)) * size, ((CAMP_Z - cz + half) / (2 * half)) * size + 30);
         ctx.fillText(Loc.T("map.old_house", "Old house"), ((OldHouse.X - cx + half) / (2 * half)) * size, ((OldHouse.Z - cz + half) / (2 * half)) * size - 16);
-        ctx.fillText(Loc.T("map.volleyball", "Volleyball"), ((Volleyball.CX - cx + half) / (2 * half)) * size, ((Volleyball.CZ - cz + half) / (2 * half)) * size - 16);
+        ctx.fillText(Loc.T("map.volleyball", "Volleyball"), ((Volleyball.CX - cx + half) / (2 * half)) * size, ((Volleyball.CZ - cz + half) / (2 * half)) * size - 13);
         ctx.fillText(Loc.T("map.archery", "Archery"), ((Archery.MAP_X - cx + half) / (2 * half)) * size, ((Archery.MAP_Z - cz + half) / (2 * half)) * size + 26);
+        ctx.fillText(Loc.T("map.crab_race", "Crab Race"), ((CrabRace.MAP_X - cx + half) / (2 * half)) * size, ((CrabRace.MAP_Z - cz + half) / (2 * half)) * size - 16);
         ctx.fillStyle = "#ffffff";
         ctx.fillText(Loc.T("map.sea", "Sea"), size / 2, size - 14);
         ctx.fillStyle = "#6b3a1c";

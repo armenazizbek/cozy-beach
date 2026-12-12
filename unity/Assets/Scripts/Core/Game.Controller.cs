@@ -266,7 +266,7 @@ public partial class Game
     private static bool isDialog(VisualElement root)
     {
         return root.ClassListContains("saves") || root.ClassListContains("helpscreen") || root.ClassListContains("achievements") || root.ClassListContains("credits") || root.ClassListContains("farewell")
-            || root.ClassListContains("guidedone");
+            || root.ClassListContains("guidedone") || root.ClassListContains("crabcard");
     }
 
     /// <summary>

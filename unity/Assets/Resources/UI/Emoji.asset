@@ -13,7 +13,7 @@ MonoBehaviour:
   m_Name: Emoji
   m_EditorClassIdentifier: UnityEngine.dll::UnityEngine.TextCore.Text.SpriteAsset
   m_Version: 
-  m_Material: {fileID: 8907646880595046047}
+  m_Material: {fileID: 1742849522571186559}
   m_FaceInfo:
     m_FaceIndex: 0
     m_FamilyName: Fluent Emoji
@@ -139,313 +139,343 @@ MonoBehaviour:
     m_Scale: 1
     m_Name: u1f37e
   - m_ElementType: 2
-    m_Unicode: 127890
+    m_Unicode: 127872
     m_GlyphIndex: 20
+    m_Scale: 1
+    m_Name: u1f380
+  - m_ElementType: 2
+    m_Unicode: 127890
+    m_GlyphIndex: 21
     m_Scale: 1
     m_Name: u1f392
   - m_ElementType: 2
     m_Unicode: 127902
-    m_GlyphIndex: 21
+    m_GlyphIndex: 22
     m_Scale: 1
     m_Name: u1f39e
   - m_ElementType: 2
     m_Unicode: 127907
-    m_GlyphIndex: 22
+    m_GlyphIndex: 23
     m_Scale: 1
     m_Name: u1f3a3
   - m_ElementType: 2
     m_Unicode: 127918
-    m_GlyphIndex: 23
+    m_GlyphIndex: 24
     m_Scale: 1
     m_Name: u1f3ae
   - m_ElementType: 2
     m_Unicode: 127925
-    m_GlyphIndex: 24
+    m_GlyphIndex: 25
     m_Scale: 1
     m_Name: u1f3b5
   - m_ElementType: 2
+    m_Unicode: 127937
+    m_GlyphIndex: 26
+    m_Scale: 1
+    m_Name: u1f3c1
+  - m_ElementType: 2
     m_Unicode: 127942
-    m_GlyphIndex: 25
+    m_GlyphIndex: 27
     m_Scale: 1
     m_Name: u1f3c6
   - m_ElementType: 2
     m_Unicode: 127957
-    m_GlyphIndex: 26
+    m_GlyphIndex: 28
     m_Scale: 1
     m_Name: u1f3d5
   - m_ElementType: 2
     m_Unicode: 127965
-    m_GlyphIndex: 27
+    m_GlyphIndex: 29
     m_Scale: 1
     m_Name: u1f3dd
   - m_ElementType: 2
     m_Unicode: 127968
-    m_GlyphIndex: 28
+    m_GlyphIndex: 30
     m_Scale: 1
     m_Name: u1f3e0
   - m_ElementType: 2
     m_Unicode: 127969
-    m_GlyphIndex: 29
+    m_GlyphIndex: 31
     m_Scale: 1
     m_Name: u1f3e1
   - m_ElementType: 2
     m_Unicode: 127982
-    m_GlyphIndex: 30
+    m_GlyphIndex: 32
     m_Scale: 1
     m_Name: u1f3ee
   - m_ElementType: 2
     m_Unicode: 127984
-    m_GlyphIndex: 31
+    m_GlyphIndex: 33
     m_Scale: 1
     m_Name: u1f3f0
   - m_ElementType: 2
     m_Unicode: 127993
-    m_GlyphIndex: 32
+    m_GlyphIndex: 34
     m_Scale: 1
     m_Name: u1f3f9
   - m_ElementType: 2
     m_Unicode: 127994
-    m_GlyphIndex: 33
+    m_GlyphIndex: 35
     m_Scale: 1
     m_Name: u1f3fa
   - m_ElementType: 2
     m_Unicode: 128021
-    m_GlyphIndex: 34
+    m_GlyphIndex: 36
     m_Scale: 1
     m_Name: u1f415
   - m_ElementType: 2
     m_Unicode: 128025
-    m_GlyphIndex: 35
+    m_GlyphIndex: 37
     m_Scale: 1
     m_Name: u1f419
   - m_ElementType: 2
     m_Unicode: 128026
-    m_GlyphIndex: 36
+    m_GlyphIndex: 38
     m_Scale: 1
     m_Name: u1f41a
   - m_ElementType: 2
     m_Unicode: 128031
-    m_GlyphIndex: 37
+    m_GlyphIndex: 39
     m_Scale: 1
     m_Name: u1f41f
   - m_ElementType: 2
     m_Unicode: 128032
-    m_GlyphIndex: 38
+    m_GlyphIndex: 40
     m_Scale: 1
     m_Name: u1f420
   - m_ElementType: 2
     m_Unicode: 128062
-    m_GlyphIndex: 39
+    m_GlyphIndex: 41
     m_Scale: 1
     m_Name: u1f43e
   - m_ElementType: 2
     m_Unicode: 128081
-    m_GlyphIndex: 40
+    m_GlyphIndex: 42
     m_Scale: 1
     m_Name: u1f451
   - m_ElementType: 2
     m_Unicode: 128140
-    m_GlyphIndex: 41
+    m_GlyphIndex: 43
     m_Scale: 1
     m_Name: u1f48c
   - m_ElementType: 2
     m_Unicode: 128141
-    m_GlyphIndex: 42
+    m_GlyphIndex: 44
     m_Scale: 1
     m_Name: u1f48d
   - m_ElementType: 2
     m_Unicode: 128155
-    m_GlyphIndex: 43
+    m_GlyphIndex: 45
     m_Scale: 1
     m_Name: u1f49b
   - m_ElementType: 2
     m_Unicode: 128161
-    m_GlyphIndex: 44
+    m_GlyphIndex: 46
     m_Scale: 1
     m_Name: u1f4a1
   - m_ElementType: 2
     m_Unicode: 128165
-    m_GlyphIndex: 45
+    m_GlyphIndex: 47
     m_Scale: 1
     m_Name: u1f4a5
   - m_ElementType: 2
+    m_Unicode: 128167
+    m_GlyphIndex: 48
+    m_Scale: 1
+    m_Name: u1f4a7
+  - m_ElementType: 2
     m_Unicode: 128176
-    m_GlyphIndex: 46
+    m_GlyphIndex: 49
     m_Scale: 1
     m_Name: u1f4b0
   - m_ElementType: 2
     m_Unicode: 128190
-    m_GlyphIndex: 47
+    m_GlyphIndex: 50
     m_Scale: 1
     m_Name: u1f4be
   - m_ElementType: 2
     m_Unicode: 128194
-    m_GlyphIndex: 48
+    m_GlyphIndex: 51
     m_Scale: 1
     m_Name: u1f4c2
   - m_ElementType: 2
     m_Unicode: 128197
-    m_GlyphIndex: 49
+    m_GlyphIndex: 52
     m_Scale: 1
     m_Name: u1f4c5
   - m_ElementType: 2
     m_Unicode: 128204
-    m_GlyphIndex: 50
+    m_GlyphIndex: 53
     m_Scale: 1
     m_Name: u1f4cc
   - m_ElementType: 2
     m_Unicode: 128205
-    m_GlyphIndex: 51
+    m_GlyphIndex: 54
     m_Scale: 1
     m_Name: u1f4cd
   - m_ElementType: 2
+    m_Unicode: 128207
+    m_GlyphIndex: 55
+    m_Scale: 1
+    m_Name: u1f4cf
+  - m_ElementType: 2
     m_Unicode: 128214
-    m_GlyphIndex: 52
+    m_GlyphIndex: 56
     m_Scale: 1
     m_Name: u1f4d6
   - m_ElementType: 2
     m_Unicode: 128220
-    m_GlyphIndex: 53
+    m_GlyphIndex: 57
     m_Scale: 1
     m_Name: u1f4dc
   - m_ElementType: 2
     m_Unicode: 128236
-    m_GlyphIndex: 54
+    m_GlyphIndex: 58
     m_Scale: 1
     m_Name: u1f4ec
   - m_ElementType: 2
     m_Unicode: 128247
-    m_GlyphIndex: 55
+    m_GlyphIndex: 59
     m_Scale: 1
     m_Name: u1f4f7
   - m_ElementType: 2
     m_Unicode: 128251
-    m_GlyphIndex: 56
+    m_GlyphIndex: 60
     m_Scale: 1
     m_Name: u1f4fb
   - m_ElementType: 2
     m_Unicode: 128263
-    m_GlyphIndex: 57
+    m_GlyphIndex: 61
     m_Scale: 1
     m_Name: u1f507
   - m_ElementType: 2
     m_Unicode: 128266
-    m_GlyphIndex: 58
+    m_GlyphIndex: 62
     m_Scale: 1
     m_Name: u1f50a
   - m_ElementType: 2
     m_Unicode: 128293
-    m_GlyphIndex: 59
+    m_GlyphIndex: 63
     m_Scale: 1
     m_Name: u1f525
   - m_ElementType: 2
     m_Unicode: 128295
-    m_GlyphIndex: 60
+    m_GlyphIndex: 64
     m_Scale: 1
     m_Name: u1f527
   - m_ElementType: 2
     m_Unicode: 128299
-    m_GlyphIndex: 61
+    m_GlyphIndex: 65
     m_Scale: 1
     m_Name: u1f52b
   - m_ElementType: 2
     m_Unicode: 128301
-    m_GlyphIndex: 62
+    m_GlyphIndex: 66
     m_Scale: 1
     m_Name: u1f52d
   - m_ElementType: 2
     m_Unicode: 128305
-    m_GlyphIndex: 63
+    m_GlyphIndex: 67
     m_Scale: 1
     m_Name: u1f531
   - m_ElementType: 2
     m_Unicode: 128330
-    m_GlyphIndex: 64
+    m_GlyphIndex: 68
     m_Scale: 1
     m_Name: u1f54a
   - m_ElementType: 2
     m_Unicode: 128465
-    m_GlyphIndex: 65
+    m_GlyphIndex: 69
     m_Scale: 1
     m_Name: u1f5d1
   - m_ElementType: 2
     m_Unicode: 128506
-    m_GlyphIndex: 66
+    m_GlyphIndex: 70
     m_Scale: 1
     m_Name: u1f5fa
   - m_ElementType: 2
+    m_Unicode: 128508
+    m_GlyphIndex: 71
+    m_Scale: 1
+    m_Name: u1f5fc
+  - m_ElementType: 2
     m_Unicode: 128511
-    m_GlyphIndex: 67
+    m_GlyphIndex: 72
     m_Scale: 1
     m_Name: u1f5ff
   - m_ElementType: 2
     m_Unicode: 128676
-    m_GlyphIndex: 68
+    m_GlyphIndex: 73
     m_Scale: 1
     m_Name: u1f6a4
   - m_ElementType: 2
     m_Unicode: 128681
-    m_GlyphIndex: 69
+    m_GlyphIndex: 74
     m_Scale: 1
     m_Name: u1f6a9
   - m_ElementType: 2
     m_Unicode: 128682
-    m_GlyphIndex: 70
+    m_GlyphIndex: 75
     m_Scale: 1
     m_Name: u1f6aa
   - m_ElementType: 2
     m_Unicode: 128719
-    m_GlyphIndex: 71
+    m_GlyphIndex: 76
     m_Scale: 1
     m_Name: u1f6cf
   - m_ElementType: 2
     m_Unicode: 128762
-    m_GlyphIndex: 72
+    m_GlyphIndex: 77
     m_Scale: 1
     m_Name: u1f6fa
   - m_ElementType: 2
     m_Unicode: 129343
-    m_GlyphIndex: 73
+    m_GlyphIndex: 78
     m_Scale: 1
     m_Name: u1f93f
   - m_ElementType: 2
     m_Unicode: 129381
-    m_GlyphIndex: 74
+    m_GlyphIndex: 79
     m_Scale: 1
     m_Name: u1f965
   - m_ElementType: 2
     m_Unicode: 129408
-    m_GlyphIndex: 75
+    m_GlyphIndex: 80
     m_Scale: 1
     m_Name: u1f980
   - m_ElementType: 2
     m_Unicode: 129416
-    m_GlyphIndex: 76
+    m_GlyphIndex: 81
     m_Scale: 1
     m_Name: u1f988
   - m_ElementType: 2
     m_Unicode: 129460
-    m_GlyphIndex: 77
+    m_GlyphIndex: 82
     m_Scale: 1
     m_Name: u1f9b4
   - m_ElementType: 2
     m_Unicode: 129517
-    m_GlyphIndex: 78
+    m_GlyphIndex: 83
     m_Scale: 1
     m_Name: u1f9ed
   - m_ElementType: 2
     m_Unicode: 129520
-    m_GlyphIndex: 79
+    m_GlyphIndex: 84
     m_Scale: 1
     m_Name: u1f9f0
   - m_ElementType: 2
+    m_Unicode: 129521
+    m_GlyphIndex: 85
+    m_Scale: 1
+    m_Name: u1f9f1
+  - m_ElementType: 2
     m_Unicode: 129689
-    m_GlyphIndex: 80
+    m_GlyphIndex: 86
     m_Scale: 1
     m_Name: u1fa99
   - m_ElementType: 2
     m_Unicode: 129699
-    m_GlyphIndex: 81
+    m_GlyphIndex: 87
     m_Scale: 1
     m_Name: u1faa3
   m_SpriteGlyphTable:
@@ -1761,8 +1791,104 @@ MonoBehaviour:
     m_AtlasIndex: 0
     m_ClassDefinitionType: 0
     sprite: {fileID: 0}
+  - m_Index: 82
+    m_Metrics:
+      m_Width: 88
+      m_Height: 88
+      m_HorizontalBearingX: 3.52
+      m_HorizontalBearingY: 73.92
+      m_HorizontalAdvance: 95.04
+    m_GlyphRect:
+      m_X: 196
+      m_Y: 4
+      m_Width: 88
+      m_Height: 88
+    m_Scale: 1
+    m_AtlasIndex: 0
+    m_ClassDefinitionType: 0
+    sprite: {fileID: 0}
+  - m_Index: 83
+    m_Metrics:
+      m_Width: 88
+      m_Height: 88
+      m_HorizontalBearingX: 3.52
+      m_HorizontalBearingY: 73.92
+      m_HorizontalAdvance: 95.04
+    m_GlyphRect:
+      m_X: 292
+      m_Y: 4
+      m_Width: 88
+      m_Height: 88
+    m_Scale: 1
+    m_AtlasIndex: 0
+    m_ClassDefinitionType: 0
+    sprite: {fileID: 0}
+  - m_Index: 84
+    m_Metrics:
+      m_Width: 88
+      m_Height: 88
+      m_HorizontalBearingX: 3.52
+      m_HorizontalBearingY: 73.92
+      m_HorizontalAdvance: 95.04
+    m_GlyphRect:
+      m_X: 388
+      m_Y: 4
+      m_Width: 88
+      m_Height: 88
+    m_Scale: 1
+    m_AtlasIndex: 0
+    m_ClassDefinitionType: 0
+    sprite: {fileID: 0}
+  - m_Index: 85
+    m_Metrics:
+      m_Width: 88
+      m_Height: 88
+      m_HorizontalBearingX: 3.52
+      m_HorizontalBearingY: 73.92
+      m_HorizontalAdvance: 95.04
+    m_GlyphRect:
+      m_X: 484
+      m_Y: 4
+      m_Width: 88
+      m_Height: 88
+    m_Scale: 1
+    m_AtlasIndex: 0
+    m_ClassDefinitionType: 0
+    sprite: {fileID: 0}
+  - m_Index: 86
+    m_Metrics:
+      m_Width: 88
+      m_Height: 88
+      m_HorizontalBearingX: 3.52
+      m_HorizontalBearingY: 73.92
+      m_HorizontalAdvance: 95.04
+    m_GlyphRect:
+      m_X: 580
+      m_Y: 4
+      m_Width: 88
+      m_Height: 88
+    m_Scale: 1
+    m_AtlasIndex: 0
+    m_ClassDefinitionType: 0
+    sprite: {fileID: 0}
+  - m_Index: 87
+    m_Metrics:
+      m_Width: 88
+      m_Height: 88
+      m_HorizontalBearingX: 3.52
+      m_HorizontalBearingY: 73.92
+      m_HorizontalAdvance: 95.04
+    m_GlyphRect:
+      m_X: 676
+      m_Y: 4
+      m_Width: 88
+      m_Height: 88
+    m_Scale: 1
+    m_AtlasIndex: 0
+    m_ClassDefinitionType: 0
+    sprite: {fileID: 0}
   fallbackSpriteAssets: []
---- !u!21 &8907646880595046047
+--- !u!21 &1742849522571186559
 Material:
   serializedVersion: 8
   m_ObjectHideFlags: 0

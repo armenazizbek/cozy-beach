@@ -280,7 +280,7 @@ public partial class Game
     /// <summary>F at one of the stumps by the fire: sits down on it, the tools put away, the view on the flames. The dog comes over.</summary>
     private void sitByFire(int seatIdx)
     {
-        if (fireside || seated || hammock != null || surfing || volleying || dartsOn || archeryOn || stoneHeld || driving || vehicle != null || alt || gameState != "EXPLORE" || transitioning) return;
+        if (fireside || seated || hammock != null || surfing || volleying || dartsOn || archeryOn || crabRaceOn || stoneHeld || driving || vehicle != null || alt || gameState != "EXPLORE" || transitioning) return;
         if (fireRain)
         {
             audio.error();

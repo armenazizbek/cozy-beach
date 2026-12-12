@@ -67,6 +67,7 @@ ICONS = {
     'ARCHERY': ('Bow and arrow', '1f3f9'),
     'DOG_LOST': ('Paw prints', '1f43e'),
     'CRAB_CATCHER': ('Crab', '1f980'),
+    'CRAB_WIN': ('Chequered flag', '1f3c1'),
     'GULL_FRIENDS': ('Dove', '1f54a'),
     'CART': ('Auto rickshaw', '1f6fa'),
     'DOLPHINS': ('Dolphin', '1f42c'),
