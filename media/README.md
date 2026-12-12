@@ -4,6 +4,10 @@ The one place for gameplay videos and photos of Tidefinder, for YouTube, TikTok 
 
 - `videos/`: gameplay clips. 3840x2160, 60 frames a second, H.264 with stereo sound. Each clip is one uncut take of
   the whole screen: nothing is cropped, trimmed or scaled, so they can be cut and reframed freely.
+- `videos/clips/`: 20 to 25 second cuts (2560x1440, 60 frames a second), numbered and named after what happens in
+  them. Numbers 01 to 19 are cut from a recorded play session and have no sound: the recording of 12 December 2026
+  had none. Numbers 20 to 22 are the three surfing rides of the `tube` scene below, one each, scaled down from the 4K
+  films, with their sound.
 - `photos/`: 3840x2160 PNG stills, straight from the game.
 
 The files are kept on disk only (they are far too big for git); this page is the only part that is tracked.
@@ -35,6 +39,7 @@ To add a scene, write it in `Film.Scenes.cs`, add it to the list at the top of t
 | `fishing` | `videos/pier-fishing.mp4` | Four fish from the end of the pier |
 | `dive` | `videos/diving.mp4` | The reef, a sea turtle, a find cleaned on the sea floor, the wreck |
 | `surf` | `videos/surfing.mp4` | Three waves, from taking a board at the rack |
+| `tube` | `videos/surfing-tube.mp4`, `videos/surfing-tube-evening.mp4` | Riding behind the wave: three rides that go in under the lip, stay about seven seconds inside the barrel and come out of its mouth. Two in the morning, one each way along the beach, and one at sundown |
 | `day` | `videos/day-and-night.mp4` | The beach from one spot while a whole day and night go over it, speeded up |
 | `sunrise` | `videos/sunrise.mp4` | The sun coming up between the mountains, speeded up |
 | `sunset` | `videos/sunset.mp4` | The sun going down behind them, and the night that follows |

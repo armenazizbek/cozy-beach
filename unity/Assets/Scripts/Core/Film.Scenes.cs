@@ -21,6 +21,7 @@ internal partial class Film
         { "fishing", Fishing },
         { "dive", Dive },
         { "surf", Surf },
+        { "tube", SurfTube },
         { "day", DayAndNight },
         { "sunrise", Sunrise },
         { "sunset", Sunset },
@@ -514,6 +515,122 @@ internal partial class Film
         S("zoom:1");
         game.smokeTestSurfLeave();
         yield return Wait(1);
+    }
+
+    // ---------------------------------------------------------------- surfing, behind the wave
+
+    /// <summary>
+    /// Surfing, behind the wave: the board drops in beside the peak as the lip starts to throw, the curl closes over the
+    /// rider, and the ride goes on inside the barrel, behind the falling water, until the board is driven out of its mouth
+    /// and along the shoulder to the wave's end. Two waves on the fish in the morning, one each way along the beach; then
+    /// one on the rocket in the low sun of the evening (a film of its own).
+    /// </summary>
+    private IEnumerator SurfTube()
+    {
+        string S(string what = "") => game.smokeTestSurf(what);
+        yield return Begin(0.3, 0, CAMP_Z + 12, 0);
+        // (on the water the mouse turns the camera round the rider: it is left alone, so the game's own view of the ride stays)
+        looking = false;
+        game.smokeTestSurfStart("fish");
+        yield return Until(() => game.smokeTestSurfPhase() != "off", 4);
+        S("calm:600");
+        S("place:10:117:0");
+        // (the game's fade on to the water lifts, and its first words about paddling out go)
+        yield return Wait(6);
+        yield return Roll("surfing-tube");
+        yield return TubeRide(1, 10, -2.5, 3.3, 8.6);
+        yield return TubeRide(2, 62, 2.5, 3.3, 9.2);
+        // (the film ends on how the ride went, before the game's fade takes the rider back out)
+        yield return Wait(1.8);
+        Cut();
+        // the evening: back to the rack for the other board (not filmed), and out again as the sun goes down
+        yield return Until(() => game.smokeTestSurfPhase() == "paddle", 14);
+        yield return Wait(1.2);
+        game.smokeTestSurfLeave();
+        yield return Until(() => game.smokeTestSurfPhase() == "off", 4);
+        yield return Wait(1.5);
+        // (the sun low over the hills at the end of the beach, in the view along the wave, and its light on the water)
+        game.smokeHour = 0.54;
+        game.smokeTestSurfStart("rocket");
+        yield return Until(() => game.smokeTestSurfPhase() != "off", 4);
+        S("calm:600");
+        S("place:10:117:0");
+        yield return Wait(6);
+        yield return Roll("surfing-tube-evening");
+        yield return TubeRide(3, 10, -2.5, 3.4, 8.6);
+        yield return Wait(1.8);
+        Cut();
+        yield return Until(() => game.smokeTestSurfPhase() == "paddle", 14);
+        yield return Wait(1.2);
+        game.smokeTestSurfLeave();
+        yield return Wait(1);
+    }
+
+    /// <summary>
+    /// One wave ridden in the tube, from lying at the lineup `x` along the beach, facing the sand: a wave `H` high comes up
+    /// behind, its peak `peak` metres along from the rider (the ride runs the other way). The film holds the controls
+    /// itself, as a player's thumbs would: it steers the board along a line high on the face, and leans back on the tail
+    /// just as much as keeps the board a steady way in behind the curl's edge, under the lip (the game's own test rider
+    /// brakes hard and lets go by turns, and hangs about in the barrel's mouth). From `outAt` seconds into the ride it lets
+    /// the board run, out of the mouth and on along the open face.
+    /// </summary>
+    private IEnumerator TubeRide(int n, double x, double peak, double H, double outAt)
+    {
+        string S(string what = "") => game.smokeTestSurf(what);
+        string N(double v) => v.ToString("0.###", System.Globalization.CultureInfo.InvariantCulture);
+        double Num(string what) => game.smokeTestSurfNum(what);
+        // (after the ride before, the game's own fade takes the rider back out)
+        yield return Until(() => game.smokeTestSurfPhase() == "paddle", 14);
+        S("calm:600");
+        S($"place:{N(x)}:117:0");
+        S("auto:null");
+        S("zoom:1");
+        yield return Wait(3);
+        S($"wave:16:0:{N(peak)}:{N(H)}");
+        yield return Wait(0.8);
+        Hold("KeyW");
+        yield return Until(() => game.smokeTestSurfPhase() == "catch", 12);
+        Release("KeyW");
+        // lying on the board as the wave lifts it and its lip starts to throw beside the rider; then up
+        yield return Wait(0.7);
+        S("stand");
+        yield return Until(() => game.smokeTestSurfPhase() == "ride", 3);
+        double logged = -1, curlWas = 1e9, nowWas = Now, fwd = 0, turn = 0, deepest = 0;
+        while (game.smokeTestSurfPhase() == "ride")
+        {
+            double ride = Num("ride"), curl = Num("curl"), up = Num("up"), speed = Num("speed"), dt = Math.Max(1e-4, Now - nowWas);
+            bool leaving = ride >= outAt;
+            // the line: high on the face while the lip is overhead, halfway up it out on the shoulder. The board is pointed
+            // down the face just enough to hold that line against the water running up it (as the game's test rider does)
+            double line = leaving && curl > 0.5 ? 0.5 : 0.7;
+            double lift = 5.2 * 0.3 * (0.55 + 0.45 * Math.Sin(Math.PI * Math.Max(0, Math.Min(1, up))));
+            double down = Math.Max(-0.75, Math.Min(0.95, (lift + 1.2 * (up - line) * 3.4) / Math.Max(2.5, speed)));
+            turn = Math.Max(-1, Math.Min(1, Wrap(Num("away") * Math.Acos(down) - Num("alpha")) * 2.5));
+            // the speed: how far ahead of the curl's edge the board should be (behind it: in the barrel), and the weight on
+            // the tail that brings it there and holds it, more the further ahead it is and the faster it is pulling away.
+            // Too far in, or on the way out: a pump
+            fwd = 0;
+            if (curl < 100)
+            {
+                double depth = leaving ? 4 : -2.4, rate = curlWas < 100 ? (curl - curlWas) / dt : 0;
+                double back = 0.25 + 0.5 * (curl - depth) + 0.5 * rate;
+                if (back > 0) fwd = -Math.Min(1, back);
+                else if (curl < depth - 1.2) fwd = Math.Sin(Now * 8) > 0 ? 1 : 0;
+                deepest = Math.Min(deepest, curl);
+            }
+            curlWas = curl;
+            nowWas = Now;
+            S("turn:" + N(turn));
+            S("fwd:" + N(fwd));
+            if (ride - logged >= 0.5)
+            {
+                logged = ride;
+                Debug.Log($"[Film] tube {n} at {N(ride)} s: curl {N(curl)} m, up {N(up)}, speed {N(speed)}, tail {N(-fwd)}, in the tube {N(Num("tube"))} s, view in {N(Num("camTube"))}");
+            }
+            yield return null;
+        }
+        S("turn:null");
+        Debug.Log($"[Film] tube {n} over, deepest {N(deepest)} m: {S("fwd:null")}");
     }
 
     // ---------------------------------------------------------------- a day in a minute
