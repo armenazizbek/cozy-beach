@@ -131,7 +131,8 @@ public partial class Game
         Tracked.PlaceAll(g, World.Land);
         camp.obstacles.Add(new Camp.Solid { x = gx, z = gz, r = 1.3 });
         // nothing lies buried under the stone, or close enough to it that digging it out would mean digging under the stone
-        spawner.keepClear(gx, gz, GRATE_CLEAR);
+        // (the hatch itself, a few steps off, stays where it is: the grate is there to lead to it)
+        spawner.keepClear(gx, gz, GRATE_CLEAR, hatch);
         spawner.checkReveals();
     }
 

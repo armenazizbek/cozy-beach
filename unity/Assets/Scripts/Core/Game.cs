@@ -47,8 +47,11 @@ public partial class Game
     private const double AUTOSAVE_MIN_GAP = 15000;
     /// <summary>how far the grate's stone frame reaches from its middle (it is 2.34 by 1.94): no digging inside this</summary>
     private const double GRATE_R = 1.6;
-    /// <summary>no find is buried closer than this to the grate, so none can be dug out from under the stone</summary>
-    private const double GRATE_CLEAR = 2.6;
+    /// <summary>
+    /// no find is buried closer than this to the grate: none can be dug out from under the stone, and the detector, even the
+    /// widest one, never beeps for a coin while its coil is over the grate (only the captain's hatch beside it is let be)
+    /// </summary>
+    private static readonly double GRATE_CLEAR = GRATE_R + DETECTOR_RADIUS.Max();
     /// <summary>the time of day each fixed mood is frozen at</summary>
     private static readonly Dictionary<string, double> MOOD_TIME = new Dictionary<string, double>
     {
