@@ -253,7 +253,8 @@ public class CoveNets
             insideTex = bannerTexture(false);
         }
         double y = baseHeight(x, z);
-        const double top = 3.1, h = 1.1;
+        // (high enough for the golf cart to pass under with the flag on its roof)
+        const double top = 4.3, h = 1.1;
         // the poles stand at the ends of the banner, just inside the gap's posts
         foreach (var s in new[] { -1, 1 })
         {

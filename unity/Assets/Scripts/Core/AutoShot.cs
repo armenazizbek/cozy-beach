@@ -3939,6 +3939,24 @@ public class AutoShot : MonoBehaviour
             }
         }
 
+        // -autoshot-banner: the golf cart parked under the banner in the gap behind the camp, from the side, from in front
+        // and from a little way off (`61-banner-<view>.png`): the banner must hang clear of its roof and flag. Then quit
+        if (Array.IndexOf(Environment.GetCommandLineArgs(), "-autoshot-banner") >= 0)
+        {
+            var ui = UiRoot.Root;
+            if (ui != null) ui.style.display = UnityEngine.UIElements.DisplayStyle.None;
+            foreach (var v in new (string name, double dist, double around, double pitch)[] { ("side", 6.5, Math.PI / 2, 0.05), ("front", 7, 0.25, 0.05), ("far", 14, 0.5, 0) })
+            {
+                Debug.Log("[AutoShot] " + game.smokeTestCartBanner(v.dist, v.around, v.pitch));
+                yield return Wait(1.5f);
+                yield return Shot($"61-banner-{v.name}.png");
+            }
+            if (ui != null) ui.style.display = UnityEngine.UIElements.DisplayStyle.Flex;
+            game.smokeHour = null;
+            Quit(0);
+            yield break;
+        }
+
         // -autoshot-cart: the golf cart from around it and from the driver's seat, then the same gilded (`60-cart-<paint>-<view>.png`)
         if (Array.IndexOf(Environment.GetCommandLineArgs(), "-autoshot-cart") >= 0)
         {

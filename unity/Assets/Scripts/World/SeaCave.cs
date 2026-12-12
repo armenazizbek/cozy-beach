@@ -380,7 +380,8 @@ public class SeaCave
 
     /// <summary>How far the rock stands in or out in a direction from the middle of the dome: big lumps, with smaller ones on them.</summary>
     private static double lumps(double x, double y, double z) =>
-        Math.Max(-0.1, 0.17 * noise3(x * 2.3 + 11, y * 2.3 + 5, z * 2.3 + 7) + 0.09 * noise3(x * 5.1 + 3, y * 5.1 + 17, z * 5.1 + 29) + 0.04 * noise3(x * 11.7 + 41, y * 11.7 + 13, z * 11.7 + 2));
+        Math.Max(-0.1, 0.17 * noise3(x * 2.3 + 11, y * 2.3 + 5, z * 2.3 + 7) + 0.09 * noise3(x * 5.1 + 3, y * 5.1 + 17, z * 5.1 + 29) + 0.04 * noise3(x * 11.7 + 41, y * 11.7 + 13, z * 11.7 + 2)
+            + 0.014 * noise3(x * 27 + 8, y * 27 + 3, z * 27 + 19) + 0.01 * Math.Sin(y * 46 + 3 * noise3(x * 3 + 2, y * 3 + 9, z * 3 + 5)));
 
     /// <summary>Where the rock stands in a direction (a point of the unit ball) from the middle of the dome.</summary>
     private static THREE.Vector3 rockAt(double x, double y, double z)
@@ -634,69 +635,85 @@ public class SeaCave
     /// </summary>
     private void buildRock()
     {
-        var ball = new THREE.IcosahedronGeometry(1, 14).attributes.position;
+        // fine enough that the rock reads as worn stone, rounded by the sea, and not as flat facets
+        var ball = new THREE.IcosahedronGeometry(1, 36).attributes.position;
         var pos = new List<float>();
         var col = new List<float>();
         var nor = new List<float>();
-        var dark = new THREE.Color(0x625a52);
-        var light = new THREE.Color(0x8f8272);
-        var ochre = new THREE.Color(0xa08a66);
+        var dark = new THREE.Color(0x6e4a2e);
+        var light = new THREE.Color(0xb08052);
+        var ochre = new THREE.Color(0xc8985a);
         var sandy = new THREE.Color(0xb7a07c);
-        var wet = new THREE.Color(0x3f4a44);
-        var shade = new THREE.Color();
-        var corner = new THREE.Vector3[3];
-        var outward = new THREE.Vector3[3];
+        var wet = new THREE.Color(0x4a3624);
+        // a corner is shared by several faces: worked out once, so each of them has it in the same place, facing the same
+        // way and of the same colour (the rock is shaded smooth, its beds of colour running through it unbroken)
+        var made = new Dictionary<(int, int, int), (THREE.Vector3 at, THREE.Vector3 n, THREE.Color c)>();
+        (THREE.Vector3 at, THREE.Vector3 n, THREE.Color c) cornerAt(double x, double y, double z)
+        {
+            var key = ((int)Math.Round(x * 1e5), (int)Math.Round(y * 1e5), (int)Math.Round(z * 1e5));
+            if (made.TryGetValue(key, out var have)) return have;
+            var at = rockAt(x, y, z);
+            // the way the rock faces here, out of the cave: from its slope a little to either side
+            var d = new THREE.Vector3(x, y, z);
+            var t1 = (Math.Abs(y) < 0.9 ? new THREE.Vector3(0, 1, 0) : new THREE.Vector3(1, 0, 0)).cross(d).normalize();
+            var t2 = d.clone().cross(t1).normalize();
+            const double E = 0.012;
+            THREE.Vector3 off(THREE.Vector3 t, double k)
+            {
+                var q = d.clone().addScaledVector(t, k).normalize();
+                return rockAt(q.x, q.y, q.z);
+            }
+            var n = off(t1, E).sub(off(t1, -E)).cross(off(t2, E).sub(off(t2, -E))).normalize();
+            if (n.dot(d) < 0) n.negate();
+            double up = at.y - CAVE_Y;
+            // beds of lighter and darker stone, lying nearly level and wandering a little
+            double bed = up * 0.9 + 0.35 * noise3(x * 2.1 + 1, y * 2.1 + 8, z * 2.1 + 4);
+            var shade = new THREE.Color().copy(dark).lerp(light, 0.5 + 0.5 * Math.Sin(bed * 3.4));
+            shade.lerp(ochre, 0.55 * smooth((Math.Sin(bed * 0.9 + 2) - 0.6) / 0.25));
+            // mottled, as weathered stone is, and darker back in its hollows
+            shade.multiplyScalar(0.94 + 0.07 * noise3(x * 23 + 5, y * 23 + 1, z * 23 + 9) + 0.04 * noise3(x * 47 + 2, y * 47 + 31, z * 47 + 6));
+            shade.multiplyScalar(1 - 0.18 * smooth((lumps(x, y, z) - 0.02) / 0.2));
+            // dusted with sand at its foot, dark and wet where the sea reaches it, and dimmer up under the roof
+            shade.lerp(sandy, 0.4 * (1 - smooth(up / 0.9)) * (1 - smooth((at.x - 28) / 3)));
+            shade.lerp(wet, 0.7 * smooth((at.x - 28.5) / 3) * (1 - smooth((up + 0.2) / 1.5)));
+            shade.multiplyScalar(1 - 0.2 * smooth((up - 2) / 5));
+            return made[key] = (at, n, shade);
+        }
+        var corner = new (THREE.Vector3 at, THREE.Vector3 n, THREE.Color c)[3];
         for (int f = 0; f < ball.count / 3; f++)
         {
-            double cx = 0, cy = 0, cz = 0;
+            double cy = 0;
             bool open = true;
             for (int k = 0; k < 3; k++)
             {
-                // a corner is shared by several faces: rounded, so each of them puts it in the same place
                 int i = f * 3 + k;
                 double x = Math.Round(ball.getX(i) * 1e5) / 1e5, y = Math.Round(ball.getY(i) * 1e5) / 1e5, z = Math.Round(ball.getZ(i) * 1e5) / 1e5;
-                cx += x / 3;
                 cy += y / 3;
-                cz += z / 3;
                 open &= mouth(x, y, z);
-                corner[k] = rockAt(x, y, z);
-                outward[k] = new THREE.Vector3(x, y, z);
+                corner[k] = cornerAt(x, y, z);
             }
             // the dome ends a little under the sand, and its far end is broken open to the sea
             if (cy < -0.2 || open) continue;
-            double wx = (corner[0].x + corner[1].x + corner[2].x) / 3;
-            double up = (corner[0].y + corner[1].y + corner[2].y) / 3 - CAVE_Y;
-            // beds of lighter and darker stone, lying nearly level and wandering a little
-            double bed = up * 0.9 + 0.9 * noise3(cx * 2.1 + 1, cy * 2.1 + 8, cz * 2.1 + 4);
-            shade.copy(dark).lerp(light, 0.5 + 0.5 * Math.Sin(bed * 2.4));
-            if (Math.Sin(bed * 0.9 + 2) > 0.72) shade.lerp(ochre, 0.55);
-            // every face a shade of its own
-            shade.multiplyScalar(0.88 + 0.12 * (1 + hash3(f, 7, 13)));
-            // dusted with sand at its foot, dark and wet where the sea reaches it, and dimmer up under the roof
-            shade.lerp(sandy, 0.4 * (1 - smooth(up / 0.9)) * (1 - smooth((wx - 28) / 3)));
-            shade.lerp(wet, 0.7 * smooth((wx - 28.5) / 3) * (1 - smooth((up + 0.2) / 1.5)));
-            shade.multiplyScalar(1 - 0.3 * smooth((up - 2) / 5));
             for (int k = 0; k < 3; k++)
             {
-                pos.Add((float)corner[k].x);
-                pos.Add((float)corner[k].y);
-                pos.Add((float)corner[k].z);
-                col.Add((float)shade.r);
-                col.Add((float)shade.g);
-                col.Add((float)shade.b);
-                nor.Add((float)outward[k].x);
-                nor.Add((float)outward[k].y);
-                nor.Add((float)outward[k].z);
+                pos.Add((float)corner[k].at.x);
+                pos.Add((float)corner[k].at.y);
+                pos.Add((float)corner[k].at.z);
+                col.Add((float)corner[k].c.r);
+                col.Add((float)corner[k].c.g);
+                col.Add((float)corner[k].c.b);
+                nor.Add((float)corner[k].n.x);
+                nor.Add((float)corner[k].n.y);
+                nor.Add((float)corner[k].n.z);
             }
         }
         var geo = new THREE.BufferGeometry();
         geo.setAttribute("position", new THREE.BufferAttribute(pos.ToArray(), 3));
         geo.setAttribute("color", new THREE.BufferAttribute(col.ToArray(), 3));
-        // every face is shaded flat by the material itself. The corners carry the way out of the dome instead, the same for
-        // all the faces that meet at one: a shadow is drawn with each corner pushed along it, and corners pushed apart
-        // would let lines of sunlight in along every edge
+        // the corners face out of the cave, the same for all the faces that meet at one: a shadow is drawn with each corner
+        // pushed along that, and corners pushed apart would let lines of sunlight in along every edge
         geo.setAttribute("normal", new THREE.BufferAttribute(nor.ToArray(), 3));
-        var rockMat = new THREE.MeshStandardMaterial { vertexColors = true, roughness = 0.95, side = THREE.Side.BackSide, flatShading = true };
+        var rockMat = new THREE.MeshStandardMaterial { vertexColors = true, roughness = 0.95, side = THREE.Side.BackSide };
         // the doorway: the rock simply is not there inside the opening of the stair (the discard lives in the Cozy/CaveRock shader)
         rockMat.customShader = "Cozy/CaveRock";
         var rock = new THREE.Mesh(geo, rockMat);
@@ -1273,9 +1290,9 @@ public class SeaCave
     private void buildRubble(Stuff st)
     {
         var rand = rng(7);
-        var dark = new THREE.Color(0x5d554e);
-        var light = new THREE.Color(0x8a7d6d);
-        var wet = new THREE.Color(0x3f4a44);
+        var dark = new THREE.Color(0x694830);
+        var light = new THREE.Color(0xa87a50);
+        var wet = new THREE.Color(0x4a3624);
         THREE.Color stone(double x) => st.tint.copy(dark).lerp(light, rand()).multiplyScalar(0.86 + 0.2 * rand()).lerp(wet, 0.55 * smooth((x - 29.5) / 2.5));
         // lighter on top, where the dust settles and the light falls
         Action<THREE.Vector3, THREE.Color> topLit = (p, o) => o.multiplyScalar(0.8 + 0.28 * Math.Max(-0.7, Math.Min(0.7, p.y)));

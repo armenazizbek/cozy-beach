@@ -1525,6 +1525,28 @@ public partial class Game
         return $"cart at {cart.x:0.0}, {cart.z:0.0}";
     }
 
+    /// <summary>
+    /// For the -autoshot-banner test: the cart parked in the gap in the nets straight behind the camp, right under its
+    /// banner, seen from `dist` away and `around` the cart's heading, looking up or down by `pitch`.
+    /// </summary>
+    internal string smokeTestCartBanner(double dist, double around, double pitch)
+    {
+        smokeHour = 0.3;
+        if (vehicle != null) exitVehicle();
+        cart.x = 0;
+        cart.z = CoveNets.TOP_Z;
+        cart.heading = 0;
+        cart.speed = 0;
+        cart.update(0, null, (px, pz) => new Resolved(px, pz, false));
+        double a = cart.heading + around;
+        player.x = cart.x - Math.Sin(a) * dist;
+        player.z = cart.z - Math.Cos(a) * dist;
+        player.yaw = Math.Atan2(player.x - cart.x, player.z - cart.z);
+        player.pitch = pitch;
+        eyeY = 0;
+        return $"cart under the banner at {cart.x:0.0}, {cart.z:0.0}";
+    }
+
     internal string smokeTestCartOnHole(double x, double z)
     {
         cart.x = x;
