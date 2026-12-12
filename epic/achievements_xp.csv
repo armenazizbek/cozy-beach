@@ -1,0 +1,82 @@
+id,xp,name
+FIRST_DIG,5,First Dig
+FINDS_10,5,Beachcomber
+FINDS_50,10,Treasure Hunter
+FINDS_150,20,Pack Rat
+JEWEL,5,Something Shiny
+QUEST_FIRST,5,"Finders, Returners"
+QUEST_ALL,25,Everything Back Home
+ASSEMBLED,20,Restorer
+RICH,10,Nest Egg
+RECYCLE,10,Tidy Tides
+BOTTLES,15,Not a Bottle Left
+TOP_TIER,25,Top of the Line
+CHEST_BURIED,10,X Marks the Spot
+CHEST_SEA,10,Chest at Sea
+MAIL,5,You've Got Mail
+HAMMOCK,5,Naptime
+RADIO,5,Tune In
+DECOR,25,Home Sweet Camp
+KITE,5,Go Fly a Kite
+PHOTO,5,Say Cheese
+WEEK,10,A Week by the Sea
+MONTH,20,Two Weeks by the Sea
+BOOK,50,Every Page
+NIGHT,5,Night Owl
+RAIN,5,Rainy Day
+CASTLE,5,Sandy Builder
+CASTLE_GRAND,15,King of the Castle
+CASTLE_FIRM,10,Firm Hands
+CASTLE_MOAT,10,High Water
+CASTLE_TALL,15,Skyline
+CASTLE_LEGEND,25,Grand Design
+CASTLE_WISHES,25,Castles in the Air
+CASTLE_SUNDAY,15,Blue Ribbon
+SKIM,5,Plink
+SKIM_5,10,Five Hops
+SKIM_10,20,Stone Whisperer
+SURF_RIDE,5,Hang Loose
+SURF_LONG,10,Long Ride
+SURF_TUBE,15,Green Room
+SURF_DUCK,10,Under It All
+SURF_QUIVER,15,Quiver
+DARTS_BULL,5,Bullseye
+DARTS_T20,5,Treble Twenty
+DARTS_TON,10,Ton Up
+DARTS_150,20,Arrows Ace
+ARCHERY,20,Straight and True
+DOG_PET,5,Good Dog
+DOG_FIND,5,Fetch!
+DOG_LOST,10,Super Sniffer
+CRAB_WIN,5,Backed a Winner
+CRAB_CATCHER,5,Crab Catcher
+GULL_FRIENDS,10,Friends of the Flock
+BOAT,10,Captain
+CART,5,Beach Buggy
+DOLPHINS,5,Company at Sea
+ISLAND,5,Landfall
+RUINS,5,Old Stones
+MAP,10,An Old Map
+LAGOON,5,The Ring of Sand
+EMBER,5,The Black Rock
+LIGHTHOUSE,10,The Keeper's View
+STARGAZER,20,Stargazer
+DIVE,5,Into the Blue
+WRECK,10,The Sunken Ship
+FISH_FIRST,5,Bite!
+FISH_25,10,Regular at the Pier
+FISH_ALL,20,Every Fish in the Book
+FISH_BIG,10,Whopper
+FISH_TEN,10,A Good Sitting
+FISH_OLD_ONE,20,The Old One
+GOLDFISH,15,Golden Catch
+AQUARIUM_ALL,25,Full Tank
+AQUARIUM_DECOR,15,Aquascaper
+BOTTLE,10,Message from the Deep
+HATCH,10,A Door Under the Sand
+UNDERGROUND,10,Under the Dunes
+JOURNAL,10,The Captain's Story
+DOOR,10,Knock Knock
+DOOR_OPEN,25,High Noon
+HOARD,50,The Marigold's Gold
+GILDED,25,All That Glitters

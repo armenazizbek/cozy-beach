@@ -19,8 +19,12 @@ steam/video/
 videos/
 
 # gameplay videos and photos for YouTube, TikTok and Steam (media/README.md says how they are made): kept on disk only
-media/videos/
-media/photos/
+# the whole folder is ignored (videos, shorts, photos, clips and anything added later); only its small README is kept
+media/*
+!media/README.md
+
+# the achievements file for Epic's Bulk Import: made again any time by unity/Tools/Epic/make_achievements_zip.py
+epic/achievements-import.zip
 
 # the Steam App ID file for running outside Steam (STEAM.md): local only, never committed or shipped
 steam_appid.txt

@@ -21,8 +21,8 @@ The 8 screenshots, in the order I would show them: golden-hour camp, camp at nig
 
 ## Achievements (Steamworks > Stats & Achievements)
 
-- 80 achievements. Create each one with the API name from `../STEAM.md`.
-- Icons: `achievements/<API_NAME>.png` (earned) and `achievements/<API_NAME>_locked.png` (not yet earned), 256 x 256 PNG, the size Steam recommends. All 80 have both. Upload the locked ones too rather than using Steam's Generate button, so they keep the grey tile.
+- 81 achievements. Create each one with the API name from `../STEAM.md`.
+- Icons: `achievements/<API_NAME>.png` (earned) and `achievements/<API_NAME>_locked.png` (not yet earned), 256 x 256 PNG, the size Steam recommends. All 81 have both. Upload the locked ones too rather than using Steam's Generate button, so they keep the grey tile.
 - A new achievement gets its icon from `python unity/Tools/Icon/make_achievement_icons.py`: add a line for it at the top of the script (its API name and a Fluent 3D emoji), and it makes the pair in the same look as the rest.
 - Names and descriptions are in `../STEAM.md`.
 
