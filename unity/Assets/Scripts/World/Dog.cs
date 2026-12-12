@@ -872,8 +872,9 @@ public partial class Dog
         // posing: a happy open mouth with the tongue out
         // sitting up with someone near, it smiles: the mouth a little open and the tongue out
         double happy = resting ? Math.Min(1, sit * 1.3) * (1 - L) : 0;
-        jaw.rotation.x = -Math.Max(JS.Max(kick * 0.55, pant * 0.35 * (1 - sniffAmt), love * 0.22),
-            Math.Max(P * (0.2 + Math.Sin(t * 9) * 0.04), happy * (0.14 + Math.Sin(t * 5) * 0.02)));
+        // (wide enough that the mouth itself shows under the muzzle, dark inside with the tongue lying in it)
+        jaw.rotation.x = -Math.Max(JS.Max(kick * 0.55, pant * 0.5 * (1 - sniffAmt), love * 0.27),
+            Math.Max(P * (0.28 + Math.Sin(t * 9) * 0.04), happy * (0.24 + Math.Sin(t * 5) * 0.025)));
         // the disc in its mouth: jaws closed round the rim; the Golden Bone: open enough to hold it
         bool boned = goldBone != null && goldBone.visible;
         if (carrying) jaw.rotation.x = -0.1;

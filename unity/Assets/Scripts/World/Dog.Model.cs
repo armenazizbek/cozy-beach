@@ -38,9 +38,14 @@ internal sealed class DogModel
     // in the head's own space (its origin where the head turns on the neck)
     public const double JAW_Y = -0.03, JAW_Z = -0.09;
     public const double EAR_X = 0.09, EAR_Y = 0.075, EAR_Z = -0.01;
-    public const double EYE_R = 0.02;
+    public const double EYE_R = 0.0225;
     /// <summary>where on the face the right eye looks out, and which way it looks (the left is its mirror image)</summary>
-    private const double EYE_AT_X = 0.046, EYE_AT_Y = 0.056, GAZE_X = 0.32, GAZE_Y = 0.22, GAZE_Z = -0.921, EYE_SUNK = 0.72;
+    private const double EYE_AT_X = 0.046, EYE_AT_Y = 0.056, GAZE_X = 0.32, GAZE_Y = 0.22, GAZE_Z = -0.921, EYE_SUNK = 0.66;
+    /// <summary>
+    /// which way the right eye's pupil looks: nearly straight ahead and a little up, both eyes at the same thing. (Each
+    /// socket faces outward, as a dog's do; with the pupils set square in them the two eyes looked in different directions.)
+    /// </summary>
+    private const double LOOK_X = 0.07, LOOK_Y = 0.16;
     /// <summary>the middle of the right eye: in the face where a line from in front meets it, sunk until a round window of it shows</summary>
     public static readonly double EYE_X, EYE_Y, EYE_Z;
 
@@ -64,15 +69,15 @@ internal sealed class DogModel
     {
         body = buildBody();
         head = buildHead();
-        jaw = piece((x, y, z) => jawShape(x, y + JAW_Y, z + JAW_Z), 0.044, -0.052, 0.012, -0.192, 0.044, 0.004, (x, y, z, nx, ny, nz) => paintJaw(x, y + JAW_Y, z + JAW_Z, ny), 0, JAW_Y, JAW_Z);
-        nose = piece(noseShape, 0.036, -0.026, 0.04, -0.279, -0.198, 0.003, null, 0, 0, 0);
-        tongue = piece((x, y, z) => tongueShape(x, y + JAW_Y, z + JAW_Z), 0.027, -0.066, 0.021, -0.207, -0.04, 0.003, null, 0, JAW_Y, JAW_Z);
+        jaw = piece((x, y, z) => jawShape(x, y + JAW_Y, z + JAW_Z), 0.051, -0.056, 0.012, -0.22, 0.044, 0.003, (x, y, z, nx, ny, nz) => paintJaw(x, y + JAW_Y, z + JAW_Z, ny), 0, JAW_Y, JAW_Z);
+        nose = piece(noseShape, 0.036, -0.026, 0.04, -0.279 + NOSE_OUT, -0.198 + NOSE_OUT, 0.003, null, 0, 0, 0);
+        tongue = piece((x, y, z) => tongueShape(x, y + JAW_Y, z + JAW_Z), 0.03, -0.06, 0.021, -0.245, 0.0, 0.0025, null, 0, JAW_Y, JAW_Z);
         for (int side = 0; side < 2; side++)
         {
             double s = side == 0 ? -1 : 1;
             ears[side] = piece((x, y, z) => earShape(s * x + EAR_X, y + EAR_Y, z + EAR_Z), 0.06, -0.2, 0.044, -0.104, 0.07, 0.003,
                 (x, y, z, nx, ny, nz) => paintEar(y + EAR_Y), s * EAR_X, EAR_Y, EAR_Z);
-            eyes[side] = eyeBall(s * GAZE_X, GAZE_Y, GAZE_Z);
+            eyes[side] = eyeBall(s * LOOK_X, LOOK_Y, GAZE_Z);
         }
     }
 
@@ -397,7 +402,15 @@ internal sealed class DogModel
     // ---- the head (its own space: the origin where it turns on the neck, the nose toward -z)
 
     /// <summary>how far above the middle of an eye its upper lid comes down to at the corners, how much lower that is at the outer corner than at the inner, and how much it arches up over the middle of the eye</summary>
-    private const double LID = 0.009, LID_TILT = 0.15, LID_ARCH = 0.45;
+    private const double LID = 0.0085, LID_TILT = 0.2, LID_ARCH = 0.45;
+
+    /// <summary>how much longer the muzzle is than it was first modelled, and from where on the head it is drawn out</summary>
+    private const double SNOUT = 1.08, SNOUT_FROM = -0.13;
+    /// <summary>how far forward that carries the nose, which keeps its own size</summary>
+    private const double NOSE_OUT = (-0.243 - SNOUT_FROM) * (SNOUT - 1);
+
+    /// <summary>Where a point of the longer muzzle was on the muzzle as first modelled (the head's space).</summary>
+    private static double snout(double z) => z > SNOUT_FROM ? z : SNOUT_FROM + (z - SNOUT_FROM) / SNOUT;
 
     /// <summary>
     /// The head before its eyes are set in: a broad skull, the forehead coming forward over the eyes and stopping short
@@ -406,6 +419,7 @@ internal sealed class DogModel
     /// </summary>
     private static double skull(double x, double y, double z)
     {
+        z = snout(z);
         double d = ell(x, y - 0.04, z + 0.03, 0.095, 0.08, 0.098);
         d = join(d, ell(x, y - 0.068, z + 0.086, 0.072, 0.044, 0.04), 0.034);
         d = join(d, ell(x - 0.052, y + 0.004, z + 0.08, 0.04, 0.05, 0.06), 0.04);
@@ -421,34 +435,55 @@ internal sealed class DogModel
         // above the lid's line the eye is covered, below it the socket is open
         double upper = y - EYE_Y - LID + (x - EYE_X) * LID_TILT + (z - EYE_Z) * LID_ARCH;
         d = join(d, both(ball(x, y, z, EYE_X, EYE_Y, EYE_Z, EYE_R + 0.003), -upper, 0.003), 0.006);
-        return cut(d, both(ball(x, y, z, EYE_X, EYE_Y, EYE_Z, EYE_R + 0.0012), upper, 0.0025), 0.004);
+        d = cut(d, both(ball(x, y, z, EYE_X, EYE_Y, EYE_Z, EYE_R + 0.0012), upper, 0.0025), 0.004);
+        // the roof of the mouth: a hollow under the muzzle, behind the lips, which shows dark when the jaw drops
+        return cut(d, mouthRoof(x, y, z), 0.004);
     }
+
+    /// <summary>The hollow of the mouth under the muzzle (the head's space): inside the lips all round, deepest at the back.</summary>
+    private static double mouthRoof(double x, double y, double z) => ell(x, y + 0.05, snout(z) + 0.158, 0.033, 0.019, 0.05);
 
     /// <summary>The head's coat: short all over, so it is the head itself (a lock hanging behind the cheek looked like a tusk).</summary>
     private static double headCoat(double x, double y, double z) => headCore(x, y, z);
 
-    /// <summary>The lower jaw (the head's space, shut): narrower than the muzzle over it, with a little chin, and flat on top where the tongue lies.</summary>
+    /// <summary>
+    /// The lower jaw (the head's space, shut): a broad scoop, narrower than the muzzle over it so the lips hang outside it,
+    /// with a round chin, a rim of lip all round its top and a shallow floor inside where the tongue lies. (As a thin rod
+    /// it could not be seen under the muzzle, and an open mouth was only a tongue below the nose.)
+    /// </summary>
     private static double jawShape(double x, double y, double z)
     {
-        double d = flatRod(x, y, z, 0, -0.048, -0.085, 0, -0.045, -0.188, 0.02, 0.014, 1.3);
-        d = join(d, ell(x, y + 0.046, z + 0.192, 0.017, 0.013, 0.015), 0.012);
-        return both(d, y + 0.031, 0.004);
+        z = snout(z);
+        double d = flatRod(x, y, z, 0, -0.054, -0.08, 0, -0.051, -0.192, 0.025, 0.018, 1.62);
+        d = join(d, ell(x, y + 0.05, z + 0.197, 0.027, 0.015, 0.017), 0.012);
+        d = both(d, y + 0.036, 0.004);
+        return cut(d, ell(x, y + 0.035, z + 0.15, 0.03, 0.008, 0.052), 0.004);
     }
 
     /// <summary>The nose (the head's space): broad and rounded, running back onto the bridge of the muzzle, with two nostrils.</summary>
     private static double noseShape(double x, double y, double z)
     {
+        z -= NOSE_OUT;
         double ax = Math.Abs(x);
         double d = ell(x, y - 0.006, z + 0.243, 0.021, 0.017, 0.016);
         d = join(d, ell(x, y - 0.014, z + 0.231, 0.017, 0.010, 0.018), 0.01);
         return cut(d, ell(ax - 0.01, y - 0.004, z + 0.258, 0.0055, 0.0045, 0.008), 0.003);
     }
 
-    private static readonly Lobe TONGUE_END = Lobe.Of(0, -0.052, -0.213, 0.016, 0.023, 0.006, 0.3);
+    private static readonly Lobe TONGUE_END = Lobe.Of(0, -0.05, -0.224, 0.019, 0.017, 0.0065, 0.55);
 
-    /// <summary>The tongue (the head's space, the jaw shut): lying in the mouth, out over the front of the jaw and hanging down.</summary>
-    private static double tongueShape(double x, double y, double z) =>
-        join(ell(x, y + 0.034, z + 0.155, 0.016, 0.006, 0.045), TONGUE_END.At(x, y, z), 0.012);
+    /// <summary>
+    /// The tongue (the head's space, the jaw shut): broad and flat on the floor of the mouth, over the front lip and
+    /// hanging down in a wide rounded end, with a soft furrow down its middle.
+    /// </summary>
+    private static double tongueShape(double x, double y, double z)
+    {
+        z = snout(z);
+        double d = ell(x, y + 0.0385, z + 0.152, 0.0205, 0.0065, 0.05);
+        d = join(d, ell(x, y + 0.0375, z + 0.205, 0.0195, 0.0065, 0.018), 0.008);
+        d = join(d, TONGUE_END.At(x, y, z), 0.012);
+        return cut(d, rod(x, y, z, 0, -0.0305, -0.11, 0, -0.0295, -0.222, 0.0028, 0.0028), 0.004);
+    }
 
     private static readonly Lobe EAR_FOLD = Lobe.Of(0.098, 0.068, -0.016, 0.022, 0.022, 0.05, 0, 0, -0.5);
     private static readonly Strand EAR_FLAP = new Strand(0.108, 0.05, -0.018, 0.117, -0.043, -0.033, 0.048, 0.026, 0.34, 0.97, 0.08, -0.24),
@@ -543,7 +578,7 @@ internal sealed class DogModel
     // it faces up, paling round the flanks to the underside and down the legs to the paws, lighter still on the
     // feathering, cream at the tips of the longest fur and on the chin, the ears a shade darker
     private static readonly Rgb GOLD = new Rgb(0xc98a3a), PALE = new Rgb(0xf0cd8a), CREAM = new Rgb(0xf8e6c2), DEEP = new Rgb(0xa86a2c), EAR = new Rgb(0x95592a),
-        LIP = new Rgb(0x2b1a15), RIM = new Rgb(0x33200f);
+        LIP = new Rgb(0x2b1a15), RIM = new Rgb(0x33200f), MOUTH = new Rgb(0x4a1f22);
 
     /// <summary>
     /// How much of its gold the coat has at a point by how far up it faces: all of it on top, a third on the flanks, none
@@ -626,6 +661,8 @@ internal sealed class DogModel
     private static Rgb paintHead(double x, double y, double z, double ny)
     {
         x = Math.Abs(x);
+        double zr = z;
+        z = snout(z);
         // as the body: gold over the skull and along the top of the muzzle, paling round the cheeks to the underside
         var c = PALE.mix(GOLD, golden(ny));
         // the muzzle is a shade lighter still, most of all round the lips, and so are the cheeks low down
@@ -637,7 +674,7 @@ internal sealed class DogModel
         if (z < -0.06) c = c.mix(PALE, 0.5 * Math.Exp(-(bx * bx + by * by) / 2));
         // the thin dark rims of the eyes
         double eye = Math.Sqrt((x - EYE_X) * (x - EYE_X) + (y - EYE_Y) * (y - EYE_Y) + (z - EYE_Z) * (z - EYE_Z));
-        c = c.mix(RIM, 0.9 * (1 - smooth((eye - (EYE_R + 0.0008)) / 0.003)));
+        c = c.mix(RIM, 0.92 * (1 - smooth((eye - (EYE_R + 0.001)) / 0.0033)));
         // the lips: the dark underside of the muzzle, the corner of the mouth turning up where the muzzle ends (a smile:
         // short, or it is a strap across the cheek), and the line that runs down from the nose
         double lipY = -0.049 + 0.02 * smooth((z + 0.15) / 0.035);
@@ -646,6 +683,8 @@ internal sealed class DogModel
             * smooth((0.052 - x) / 0.008);
         double split = (1 - smooth((x - 0.001) / 0.003)) * smooth((-0.012 - y) / 0.006) * smooth((-0.21 - z) / 0.012);
         c = c.mix(LIP, JS.Max(below, 0.7 * line, 0.6 * split));
+        // and the roof of the mouth, inside the lips
+        c = c.mix(MOUTH, 1 - smooth((mouthRoof(x, y, zr) - 0.001) / 0.004));
         // and round the nose
         double nose = Math.Sqrt(x * x + (y - 0.006) * (y - 0.006) + (z + 0.243) * (z + 0.243));
         return c.mix(LIP, 1 - smooth((nose - 0.021) / 0.006));
@@ -653,10 +692,14 @@ internal sealed class DogModel
 
     /// <summary>The lower jaw's colour (the head's space): a cream chin, with dark lips round the top of it and a dark mouth inside.</summary>
     private static Rgb paintJaw(double x, double y, double z, double ny) =>
-        PALE.mix(CREAM, 0.35).mix(LIP, Math.Max(smooth((y + 0.039) / 0.005), smooth((ny - 0.5) / 0.3)));
+        paintJawAt(x, y, snout(z), ny);
+
+    private static Rgb paintJawAt(double x, double y, double z, double ny) =>
+        PALE.mix(CREAM, 0.35).mix(LIP, Math.Max(smooth((y + 0.044) / 0.005), smooth((ny - 0.5) / 0.3)))
+            .mix(MOUTH, 1 - smooth((ell(x, y + 0.035, z + 0.15, 0.03, 0.008, 0.052) - 0.001) / 0.003));
 
     /// <summary>An ear's colour at a height (the head's space): a shade darker than the coat, its fringe lighter again.</summary>
-    private static Rgb paintEar(double y) => DEEP.mix(EAR, 0.3).mix(GOLD, 0.4 * smooth((0.01 - y) / 0.07));
+    private static Rgb paintEar(double y) => GOLD.mix(DEEP, 0.55).mix(GOLD, 0.5 * smooth((0.01 - y) / 0.07));
 
     // ------------------------------------------------------------------ skin weights
 
@@ -893,7 +936,8 @@ internal sealed class DogModel
         double fx = gy * ez - gz * ey, fy = gz * ex - gx * ez, fz = gx * ey - gy * ex;
         double[] ring = { 0, 0.13, 0.26, 0.36, 0.42, 0.55, 0.7, 0.8, 0.88, 1.05, 1.4, 1.9, 2.5, Math.PI };
         var pupil = new Rgb(0x0b0705);
-        var iris = new Rgb(0x56310f);
+        var iris = new Rgb(0x96641c);
+        var white = new Rgb(0xefe9dd);
         var dark = new Rgb(0x1d130c);
         const int around = 28;
         var pos = new List<double>();
@@ -903,11 +947,13 @@ internal sealed class DogModel
         for (int r = 0; r < ring.Length; r++)
         {
             double th = ring[r], st = Math.Sin(th), ct = Math.Cos(th);
-            // the pupil, the iris (lighter toward the pupil), the dark ring round it, and the rest, which hardly shows
-            var c = th < 0.39 ? pupil : th < 0.82 ? iris.mix(dark, smooth((th - 0.42) / 0.5) * 0.75) : dark;
+            // the pupil, the iris (lighter toward the pupil), the dark ring round it, and the white, which shows at the corners
+            var ringColour = th < 0.5 ? pupil : th < 0.85 ? iris.mix(dark, smooth((th - 0.72) / 0.14) * 0.45) : iris.mix(dark, 0.6);
             for (int k = 0; k < around; k++)
             {
                 double ph = 2 * Math.PI * k / around, cp = Math.Cos(ph), sp = Math.Sin(ph);
+                // the white shows only at the outer corner of each eye (all round, the dog stares)
+                var c = th >= 0.88 ? ringColour.mix(white, smooth((cp * Math.Sign(gx) - 0.25) / 0.3)) : ringColour;
                 double nx = ct * gx + st * (cp * ex + sp * fx), ny = ct * gy + st * (cp * ey + sp * fy), nz = ct * gz + st * (cp * ez + sp * fz);
                 pos.Add(nx * EYE_R); pos.Add(ny * EYE_R); pos.Add(nz * EYE_R);
                 nor.Add(nx); nor.Add(ny); nor.Add(nz);
@@ -945,7 +991,7 @@ public partial class Dog
         // the glint in each eye is lit like the rest of the dog (with a touch of its own light so it still shows by day): an
         // unlit one stays full white at night and stares out of the dark
         var shine = new THREE.MeshStandardMaterial { color = 0xffffff, roughness = 0.25, emissive = 0x2a2a2a };
-        var pink = new THREE.MeshStandardMaterial { color = 0xe0707a, roughness = 0.55 };
+        var pink = new THREE.MeshStandardMaterial { color = 0xe8808c, roughness = 0.5 };
         THREE.Mesh mesh(THREE.Object3D parent, THREE.BufferGeometry geo, THREE.Material mat)
         {
             var m = new THREE.Mesh(geo, mat);
