@@ -1767,6 +1767,101 @@ public class AutoShot : MonoBehaviour
             yield break;
         }
 
+        // -autoshot-freecam: the free camera from the pause menu. The menu with its new button, the camera behind the player
+        // and round the front of their figure, a flight forward, held within reach and above the sand, a screenshot saved
+        // as a PNG, the figure hidden, then Esc back to the pause menu (the view as it was) and Esc back to play. Then quit
+        if (Array.IndexOf(args, "-autoshot-freecam") >= 0)
+        {
+            yield return Wait(1.0f);
+            Debug.Log("[AutoShot] freecam, before: " + game.smokeTestFreeCam("pause"));
+            yield return Wait(0.6f);
+            yield return Shot("60-freecam-pause.png");
+            Debug.Log("[AutoShot] freecam, entered: " + game.smokeTestFreeCam("enter"));
+            yield return Wait(0.8f);
+            yield return Shot("60-freecam-start.png");
+            Debug.Log("[AutoShot] freecam, in front: " + game.smokeTestFreeCam("orbit:3.2:1.5:20"));
+            yield return Wait(0.5f);
+            yield return Shot("60-freecam-front.png");
+            Debug.Log("[AutoShot] freecam, side, close: " + game.smokeTestFreeCam("orbit:2.2:1.2:95"));
+            yield return Wait(0.5f);
+            yield return Shot("60-freecam-side.png");
+            game.smokeTestFreeCam("orbit:4:2.5:180");
+            string before = game.smokeTestFreeCam("hold:KeyW");
+            yield return Wait(1.2f);
+            Debug.Log("[AutoShot] freecam, flown forward 1.2 s: " + before + " -> " + game.smokeTestFreeCam("release"));
+            Debug.Log("[AutoShot] freecam, sent 100 m away: " + game.smokeTestFreeCam("far"));
+            yield return Wait(0.4f);
+            yield return Shot("60-freecam-far.png");
+            Debug.Log("[AutoShot] freecam, sent under the sand: " + game.smokeTestFreeCam("low"));
+            game.smokeTestFreeCam("orbit:3.5:1.6:30");
+            yield return Wait(0.3f);
+            // Space flies the camera up: it must not take a picture (it confirms in the menus)
+            string folder = Path.Combine(Photos.exportRoot ?? "", "Tidefinder");
+            game.smokeTestPress("Space");
+            yield return Wait(1.2f);
+            Debug.Log($"[AutoShot] freecam, after Space: {(Directory.Exists(folder) ? Directory.GetFiles(folder, "*.png").Length : 0)} screenshots (want 0)");
+            game.smokeTestFreeCam("orbit:3.5:1.6:30");
+            game.smokeTestFreeCam("shot");
+            yield return Wait(1.5f);
+            var pngs = Directory.Exists(folder) ? Directory.GetFiles(folder, "*.png") : new string[0];
+            Debug.Log($"[AutoShot] freecam, screenshots in {folder}: {pngs.Length} " + string.Join(", ", pngs.Select(Path.GetFileName)));
+            yield return Shot("60-freecam-saved.png");
+            Debug.Log("[AutoShot] freecam, figure hidden: " + game.smokeTestFreeCam("hide"));
+            yield return Wait(0.4f);
+            yield return Shot("60-freecam-hidden.png");
+            game.smokeTestFreeCam("hide");
+            game.smokeTestPress("Escape");
+            yield return Wait(0.5f);
+            Debug.Log("[AutoShot] freecam, Esc: " + game.smokeTestFreeCam());
+            yield return Shot("60-freecam-back.png");
+            game.smokeTestPress("Escape");
+            yield return Wait(0.6f);
+            Debug.Log("[AutoShot] freecam, Esc again: " + game.smokeTestFreeCam());
+            yield return Shot("60-freecam-play.png");
+            // each tool in the figure's hands: the view's own tool, without the first-person arms, the hands closed on it
+            foreach (var t in new[] { 1, 2, 3, 5, 6, 7, 8, 10, 12, 17 })
+            {
+                game.smokeTestFreeCam("tool:" + t);
+                yield return Wait(0.5f);
+                game.smokeTestFreeCam("pause");
+                yield return Wait(0.2f);
+                Debug.Log($"[AutoShot] freecam, tool {t}: " + game.smokeTestFreeCam("enter"));
+                game.smokeTestFreeCam("orbit:2.4:1.5:40");
+                yield return Wait(0.4f);
+                yield return Shot($"61-freecam-tool-{t}.png");
+                game.smokeTestFreeCam("orbit:2.4:1.4:-100");
+                yield return Wait(0.3f);
+                yield return Shot($"61-freecam-tool-{t}-side.png");
+                game.smokeTestPress("Escape");
+                yield return Wait(0.2f);
+                game.smokeTestPress("Escape");
+                yield return Wait(0.3f);
+            }
+            game.smokeTestFreeCam("tool:1");
+            // where it is not offered: at the wheel of the cart, aboard the boat, on the volleyball court, under water
+            Debug.Log("[AutoShot] freecam, on foot: " + game.smokeTestFreeCam("button"));
+            game.smokeTestDrive("cart");
+            yield return Wait(0.6f);
+            Debug.Log("[AutoShot] freecam, driving the cart: " + game.smokeTestFreeCam("button"));
+            game.smokeTestFreeCam("leave");
+            yield return Wait(0.6f);
+            Debug.Log("[AutoShot] freecam, out of the cart: " + game.smokeTestFreeCam("button"));
+            Debug.Log("[AutoShot] freecam, boat: " + game.smokeTestBoatAt(40, 10, 0));
+            yield return Wait(0.6f);
+            Debug.Log("[AutoShot] freecam, aboard the boat: " + game.smokeTestFreeCam("button"));
+            Debug.Log("[AutoShot] freecam, ashore: " + game.smokeTestLeaveBoat());
+            yield return Wait(0.6f);
+            game.smokeTestVolley("own:1");
+            game.smokeTestVolley("start");
+            yield return Wait(1.5f);
+            Debug.Log("[AutoShot] freecam, at volleyball: " + game.smokeTestFreeCam("button"));
+            game.smokeTestVolley("leave");
+            yield return Wait(1.5f);
+            Debug.Log("[AutoShot] freecam, after volleyball: " + game.smokeTestFreeCam("button"));
+            Quit(0);
+            yield break;
+        }
+
         // -autoshot-crabrace: the crab track inland of the court. The prompt at the sign, a look over the track, the betting
         // card (100 gold on Green), Enter starts the race: the countdown, the field at a few points of the race, the result
         // card, Esc (Done) back to the sign, and the map. Then quit: it is a short test (about a minute)

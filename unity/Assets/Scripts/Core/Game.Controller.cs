@@ -334,6 +334,16 @@ public partial class Game
                 barList.Add(Bar("bar.step_back", K_B, K_ESC));
                 ui.setMenuBar(barList);
             }
+            else if (freeCam)
+            {
+                barList.Add(Bar("bar.move", K_LS, K_WASD));
+                barList.Add(Bar("bar.up_down", K_LB_RB, K_SPACE_C));
+                barList.Add(Bar("bar.zoom", K_LT_RT, K_SCROLL));
+                barList.Add(Bar("bar.screenshot", K_A, K_CLICK));
+                barList.Add(Bar(freeShowMe ? "bar.hide_me" : "bar.show_me", K_Y, K_H));
+                barList.Add(Bar("ui.back", K_B, K_ESC));
+                ui.setMenuBar(barList);
+            }
             else if (mapOpen)
             {
                 barList.Add(Bar("bar.move", K_LS, K_NONE));
@@ -407,7 +417,7 @@ public partial class Game
     private static readonly string[] K_LT_RT = { "LT", "RT" }, K_LB_RB = { "LB", "RB" }, K_DPAD_LR = { "D-pad left", "D-pad right" };
     private static readonly string[] K_WASD = { "W", "A", "S", "D" }, K_SCROLL = { "Scroll" }, K_CLICK = { "Click" };
     private static readonly string[] K_H = { "H" }, K_T = { "T" }, K_ESC = { "Esc" }, K_ENTER = { "Enter" };
-    private static readonly string[] K_Q_E = { "Q", "E" }, K_A_D = { "A", "D" };
+    private static readonly string[] K_Q_E = { "Q", "E" }, K_A_D = { "A", "D" }, K_SPACE_C = { "Space", "C" };
 
     private void padButton(string b, bool down)
     {
@@ -429,6 +439,11 @@ public partial class Game
             if (b == "a") scopeSelect = true;
             else if (b == "y") scopeHint = true;
             else if (b == "b" || b == "start") closeScope();
+            return;
+        }
+        if (freeCam)
+        {
+            freeCamPad(b, down);
             return;
         }
         var root = overlayRoot();

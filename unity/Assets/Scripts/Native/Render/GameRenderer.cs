@@ -320,6 +320,67 @@ namespace NativeRender
             }
         }
 
+        /// <summary>
+        /// A screenshot through a camera that was drawn this frame, at `width` x `height`: the world only, no page on top. The
+        /// pixels come back from the GPU a frame or two later; `done` gets them then (RGBA, bottom row first, as a texture
+        /// keeps them), or null when it could not be taken. In the smoke tests it waits at once.
+        /// </summary>
+        internal void CaptureScreenshot(Camera camera, int width, int height, Action<byte[], int, int> done)
+        {
+            var cam = NativeView.CameraFor(camera);
+            if (cam == null || width < 1 || height < 1)
+            {
+                done(null, 0, 0);
+                return;
+            }
+            int w = width, h = height;
+            var rt = U.RenderTexture.GetTemporary(new RenderTextureDescriptor(w, h, RenderTextureFormat.ARGB32, 24) { sRGB = true, msaaSamples = 4 });
+            U.RenderTexture resolved = null;
+            var prevTarget = cam.targetTexture;
+            try
+            {
+                cam.aspect = (float)w / h;
+                UrpSettings.RenderTo(cam, rt);
+                resolved = U.RenderTexture.GetTemporary(new RenderTextureDescriptor(w, h, RenderTextureFormat.ARGB32, 0) { sRGB = true, msaaSamples = 1 });
+                Graphics.Blit(rt, resolved);
+            }
+            catch (Exception e)
+            {
+                Debug.LogWarning("Could not take a screenshot: " + e.Message);
+                if (resolved != null) U.RenderTexture.ReleaseTemporary(resolved);
+                done(null, 0, 0);
+                return;
+            }
+            finally
+            {
+                cam.targetTexture = prevTarget;
+                cam.ResetAspect();
+                U.RenderTexture.ReleaseTemporary(rt);
+            }
+            bool finished = false;
+            void finish(AsyncGPUReadbackRequest r)
+            {
+                if (finished) return;
+                finished = true;
+                U.RenderTexture.ReleaseTemporary(resolved);
+                if (r.hasError)
+                {
+                    Debug.LogWarning("Could not take a screenshot: the picture did not come back from the GPU");
+                    done(null, 0, 0);
+                    return;
+                }
+                var px = new byte[w * h * 4];
+                r.GetData<byte>().CopyTo(px);
+                done(px, w, h);
+            }
+            var req = AsyncGPUReadback.Request(resolved, 0, TextureFormat.RGBA32, finish);
+            if (TestClock.Fixed)
+            {
+                req.WaitForCompletion();
+                finish(req);
+            }
+        }
+
         /// <summary>A copy of the last frame this renderer drew (the item photos read their pictures with it).</summary>
         public U.Texture Snapshot()
         {

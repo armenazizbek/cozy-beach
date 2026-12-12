@@ -2722,6 +2722,48 @@ public class ViewModel
         group.visible = n != 0 && !((n == 5 || n == 3) && raised);
     }
 
+    /// <summary>
+    /// For the free camera: a copy of the tool in hand, as the view holds it while standing still, without the player's
+    /// own arms and hands. It is in the view's space (the eye at the origin, -z ahead), so it can be put on the figure at its
+    /// eyes. `grips` gets where the view's hands held it (in that space); null with nothing in hand.
+    /// </summary>
+    internal THREE.Group heldCopy(List<THREE.Vector3> grips)
+    {
+        THREE.Group src = tool switch
+        {
+            1 => detector, 2 => trowel, 3 => photoCam, 5 => binoc, 6 => bow, 7 => flag, 8 => bucket, 10 => rod, 11 => net,
+            12 => stone, 16 => dartTool, 17 => discTool, _ => null,
+        };
+        if (src == null || !src.visible) return null;
+        var holder = new THREE.Group { name = "HeldTool" };
+        // where `root` rests when nothing moves it (see update)
+        holder.position.set(0, 0.2, 0.1);
+        holder.add(src.clone(true));
+        holder.updateMatrixWorld(true);
+        bool arm(THREE.Material m) => m == SKIN || m == SKIN_HAND || m == SLEEVE || m == DIVER.hand || m == DIVER.fore || m == DIVER.band;
+        bool hand(THREE.Material m) => m == SKIN_HAND || m == DIVER.hand;
+        var drop = new List<THREE.Mesh>();
+        holder.traverse(o =>
+        {
+            if (o is THREE.Mesh m && m.material != null && arm(m.material)) drop.Add(m);
+        });
+        foreach (var m in drop)
+        {
+            // the middle of the hand as made (a fist round its grip, or the hand along the camera's end)
+            if (hand(m.material)) grips?.Add(new THREE.Box3().setFromObject(m).getCenter(new THREE.Vector3()));
+            m.removeFromParent();
+        }
+        holder.traverse(o =>
+        {
+            if (o is THREE.Mesh m)
+            {
+                m.castShadow = true;
+                m.frustumCulled = true;
+            }
+        });
+        return holder;
+    }
+
     public void doSwing() => swing = 1;
 
     /// <summary>

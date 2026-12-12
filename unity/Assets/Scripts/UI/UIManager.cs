@@ -44,6 +44,9 @@ public class PauseHooks
 {
     public Action onAchievements;
     public Action onResume;
+    /// <summary>takes the free camera out, for screenshots (Core/Game.FreeCam.cs); offered when canFreeCam says so</summary>
+    public Action onFreeCam;
+    public Func<bool> canFreeCam;
     public Action onNew;
     public Action onSettings;
     public Action onMenu;
@@ -501,6 +504,12 @@ public class UIManager
         }
     }
 
+    /// <summary>The free camera hides the HUD, the prompts and the crosshair; the line of keys along the bottom and the toasts stay.</summary>
+    public void setFreeCam(bool on) => Page.Body.Toggle("free-cam", on);
+
+    /// <summary>For the tests: the pause menu is showing.</summary>
+    internal bool isPauseOpen => this.pauseEl != null;
+
     public void showPause(bool on, PauseHooks hooks = null)
     {
         if (!on)
@@ -542,6 +551,8 @@ public class UIManager
                 return b;
             }
             add(Loc.T("pause.resume"), () => hooks.onResume(), "big default");
+            // the free camera: on foot only (PauseHooks.canFreeCam says when)
+            if (hooks.onFreeCam != null) add(Loc.T("pause.free_cam"), () => hooks.onFreeCam()).Disabled = hooks.canFreeCam != null && !hooks.canFreeCam();
             add(Loc.T("pause.save"), () => this.openSaves("save", hooks.saves, mainButtons));
             add(Loc.T("pause.load"), () => this.openSaves("load", hooks.saves, mainButtons)).Disabled = count == 0;
             add(Loc.T("menu.settings"), () => hooks.onSettings());

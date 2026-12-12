@@ -222,6 +222,11 @@ public partial class Game
 
     private void onPointerDown(int button)
     {
+        if (freeCam)
+        {
+            freeCamClick(button);
+            return;
+        }
         if (fireside || handsOnChest) return;
         stopStandPet();
         if (surfing)
@@ -368,6 +373,11 @@ public partial class Game
         {
             mouseShove += Math.Abs(dx) + Math.Abs(dy);
             if (mouseShove > 24 || buttons != 0) setUsingPad(false);
+        }
+        if (freeCam)
+        {
+            if (!usingPad && (locked || (buttons & 2) != 0)) freeLook(dx, dy, false);
+            return;
         }
         if (!started || paused) return;
         if (gameState == "INSPECT")
@@ -543,6 +553,11 @@ public partial class Game
     /// <summary>scroll swaps between the detector and the trowel</summary>
     private void onWheel(double d)
     {
+        if (freeCam)
+        {
+            freeZoom(d);
+            return;
+        }
         double now = JS.Now();
         if (!started || paused || driving || seated || fireside || surfing || volleying || dartsOn || archeryOn || crabRaceOn || gameState != "EXPLORE" || now - lastWheel < 180) return;
         lastWheel = now;
@@ -638,6 +653,8 @@ public partial class Game
     private PauseHooks pauseHooks() => new PauseHooks
     {
         onResume = () => setPaused(false),
+        onFreeCam = () => enterFreeCam(),
+        canFreeCam = () => canFreeCam,
         onNew = () => newGame(),
         onSettings = () => openSettings(),
         onAchievements = () => showAchievements(),
@@ -667,6 +684,7 @@ public partial class Game
     {
         if (menuKey(p)) return;
         if (!started) return;
+        if (freeCamKey(p)) return;
 
         if (islands[2].lighthouse?.introActive == true)
         {

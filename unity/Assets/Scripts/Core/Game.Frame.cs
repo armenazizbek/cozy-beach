@@ -117,6 +117,7 @@ public partial class Game
             padUpdate(Math.Min(rawDt, 0.05));
         }
         using (NativeRender.FrameStats.Time("menuTick")) menuTick();
+        pollFreeShot();
         if (paused)
         {
             if (scopeOpen) updateScope(Math.Min(rawDt, 0.05));
@@ -135,8 +136,12 @@ public partial class Game
             pad.clearPulses();
             if (vehicle != null) audio.setEngine(false);
             ui.setGuide(null);
+            if (freeCam) updateFreeCam(rawDt);
+            // the shutter's flash fades while paused too (a free camera screenshot)
+            ui.tickFlash();
             if (gameState == "INSPECT") renderInspect();
             else renderer.render(scene, camera);
+            if (freeShotPending) captureFreeShot();
             return;
         }
         double dt = Math.Min(rawDt, 0.05);

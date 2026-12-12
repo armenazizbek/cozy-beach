@@ -2302,6 +2302,20 @@
   display: none;
 }
 
+/* the free camera (pause menu) shows the world alone: the line of keys along the bottom and the toasts stay */
+.free-cam .cross,
+.free-cam .drawbar,
+.free-cam .prompt-row,
+.free-cam .score-row,
+.free-cam .hud,
+.free-cam .scope,
+.free-cam .guide-row,
+.free-cam .hint-row,
+.free-cam .under-tint,
+.free-cam .binoc-text {
+  display: none;
+}
+
 /* the camp fills the right of the screen, so its line moves to the left */
 .padbar.left {
   right: auto;

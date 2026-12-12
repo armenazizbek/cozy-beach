@@ -41,6 +41,11 @@ public partial class Surfer
         public double ballX, ballY, ballZ, sendX, sendZ;
         /// <summary>how far what is seen comes toward this pose this frame (1: all the way, at once)</summary>
         public double ease;
+        /// <summary>
+        /// where the left and the right hand close on something held (the middle of the fist), in the figure's own space;
+        /// null leaves the hand as the pose has it (the free camera's figure holding the player's tool)
+        /// </summary>
+        public THREE.Vector3 holdL, holdR;
     }
 
     /// <summary>how much of a stride a foot is on the sand</summary>
@@ -87,6 +92,7 @@ public partial class Surfer
             mix(now, stood, doing, clamp(s.into, 0, 1), clamp(s.legs, 0, 1));
             p = now;
         }
+        holding(p, s);
         gaze(p, s);
         // what is seen follows a moment behind, so nothing snaps from one thing to the next
         if (!shownSet || s.ease >= 1) shown.blend(p, p, 0);
@@ -170,6 +176,25 @@ public partial class Surfer
             p.hand[i].copy(tmp).applyQuaternion(p.chestQ).add(chestAt);
             p.elbow[i].set(-sx * (0.35 + 0.35 * low), -0.25 - 0.25 * low, 1 - 0.45 * low);
             p.palm[i].set(sx * (1 - 0.2 * low), 0.5 * low, 0.25 * (1 - low));
+        }
+    }
+
+    /// <summary>
+    /// The hands close on what is held: each wrist a fist's length short of its grip, back toward its shoulder, the elbow
+    /// out to the side and a little back, as a held tool is carried.
+    /// </summary>
+    private void holding(Pose p, in Court s)
+    {
+        for (int i = 0; i < 2; i++)
+        {
+            var g = i == 0 ? s.holdL : s.holdR;
+            if (g == null) continue;
+            double sx = i == 0 ? -1 : 1;
+            tmp.set(sx * SHOULDER_X, SHOULDER_Y + SPINE + p.hips.y, p.hips.z).sub(g);
+            double d = tmp.length();
+            if (d > 1e-6) tmp.multiplyScalar(Math.Min(0.07, d * 0.5) / d);
+            p.hand[i].copy(g).add(tmp);
+            p.elbow[i].set(sx * 0.6, -0.3, 0.6);
         }
     }
 
