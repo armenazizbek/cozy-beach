@@ -1651,6 +1651,8 @@
   "settings.render_scale": "Масштаб рендера",
   "settings.perf_overlay": "Счётчик производительности",
   "settings.perf_overlay_hint": "показывать FPS и время кадра вверху экрана",
+  "settings.show_hud": "Показывать интерфейс",
+  "settings.show_hud_hint": "если выключить, во время игры с экрана пропадает всё лишнее — для чистых видео и скриншотов (F1 переключает)",
   "settings.scale_large": "Крупный",
   "settings.scale_larger": "Очень крупный (Steam Deck)",
   "settings.scale_normal": "Обычный",

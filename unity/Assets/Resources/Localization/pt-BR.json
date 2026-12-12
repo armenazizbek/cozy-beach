@@ -1651,6 +1651,8 @@
   "settings.render_scale": "Escala de renderização",
   "settings.perf_overlay": "Indicador de desempenho",
   "settings.perf_overlay_hint": "mostra o FPS e o tempo de quadro no topo da tela",
+  "settings.show_hud": "Mostrar HUD",
+  "settings.show_hud_hint": "desligado esconde tudo na tela enquanto você joga, para vídeos e capturas limpos (F1 alterna)",
   "settings.scale_large": "Grande",
   "settings.scale_larger": "Maior (Steam Deck)",
   "settings.scale_normal": "Normal",

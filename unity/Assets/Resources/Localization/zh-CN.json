@@ -1651,6 +1651,8 @@
   "settings.render_scale": "渲染倍率",
   "settings.perf_overlay": "性能显示",
   "settings.perf_overlay_hint": "在屏幕顶部显示帧率和帧时间",
+  "settings.show_hud": "显示界面",
+  "settings.show_hud_hint": "关闭后，游戏时隐藏屏幕上的所有界面，便于录制干净的视频和截图（F1 切换）",
   "settings.scale_large": "大",
   "settings.scale_larger": "特大（Steam Deck）",
   "settings.scale_normal": "标准",

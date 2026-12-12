@@ -2316,6 +2316,20 @@
   display: none;
 }
 
+/* Settings' Show HUD off (F1 in play): everything drawn over the world goes, toasts too; menus and the lens frames stay */
+.hud-off .cross,
+.hud-off .drawbar,
+.hud-off .prompt-row,
+.hud-off .score-row,
+.hud-off .hud,
+.hud-off .scope,
+.hud-off .guide-row,
+.hud-off .hint-row,
+.hud-off .toasts,
+.hud-off .binoc-text {
+  display: none;
+}
+
 /* the camp fills the right of the screen, so its line moves to the left */
 .padbar.left {
   right: auto;

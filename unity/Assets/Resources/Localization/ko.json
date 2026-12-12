@@ -1651,6 +1651,8 @@
   "settings.render_scale": "렌더 해상도 비율",
   "settings.perf_overlay": "성능 표시",
   "settings.perf_overlay_hint": "화면 위쪽에 프레임 수와 프레임 시간을 표시해요",
+  "settings.show_hud": "HUD 표시",
+  "settings.show_hud_hint": "끄면 플레이 중 화면의 표시를 모두 숨겨요. 깔끔한 영상과 스크린샷용이에요 (F1로 전환)",
   "settings.scale_large": "크게",
   "settings.scale_larger": "더 크게 (Steam Deck)",
   "settings.scale_normal": "보통",

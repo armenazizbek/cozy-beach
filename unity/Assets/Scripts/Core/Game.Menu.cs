@@ -42,6 +42,7 @@ public partial class Game
         ocean?.setReceiveShadow(st.quality != "handheld" && st.quality != "low");
         FramePacing.Apply(st.vsync, st.fpsLimit);
         PerfOverlay.Enabled = st.perfOverlay;
+        ui?.setHudShown(st.showHud);
         renderer.setPixelRatio(pixelRatio(st.sharp) * st.renderScale);
         resize();
         bool changed = renderer.shadowMap.enabled != st.shadows;

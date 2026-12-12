@@ -507,6 +507,9 @@ public class UIManager
     /// <summary>The free camera hides the HUD, the prompts and the crosshair; the line of keys along the bottom and the toasts stay.</summary>
     public void setFreeCam(bool on) => Page.Body.Toggle("free-cam", on);
 
+    /// <summary>Settings' Show HUD (F1 in play): off hides everything drawn over the world, toasts too; the menus still open.</summary>
+    public void setHudShown(bool on) => Page.Body.Toggle("hud-off", !on);
+
     /// <summary>For the tests: the pause menu is showing.</summary>
     internal bool isPauseOpen => this.pauseEl != null;
 
@@ -739,7 +742,7 @@ public class UIManager
         }
         void toggle(string label, string hintText, string key)
         {
-            bool get() => key == "shadows" ? settings.shadows : key == "vsync" ? settings.vsync : key == "invertMouse" ? settings.invertMouse : key == "invertStick" ? settings.invertStick : key == "vibration" ? settings.vibration : key == "perfOverlay" ? settings.perfOverlay : key == "easyReel" ? settings.easyReel : settings.sharp;
+            bool get() => key == "shadows" ? settings.shadows : key == "vsync" ? settings.vsync : key == "invertMouse" ? settings.invertMouse : key == "invertStick" ? settings.invertStick : key == "vibration" ? settings.vibration : key == "perfOverlay" ? settings.perfOverlay : key == "easyReel" ? settings.easyReel : key == "showHud" ? settings.showHud : settings.sharp;
             var row = rowEl(label, hintText);
             var val = new UiNode("span", "set-val");
             void put(bool on)
@@ -752,6 +755,7 @@ public class UIManager
                 else if (key == "vibration") settings.vibration = on;
                 else if (key == "perfOverlay") settings.perfOverlay = on;
                 else if (key == "easyReel") settings.easyReel = on;
+                else if (key == "showHud") settings.showHud = on;
             }
             void show()
             {
@@ -822,6 +826,7 @@ public class UIManager
             .ToArray();
         choice(Loc.T("settings.window_size"), sizes, () => settings.windowSize, v => settings.windowSize = v);
         slider(Loc.T("settings.fov"), "fov", GameSettings.FOV_MIN, GameSettings.FOV_MAX, 1, v => $"{JS.Round(v)}°");
+        toggle(Loc.T("settings.show_hud"), Loc.T("settings.show_hud_hint"), "showHud");
         toggle(Loc.T("settings.vsync"), Loc.T("settings.vsync_hint"), "vsync");
         choice(Loc.T("settings.fps_limit"), FramePacing.LIMITS.Select(n => new[] { JS.Str(n), n == 0 ? Loc.T("settings.fps_unlimited") : Loc.F("settings.fps_val", n) }).ToArray(),
             () => JS.Str(settings.fpsLimit), v => settings.fpsLimit = int.TryParse(v, out var n) ? n : 0);

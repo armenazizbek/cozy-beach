@@ -1651,6 +1651,8 @@
   "settings.render_scale": "Render-Skalierung",
   "settings.perf_overlay": "Leistungsanzeige",
   "settings.perf_overlay_hint": "Bildrate und Frame-Zeiten oben am Bildschirm anzeigen",
+  "settings.show_hud": "HUD anzeigen",
+  "settings.show_hud_hint": "Aus: blendet beim Spielen alles auf dem Bildschirm aus, für saubere Videos und Screenshots (F1 schaltet um)",
   "settings.scale_large": "Groß",
   "settings.scale_larger": "Größer (Steam Deck)",
   "settings.scale_normal": "Normal",

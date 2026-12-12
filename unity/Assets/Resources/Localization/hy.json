@@ -1651,6 +1651,8 @@
   "settings.render_scale": "Պատկերի մասշտաբ",
   "settings.perf_overlay": "Արտադրողականության ցուցիչ",
   "settings.perf_overlay_hint": "ցույց տալ FPS-ը և կադրի ժամանակը էկրանի վերևում",
+  "settings.show_hud": "Ցույց տալ ինտերֆեյսը",
+  "settings.show_hud_hint": "անջատելիս խաղի ընթացքում էկրանից թաքցնում է ամեն ինչ՝ մաքուր տեսանյութերի և սքրինշոթերի համար (F1-ը փոխում է)",
   "settings.scale_large": "Մեծ",
   "settings.scale_larger": "Ավելի մեծ (Steam Deck)",
   "settings.scale_normal": "Սովորական",

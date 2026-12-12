@@ -1651,6 +1651,8 @@
   "settings.render_scale": "レンダースケール",
   "settings.perf_overlay": "パフォーマンス表示",
   "settings.perf_overlay_hint": "画面上部にフレームレートとフレーム時間を表示します",
+  "settings.show_hud": "HUDを表示",
+  "settings.show_hud_hint": "オフにすると、プレイ中の画面表示をすべて隠します。動画やスクリーンショット向けです（F1で切り替え）",
   "settings.scale_large": "大",
   "settings.scale_larger": "特大（Steam Deck）",
   "settings.scale_normal": "標準",

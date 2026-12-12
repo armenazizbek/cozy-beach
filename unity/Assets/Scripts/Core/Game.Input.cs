@@ -685,6 +685,14 @@ public partial class Game
         if (menuKey(p)) return;
         if (!started) return;
         if (freeCamKey(p)) return;
+        // F1 switches the HUD (Settings' Show HUD), for recording; not while a menu is open, so Settings never shows it stale
+        if (p.code == "F1" && overlayRoot() == null)
+        {
+            settings.showHud = !settings.showHud;
+            ui.setHudShown(settings.showHud);
+            saveSettings(settings);
+            return;
+        }
 
         if (islands[2].lighthouse?.introActive == true)
         {

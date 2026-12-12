@@ -43,6 +43,9 @@ public class GameSettings
     public int fpsLimit = 0;
     /// <summary>show the frame rate and frame times at the top of the screen (UI/PerfOverlay.cs)</summary>
     public bool perfOverlay = false;
+    /// <summary>the HUD while playing: off hides everything drawn over the world (coins, clock, map, tool, crosshair, prompts,
+    /// hints, tips, toasts), for clean videos and screenshots; the menus still open as usual. F1 switches it in play.</summary>
+    public bool showHud = true;
     /// <summary>how large the menus, HUD and text are drawn: 1, 1.15 or 1.3 (the Steam Deck's small screen starts at 1.3)</summary>
     public double uiScale = 1;
     /// <summary>how the game window is shown: 'fullscreen' | 'windowed' | 'borderless'</summary>
