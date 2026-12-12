@@ -1586,6 +1586,8 @@ public class Shopkeeper
     private double time;
     /// <summary>seconds to the next blink, and what is left of the one under way</summary>
     private double blinkIn = 2.5, blinkLeft;
+    /// <summary>for the -autoshot-blink test: the eyes held shut</summary>
+    internal static bool smokeEyesShut;
     private double talkLeft, talkFor = 1;
     /// <summary>a wave: how far through it is (0..1 going in, held, out again), how long it lasts and when it began</summary>
     private double waveLeft, waveFor = 1, lastWave = -100;
@@ -1843,7 +1845,7 @@ public class Shopkeeper
         blinkIn -= dt;
         if (blinkIn <= 0)
         {
-            blinkLeft = 0.13;
+            blinkLeft = 0.16;
             blinkIn = JS.Random() < 0.2 ? 0.3 : 2 + JS.Random() * 4;
         }
         blinkLeft = Math.Max(0, blinkLeft - dt);
@@ -1981,7 +1983,7 @@ public class Shopkeeper
         // posing, the head is held tipped over to one side, the chin dropped a touch
         head.rotation.set(-pitch - shown + Math.Max(0, nod) + Math.Min(0, nod) * 0.4 - poseK * 0.06, yaw,
             roll * -0.6 + Math.Sin(time * 0.37) * 0.025 + tiltSide * (man ? 0.12 : 0.32) * poseK);
-        eyes.scale.set(1, blinkLeft > 0 ? 0.12 : 1, 1);
+        eyes.scale.set(1, blinkLeft > 0 || smokeEyesShut ? 0.12 : 1, 1);
         brows.position.y = 0.058 + Math.Min(1, browUp) * 0.008;
         // (posing for a picture he grins, his mouth open)
         bool grin = man && (poseK > 0.6 || waving > 0.5) && talkLeft <= 0;

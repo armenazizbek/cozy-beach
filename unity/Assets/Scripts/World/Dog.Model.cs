@@ -63,7 +63,7 @@ internal sealed class DogModel
 
     /// <summary>the body with its skin weights; the head, the lower jaw, the nose, the tongue (in the jaw's space), and the ears and eyes, the left one first</summary>
     public readonly THREE.BufferGeometry body, head, jaw, nose, tongue;
-    public readonly THREE.BufferGeometry[] ears = new THREE.BufferGeometry[2], eyes = new THREE.BufferGeometry[2];
+    public readonly THREE.BufferGeometry[] ears = new THREE.BufferGeometry[2], eyes = new THREE.BufferGeometry[2], lids = new THREE.BufferGeometry[2];
 
     public DogModel()
     {
@@ -78,6 +78,7 @@ internal sealed class DogModel
             ears[side] = piece((x, y, z) => earShape(s * x + EAR_X, y + EAR_Y, z + EAR_Z), 0.06, -0.2, 0.044, -0.104, 0.07, 0.003,
                 (x, y, z, nx, ny, nz) => paintEar(y + EAR_Y), s * EAR_X, EAR_Y, EAR_Z);
             eyes[side] = eyeBall(s * LOOK_X, LOOK_Y, GAZE_Z);
+            lids[side] = eyeLid(s);
         }
     }
 
@@ -404,6 +405,9 @@ internal sealed class DogModel
     /// <summary>how far above the middle of an eye its upper lid comes down to at the corners, how much lower that is at the outer corner than at the inner, and how much it arches up over the middle of the eye</summary>
     private const double LID = 0.0085, LID_TILT = 0.2, LID_ARCH = 0.45;
 
+    /// <summary>an eyebrow, from the middle of its eye: how far it runs inward and outward, how high it sits, how much higher its inner end is, and half its thickness there</summary>
+    private const double BROW_IN = 0.009, BROW_OUT = 0.004, BROW_Y = 0.027, BROW_RISE = 0.002, BROW_W = 0.0042;
+
     /// <summary>how much longer the muzzle is than it was first modelled, and from where on the head it is drawn out</summary>
     private const double SNOUT = 1.08, SNOUT_FROM = -0.13;
     /// <summary>how far forward that carries the nose, which keeps its own size</summary>
@@ -672,6 +676,15 @@ internal sealed class DogModel
         // a lighter patch over the inner half of each eye: brows that are raised, never drawn down
         double bx = (x - EYE_X + 0.01) / 0.016, by = (y - EYE_Y - 0.034) / 0.011;
         if (z < -0.06) c = c.mix(PALE, 0.5 * Math.Exp(-(bx * bx + by * by) / 2));
+        // an eyebrow over each eye, as a dog has them: a small soft tuft of deeper gold over the inner half, nearly level
+        if (z < -0.06)
+        {
+            double ax = EYE_X - BROW_IN, ay = EYE_Y + BROW_Y + BROW_RISE, bx2 = EYE_X + BROW_OUT, by2 = EYE_Y + BROW_Y;
+            double k = clamp01(((x - ax) * (bx2 - ax) + (y - ay) * (by2 - ay)) / ((bx2 - ax) * (bx2 - ax) + (by2 - ay) * (by2 - ay)));
+            double dx = x - (ax + (bx2 - ax) * k), dy = y - (ay + (by2 - ay) * k);
+            double wide = BROW_W * (1 - 0.3 * k);
+            c = c.mix(DEEP, 0.6 * (1 - smooth((Math.Sqrt(dx * dx + dy * dy) - wide) / 0.006)));
+        }
         // the thin dark rims of the eyes
         double eye = Math.Sqrt((x - EYE_X) * (x - EYE_X) + (y - EYE_Y) * (y - EYE_Y) + (z - EYE_Z) * (z - EYE_Z));
         c = c.mix(RIM, 0.92 * (1 - smooth((eye - (EYE_R + 0.001)) / 0.0033)));
@@ -922,6 +935,60 @@ internal sealed class DogModel
     }
 
     /// <summary>
+    /// A shut eye, for a blink (side `s`, about the eye's middle): a cap of coat just over the eyeball that fills its socket,
+    /// with the dark line where the lids meet across it, a little below the middle and lower at the outer corner.
+    /// </summary>
+    private static THREE.BufferGeometry eyeLid(double s)
+    {
+        double gx = s * GAZE_X, gy = GAZE_Y, gz = GAZE_Z;
+        double gl = Math.Sqrt(gx * gx + gy * gy + gz * gz);
+        gx /= gl; gy /= gl; gz /= gl;
+        // two directions square to the way the socket faces: e level, f down
+        double ex = -gz, ey = 0, ez = gx;
+        double el = Math.Sqrt(ex * ex + ez * ez);
+        ex /= el; ez /= el;
+        double fx = gy * ez - gz * ey, fy = gz * ex - gx * ez, fz = gx * ey - gy * ex;
+        const double R = EYE_R + 0.0026;
+        const int rings = 20, around = 40;
+        var pos = new List<double>();
+        var nor = new List<double>();
+        var col = new List<double>();
+        var idx = new List<int>();
+        for (int r = 0; r <= rings; r++)
+        {
+            double th = 1.4 * r / rings, st = Math.Sin(th), ct = Math.Cos(th);
+            for (int k = 0; k < around; k++)
+            {
+                double ph = 2 * Math.PI * k / around, cp = Math.Cos(ph), sp = Math.Sin(ph);
+                double nx = ct * gx + st * (cp * ex + sp * fx), ny = ct * gy + st * (cp * ey + sp * fy), nz = ct * gz + st * (cp * ez + sp * fz);
+                pos.Add(nx * R); pos.Add(ny * R); pos.Add(nz * R);
+                nor.Add(nx); nor.Add(ny); nor.Add(nz);
+                // the coat's colour just outside the dark rim of the eye, so the lid is of a piece with the face round it
+                double out_ = EYE_R + 0.008;
+                var c = paintHead(s * (EYE_X + s * nx * out_), EYE_Y + ny * out_, EYE_Z + nz * out_, ny);
+                // how far across (toward the outer corner) and up the lid this point is
+                double across = st * cp * s, up = -st * sp;
+                double line = Math.Abs(up + 0.2 + across * 0.12);
+                c = c.mix(RIM, 0.9 * (1 - smooth(line / 0.11)));
+                col.Add(c.r); col.Add(c.g); col.Add(c.b);
+            }
+            if (r == 0) continue;
+            for (int k = 0; k < around; k++)
+            {
+                int a0 = (r - 1) * around + k, a1 = (r - 1) * around + (k + 1) % around, b0 = r * around + k, b1 = r * around + (k + 1) % around;
+                idx.Add(a0); idx.Add(b0); idx.Add(a1);
+                idx.Add(a1); idx.Add(b0); idx.Add(b1);
+            }
+        }
+        var geo = new THREE.BufferGeometry();
+        geo.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+        geo.setAttribute("normal", new THREE.Float32BufferAttribute(nor, 3));
+        geo.setAttribute("color", new THREE.Float32BufferAttribute(col, 3));
+        geo.setIndex(idx);
+        return geo;
+    }
+
+    /// <summary>
     /// An eye: a ball that looks along (gx, gy, gz), dark brown with a wide black pupil and a darker ring round the iris. Its
     /// points lie in rings round the line it looks along, so the pupil's edge is a clean circle.
     /// </summary>
@@ -1077,6 +1144,13 @@ public partial class Dog
             var glint = mesh(h, new THREE.SphereGeometry(0.0036, 10, 8), shine);
             double gx = s * 0.32 + 0.16, gy = 0.42, gz = -0.921, gl = (DogModel.EYE_R - 0.0012) / Math.Sqrt(gx * gx + gy * gy + gz * gz);
             glint.position.set(s * DogModel.EYE_X + gx * gl, DogModel.EYE_Y + gy * gl, DogModel.EYE_Z + gz * gl);
+            // the shut eye, shown for a blink in place of the glint
+            var lid = mesh(h, model.lids[side], coat);
+            lid.position.copy(eye.position);
+            lid.castShadow = false;
+            lid.visible = false;
+            lids[side] = lid;
+            glints[side] = glint;
             // soft ears that hang from the side of the head, close to the cheeks
             var ear = new THREE.Group();
             ear.position.set(s * DogModel.EAR_X, DogModel.EAR_Y, DogModel.EAR_Z);

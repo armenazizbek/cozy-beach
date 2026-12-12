@@ -64,6 +64,8 @@ public partial class Dog
         live = Realizer.Realize(group, World.Land, World.Layer);
         var parts = new List<THREE.Object3D> { group, bodyPivot, neck, headPivot, jaw, tongue, mouthDisc };
         parts.AddRange(ears);
+        parts.AddRange(lids);
+        parts.AddRange(glints);
         foreach (var leg in front.Concat(hind)) parts.AddRange(new THREE.Object3D[] { leg.top, leg.knee, leg.paw, leg.toe });
         parts.AddRange(tail);
         foreach (var o in parts) if (live[o] != null) posed.Add((o, live[o]));
@@ -381,6 +383,12 @@ public partial class Dog
     private readonly THREE.Bone headPivot = new THREE.Bone();
     private readonly THREE.Group jaw = new THREE.Group();
     private THREE.Mesh tongue;
+    /// <summary>each eye's shut lid, shown for a blink, and its glint, hidden for it</summary>
+    private readonly THREE.Mesh[] lids = new THREE.Mesh[2], glints = new THREE.Mesh[2];
+    /// <summary>seconds to the next blink, and what is left of the one under way</summary>
+    private double blinkIn = 2, blinkLeft;
+    /// <summary>for the -autoshot-blink test: the eyes held shut</summary>
+    internal static bool smokeEyesShut;
     private readonly List<THREE.Group> ears = new List<THREE.Group>();
     private readonly List<THREE.Bone> tail = new List<THREE.Bone>();
     private readonly List<Leg> front = new List<Leg>();
@@ -880,6 +888,20 @@ public partial class Dog
         if (carrying) jaw.rotation.x = -0.1;
         else if (boned) jaw.rotation.x = Math.Min(jaw.rotation.x, -0.28);
         tongue.visible = !carrying && !boned && ((!resting && sniffAmt < 0.5) || love > 0.3 || P > 0.5 || happy > 0.5);
+        // a blink every few seconds (now and then two together)
+        blinkIn -= dt;
+        if (blinkIn <= 0)
+        {
+            blinkLeft = 0.15;
+            blinkIn = JS.Random() < 0.15 ? 0.35 : 2.5 + JS.Random() * 4;
+        }
+        blinkLeft = Math.Max(0, blinkLeft - dt);
+        bool shut = blinkLeft > 0 || smokeEyesShut;
+        for (int i = 0; i < 2; i++)
+        {
+            lids[i].visible = shut;
+            glints[i].visible = !shut;
+        }
         // ears flop with the stride
         // ...and blow back flat in a gallop, lifting with each bound
         for (int i = 0; i < ears.Count; i++)

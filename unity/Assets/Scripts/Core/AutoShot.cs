@@ -1487,6 +1487,78 @@ public class AutoShot : MonoBehaviour
             yield break;
         }
 
+        // -autoshot-blink: the dog, Rosa and the crab race's bookmaker close up with the HUD hidden, each with eyes open and
+        // then held shut as in a blink. Then quit
+        if (Array.IndexOf(args, "-autoshot-blink") >= 0)
+        {
+            var ui = UiRoot.Root;
+            if (ui != null) ui.style.display = UnityEngine.UIElements.DisplayStyle.None;
+            for (int who = 0; who < 3; who++)
+            {
+                string name = who == 0 ? "dog" : who == 1 ? "rosa" : "finn";
+                for (int i = 0; i < 2; i++)
+                {
+                    if (who == 0) game.smokeTestDogView(0.28, 1.2, 0.5, -0.62);
+                    else if (who == 1) { game.smokeTestRosaLook(0.28, 2.4, 0.3, 0, 0.7, 0.1); game.smokeFov = 11; }
+                    else { game.smokeFov = 0; game.smokeTestCrab("near"); }
+                    yield return Wait(i == 0 ? 4f : 0.3f);
+                }
+                yield return Shot($"53-blink-{name}-open.png");
+                Dog.smokeEyesShut = Shopkeeper.smokeEyesShut = true;
+                yield return Wait(0.3f);
+                yield return Shot($"53-blink-{name}-shut.png");
+                Dog.smokeEyesShut = Shopkeeper.smokeEyesShut = false;
+            }
+            game.smokeFov = 0;
+            game.smokeHour = null;
+            if (ui != null) ui.style.display = UnityEngine.UIElements.DisplayStyle.Flex;
+            Quit(0);
+            yield break;
+        }
+
+        // -autoshot-dogmouth: the dog's head from close by with the HUD hidden, panting as it runs after a long disc throw and
+        // then carrying the disc back, each from the front, three-quarters and the side. Then quit
+        if (Array.IndexOf(args, "-autoshot-dogmouth") >= 0)
+        {
+            var ci = System.Globalization.CultureInfo.InvariantCulture;
+            var dogAt = new System.Text.RegularExpressions.Regex(@"dog (\w+) at (-?[0-9.]+), (-?[0-9.]+) \(camp z\)");
+            var ui = UiRoot.Root;
+            if (ui != null) ui.style.display = UnityEngine.UIElements.DisplayStyle.None;
+            string home = "stand:-8:12:" + Math.PI.ToString(ci);
+            game.smokeTestDisc("own");
+            game.smokeTestDisc("take");
+            game.smokeTestDisc(home);
+            yield return Wait(4f);
+            Debug.Log("[AutoShot] dogmouth throw: " + game.smokeTestDisc("throw:1:0.12"));
+            var arounds = new[] { 0.0, 0.7, 1.4 };
+            int pants = 0, carries = 0, since = 0;
+            for (int i = 0; i < 6000 && carries < 3; i++)
+            {
+                yield return null;
+                since++;
+                var m = dogAt.Match(game.smokeTestDisc());
+                if (!m.Success) continue;
+                string st = m.Groups[1].Value;
+                bool pant = st == "chase" && pants < 3 && since > 25, carry = st == "bring" && since > 50;
+                if (!pant && !carry) continue;
+                // beside its head for one frame, then back to where the throw was made, so the dog keeps running
+                double around = arounds[pant ? pants : carries];
+                // the camera follows the player a frame later, so it is placed twice
+                game.smokeTestDogView(0.28, 1.5, around, -0.6);
+                yield return null;
+                Debug.Log("[AutoShot] dogmouth " + (pant ? "pant" : "carry") + ": " + game.smokeTestDogView(0.28, 1.5, around, -0.6));
+                yield return null;
+                yield return Shot(pant ? $"52-dogmouth-pant-{pants}.png" : $"52-dogmouth-carry-{carries}.png");
+                game.smokeTestDisc(home);
+                if (pant) pants++; else carries++;
+                since = 0;
+            }
+            if (ui != null) ui.style.display = UnityEngine.UIElements.DisplayStyle.Flex;
+            game.smokeHour = null;
+            Quit(0);
+            yield break;
+        }
+
         // -autoshot-gallop: the dog's gallop seen from the side, out and back after a long disc throw (a burst of frames as it
         // passes in front of the player, standing 5 m off its line), then its trot and walk to compare. Then quit
         if (Array.IndexOf(args, "-autoshot-gallop") >= 0)
