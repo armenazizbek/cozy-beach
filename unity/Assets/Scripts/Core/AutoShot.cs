@@ -1810,6 +1810,10 @@ public class AutoShot : MonoBehaviour
             yield return Wait(0.4f);
             yield return Shot("60-freecam-hidden.png");
             game.smokeTestFreeCam("hide");
+            // the camper is solid: put back outside, and the steepest look into the hatch it allows
+            Debug.Log("[AutoShot] freecam, camper: " + game.smokeTestFreeCam("camper"));
+            yield return Wait(0.4f);
+            yield return Shot("60-freecam-hatch.png");
             game.smokeTestPress("Escape");
             yield return Wait(0.5f);
             Debug.Log("[AutoShot] freecam, Esc: " + game.smokeTestFreeCam());

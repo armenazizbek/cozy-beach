@@ -2111,6 +2111,36 @@ public class Camp
     private const double KEEPER_X = 1.3, KEEPER_Z = 0.36;
 
     /// <summary>
+    /// For the free camera: a point in the world is pushed out of the camper, to `margin` from its body, roof, chimney and
+    /// sign (out the nearest side, or over the top; never down). Inside it nothing is built, and the shopkeeper behind her
+    /// counter has nothing below her hips. True when the point was moved.
+    /// </summary>
+    public bool keepOutOfCamper(THREE.Vector3 p, double margin)
+    {
+        if (camperGroup == null) return false;
+        camperGroup.updateWorldMatrix(true, false);
+        var l = camperGroup.worldToLocal(p.clone());
+        double x0 = -2.3 - margin, x1 = 2.3 + margin, y1 = 2.95 + margin, z0 = -1.05 - margin, z1 = 1.1 + margin;
+        if (l.x <= x0 || l.x >= x1 || l.y >= y1 || l.z <= z0 || l.z >= z1) return false;
+        double dx0 = l.x - x0, dx1 = x1 - l.x, dy = y1 - l.y, dz0 = l.z - z0, dz1 = z1 - l.z;
+        double least = Math.Min(Math.Min(Math.Min(dx0, dx1), Math.Min(dz0, dz1)), dy);
+        if (least == dx0) l.x = x0;
+        else if (least == dx1) l.x = x1;
+        else if (least == dz0) l.z = z0;
+        else if (least == dz1) l.z = z1;
+        else l.y = y1;
+        p.copy(camperGroup.localToWorld(l));
+        return true;
+    }
+
+    /// <summary>A point given in the camper's own space (x along it, the hatch toward +z), in the world.</summary>
+    public THREE.Vector3 camperPoint(double x, double y, double z)
+    {
+        camperGroup.updateWorldMatrix(true, false);
+        return camperGroup.localToWorld(new THREE.Vector3(x, y, z));
+    }
+
+    /// <summary>
     /// Stands the shopkeeper in the camper's hatch, behind the counter: she is part of the camper, so walking up to her or
     /// clicking her opens the shop like the camper itself.
     /// </summary>

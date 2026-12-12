@@ -231,6 +231,8 @@ public partial class Game
             double k = FREE_RANGE / d;
             freePos.set(freeAnchor.x + dx * k, freeAnchor.y + dy * k, freeAnchor.z + dz * k);
         }
+        // the camper is solid to it: nothing is built inside, and Rosa has nothing below her counter
+        camp.keepOutOfCamper(freePos, 0.4);
         double floor = Math.Max(beach.heightAt(freePos.x, freePos.z), ocean.heightAt(freePos.x, freePos.z)) + FREE_FLOOR;
         if (freePos.y < floor)
         {
@@ -427,6 +429,22 @@ public partial class Game
                 tool = int.Parse(a[1]);
                 view.setTool(tool);
                 break;
+            case "camper":
+            {
+                // into the middle of the camper, then as steeply down into the hatch at Rosa's hips as it is let
+                var mid = camp.camperPoint(0, 1.4, 0);
+                freePos.copy(mid);
+                keepFreeCamIn();
+                string pushed = $"asked for the camper's middle, put {freePos.distanceTo(mid):0.00} m from it";
+                var hips = camp.camperPoint(1.3, 1.1, 0.36);
+                freePos.copy(camp.camperPoint(1.3, 2.6, 1.3));
+                keepFreeCamIn();
+                freeYaw = Math.Atan2(freePos.x - hips.x, freePos.z - hips.z);
+                freePitch = Math.Atan2(hips.y - freePos.y, JS.Hypot(freePos.x - hips.x, freePos.z - hips.z));
+                freeVel.set(0, 0, 0);
+                placeFreeCam();
+                return pushed;
+            }
             case "leave":
                 if (vehicle != null) exitVehicle();
                 break;
