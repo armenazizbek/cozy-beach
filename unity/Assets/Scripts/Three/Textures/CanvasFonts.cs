@@ -152,11 +152,20 @@ public static class CanvasFonts
                          || css.IndexOf("georgia", StringComparison.OrdinalIgnoreCase) >= 0;
             return Resources.Load<Font>(serif ? "UI/Fonts/Display" : "UI/Fonts/Body");
         }
-        catch
+        catch (Exception e)
         {
+            // once, not per face: this is the path that decides whether text is drawn in the bundled font or falls
+            // through to the OS font, and a silent null here ends as boxes on screen with nothing in the log
+            if (!bundledWarned)
+            {
+                bundledWarned = true;
+                Debug.LogWarning($"CanvasFonts: the bundled font could not be loaded, falling through to the OS font: {e.Message}");
+            }
             return null;
         }
     }
+
+    private static bool bundledWarned;
 
     private static RenderTexture readRT;
     private static Texture2D readTex;

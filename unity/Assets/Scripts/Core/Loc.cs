@@ -56,7 +56,10 @@ public static class Loc
                 if (string.Equals(args[i], "-lang", StringComparison.OrdinalIgnoreCase))
                     return Normalize(args[i + 1]);
         }
-        catch { /* ignore */ }
+        catch (Exception e)
+        {
+            Debug.LogWarning($"[Loc] reading the -lang argument failed: {e.Message}");
+        }
         return null;
     }
 
@@ -162,6 +165,9 @@ public static class Loc
         return fallback ?? key;
     }
 
+    private static readonly HashSet<string> formatWarned = new HashSet<string>(StringComparer.Ordinal);
+    private static readonly HashSet<string> formatWarnedEn = new HashSet<string>(StringComparer.Ordinal);
+
     public static string F(string key, params object[] args)
     {
         string fmt = T(key);
@@ -174,8 +180,12 @@ public static class Loc
         {
             if (enTable != null && enTable.TryGetValue(key, out var ev))
             {
+                // the active language's wording does not format; the English one is tried. Either way the translation
+                // is broken, and the player sees English for this line: say so once per key, or a bad format string in
+                // a translation stays invisible behind text that looks fine.
+                if (formatWarned.Add(key)) Debug.LogWarning($"[Loc] '{key}' does not format in '{Current}'; falling back to English for this line");
                 try { return string.Format(CultureInfo.InvariantCulture, ev, args); }
-                catch { /* ignore */ }
+                catch (Exception e) { if (formatWarnedEn.Add(key)) Debug.LogWarning($"[Loc] '{key}' does not format in English either ({e.Message}); showing the raw string"); }
             }
             return fmt;
         }

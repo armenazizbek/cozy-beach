@@ -74,7 +74,7 @@ public static class SteamService
         if (!Ready) return;
         Ready = false;
         try { SteamAPI.Shutdown(); }
-        catch { /* closing anyway */ }
+        catch (Exception e) { Debug.LogWarning($"[Steam] shutdown did not finish cleanly: {e.Message}"); }
 #endif
     }
 

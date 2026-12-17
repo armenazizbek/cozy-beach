@@ -259,11 +259,22 @@ public class GamepadInput
         rumbleHold = 0;
     }
 
+    private static bool motorWarned;
+
     private static void SafeSetMotors(Gamepad pad, float low, float high)
     {
         if (pad == null || !pad.added) return;
         try { pad.SetMotorSpeeds(low, high); }
-        catch { /* disconnected or virtual device without haptics */ }
+        catch (Exception e)
+        {
+            // expected when the pad disconnects mid-vibration or is a virtual device without haptics; said once, not
+            // once per frame, so a real fault (a driver that stops answering) is not lost either
+            if (!motorWarned)
+            {
+                motorWarned = true;
+                UnityEngine.Debug.LogWarning($"GamepadInput: rumble stopped working ({e.Message}); no more warnings this run");
+            }
+        }
     }
 
     private static float Clamp01(float v) => float.IsNaN(v) || v <= 0f ? 0f : v >= 1f ? 1f : v;

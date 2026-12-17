@@ -357,18 +357,31 @@ public static class UiRoot
         return false;
     }
 
+    private static readonly HashSet<string> fallbackWarned = new HashSet<string>(StringComparer.Ordinal);
+
+    /// <summary>Warns once per resource: a fallback font that quietly comes back null ends as boxes on screen.</summary>
+    private static void WarnFallbackOnce(string what, string resource, string problem)
+    {
+        if (fallbackWarned.Add(resource)) Debug.LogWarning($"UiRoot: {what} '{resource}': {problem}");
+    }
+
     private static FontAsset LoadFontAsset(string resource)
     {
         var font = Resources.Load<Font>(resource);
-        if (font == null) return null;
+        if (font == null)
+        {
+            WarnFallbackOnce("a fallback font is missing", resource, "no font in Resources");
+            return null;
+        }
         try
         {
             var fa = FontAsset.CreateFontAsset(font);
             if (fa != null) fa.name = font.name;
             return fa;
         }
-        catch
+        catch (Exception e)
         {
+            WarnFallbackOnce("a fallback font could not be made into a FontAsset", resource, e.Message);
             return null;
         }
     }
@@ -379,15 +392,20 @@ public static class UiRoot
     private static FontAsset LoadCjkFontAsset(string resource)
     {
         var font = Resources.Load<Font>(resource);
-        if (font == null) return null;
+        if (font == null)
+        {
+            WarnFallbackOnce("a fallback font is missing", resource, "no font in Resources");
+            return null;
+        }
         try
         {
             var fa = FontAsset.CreateFontAsset(font, 48, 5, GlyphRenderMode.SDFAA, 1024, 1024, AtlasPopulationMode.Dynamic, true);
             if (fa != null) fa.name = font.name;
             return fa;
         }
-        catch
+        catch (Exception e)
         {
+            WarnFallbackOnce("the CJK atlas could not be made (falling back to a plain FontAsset)", resource, e.Message);
             return LoadFontAsset(resource);
         }
     }

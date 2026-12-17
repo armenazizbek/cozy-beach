@@ -108,7 +108,8 @@ public class SaveMeta
 public static class SaveGame
 {
     private const string INDEX_KEY = "cozy-treasure-hunter-saves-v3";
-    private const string SLOT_PREFIX = "cozy-treasure-hunter-slot-";
+    /// <summary>internal for SelfCheckSave, which reads the player's save folder itself</summary>
+    internal const string SLOT_PREFIX = "cozy-treasure-hunter-slot-";
     private const string OLD_KEY = "cozy-treasure-hunter-save-v2";
 
     /// <summary>
